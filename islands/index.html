@@ -3942,7 +3942,7 @@ const TV_AGES = [['18 歲以下', '#e07b39'], ['19–25', '#d6456b'], ['26–35'
 const tvAgeIdx = (s) => { const n = parseInt(String(s).replace(/[^\d]+/, ' ').trim(), 10); if (!n) return -1; return /以下/.test(s) || n <= 18 ? 0 : n <= 25 ? 1 : n <= 35 ? 2 : n <= 45 ? 3 : n <= 55 ? 4 : 5; };
 const tvAgeColor = (i) => (i >= 0 ? TV_AGES[i][1] : '#8a7a6a');
 let truthMsgs = [];   // { type: 'truth'|'dare'|'', to, kws: [], text, act, age, gender, went, date }
-const truthHit = [];
+const truthHit = [], megaHit = [];
 const tvIsl = (() => {
   const zyDir = Math.atan2(zyIsl.x - newIsl.x, zyIsl.z - newIsl.z);
   const dir = Math.round((zyDir + Math.PI) / (Math.PI / 3)) * (Math.PI / 3);   // 中一島的正對面那條邊
@@ -3967,11 +3967,11 @@ const tvSpin = { ang: 0, v: 0, last: 0, busy: false };
     e.rotation.y = a;
   }
   addObst(g, { x: 0, z: -1.2, r: 5.8 });
-  // —— 大轉盤：立在舞台後半，正面朝鏡頭；八格紅（真心話）藍（大冒險）相間，頂上一支指針 ——
-  const WH = 4.7, WR = 3.1;
-  const stand = new THREE.Group(); stand.position.set(0, 0.45, -2.6); mark.add(stand);
-  mesh(new THREE.BoxGeometry(3.6, 0.5, 1.6), wood2, 0, 0.25, 0, stand);
-  for (const sx of [-1, 1]) { const leg = mesh(new THREE.BoxGeometry(0.32, WH + 0.4, 0.32), wood2, sx * 0.95, (WH + 0.4) / 2, -0.35, stand); leg.rotation.z = sx * 0.2; }
+  // —— 大轉盤：立在舞台左後方，微微轉向中間；八格紅（真心話）藍（大冒險）相間，頂上一支指針 ——
+  const WH = 3.3, WR = 2.2;
+  const stand = new THREE.Group(); stand.position.set(-3.7, 0.45, -3.3); stand.rotation.y = 0.35; mark.add(stand);
+  mesh(new THREE.BoxGeometry(2.8, 0.45, 1.4), wood2, 0, 0.22, 0, stand);
+  for (const sx of [-1, 1]) { const leg = mesh(new THREE.BoxGeometry(0.26, WH + 0.4, 0.26), wood2, sx * 0.7, (WH + 0.4) / 2, -0.3, stand); leg.rotation.z = sx * 0.2; }
   mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.9, 10), lam('#5f6b73'), 0, WH, -0.1, stand).rotation.x = Math.PI / 2;
   const wheel = new THREE.Group(); wheel.position.set(0, WH, 0.35); wheel.userData.noMerge = true; stand.add(wheel);
   const faceTex = canvasTex(512, 512, (c) => {
@@ -3993,18 +3993,75 @@ const tvSpin = { ang: 0, v: 0, last: 0, busy: false };
   const rim = mesh(new THREE.CylinderGeometry(WR + 0.15, WR + 0.15, 0.35, 48), gold, 0, 0, 0, wheel); rim.rotation.x = Math.PI / 2;
   const face = mesh(new THREE.CircleGeometry(WR, 48), new THREE.MeshLambertMaterial({ map: faceTex }), 0, 0, 0.18, wheel, false);
   const back = mesh(new THREE.CircleGeometry(WR, 32), lam('#f2dfae'), 0, 0, -0.18, wheel, false); back.rotation.y = Math.PI;
-  mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.5, 20), gold, 0, 0, 0.1, wheel).rotation.x = Math.PI / 2;
+  mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.5, 20), gold, 0, 0, 0.1, wheel).rotation.x = Math.PI / 2;
   const hubTex = canvasTex(128, 128, (c) => { c.fillStyle = '#fff4dc'; c.beginPath(); c.arc(64, 64, 62, 0, 7); c.fill(); c.fillStyle = '#a9473b'; c.font = 'bold 80px "Noto Sans TC", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('?', 64, 70); });
-  mesh(new THREE.CircleGeometry(0.5, 24), new THREE.MeshLambertMaterial({ map: hubTex }), 0, 0, 0.36, wheel, false);
+  mesh(new THREE.CircleGeometry(0.36, 24), new THREE.MeshLambertMaterial({ map: hubTex }), 0, 0, 0.36, wheel, false);
   for (const m of [rim, face, back]) { m.userData.truth = 1; truthHit.push(m); }
   // 指針：轉盤頂上一支往下指的紅色三角
-  const ptr = mesh(new THREE.ConeGeometry(0.38, 0.8, 4), red, 0, WH + WR + 0.45, 0.55, stand); ptr.rotation.z = Math.PI;
-  mesh(new THREE.SphereGeometry(0.2, 12, 8), gold, 0, WH + WR + 0.9, 0.55, stand);
-  // 轉盤前面一支麥克風架：上台說真心話
-  const mic = new THREE.Group(); mic.position.set(1.6, 0.45, 1.6); mark.add(mic);
-  mesh(new THREE.CylinderGeometry(0.35, 0.4, 0.08, 16), lam('#3a3a42'), 0, 0.04, 0, mic);
-  mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.7, 8), lam('#5f6b73'), 0, 0.85, 0, mic);
-  mesh(new THREE.SphereGeometry(0.16, 12, 10), lam('#2f2b2a'), 0, 1.78, 0.05, mic);
+  const ptr = mesh(new THREE.ConeGeometry(0.3, 0.65, 4), red, 0, WH + WR + 0.4, 0.55, stand); ptr.rotation.z = Math.PI;
+  mesh(new THREE.SphereGeometry(0.16, 12, 8), gold, 0, WH + WR + 0.78, 0.55, stand);
+  // —— 地標：舞台正中間一支巨大的復古麥克風（五〇年代那種鍍鉻膠囊頭：深色網罩外面一圈一圈的鍍鉻橫條） ——
+  const chrome = lam('#dfe3e8'), chrome2 = lam('#b9bec6'), dark = lam('#34373e');
+  const MIC = new THREE.Group(); MIC.position.set(0, 0.45, -1.4); MIC.scale.setScalar(1.25); mark.add(MIC);
+  mesh(new THREE.CylinderGeometry(1.0, 1.2, 0.3, 32), dark, 0, 0.15, 0, MIC);
+  mesh(new THREE.TorusGeometry(1.05, 0.06, 8, 32), chrome, 0, 0.3, 0, MIC).rotation.x = Math.PI / 2;
+  mesh(new THREE.CylinderGeometry(0.11, 0.13, 3.4, 12), chrome, 0, 1.95, 0, MIC);
+  mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.25, 12), chrome2, 0, 1.3, 0, MIC);
+  // 底座前面一顆「ON AIR」小紅燈，慢慢一閃一閃
+  const onAirMat = lam('#ff3b30', { emissive: '#ff3b30', emissiveIntensity: 0.6 });
+  const onAir = mesh(new THREE.SphereGeometry(0.13, 12, 8), onAirMat, 0, 0.38, 0.85, MIC, false); onAir.userData.noMerge = true;
+  // U 型叉架托住麥克風頭
+  const yoke = mesh(new THREE.TorusGeometry(1.25, 0.09, 8, 24, Math.PI), chrome2, 0, 4.85, 0, MIC); yoke.rotation.z = Math.PI;
+  for (const sx of [-1, 1]) mesh(new THREE.SphereGeometry(0.16, 10, 8), chrome, sx * 1.25, 4.85, 0, MIC);
+  const head = new THREE.Group(); head.position.set(0, 4.9, 0); head.rotation.x = -0.12; MIC.add(head);
+  const core = mesh(new THREE.CapsuleGeometry(0.95, 1.3, 8, 24), dark, 0, 0, 0, head); core.scale.set(1.15, 1, 0.85);
+  // 一圈一圈的鍍鉻橫條（膠囊上下是半球，越往兩端圈越小）
+  for (let i = -6; i <= 6; i++) {
+    const y = i * 0.2, cap = Math.max(0, Math.abs(y) - 0.65), r = Math.sqrt(Math.max(0.02, 1 - (cap / 1.0) ** 2)) * 1.0;
+    if (Math.abs(y) > 1.55) continue;
+    const ring = mesh(new THREE.TorusGeometry(r, 0.055, 6, 32), chrome, 0, y, 0, head, false); ring.rotation.x = Math.PI / 2; ring.scale.set(1.15, 0.85, 1);
+  }
+  mesh(new THREE.SphereGeometry(0.98, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), chrome, 0, 0.66, 0, head).scale.set(1.17, 0.55, 0.87);
+  mesh(new THREE.SphereGeometry(0.98, 20, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), chrome, 0, -0.66, 0, head).scale.set(1.17, 0.55, 0.87);
+  // 正面中間一條直的鍍鉻脊，中央一顆紅色愛心徽章（說真心話）
+  mesh(new THREE.BoxGeometry(0.2, 2.5, 0.12), chrome, 0, 0, 0.83, head);
+  const heartTex = canvasTex(128, 128, (c) => {
+    c.fillStyle = '#e8b84a'; c.beginPath(); c.arc(64, 64, 62, 0, 7); c.fill();
+    c.fillStyle = '#fff4dc'; c.beginPath(); c.arc(64, 64, 52, 0, 7); c.fill();
+    c.fillStyle = '#e0404f'; c.beginPath(); c.moveTo(64, 98); c.bezierCurveTo(14, 64, 30, 22, 64, 46); c.bezierCurveTo(98, 22, 114, 64, 64, 98); c.fill();
+  });
+  mesh(new THREE.CircleGeometry(0.42, 24), new THREE.MeshLambertMaterial({ map: heartTex }), 0, 0.05, 0.91, head, false);
+  addObst(g, { x: 0, z: -1.4, r: 1.6 });
+  // —— 大聲公：舞台右邊一個木箱上，粉紅色喇叭朝天、有一張可愛的臉；一圈一圈的聲波往外擴散。點它就能去說真心話 ——
+  const MG = new THREE.Group(); MG.position.set(4.0, 0.45, -1.0); MG.rotation.y = -0.5; MG.scale.setScalar(1.3); mark.add(MG);
+  mesh(new THREE.BoxGeometry(1.6, 1.1, 1.4), wood, 0, 0.55, 0, MG);
+  for (const y of [0.25, 0.85]) mesh(new THREE.BoxGeometry(1.65, 0.12, 1.45), wood2, 0, y, 0, MG);
+  const crateTex = canvasTex(256, 96, (c) => { c.fillStyle = '#c89a6a'; c.fillRect(0, 0, 256, 96); c.fillStyle = '#7a3b34'; c.font = 'bold 50px "Noto Sans TC", "PingFang TC", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('說出來！', 128, 50); });
+  mesh(new THREE.PlaneGeometry(1.4, 0.52), new THREE.MeshLambertMaterial({ map: crateTex }), 0, 0.55, 0.72, MG, false);
+  const horn = new THREE.Group(); horn.position.set(0, 1.9, 0); horn.rotation.z = -0.55; horn.rotation.x = 0.25; horn.userData.noMerge = true; MG.add(horn);
+  const pink = lam('#ff8fab'), pink2 = lam('#ffd0dc');
+  mesh(new THREE.CylinderGeometry(1.0, 0.3, 1.8, 28, 1, true), pink, 0, 0, 0, horn).material.side = THREE.DoubleSide;
+  mesh(new THREE.TorusGeometry(1.0, 0.1, 8, 28), lam('#fff4dc'), 0, 0.9, 0, horn).rotation.x = Math.PI / 2;
+  mesh(new THREE.CircleGeometry(0.95, 28), lam('#ffe9a8'), 0, 0.6, 0, horn, false).rotation.x = -Math.PI / 2;   // 喇叭裡面
+  mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.5, 16), lam('#ffd23f'), 0, -1.1, 0, horn);   // 握把前段
+  mesh(new THREE.SphereGeometry(0.3, 14, 10), lam('#ffd23f'), 0, -1.38, 0, horn);
+  const grip = mesh(new THREE.BoxGeometry(0.24, 0.75, 0.3), lam('#ffb020'), 0.35, -1.0, 0, horn); grip.rotation.z = 0.9;
+  // 可愛的臉：一對有反光的黑眼睛、粉紅腮紅、一個小微笑（臉在朝鏡頭的那一面）
+  const faceR = (y) => 0.3 + ((y + 0.9) / 1.8) * 0.7;
+  for (const sx of [-1, 1]) {
+    const ex = sx * 0.24, ey = 0.05, ez = Math.sqrt(faceR(ey) ** 2 - ex * ex);
+    mesh(new THREE.SphereGeometry(0.11, 12, 10), lam('#2f2b2a'), ex, ey, ez, horn, false).scale.set(1, 1.25, 0.6);
+    mesh(new THREE.SphereGeometry(0.04, 8, 6), lam('#ffffff'), ex + 0.03, ey + 0.05, ez + 0.06, horn, false);
+    const bx = sx * 0.45, by = -0.18, bz = Math.sqrt(Math.max(0.01, faceR(by) ** 2 - bx * bx));
+    mesh(new THREE.SphereGeometry(0.1, 10, 8), lam('#ff5c8a'), bx, by, bz, horn, false).scale.set(1.3, 0.7, 0.4);
+  }
+  const smile = mesh(new THREE.TorusGeometry(0.1, 0.025, 6, 12, Math.PI), lam('#2f2b2a'), 0, -0.13, Math.sqrt(faceR(-0.13) ** 2) + 0.01, horn, false); smile.rotation.z = Math.PI;
+  // 聲波：三圈黃色的環從喇叭口往外擴散、慢慢變淡
+  const waves = [0, 1, 2].map(() => {
+    const w = new THREE.Mesh(new THREE.TorusGeometry(1, 0.06, 6, 32), new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, depthWrite: false }));
+    w.rotation.x = Math.PI / 2; horn.add(w); return w;
+  });
+  horn.traverse((m) => { if (m.isMesh) { m.userData.mega = 1; megaHit.push(m); } });
   // 台下一圈彩色懶骨頭：大家圍坐著聽
   const bean = ['#ffd23f', '#ff8fab', '#6fb7ff', '#7ed957', '#b48cf0', '#ff9f43', '#4fd1c5'];
   bean.forEach((col, i) => {
@@ -4036,6 +4093,14 @@ const tvSpin = { ang: 0, v: 0, last: 0, busy: false };
       if (tvSpin.v < 0.35) { tvSpin.v = 0; tvSpinDone(); }
     } else if (!reduceMotion) tvSpin.ang += 0.12 * dt;
     wheel.rotation.z = tvSpin.ang;
+    onAirMat.emissiveIntensity = 0.35 + (Math.sin(t * 2.2) * 0.5 + 0.5) * 0.9;
+    // 大聲公一下一下地「喊」：喇叭微微往前頂，聲波一圈一圈往外跑
+    const beat = Math.max(0, Math.sin(t * 3)) ** 4;
+    horn.scale.setScalar(1 + beat * 0.08);
+    waves.forEach((w, i) => {
+      const k = (t * 0.55 + i / 3) % 1;
+      w.position.y = 1.1 + k * 2.4; w.scale.setScalar(1.05 + k * 1.3); w.material.opacity = (1 - k) * 0.85;
+    });
     const L = tvIsl.lanterns.children;
     for (let i = 0; i < L.length; i++) {
       const u = L[i].userData, a = u.a + t * 0.05;
@@ -7462,7 +7527,7 @@ function renderPanel() {
     const card = (m) => `<div class="tv-card"><span class="tvm">${m.type === 'dare' ? '🚀 大冒險' : m.type === 'truth' ? '🎯 真心話' : '💬 心聲'}${m.to ? `・對${esc(m.to.replace(/（.*?）/, ''))}` : ''}</span>${mark(m.text || m.kws.join('、')).replace(/\n/g, '<br>')}${m.act ? `<span class="tvd">🤝 我願意一起：${esc(m.act)}</span>` : ''}<small>—— 一位${esc(m.age || '')}${m.age && !/歲/.test(m.age) ? ' 歲' : ''}的${m.gender && m.gender !== '不重要' ? esc(m.gender) : '夥伴'}${m.date ? `・${+m.date.slice(5, 7)}/${+m.date.slice(8)}` : ''}</small></div>`;
     title = '真心話冒險島'; info = n ? `${n} 則心聲・${words.length ? `最多人說「${words[0].w}」` : ''}` : '對忠恕青年的未來說真心話';
     html = `<header><span class="eyebrow">忠恕島旁・匿名心聲${TV_DEMO ? '・示範資料' : ''}</span><h2>🎯 真心話冒險島</h2><p class="sub">${n ? `已經有 ${n} 則心聲飄上島` : '對忠恕青年的未來，說一句真心話'}</p></header>
-      <p class="note">忠恕青年大會師、道場、青年培育⋯⋯你心裡真正的想法是什麼？<b>🎯 真心話</b>說出你的感受和觀察，<b>🚀 大冒險</b>丟出一個大膽的提議。完全匿名，島主審核後就會變成島邊的一盞心聲燈籠——越多人說的詞，燈籠越大。</p>
+      <p class="note">島的正中間是一支巨大的復古麥克風，左後方是真心話／大冒險轉盤，右邊的粉紅大聲公正在幫大家喊話（點大聲公就能去寫）。忠恕青年大會師、道場、青年培育⋯⋯你心裡真正的想法是什麼？<b>🎯 真心話</b>說出你的感受和觀察，<b>🚀 大冒險</b>丟出一個大膽的提議。完全匿名，島主審核後就會變成島邊的一盞心聲燈籠——越多人說的詞，燈籠越大。</p>
       ${tvSpinType ? `<div class="bars tv-spin"><h3>🎡 轉盤指到了：${tvSpinType === 'dare' ? '🚀 大冒險' : '🎯 真心話'}</h3>${tvPick ? card(tvPick) : '<p class="tip-small">還沒有這一類的心聲，換你來當第一個 ✍️</p>'}<button class="back" data-tvspin="1">🎡 再轉一次</button></div>` : ''}
       <div class="bars"><h3>☁️ 心聲詞雲${list.length !== n ? `（${list.length} 則）` : ''}</h3>
         <div class="tv-filter" role="group" aria-label="篩選類型">${[['all', '全部'], ['truth', '🎯 真心話'], ['dare', '🚀 大冒險']].map(([k, t]) => `<button type="button" data-tvtype="${k}" aria-pressed="${tvType === k}">${t}</button>`).join('')}</div>
@@ -7837,7 +7902,7 @@ renderer.domElement.addEventListener('pointermove', (e) => {
     hoverQueued = false;
     ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
     ray.setFromCamera(ndc, camera);
-    renderer.domElement.style.cursor = ray.intersectObjects(cadreHit.concat(mapBoardHit, plazaHit, raftHit, kintoHit, partyHit, lookoutHit, teacherHit, masterHit, bottleHit, visitorHit, truthHit), false).length ? 'pointer' : '';
+    renderer.domElement.style.cursor = ray.intersectObjects(cadreHit.concat(mapBoardHit, plazaHit, raftHit, kintoHit, partyHit, lookoutHit, teacherHit, masterHit, bottleHit, visitorHit, truthHit, megaHit), false).length ? 'pointer' : '';
   });
 });
 renderer.domElement.addEventListener('pointerup', (e) => {
@@ -7851,6 +7916,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   // 中一島的涼亭＝凝聚晚會報名處：報名期間點了開報名表，截止後就打開中一島的介紹
   if (ray.intersectObjects(partyHit, false).length) { if (zyIsl.formOpen) window.open(PARTY_FORM, '_blank', 'noopener'); else select('zhongyi'); return; }
   if (ray.intersectObjects(truthHit, false).length) { tvSpinStart(); return; }   // 真心話冒險島的大轉盤
+  if (ray.intersectObjects(megaHit, false).length) { gc('動作/點大聲公'); if (selected !== 'truth') select('truth'); window.open(TV_FORM, '_blank', 'noopener'); return; }   // 大聲公：去寫真心話
   const bh = ray.intersectObjects(bottleHit, false)[0];
   if (bh) { const i = bh.object.userData.bottle; select('bottle', i >= 0 ? 'b:' + i : 'bottle'); return; }
   if (!searching && !BAL.on && ray.intersectObjects(lookoutHit, false).length) { openSearch(); return; }
