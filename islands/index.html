@@ -763,7 +763,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine">👣 已經有 <img id="hitsImg" alt="累計造訪人次" height="18" src="https://hits.sh/steven4dev.github.io/yiguandao-2027-course/islands.svg?style=flat-square&amp;label=%E4%BA%BA%E6%AC%A1&amp;color=d9a43a&amp;labelColor=3a3f5a" onerror="this.parentNode.hidden = true"> 來逛過群島</p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v261130.03</span>
+  <span class="ver">v261130.04</span>
   </div></div>
 </div>
 
@@ -3927,8 +3927,8 @@ const zyIsl = (() => {
 /* ---------- 真心話冒險島：大家匿名寫下對忠恕青年未來的建議（忠恕青年大會師、道場、青年培育⋯） ----------
    跟中一島一左一右護著忠恕島：中一島在忠恕島左前那條邊外，這座島在右邊那條邊外（中間那條邊外面是總務島、靈數島，太擠），
    同樣邊對邊置中對齊、留 10 的海面；原本在這裡的濟世靈山島搬到影音島和活動島方向的外海。
-   島中央的地標是一支巨大的復古麥克風（點了「播出」一則大家的心聲），旁邊一個可愛的大聲公（點了去寫）；島的上空一圈「心聲燈籠」繞著島飄，
-   每盞燈籠是一個大家寫的關鍵詞，越多人寫的詞燈籠越大——就是 3D 的文字雲。資訊卡裡是完整的詞雲，點詞看大家的完整心聲 */
+   島中央的地標是一支巨大的復古麥克風（點了「播出」一則大家的心聲），旁邊一個可愛的大聲公（點了去寫）；島的上空一盞盞「心聲天燈」繞著島飄，
+   每盞天燈寫著一個大家寫的關鍵詞，越多人寫的詞天燈越大——就是 3D 的文字雲。資訊卡裡是完整的詞雲，點詞看大家的完整心聲 */
 const TV_R = 11;
 // 真心話表單（只能用連結開啟）；資訊卡的「我也要說真心話」開這個
 const TV_FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSdqIRkigH7mWvwZykGEZwaKxSvk21uHuHJCz9wz0GtBHftrhQ/viewform';
@@ -4052,7 +4052,7 @@ const tvIsl = (() => {
   arrowSign('大冒險 🚀', '#2f9fa8', 6.2, false);
   // 島邊幾叢灌木
   for (const [x, z, s] of [[-7.5, -3.5, 1.1], [7.4, -3.2, 1.0], [-3.8, -7.4, 0.9], [4.2, -7.2, 1.2], [-8.6, 1.2, 0.8], [8.5, 1.5, 0.85]]) bush(x, z, s, mark);
-  // —— 心聲燈籠：每個關鍵詞一盞，繞著島慢慢飄；字越多人寫，燈籠越大 ——
+  // —— 心聲天燈：每個關鍵詞一盞，從島上慢慢升上天、一邊繞著島轉，飛高了淡出再重新放一次；字越多人寫，天燈越大 ——
   tvIsl.lanterns = new THREE.Group(); tvIsl.lanterns.position.set(tvIsl.x, 0, tvIsl.z); tvIsl.lanterns.userData.noMerge = true; scene.add(tvIsl.lanterns);
   animators.push((t) => {
     onAirMat.emissiveIntensity = 0.35 + (Math.sin(t * 2.2) * 0.5 + 0.5) * 0.9;
@@ -4065,23 +4065,36 @@ const tvIsl = (() => {
     });
     const L = tvIsl.lanterns.children;
     for (let i = 0; i < L.length; i++) {
-      const u = L[i].userData, a = u.a + t * 0.05;
-      L[i].position.set(Math.sin(a) * u.r, u.y + Math.sin(t * 0.9 + u.ph) * 0.35, Math.cos(a) * u.r);
+      const u = L[i].userData, k = ((t + u.ph) / u.P) % 1, a = u.a + t * 0.03, r = u.r + k * 4;
+      L[i].position.set(Math.sin(a) * r + Math.sin(t * 0.7 + u.ph) * 0.4, 6 + k * 20, Math.cos(a) * r);
+      L[i].material.opacity = u.op * Math.min(1, k / 0.1, (1 - k) / 0.25);
     }
   });
 }
-// 燈籠的樣子：圓角的紙燈籠，上下兩條金邊、底下一條流蘇，中間寫一個詞
+// 天燈的樣子：上寬下窄的紙燈（顏色是說這個詞最多的年齡層），底下竹圈和一團火，燈從裡面透出暖光；詞直著寫在燈身上
 function tvLanternTex(word, col) {
-  return canvasTex(256, 128, (c) => {
-    const g = c.createLinearGradient(0, 14, 0, 110); g.addColorStop(0, col); g.addColorStop(0.5, '#ffffff'); g.addColorStop(0.52, col); g.addColorStop(1, col);
-    c.globalAlpha = 0.95; c.fillStyle = col;
-    c.beginPath(); c.roundRect(10, 16, 236, 88, 40); c.fill();
-    c.globalAlpha = 0.25; c.fillStyle = '#fff'; c.beginPath(); c.roundRect(24, 22, 208, 30, 16); c.fill();
-    c.globalAlpha = 1; c.fillStyle = '#e8b84a'; c.fillRect(70, 8, 116, 10); c.fillRect(70, 102, 116, 10);
-    c.fillRect(124, 112, 8, 14);
-    const fs = Math.min(64, 200 / Math.max(1, [...word].length) * 1.05);
-    c.fillStyle = '#fff'; c.font = `bold ${fs}px "Noto Sans TC", "PingFang TC", sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.shadowColor = 'rgba(0,0,0,0.25)'; c.shadowBlur = 4; c.fillText(word, 128, 62);
+  return canvasTex(160, 256, (c) => {
+    c.beginPath(); c.moveTo(26, 16); c.quadraticCurveTo(80, 2, 134, 16); c.quadraticCurveTo(140, 110, 122, 204); c.lineTo(38, 204); c.quadraticCurveTo(20, 110, 26, 16); c.closePath();
+    c.fillStyle = col; c.fill();
+    c.save(); c.clip();
+    const g = c.createRadialGradient(80, 222, 8, 80, 200, 190); g.addColorStop(0, 'rgba(255,244,190,0.95)'); g.addColorStop(0.45, 'rgba(255,214,140,0.45)'); g.addColorStop(1, 'rgba(255,214,140,0)');
+    c.fillStyle = g; c.fillRect(0, 0, 160, 256);
+    c.strokeStyle = 'rgba(80,30,10,0.18)'; c.lineWidth = 2;
+    for (const x of [56, 104]) { c.beginPath(); c.moveTo(x + (x - 80) * 0.25, 10); c.lineTo(x, 204); c.stroke(); }
+    c.restore();
+    c.strokeStyle = '#6b4a2f'; c.lineWidth = 5; c.beginPath(); c.moveTo(38, 204); c.lineTo(122, 204); c.stroke();
+    c.lineWidth = 2; c.beginPath(); c.moveTo(42, 204); c.lineTo(80, 226); c.lineTo(118, 204); c.stroke();
+    // 火：外圈橘、內圈黃，外面一團柔光
+    const fg = c.createRadialGradient(80, 226, 2, 80, 226, 26); fg.addColorStop(0, 'rgba(255,220,120,0.9)'); fg.addColorStop(1, 'rgba(255,160,60,0)');
+    c.fillStyle = fg; c.fillRect(50, 196, 60, 60);
+    c.fillStyle = '#ff8a2a'; c.beginPath(); c.ellipse(80, 226, 7, 11, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#ffe27a'; c.beginPath(); c.ellipse(80, 228, 3.5, 6, 0, 0, Math.PI * 2); c.fill();
+    // 詞：一個字一行直著寫
+    const ch = [...word], fs = Math.min(46, 168 / ch.length);
+    c.font = `bold ${fs}px "Noto Sans TC", "PingFang TC", sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.lineJoin = 'round'; c.strokeStyle = 'rgba(70,25,10,0.55)'; c.lineWidth = Math.max(3, fs * 0.12); c.fillStyle = '#fff';
+    const y0 = 104 - ((ch.length - 1) * fs * 1.02) / 2;
+    ch.forEach((x, k) => { c.strokeText(x, 80, y0 + k * fs * 1.02); c.fillText(x, 80, y0 + k * fs * 1.02); });
   });
 }
 function tvWords(list) {
@@ -4102,11 +4115,11 @@ function tvLanterns() {
   const max = words[0].n;
   words.forEach((e, i) => {
     const col = empty ? (i % 2 ? '#2f9fa8' : '#d9503f') : tvAgeColor(e.age);
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tvLanternTex(e.w, col), transparent: true, depthWrite: false, opacity: empty ? 0.75 : 1 }));
-    // 燈籠在島的上空繞一圈（不擋住麥克風），越多人說的詞燈籠越大、飄得越高
-    const s = 0.85 + 1.25 * Math.sqrt(e.n / max);
-    sp.scale.set(s * 2, s, 1);
-    sp.userData = { a: i * 2.39996, r: TV_R - 1 + (i % 3) * 2.2, y: 10 + (i % 4) * 1.2 + s * 0.8, ph: i * 1.3 };
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tvLanternTex(e.w, col), transparent: true, depthWrite: false, opacity: 0 }));
+    // 天燈從島的外圈升起（不擋住麥克風），越多人說的詞天燈越大；每盞升空的速度、起飛的時間錯開，天上隨時都有高高低低的天燈
+    const s = 1.2 + 1.5 * Math.sqrt(e.n / max);
+    sp.scale.set(s, s * 1.6, 1);
+    sp.userData = { a: i * 2.39996, r: TV_R - 3 + (i % 3) * 2.2, P: 26 + (i % 5) * 4, ph: (i * 0.618 % 1) * 30, op: empty ? 0.8 : 1 };
     L.add(sp);
   });
 }
@@ -7485,7 +7498,7 @@ function renderPanel() {
     const card = (m) => `<div class="tv-card"><span class="tvm">${m.type === 'dare' ? '🚀 大冒險' : m.type === 'truth' ? '🎯 真心話' : '💬 心聲'}${m.to ? `・對${esc(m.to.replace(/（.*?）/, ''))}` : ''}</span>${mark(m.text || m.kws.join('、')).replace(/\n/g, '<br>')}${m.act ? `<span class="tvd">🤝 我願意一起：${esc(m.act)}</span>` : ''}<small>—— 一位${esc(m.age || '')}${m.age && !/歲/.test(m.age) ? ' 歲' : ''}的${m.gender && m.gender !== '不重要' ? esc(m.gender) : '夥伴'}${m.date ? `・${+m.date.slice(5, 7)}/${+m.date.slice(8)}` : ''}</small></div>`;
     title = '真心話冒險島'; info = n ? `${n} 則心聲・${words.length ? `最多人說「${words[0].w}」` : ''}` : '對忠恕青年的未來說真心話';
     html = `<header><span class="eyebrow">忠恕島旁・匿名心聲${TV_DEMO ? '・示範資料' : ''}</span><h2>🎯 真心話冒險島</h2><p class="sub">${n ? `已經有 ${n} 則心聲飄上島` : '對忠恕青年的未來，說一句真心話'}</p></header>
-      <p class="note">島的正中間是一支巨大的復古麥克風（點它會播出一則大家的心聲），右邊的粉紅大聲公正在幫大家喊話（點大聲公就能去寫）。忠恕青年大會師、道場、青年培育⋯⋯你心裡真正的想法是什麼？不管是心裡的感受，還是一個大膽的提議，都可以說出來。完全匿名，送出後幾分鐘就會變成島上空的一盞心聲燈籠——越多人說的詞，燈籠越大。</p>
+      <p class="note">島的正中間是一支巨大的復古麥克風（點它會播出一則大家的心聲），右邊的粉紅大聲公正在幫大家喊話（點大聲公就能去寫）。忠恕青年大會師、道場、青年培育⋯⋯你心裡真正的想法是什麼？不管是心裡的感受，還是一個大膽的提議，都可以說出來。完全匿名，送出後幾分鐘，你說的話就會寫上天燈、從島上升空——越多人說的詞，天燈越大。</p>
       ${tvPick != null ? `<div class="bars tv-play"><h3>🎤 麥克風播出一則心聲</h3>${tvPick ? card(tvPick) : '<p class="tip-small">麥克風還沒收到心聲，換你來當第一個 ✍️</p>'}${tvPick ? '<button class="back" data-tvplay="1">🎤 再聽一則</button>' : ''}</div>` : ''}
       <div class="bars"><h3>☁️ 心聲詞雲${list.length !== n ? `（${list.length} 則）` : ''}</h3>
         ${all.some((m) => m.type) ? `<div class="tv-filter" role="group" aria-label="篩選類型">${[['all', '全部'], ['truth', '🎯 真心話'], ['dare', '🚀 大冒險']].map(([k, t]) => `<button type="button" data-tvtype="${k}" aria-pressed="${tvType === k}">${t}</button>`).join('')}</div>` : ''}
