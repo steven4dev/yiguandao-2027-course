@@ -769,7 +769,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine">👣 已經有 <img id="hitsImg" alt="累計造訪人次" height="18" src="https://hits.sh/steven4dev.github.io/yiguandao-2027-course/islands.svg?style=flat-square&amp;label=%E4%BA%BA%E6%AC%A1&amp;color=d9a43a&amp;labelColor=3a3f5a" onerror="this.parentNode.hidden = true"> 來逛過群島</p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v261130.11</span>
+  <span class="ver">v261130.12</span>
   </div></div>
 </div>
 
@@ -4060,7 +4060,7 @@ const tvIsl = (() => {
     const a = -1.05 + i * 0.35, x = Math.sin(a) * 7.6, z = Math.cos(a) * 7.6 - 0.6;
     mesh(new THREE.SphereGeometry(0.6, 14, 10), lam(col), x, 0.32, z, mark).scale.set(1.15, 0.6, 1.05);
   });
-  // 兩邊各一塊箭頭指示牌：🎯 真心話、🚀 大冒險
+  // 兩邊各一塊箭頭指示牌：🎤 真心話、🚀 大冒險
   const arrowSign = (txt, col, x, flip) => {
     const tex = canvasTex(320, 110, (c) => {
       c.fillStyle = col; c.beginPath();
@@ -4072,7 +4072,7 @@ const tvIsl = (() => {
     mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.2, 6), wood2, x, 1.1, 2.6, mark);
     mesh(new THREE.PlaneGeometry(2.4, 0.83), new THREE.MeshLambertMaterial({ map: tex, transparent: true, side: THREE.DoubleSide }), x, 1.95, 2.66, mark, false);
   };
-  arrowSign('🎯 真心話', '#d9503f', -6.2, true);
+  arrowSign('🎤 真心話', '#d9503f', -6.2, true);
   arrowSign('大冒險 🚀', '#2f9fa8', 6.2, false);
   // 島邊幾叢灌木
   for (const [x, z, s] of [[-7.5, -3.5, 1.1], [7.4, -3.2, 1.0], [-3.8, -7.4, 0.9], [4.2, -7.2, 1.2], [-8.6, 1.2, 0.8], [8.5, 1.5, 0.85]]) bush(x, z, s, mark);
@@ -4088,11 +4088,14 @@ const tvIsl = (() => {
       w.position.y = 1.1 + k * 2.4; w.scale.setScalar(1.05 + k * 1.3); w.material.opacity = (1 - k) * 0.85;
     });
     const L = tvIsl.lanterns.children;
-    for (let i = 0; i < L.length; i++) {
+    // 天燈只在晚上放：黃昏開始慢慢出現、夜裡最多，白天完全看不到（跟島上的火把同一個天色開關）
+    const nk = THREE.MathUtils.smoothstep(nightT, 0.25, 0.7);
+    tvIsl.lanterns.visible = nk > 0.01;
+    for (let i = 0; i < L.length && nk > 0.01; i++) {
       const u = L[i].userData, k = ((t + u.ph) / u.P) % 1, a = u.a + t * 0.03, r = u.r + k * 4;
       L[i].position.set(Math.sin(a) * r + Math.sin(t * 0.7 + u.ph) * 0.4, 9 + k * 20, Math.cos(a) * r);
       L[i].rotation.y = t * 0.25 + u.ph;   // 慢慢自轉，四面的字輪流轉過來
-      const op = u.op * Math.max(0, Math.min(1, k / 0.1, (1 - k) / 0.25));
+      const op = u.op * nk * Math.max(0, Math.min(1, k / 0.1, (1 - k) / 0.25));
       for (const m of u.mats) m.opacity = op;
       L[i].visible = op > 0.01;
     }
@@ -7318,7 +7321,7 @@ addTag(yogaIsl, '🧘 瑜伽島', '', 5.2);
 addTag(hopeIsl, '🍎 希望島', '', 5.4);
 addTag(newIsl, '🚧 忠恕島・施工中', 'main', 15);
 addTag(zyIsl, '🏮 中一島・凝聚晚會 11/28', 'main', 8);   // 跟忠恕島一樣用一般標籤：小標籤在手機上會藏起來
-addTag(tvIsl, '🎯 真心話冒險島', 'main', 10);
+addTag(tvIsl, '🎤 真心話冒險島', 'main', 10);
 addTag(bottleIsl, '🍾 漂流瓶島', 'small', 4.8);
 addTag(jsIsl, jsOpen ? '⛰️ 濟世靈山島・抽籤' : '🚧 濟世靈山島・施工中', 'main', 13);
 addTag(ptIsl, ptOpen ? '清淨菩提島 🎮' : '🚧 清淨菩提島・施工中', 'main', 12);   // 跟有小遊戲的課程島一樣，名字後面加 🎮
@@ -7586,13 +7589,13 @@ function renderPanel() {
     const tos = [...new Set(all.map((m) => m.to).filter(Boolean))];
     const hits = tvWord ? list.filter((m) => m.kws.includes(tvWord) || m.text.includes(tvWord)) : [];
     const mark = (s) => (tvWord ? esc(s).split(esc(tvWord)).join(`<mark>${esc(tvWord)}</mark>`) : esc(s));
-    const card = (m) => `<div class="tv-card"><span class="tvm">${m.type === 'dare' ? '🚀 大冒險' : m.type === 'truth' ? '🎯 真心話' : '💬 心聲'}${m.to ? `・對${esc(m.to.replace(/（.*?）/, ''))}` : ''}</span>${mark(m.text || m.kws.join('、')).replace(/\n/g, '<br>')}${m.act ? `<span class="tvd">🤝 我願意一起：${esc(m.act)}</span>` : ''}<small>—— ${m.mine ? '你・' : ''}一位${esc(m.age || '')}${m.age && !/歲/.test(m.age) ? ' 歲' : ''}的${({ 乾: '乾道', 坤: '坤道' })[m.gender] || (m.gender && m.gender !== '不重要' ? esc(m.gender) : '夥伴')}${m.date ? `・${+m.date.slice(5, 7)}/${+m.date.slice(8)}` : ''}</small></div>`;
+    const card = (m) => `<div class="tv-card"><span class="tvm">${m.type === 'dare' ? '🚀 大冒險' : m.type === 'truth' ? '🎤 真心話' : '💬 心聲'}${m.to ? `・對${esc(m.to.replace(/（.*?）/, ''))}` : ''}</span>${mark(m.text || m.kws.join('、')).replace(/\n/g, '<br>')}${m.act ? `<span class="tvd">🤝 我願意一起：${esc(m.act)}</span>` : ''}<small>—— ${m.mine ? '你・' : ''}一位${esc(m.age || '')}${m.age && !/歲/.test(m.age) ? ' 歲' : ''}的${({ 乾: '乾道', 坤: '坤道' })[m.gender] || (m.gender && m.gender !== '不重要' ? esc(m.gender) : '夥伴')}${m.date ? `・${+m.date.slice(5, 7)}/${+m.date.slice(8)}` : ''}</small></div>`;
     title = '真心話冒險島'; info = n ? `${n} 則心聲・${words.length ? `最多人說「${words[0].w}」` : ''}` : '對忠恕青年的未來說真心話';
-    html = `<header><span class="eyebrow">忠恕島旁・匿名心聲${TV_DEMO ? '・示範資料' : ''}</span><h2>🎯 真心話冒險島</h2><p class="sub">${n ? `已經有 ${n} 則心聲寫上天燈升空` : '對忠恕青年的未來，說一句真心話'}</p></header>
-      <p class="note">島的正中間是一支巨大的復古麥克風（點它會播出一則大家的心聲），右邊的粉紅大聲公正在幫大家喊話（點大聲公就能去寫）。忠恕青年大會師、道場、青年培育⋯⋯你心裡真正的想法是什麼？不管是心裡的感受，還是一個大膽的提議，都可以說出來。完全匿名，送出後幾分鐘，你說的話就會寫上天燈、從島上升空——越多人說的詞，天燈越大。</p>
+    html = `<header><span class="eyebrow">忠恕島旁・匿名心聲${TV_DEMO ? '・示範資料' : ''}</span><h2>🎤 真心話冒險島</h2><p class="sub">${n ? `已經有 ${n} 則心聲寫上天燈升空` : '對忠恕青年的未來，說一句真心話'}</p></header>
+      <p class="note">島的正中間是一支巨大的復古麥克風（點它會播出一則大家的心聲），右邊的粉紅大聲公正在幫大家喊話（點大聲公就能去寫）。忠恕青年大會師、道場、青年培育⋯⋯你心裡真正的想法是什麼？不管是心裡的感受，還是一個大膽的提議，都可以說出來。完全匿名，送出後幾分鐘，你說的話就會寫上天燈。天黑之後，天燈會從島上一盞盞升空——越多人說的詞，天燈越大。</p>
       ${tvPick != null ? `<div class="bars tv-play"><h3>🎤 麥克風播出一則心聲</h3>${tvPick ? card(tvPick) : '<p class="tip-small">麥克風還沒收到心聲，換你來當第一個 ✍️</p>'}${tvPick ? '<button class="back" data-tvplay="1">🎤 再聽一則</button>' : ''}</div>` : ''}
       <div class="bars"><h3>☁️ 心聲詞雲${list.length !== n ? `（${list.length} 則）` : ''}</h3>
-        ${all.some((m) => m.type) ? `<div class="tv-filter" role="group" aria-label="篩選類型">${[['all', '全部'], ['truth', '🎯 真心話'], ['dare', '🚀 大冒險']].map(([k, t]) => `<button type="button" data-tvtype="${k}" aria-pressed="${tvType === k}">${t}</button>`).join('')}</div>` : ''}
+        ${all.some((m) => m.type) ? `<div class="tv-filter" role="group" aria-label="篩選類型">${[['all', '全部'], ['truth', '🎤 真心話'], ['dare', '🚀 大冒險']].map(([k, t]) => `<button type="button" data-tvtype="${k}" aria-pressed="${tvType === k}">${t}</button>`).join('')}</div>` : ''}
         ${tos.length > 1 ? `<div class="tv-filter" role="group" aria-label="篩選對象"><button type="button" data-tvto="" aria-pressed="${!tvTo}">所有對象</button>${tos.map((t) => `<button type="button" data-tvto="${esc(t)}" aria-pressed="${tvTo === t}">${esc(t.replace(/（.*?）/, ''))}</button>`).join('')}</div>` : ''}
         <div class="tv-cloud">${cloud.length ? cloud.map((e) => `<button type="button" data-tvword="${esc(e.w)}" aria-pressed="${tvWord === e.w}" style="--c:${tvAgeColor(e.age)};font-size:${Math.round(13 + 22 * Math.sqrt(e.n / max))}px" title="${e.n} 人說">${esc(e.w)}</button>`).join('') : `<span class="empty">${n ? '這個篩選還沒有心聲' : TV_SHEET_ID ? '第一批心聲送出後，就會在這裡長成一朵詞雲 ☁️' : '心聲收集中，大家送出後就會在這裡長成一朵詞雲 ☁️'}</span>`}</div>
         ${cloud.length ? `<div class="tv-legend">${TV_AGES.map(([a, c]) => `<span style="--c:${c}"><i></i>${a}</span>`).join('')}</div><p class="tip-small">字越大＝越多人說；顏色是說這個詞最多的年齡層。點一個詞，看大家完整的心聲。</p>` : ''}
@@ -8066,7 +8069,7 @@ function renderNav() {
     <a class="board-item" href="${SIGNUP_URL}" target="_blank" rel="noopener"><span>🛶</span><span>我要登島</span></a>
     <button class="home" data-howto><span aria-hidden="true">👆</span><span>操作說明：旋轉、平移、縮放</span></button>
     <button class="home" data-map><span aria-hidden="true">🗺️</span><span>尋寶圖：整片群島一眼看完</span></button>
-    <h3>中央</h3>${navItem('temple', '全真島・全真道院', peopleReady() ? `${peopleNow().filter((p) => p.date <= curISO()).length} 人` : (dataState === 'error' ? '讀不到' : '讀取中'))}${navItem('yoga', '🧘 瑜伽島・每堂課早上的第一堂')}${navItem('hope', '🍎 希望島・祈福樹與噴泉')}${navItem('bottle', '🍾 漂流瓶島・匿名留言', bottles.length ? `${bottles.length} 瓶` : '')}${jsOpen ? navItem('jishi', '⛰️ 濟世靈山島・濟公活佛體感抽籤', JS_DAILY && jsTodayFortune() ? '今日已抽' : '') : navItem('jishi', '🚧 濟世靈山島・施工中')}${ptOpen ? navItem('puti', '🪷 清淨菩提島・吹散無明、雲開見日', ptToday() ? '今日已雲開' : '') : navItem('puti', '🚧 清淨菩提島・施工中')}${fcOpen ? navItem('fuchen', '🪶 拂塵淨心島・拂塵試煉（體感打怪）') : navItem('fuchen', '🚧 拂塵淨心島・施工中')}${ckOpen ? navItem('chef', '🍳 廚神養成島・體感料理＋雜誌封面') : navItem('chef', '🚧 廚神養成島・施工中')}${navItem('newisle', '🚧 忠恕島・施工中')}${navItem('zhongyi', '🏮 中一島・凝聚晚會 11/28')}${navItem('truth', '🎯 真心話冒險島・對忠恕青年說真心話', truthMsgs.length ? `${truthMsgs.length} 則` : '')}${navItem('dock', '🛶 渡口島・登島報名處')}
+    <h3>中央</h3>${navItem('temple', '全真島・全真道院', peopleReady() ? `${peopleNow().filter((p) => p.date <= curISO()).length} 人` : (dataState === 'error' ? '讀不到' : '讀取中'))}${navItem('yoga', '🧘 瑜伽島・每堂課早上的第一堂')}${navItem('hope', '🍎 希望島・祈福樹與噴泉')}${navItem('bottle', '🍾 漂流瓶島・匿名留言', bottles.length ? `${bottles.length} 瓶` : '')}${jsOpen ? navItem('jishi', '⛰️ 濟世靈山島・濟公活佛體感抽籤', JS_DAILY && jsTodayFortune() ? '今日已抽' : '') : navItem('jishi', '🚧 濟世靈山島・施工中')}${ptOpen ? navItem('puti', '🪷 清淨菩提島・吹散無明、雲開見日', ptToday() ? '今日已雲開' : '') : navItem('puti', '🚧 清淨菩提島・施工中')}${fcOpen ? navItem('fuchen', '🪶 拂塵淨心島・拂塵試煉（體感打怪）') : navItem('fuchen', '🚧 拂塵淨心島・施工中')}${ckOpen ? navItem('chef', '🍳 廚神養成島・體感料理＋雜誌封面') : navItem('chef', '🚧 廚神養成島・施工中')}${navItem('newisle', '🚧 忠恕島・施工中')}${navItem('zhongyi', '🏮 中一島・凝聚晚會 11/28')}${navItem('truth', '🎤 真心話冒險島・對忠恕青年說真心話', truthMsgs.length ? `${truthMsgs.length} 則` : '')}${navItem('dock', '🛶 渡口島・登島報名處')}
     <h3>一年的課程路線</h3>${COURSES.map((c) => navItem(c.key, `${c.isle}${c.game ? ' 🎮' : ''}`, `${md(c.date)} ${c.name}`) +
       (c.pm ? navItem(c.pm.key, `${c.pm.emoji} ${c.pm.isle}`, c.pm.name, 'sub') : '')).join('')}
     <h3>幹部島</h3>${CADRE.map((o) => navItem(o.key, o === GATE ? `${o.isle}・迎賓` : o.isle, `已登島 ${islands[o.key].joined}/${o.size}`)).join('')}
@@ -8081,7 +8084,7 @@ const MAP_NAMES = {
   temple: ['全真島', '⛩️'], c1: ['好玩島', '1'], c2: ['好賺島', '2'], c3: ['春遊島', '3'], c4: ['好愛島', '4'], c5: ['法會島', '5'], c6: ['重啟島', '6'], c7: ['秋遊島', '7'], c8: ['走走島', '8'], c9: ['歡樂島', '9'],
   g1: ['班務', ''], g2: ['人事', ''], g3: ['迎賓', ''], g4: ['學術', ''], g5: ['輔導', ''], g6: ['總務', ''], g7: ['影音', ''], g8: ['活動', ''],
   dock: ['渡口', '🛶'], p2: ['氣球', '🎈'], p4: ['靈數', '🔮'], p6: ['翻轉', '🎲'], p8: ['料理', '🥗'], hope: ['希望', '🍎'], yoga: ['瑜伽', '🧘'], bottle: ['漂流瓶', '🍾'],
-  newisle: ['忠恕島', '🚧'], zhongyi: ['中一島', '🏮'], truth: ['真心話冒險', '🎯'], jishi: ['濟世靈山', '⛰️'], puti: ['清淨菩提', '🪷'], fuchen: ['拂塵淨心', '🪶'], chef: ['廚神', '🍳'], touhu: ['投壺島', '🏺'],
+  newisle: ['忠恕島', '🚧'], zhongyi: ['中一島', '🏮'], truth: ['真心話冒險', '🎤'], jishi: ['濟世靈山', '⛰️'], puti: ['清淨菩提', '🪷'], fuchen: ['拂塵淨心', '🪶'], chef: ['廚神', '🍳'], touhu: ['投壺島', '🏺'],
 };
 const mapIsWip = (k) => k === 'newisle' || (k === 'touhu' && !thOpen) || (k === 'chef' && !ckOpen) || (k === 'fuchen' && !fcOpen) || (k === 'puti' && !ptOpen) || (k === 'jishi' && !jsOpen);
 const MAP_GAMES = new Set(['c5', 'c9', 'fuchen', 'puti', 'jishi', 'chef', 'touhu']);
@@ -8239,7 +8242,7 @@ const PLACES = [
     : { key: 'touhu', icon: '🚧', title: '投壺島', sub: '施工中・敬請期待', words: ['投壺島', '投壺', '施工', '建置中'] },
   { key: 'newisle', icon: '🚧', title: '忠恕島', sub: '忠恕道院・施工中', words: ['忠恕島', '忠恕道院', '忠恕', '大殿', '施工', '建置中'] },
   { key: 'zhongyi', icon: '🏮', title: '中一島', sub: '中一堂・全真青年凝聚晚會 11/28', words: ['中一島', '中一堂', '中一', '忠恕道場', '凝聚晚會', '晚會', '烤肉', '烤盤', '住宿', '青年'] },
-  { key: 'truth', icon: '🎯', title: '真心話冒險島', sub: '匿名寫下對忠恕青年未來的建議・心聲詞雲', words: ['真心話冒險島', '真心話', '大冒險', '冒險', '建議', '心聲', '詞雲', '文字雲', '麥克風', '大聲公', '忠恕青年', '大會師', '青年'] },
+  { key: 'truth', icon: '🎤', title: '真心話冒險島', sub: '匿名寫下對忠恕青年未來的建議・心聲詞雲', words: ['真心話冒險島', '真心話', '大冒險', '冒險', '建議', '心聲', '詞雲', '文字雲', '麥克風', '大聲公', '忠恕青年', '大會師', '青年'] },
   { key: 'hope', icon: '🍎', title: '希望島', sub: '祈福樹與噴泉', words: ['希望島', '希望', '祈福樹', '祈福', '蘋果', '噴泉', '許願'] },
   { key: 'yoga', icon: '🧘', title: '瑜伽島', sub: '每堂課早上的第一堂：古典瑜伽', words: ['瑜伽島', '瑜伽', '古典瑜伽', '早上', '晨間'] },
   ...COURSES.flatMap((c) => [
