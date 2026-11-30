@@ -769,7 +769,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine">👣 已經有 <img id="hitsImg" alt="累計造訪人次" height="18" src="https://hits.sh/steven4dev.github.io/yiguandao-2027-course/islands.svg?style=flat-square&amp;label=%E4%BA%BA%E6%AC%A1&amp;color=d9a43a&amp;labelColor=3a3f5a" onerror="this.parentNode.hidden = true"> 來逛過群島</p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v261130.10</span>
+  <span class="ver">v261130.11</span>
   </div></div>
 </div>
 
@@ -4218,13 +4218,26 @@ function tvFromText(s) {
   // 沒有關鍵詞的那一題（或沒填）：用瀏覽器內建的斷詞，抓兩個字以上的詞
   if (!s || typeof Intl === 'undefined' || !Intl.Segmenter) return [];
   const stop = new Set(['我們', '你們', '他們', '可以', '希望', '覺得', '因為', '所以', '如果', '還是', '就是', '這個', '那個', '一些', '自己', '大家', '沒有', '什麼', '真的', '比較', '應該', '然後', '但是', '其實',
-    '一個', '一起', '還有', '以及', '非常', '很多', '需要', '能夠', '已經', '這樣', '那樣', '這些', '那些', '不是', '只是', '而且', '或是', '或者', '的話', '時候', '現在', '以後', '之後', '一下', '一點', '有點', '可能', '真心話', '說什麼']);
+    '一個', '一起', '還有', '以及', '非常', '很多', '需要', '能夠', '已經', '這樣', '那樣', '這些', '那些', '不是', '只是', '而且', '或是', '或者', '的話', '時候', '現在', '以後', '之後', '一下', '一點', '有點', '可能', '真心話', '說什麼',
+    '同步', '考慮', '可是', '雖然', '就算', '不過', '覺得', '知道', '感覺', '部分', '地方', '方面', '一定', '一樣', '更加', '越來越', '最好', '好像', '有些', '有沒有', '是不是', '能不能', '會不會', '可不可以', '每一', '每個', '每次', '辦成']);
+  // 單字的虛詞、介詞、副詞：自己不成詞；也不跟旁邊的單字併成詞
+  const FN = new Set([...'的了是在和與也就都把被讓很有要會我你他她為先幫好最不沒再還又更太才只能可將對給跟向從到之於及而且或但並如若因所以這那些個這'].concat([...'，。、；：！？']));
   // 道場常用的詞先整個抓出來（瀏覽器斷詞會把「大會師」切成「大會＋師」）
   const keep = [];
   for (const w of TV_TERMS) if (s.includes(w)) { keep.push(w); s = s.split(w).join('　'); }
   const seg = new Intl.Segmenter('zh-Hant', { granularity: 'word' });
-  const got = [...seg.segment(s)].map((x) => x.isWordLike ? x.segment : '').filter((w) => [...w].length >= 2 && !/^[\d\s]+$/.test(w) && !stop.has(w) && !/^[的了是在和與也就都把被讓很有要會我你他她]|[的了是在和與也就都把被讓很]$/.test(w));
-  return [...new Set([...keep, ...got])].slice(0, 5);
+  // 瀏覽器斷詞會把「共辦」「班務」切成「共｜辦」「班｜務」：相鄰的兩個單字（都不是虛詞）併回一個詞
+  const toks = [...seg.segment(s)].map((x) => (x.isWordLike ? x.segment : ''));
+  const words = [];
+  for (let i = 0; i < toks.length; i++) {
+    const w = toks[i];
+    if (!w) continue;
+    if ([...w].length === 1 && !FN.has(w) && /[\u4e00-\u9fff]/.test(w) && toks[i + 1] && [...toks[i + 1]].length === 1 && !FN.has(toks[i + 1]) && /[\u4e00-\u9fff]/.test(toks[i + 1])) { words.push(w + toks[i + 1]); i++; continue; }
+    words.push(w);
+  }
+  const got = words.filter((w) => [...w].length >= 2 && !/^[\d\s]+$/.test(w) && !stop.has(w) && !/^[的了是在和與也就都把被讓很有要會我你他她]|[的了是在和與也就都把被讓很]$/.test(w));
+  // 每則最多 8 個詞（原本 5 個，後半段的詞會被截掉）
+  return [...new Set([...keep, ...got])].slice(0, 8);
 }
 async function loadTruth() {
   if (TV_DEMO) { truthMsgs = tvDemo(); tvLanterns(); lastView = ''; return; }
