@@ -163,7 +163,7 @@
   .bar-name { font-weight: 500; font-size: 0.95rem; overflow-wrap: anywhere; line-height: 1.4; }
   .bar-track { height: 22px; display: flex; }
   .bar-fill { height: 100%; background: var(--bar); border-radius: 0 4px 4px 0; min-width: 4px; transition: background 0.15s, width .35s ease; }
-  .bar-row.dim .bar-fill { background: var(--bar-out); }
+  .bar-row.dim .bar-fill { background: var(--bar-out) !important; }
   .bar-row:hover .bar-fill:not(.out) { background: var(--bar-hover); }
   .bar-val { font-size: 0.92rem; color: var(--text-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .bar-val b { color: var(--text-primary); font-size: 1.05rem; }
@@ -185,7 +185,7 @@
 
   /* 熱度圖：主題 × 年齡層（單色，越深比例越高） */
   .hmwrap { overflow-x: auto; }
-  .hm { width: 100%; border-collapse: separate; border-spacing: 3px; font-size: 0.9rem; min-width: 560px; }
+  .hm { width: 100%; border-collapse: separate; border-spacing: 3px; font-size: 0.9rem; min-width: 820px; }
   .hm th { font-weight: 500; color: var(--text-muted); padding: 2px 4px; text-align: center; font-size: 0.82rem; }
   .hm th small { display: block; font-size: 0.74rem; font-weight: 400; }
   .hm th.rl { text-align: left; color: var(--text-primary); font-weight: 500; font-size: 0.92rem; white-space: nowrap; padding-right: 10px; }
@@ -210,6 +210,7 @@
   .filters .lab { font-size: 0.86rem; font-weight: 700; color: var(--text-secondary); min-width: 4em; }
   .filters button.chip { font: inherit; font-size: 0.86rem; border: 1px solid var(--line); background: var(--bg-card); color: var(--text-secondary); padding: 4px 12px; border-radius: 999px; cursor: pointer; }
   .filters button.chip[aria-pressed="true"] { background: var(--accent); color: var(--on-color); border-color: var(--accent); }
+  .chip .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
   .filters button.chip:focus-visible, .search:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   .search { flex: 1 1 220px; max-width: 340px; border: 1px solid var(--line); background: var(--bg-card); color: var(--text-primary); font: inherit; font-size: 0.92rem; padding: 5px 14px; border-radius: 999px; }
   .act-tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; font-size: 0.86rem; color: var(--text-secondary); }
@@ -275,7 +276,7 @@
     <button type="button" class="live" id="live" data-state="loading" title="點一下立即重新讀取">
       <span class="dot" aria-hidden="true">…</span><span id="liveText">正在連線最新資料…</span>
     </button>
-    <div class="ver">版本 <span id="ver">v261130.02</span></div>
+    <div class="ver">版本 <span id="ver">v261130.03</span></div>
   </div>
 </header>
 
@@ -379,9 +380,13 @@ const SHEET_ID = '14qYZ9IUmxvKszC5-7jhPooCq1MuYnIYvMBGNNUT1J1s';
 const SHEET_URL = 'https://docs.google.com/spreadsheets/d/' + SHEET_ID + '/edit';
 const REFRESH_MS = 5 * 60 * 1000;   // 每 5 分鐘自動重新讀取；切回這個分頁時也會立即讀取
 const DEMO = /[?&]demo\b/.test(location.search);   // 網址加 ?demo 看示範資料（版面預覽用）
-const BANDS = ['18 歲以下', '19–25', '26–35', '36–45', '46–55', '56 以上'];
-const bandOf = (n) => (n == null ? -1 : n <= 18 ? 0 : n <= 25 ? 1 : n <= 35 ? 2 : n <= 45 ? 3 : n <= 55 ? 4 : 5);
-const bandLabel = (i) => (i < 0 ? '年齡沒填' : BANDS[i] + (i === 0 || i === 5 ? '' : ' 歲'));
+// 年齡層：每 5 歲一組、各一個顏色（跟島上心聲詞雲的圖例同一套：19 歲以下、20–24、25–29⋯55–59、60 以上，共 10 組）
+const BANDS = ['19 歲以下', '20–24', '25–29', '30–34', '35–39', '40–44', '45–49', '50–54', '55–59', '60 以上'];
+const BAND_COLORS = ['#d98f00', '#e8603c', '#d6456b', '#b04fc4', '#7a5ae0', '#3d8fd6', '#1fa6b8', '#2fa66a', '#8bb02f', '#8a6a45'];
+const BAND_LAST = BANDS.length - 1;
+const bandOf = (n) => (n == null ? -1 : n <= 19 ? 0 : n >= 60 ? BAND_LAST : Math.floor((n - 20) / 5) + 1);
+const bandName = (i) => BANDS[i] + (i === 0 || i === BAND_LAST ? '' : ' 歲');
+const bandLabel = (i) => (i < 0 ? '年齡沒填' : bandName(i));
 const GENDERS = ['乾', '坤', '不重要'];
 const GENDER_CLS = ['q', 'k', 'o'];
 const GENDER_VAR = ['--qian', '--kun', '--text-muted'];
@@ -522,12 +527,12 @@ const median = (a) => { if (!a.length) return null; const s = [...a].sort((x, y)
 const countBy = (rows, f) => { const m = new Map(); for (const r of rows) { const ks = f(r); for (const k of [].concat(ks)) if (k !== '' && k != null) m.set(k, (m.get(k) || 0) + 1); } return [...m.entries()].sort((a, b) => b[1] - a[1]); };
 
 /* ---------- 共用：長條 ---------- */
-function drawBars(el, items, { total, active, isOn, onPick }) {
+function drawBars(el, items, { total, active, isOn, onPick, color }) {
   if (!items.length) { el.innerHTML = '<p class="empty">沒有符合的資料</p>'; return; }
   const max = Math.max(...items.map((i) => i[1]), 1), anyOn = items.some(([k]) => isOn(k));
   el.innerHTML = '<div class="bars">' + items.map(([name, n]) => {
     const dim = anyOn && !isOn(name);
-    return `<button type="button" class="bar-row${dim ? ' dim' : ''}" data-k="${esc(name)}" data-tip="${esc(name)}\n${n} 則（${pct(n, total)}%）" aria-pressed="${anyOn && !dim}" aria-label="${esc(name)}：${n} 則"><span class="bar-name">${esc(name)}</span><span class="bar-track"><span class="bar-fill" style="width:${(n / max) * 100}%"></span></span><span class="bar-val"><b>${n}</b> 則 <small>${pct(n, total)}%</small></span></button>`;
+    return `<button type="button" class="bar-row${dim ? ' dim' : ''}" data-k="${esc(name)}" data-tip="${esc(name)}\n${n} 則（${pct(n, total)}%）" aria-pressed="${anyOn && !dim}" aria-label="${esc(name)}：${n} 則"><span class="bar-name">${esc(name)}</span><span class="bar-track"><span class="bar-fill" style="width:${(n / max) * 100}%${n ? '' : ';min-width:0'}${color ? ';background:' + color(name) : ''}"></span></span><span class="bar-val"><b>${n}</b> 則 <small>${pct(n, total)}%</small></span></button>`;
   }).join('') + '</div>';
   el.querySelectorAll('.bar-row').forEach((b) => b.addEventListener('click', () => onPick(b.dataset.k)));
 }
@@ -557,9 +562,9 @@ function renderTarget(rows) {
   drawBars($('chTarget'), countBy(rows, (m) => m.group), { total: rows.length, isOn: (k) => F.group === k, onPick: (k) => { F.group = F.group === k ? '' : k; sync(); } });
 }
 function renderAge(rows) {
-  const cnt = BANDS.map((b, i) => [b + (i === 0 || i === 5 ? '' : ' 歲'), rows.filter((m) => m.band === i).length]);
+  const cnt = BANDS.map((b, i) => [bandName(i), rows.filter((m) => m.band === i).length]);
   const nf = rows.filter((m) => m.band < 0).length;
-  drawBars($('chAge'), cnt, { total: rows.length, isOn: (k) => [...F.bands].some((i) => cnt[i][0] === k), onPick: (k) => { const i = cnt.findIndex((c) => c[0] === k); F.bands.has(i) ? F.bands.delete(i) : F.bands.add(i); sync(); } });
+  drawBars($('chAge'), cnt, { total: rows.length, color: (k) => BAND_COLORS[cnt.findIndex((c) => c[0] === k)], isOn: (k) => [...F.bands].some((i) => cnt[i][0] === k), onPick: (k) => { const i = cnt.findIndex((c) => c[0] === k); F.bands.has(i) ? F.bands.delete(i) : F.bands.add(i); sync(); } });
   if (nf) $('chAge').insertAdjacentHTML('beforeend', `<p class="axis-note">另有 ${nf} 則沒填或填錯年齡，沒有列入這張圖。</p>`);
 }
 function renderTheme(rows) {
@@ -584,7 +589,7 @@ function renderDaily(rows) {
   $('colLabels').innerHTML = shown.map((d, i) => `<div>${i % step === 0 || i === shown.length - 1 ? md(d) : ''}</div>`).join('');
 }
 function renderHeat(rows) {
-  const cols = BANDS.map((b, i) => ({ b: b + (i === 0 || i === 5 ? '' : ' 歲'), i, n: rows.filter((m) => m.band === i).length }));
+  const cols = BANDS.map((b, i) => ({ b: bandName(i), i, n: rows.filter((m) => m.band === i).length }));
   if (cols.every((c) => c.n < 5)) { $('chHeat').innerHTML = '<p class="empty">每個年齡層都還不到 5 則，等更多人說了再來看。</p>'; return; }
   const grid = THEMES.map(([t]) => [t, cols.map((c) => (c.n < 5 ? null : rows.filter((m) => m.band === c.i && m.themes.includes(t)).length))]);
   const mx = Math.max(1, ...grid.flatMap(([, r]) => r.map((v, ci) => (v == null ? 0 : v / cols[ci].n))));
@@ -605,8 +610,8 @@ function renderAdvice(rows) {
   if ((th.get('活動與形式創新') || 0) >= 3) adv.push(['🎪', '把好點子變成小試辦', `${th.get('活動與形式創新')} 則提出活動形式的想法（${topWords('活動與形式創新').map((w) => '「' + esc(w) + '」').join('、') || '—'}），可以挑一兩個容易做的先小規模試辦，再根據回饋調整。`]);
   if ((th.get('感恩與肯定') || 0) >= 3) adv.push(['💌', '把感謝轉達出去', `${th.get('感恩與肯定')} 則是感謝與肯定，可以挑幾則轉達給被感謝的夥伴，讓默默的付出被看見。`]);
   if (gr[0] && gr[0][1] / n >= 0.25) adv.push(['🧭', `整理後回覆「${gr[0][0]}」`, `最多人想對「${esc(gr[0][0])}」說（${gr[0][1]} 則，${pct(gr[0][1], n)}%），建議整理成重點轉達，也讓大家知道心聲有被聽見。`]);
-  const bc = BANDS.map((b, i) => [i, rows.filter((m) => m.band === i).length]), top = bc.slice().sort((a, b) => b[1] - a[1])[0], few = bc.filter(([, c]) => c / n < 0.05).map(([i]) => bandLabel(i));
-  if (n >= 10 && top[1] / n >= 0.4) adv.push(['👥', '邀請更多年齡層一起說', `「${bandLabel(top[0])}」說得最多（${pct(top[1], n)}%）${few.length ? `，${few.join('、')}的聲音偏少` : ''}，可以主動邀請其他年齡層的夥伴也來說說，讓看法更完整。`]);
+  const bc = BANDS.map((b, i) => [i, rows.filter((m) => m.band === i).length]), top = bc.slice().sort((a, b) => b[1] - a[1])[0], zero = bc.filter(([, c]) => c === 0).map(([i]) => bandLabel(i));
+  if (n >= 10 && top[1] / n >= 0.25) adv.push(['👥', '邀請更多年齡層一起說', `「${bandLabel(top[0])}」說得最多（${pct(top[1], n)}%）${zero.length ? (zero.length <= 3 ? `，${zero.join('、')}還沒有人說` : `，還有 ${zero.length} 個年齡層沒有人說`) : ''}，可以主動邀請其他年齡層的夥伴也來說說，讓看法更完整。`]);
   const g = GENDERS.map((x) => rows.filter((m) => m.gender === x).length), gk = g[0] + g[1];
   if (gk >= 10 && Math.max(g[0], g[1]) / gk > 0.65) adv.push(['⚖️', '留意乾坤的聲音', `${g[0] > g[1] ? '乾道' : '坤道'}佔乾坤的 ${pct(Math.max(g[0], g[1]), gk)}%，可以邀請另一邊的夥伴多說說，讓聲音更均衡。`]);
   if (!adv.length) adv.push(['🌿', '大家說得很分散', '目前沒有特別集中的主題，建議直接閱讀下面每一則心聲，從原文感受大家的想法。']);
@@ -648,10 +653,10 @@ function renderNotes() {
 function renderFilters() {
   const mk = (id, items, isOn, onClick) => {
     const g = $(id), lab = g.querySelector('.lab'); g.innerHTML = ''; g.appendChild(lab);
-    for (const [k, t] of items) { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = t; b.setAttribute('aria-pressed', isOn(k)); b.addEventListener('click', () => onClick(k)); g.appendChild(b); }
+    for (const [k, t, c] of items) { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; if (c) b.innerHTML = `<i class="dot" style="background:${c}"></i>`; b.append(t); b.setAttribute('aria-pressed', isOn(k)); b.addEventListener('click', () => onClick(k)); g.appendChild(b); }
   };
   mk('gRange', RANGES, (k) => F.range === k, (k) => { F.range = k; sync(); });
-  mk('gBand', BANDS.map((b, i) => [i, b]), (i) => F.bands.has(i), (i) => { F.bands.has(i) ? F.bands.delete(i) : F.bands.add(i); sync(); });
+  mk('gBand', BANDS.map((b, i) => [i, b, BAND_COLORS[i]]), (i) => F.bands.has(i), (i) => { F.bands.has(i) ? F.bands.delete(i) : F.bands.add(i); sync(); });
   mk('gGender', GENDERS.map((g) => [g, g === '不重要' ? g : g + '道']), (g) => F.gender === g, (g) => { F.gender = F.gender === g ? '' : g; sync(); });
   const tags = [['group', '對象'], ['theme', '主題'], ['word', '詞']].filter(([k]) => F[k]).map(([k, l]) => `<span class="tag">${l}：${esc(F[k])}<button type="button" data-clr="${k}" aria-label="取消${l}篩選">×</button></span>`);
   $('activeF').innerHTML = tags.join('') + (hasFilter() ? '<button type="button" class="btn" id="clr">清除全部篩選</button>' : '');
