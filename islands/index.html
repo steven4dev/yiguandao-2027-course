@@ -763,7 +763,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine">👣 已經有 <img id="hitsImg" alt="累計造訪人次" height="18" src="https://hits.sh/steven4dev.github.io/yiguandao-2027-course/islands.svg?style=flat-square&amp;label=%E4%BA%BA%E6%AC%A1&amp;color=d9a43a&amp;labelColor=3a3f5a" onerror="this.parentNode.hidden = true"> 來逛過群島</p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v261130.02</span>
+  <span class="ver">v261130.03</span>
   </div></div>
 </div>
 
@@ -3931,9 +3931,11 @@ const zyIsl = (() => {
    每盞燈籠是一個大家寫的關鍵詞，越多人寫的詞燈籠越大——就是 3D 的文字雲。資訊卡裡是完整的詞雲，點詞看大家的完整心聲 */
 const TV_R = 11;
 // 真心話表單（只能用連結開啟）；資訊卡的「我也要說真心話」開這個
-const TV_FORM = 'https://forms.gle/33XbDhy1eQBJNgfe6';
-// 表單的回應試算表：連結好、設成「知道連結的人可以檢視」後把 ID 填進來（網址 /spreadsheets/d/ 後面那一串）
-const TV_SHEET_ID = '';
+const TV_FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSdqIRkigH7mWvwZykGEZwaKxSvk21uHuHJCz9wz0GtBHftrhQ/viewform';
+// 表單的回應試算表「真心話冒險島 (回覆)」（要設成「知道連結的人可以檢視」）。
+// 2026/11/30 的欄位：時間戳記｜年齡（數值即可）｜性別｜你想對誰說？｜說什麼？——沒有關鍵詞和真心話／大冒險這兩題，
+// 所以詞雲從「說什麼？」用瀏覽器內建的斷詞抓詞，資訊卡也不顯示真心話／大冒險的篩選
+const TV_SHEET_ID = '14qYZ9IUmxvKszC5-7jhPooCq1MuYnIYvMBGNNUT1J1s';
 // 不審核：大家送出的真心話直接出現在島上（2026/11/30 起）。之後要審核時改成 true，試算表加一欄「審核」（核取方塊），打勾的才顯示
 const TV_REVIEW = false;
 // 網址加 ?truth=demo 看示範資料（看詞雲長什麼樣子用；不會送出、也不會存）
@@ -4122,12 +4124,18 @@ const tvReveal = (q) => requestAnimationFrame(() => { const el = document.queryS
 function tvSplitKws(s) {
   return [...new Set(String(s).split(/[、,，;；\/／|｜\n\s]+/).map((w) => w.replace(/^[「『"'#＃]+|[」』"'。！!？?]+$/g, '').trim()).filter((w) => w && [...w].length <= 10))];
 }
+const TV_TERMS = ['忠恕青年大會師', '青年大會師', '大會師', '忠恕青年', '忠恕道場', '忠恕道院', '社青班', '點傳師', '講師', '前賢', '學長姐', '音樂祭', '園遊會', '志工', '辦道', '道場', '青年', '傳承', '陪伴', '溝通'];
 function tvFromText(s) {
   // 沒有關鍵詞的那一題（或沒填）：用瀏覽器內建的斷詞，抓兩個字以上的詞
   if (!s || typeof Intl === 'undefined' || !Intl.Segmenter) return [];
-  const stop = new Set(['我們', '你們', '他們', '可以', '希望', '覺得', '因為', '所以', '如果', '還是', '就是', '這個', '那個', '一些', '自己', '大家', '沒有', '什麼', '真的', '比較', '應該', '然後', '但是', '其實']);
+  const stop = new Set(['我們', '你們', '他們', '可以', '希望', '覺得', '因為', '所以', '如果', '還是', '就是', '這個', '那個', '一些', '自己', '大家', '沒有', '什麼', '真的', '比較', '應該', '然後', '但是', '其實',
+    '一個', '一起', '還有', '以及', '非常', '很多', '需要', '能夠', '已經', '這樣', '那樣', '這些', '那些', '不是', '只是', '而且', '或是', '或者', '的話', '時候', '現在', '以後', '之後', '一下', '一點', '有點', '可能', '真心話', '說什麼']);
+  // 道場常用的詞先整個抓出來（瀏覽器斷詞會把「大會師」切成「大會＋師」）
+  const keep = [];
+  for (const w of TV_TERMS) if (s.includes(w)) { keep.push(w); s = s.split(w).join('　'); }
   const seg = new Intl.Segmenter('zh-Hant', { granularity: 'word' });
-  return [...new Set([...seg.segment(s)].filter((x) => x.isWordLike && [...x.segment].length >= 2 && !stop.has(x.segment)).map((x) => x.segment))].slice(0, 4);
+  const got = [...seg.segment(s)].map((x) => x.isWordLike ? x.segment : '').filter((w) => [...w].length >= 2 && !/^[\d\s]+$/.test(w) && !stop.has(w) && !/^[的了是在和與也就都把被讓很有要會我你他她]|[的了是在和與也就都把被讓很]$/.test(w));
+  return [...new Set([...keep, ...got])].slice(0, 5);
 }
 async function loadTruth() {
   if (TV_DEMO) { truthMsgs = tvDemo(); tvLanterns(); lastView = ''; return; }
@@ -4142,7 +4150,7 @@ async function loadTruth() {
     const c = {};
     c.time = col('時間戳記'); c.ok = col('審核'); c.age = col('年齡', '年紀'); c.gender = col('性別'); c.went = col('參加過');
     c.consent = col('同意', '公開'); c.act = col('願意', '一起做'); c.kw = col('關鍵', '個詞', '形容'); c.type = col('真心話', '冒險', '想說的是');
-    c.to = col('對誰', '對象', '給誰', '針對'); c.text = col('完整', '建議', '心聲', '想說的話', '內容');
+    c.to = col('對誰', '對象', '給誰', '針對'); c.text = col('說什麼', '完整', '建議', '心聲', '想說的話', '內容');
     const list = json.table.rows.map((row) => {
       const get = (i) => (i >= 0 && row.c[i] && row.c[i].v != null ? String(row.c[i].v).trim() : '');
       const tm = toDate(c.time >= 0 && row.c[c.time] && row.c[c.time].v != null ? String(row.c[c.time].v) : '');
@@ -4155,7 +4163,7 @@ async function loadTruth() {
       };
     }).filter((m) => (m.text || m.kws.length) && m.ok).reverse();
     const sig = list.map((m) => m.text + m.kws.join()).join('|');
-    if (sig !== truthMsgs.sig) { truthMsgs = list; truthMsgs.sig = sig; tvLanterns(); lastView = ''; }
+    if (sig !== truthMsgs.sig) { truthMsgs = list; truthMsgs.sig = sig; tvLanterns(); lastView = ''; if (islandOf2(selected) === 'truth' && panelMode !== 'closed') renderPanel(); }
   } catch (e) {}
 }
 function tvDemo() {
@@ -7477,16 +7485,16 @@ function renderPanel() {
     const card = (m) => `<div class="tv-card"><span class="tvm">${m.type === 'dare' ? '🚀 大冒險' : m.type === 'truth' ? '🎯 真心話' : '💬 心聲'}${m.to ? `・對${esc(m.to.replace(/（.*?）/, ''))}` : ''}</span>${mark(m.text || m.kws.join('、')).replace(/\n/g, '<br>')}${m.act ? `<span class="tvd">🤝 我願意一起：${esc(m.act)}</span>` : ''}<small>—— 一位${esc(m.age || '')}${m.age && !/歲/.test(m.age) ? ' 歲' : ''}的${m.gender && m.gender !== '不重要' ? esc(m.gender) : '夥伴'}${m.date ? `・${+m.date.slice(5, 7)}/${+m.date.slice(8)}` : ''}</small></div>`;
     title = '真心話冒險島'; info = n ? `${n} 則心聲・${words.length ? `最多人說「${words[0].w}」` : ''}` : '對忠恕青年的未來說真心話';
     html = `<header><span class="eyebrow">忠恕島旁・匿名心聲${TV_DEMO ? '・示範資料' : ''}</span><h2>🎯 真心話冒險島</h2><p class="sub">${n ? `已經有 ${n} 則心聲飄上島` : '對忠恕青年的未來，說一句真心話'}</p></header>
-      <p class="note">島的正中間是一支巨大的復古麥克風（點它會播出一則大家的心聲），右邊的粉紅大聲公正在幫大家喊話（點大聲公就能去寫）。忠恕青年大會師、道場、青年培育⋯⋯你心裡真正的想法是什麼？<b>🎯 真心話</b>說出你的感受和觀察，<b>🚀 大冒險</b>丟出一個大膽的提議。完全匿名，送出後幾分鐘就會變成島上空的一盞心聲燈籠——越多人說的詞，燈籠越大。</p>
+      <p class="note">島的正中間是一支巨大的復古麥克風（點它會播出一則大家的心聲），右邊的粉紅大聲公正在幫大家喊話（點大聲公就能去寫）。忠恕青年大會師、道場、青年培育⋯⋯你心裡真正的想法是什麼？不管是心裡的感受，還是一個大膽的提議，都可以說出來。完全匿名，送出後幾分鐘就會變成島上空的一盞心聲燈籠——越多人說的詞，燈籠越大。</p>
       ${tvPick != null ? `<div class="bars tv-play"><h3>🎤 麥克風播出一則心聲</h3>${tvPick ? card(tvPick) : '<p class="tip-small">麥克風還沒收到心聲，換你來當第一個 ✍️</p>'}${tvPick ? '<button class="back" data-tvplay="1">🎤 再聽一則</button>' : ''}</div>` : ''}
       <div class="bars"><h3>☁️ 心聲詞雲${list.length !== n ? `（${list.length} 則）` : ''}</h3>
-        <div class="tv-filter" role="group" aria-label="篩選類型">${[['all', '全部'], ['truth', '🎯 真心話'], ['dare', '🚀 大冒險']].map(([k, t]) => `<button type="button" data-tvtype="${k}" aria-pressed="${tvType === k}">${t}</button>`).join('')}</div>
+        ${all.some((m) => m.type) ? `<div class="tv-filter" role="group" aria-label="篩選類型">${[['all', '全部'], ['truth', '🎯 真心話'], ['dare', '🚀 大冒險']].map(([k, t]) => `<button type="button" data-tvtype="${k}" aria-pressed="${tvType === k}">${t}</button>`).join('')}</div>` : ''}
         ${tos.length > 1 ? `<div class="tv-filter" role="group" aria-label="篩選對象"><button type="button" data-tvto="" aria-pressed="${!tvTo}">所有對象</button>${tos.map((t) => `<button type="button" data-tvto="${esc(t)}" aria-pressed="${tvTo === t}">${esc(t.replace(/（.*?）/, ''))}</button>`).join('')}</div>` : ''}
         <div class="tv-cloud">${cloud.length ? cloud.map((e) => `<button type="button" data-tvword="${esc(e.w)}" aria-pressed="${tvWord === e.w}" style="--c:${tvAgeColor(e.age)};font-size:${Math.round(13 + 22 * Math.sqrt(e.n / max))}px" title="${e.n} 人說">${esc(e.w)}</button>`).join('') : `<span class="empty">${n ? '這個篩選還沒有心聲' : TV_SHEET_ID ? '第一批心聲送出後，就會在這裡長成一朵詞雲 ☁️' : '心聲收集中，大家送出後就會在這裡長成一朵詞雲 ☁️'}</span>`}</div>
         ${cloud.length ? `<div class="tv-legend">${TV_AGES.map(([a, c]) => `<span style="--c:${c}"><i></i>${a}</span>`).join('')}</div><p class="tip-small">字越大＝越多人說；顏色是說這個詞最多的年齡層。點一個詞，看大家完整的心聲。</p>` : ''}
       </div>
       ${tvWord ? `<div class="bars tv-hits"><h3>說到「${esc(tvWord)}」的心聲（${hits.length} 則）</h3>${hits.slice(0, 12).map(card).join('')}</div>` : ''}
-      ${n ? bars('誰在說真心話（年齡層）', countBy(list, (m) => m.age || '沒填'), list.length) + bars('想對誰說', countBy(list, (m) => (m.to || '沒填').replace(/（.*?）/, '')), list.length) : ''}
+      ${n ? bars('誰在說真心話（年齡層）', countBy(list, (m) => { const i = tvAgeIdx(m.age); return i >= 0 ? TV_AGES[i][0] : '沒填'; }).sort((a, b) => ((i) => (i < 0 ? 99 : i))(TV_AGES.findIndex((x) => x[0] === a[0])) - ((i) => (i < 0 ? 99 : i))(TV_AGES.findIndex((x) => x[0] === b[0]))), list.length) + bars('想對誰說', countBy(list, (m) => (m.to || '沒填').replace(/（.*?）/, '')), list.length) : ''}
       <div class="cta"><p>你對忠恕青年的未來有什麼想法？匿名寫下來，讓我們攜手把這些真心話變成下一步。</p><a href="${TV_FORM}" target="_blank" rel="noopener">🎯 我也要說真心話</a></div>
       ${n ? '<button class="back" data-tvplay="1">🎤 聽一則心聲</button>' : ''}
       <button class="back" data-go="newisle">→ 看隔壁的忠恕島</button>
