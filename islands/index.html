@@ -769,7 +769,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine">👣 已經有 <img id="hitsImg" alt="累計造訪人次" height="18" src="https://hits.sh/steven4dev.github.io/yiguandao-2027-course/islands.svg?style=flat-square&amp;label=%E4%BA%BA%E6%AC%A1&amp;color=d9a43a&amp;labelColor=3a3f5a" onerror="this.parentNode.hidden = true"> 來逛過群島</p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v261130.15</span>
+  <span class="ver">v261130.16</span>
   </div></div>
 </div>
 
@@ -3965,8 +3965,9 @@ const TV_REVIEW = false;
 // 網址加 ?truth=demo 看示範資料（看詞雲長什麼樣子用；不會送出、也不會存）
 const TV_DEMO = /[?&]truth=demo\b/.test(location.search);
 // 年齡層：詞雲的顏色跟著「說這個詞最多的年齡層」
-const TV_AGES = [['18 歲以下', '#e07b39'], ['19–25', '#d6456b'], ['26–35', '#9b6ad8'], ['36–45', '#3d8fd6'], ['46–55', '#3f9a6f'], ['56 以上', '#a07a3c']];
-const tvAgeIdx = (s) => { const n = parseInt(String(s).replace(/[^\d]+/, ' ').trim(), 10); if (!n) return -1; return /以下/.test(s) || n <= 18 ? 0 : n <= 25 ? 1 : n <= 35 ? 2 : n <= 45 ? 3 : n <= 55 ? 4 : 5; };
+// 年齡層：每 5 歲一組、各一個顏色（19 歲以下、20–24、25–29⋯55–59、60 以上，共 10 組）；詞雲、天燈的顏色跟著「說這個詞最多的年齡層」
+const TV_AGES = [['19 歲以下', '#d98f00'], ['20–24', '#e8603c'], ['25–29', '#d6456b'], ['30–34', '#b04fc4'], ['35–39', '#7a5ae0'], ['40–44', '#3d8fd6'], ['45–49', '#1fa6b8'], ['50–54', '#2fa66a'], ['55–59', '#8bb02f'], ['60 以上', '#8a6a45']];
+const tvAgeIdx = (s) => { const n = parseInt(String(s).replace(/[^\d]+/, ' ').trim(), 10); if (!n) return -1; return n <= 19 ? 0 : n >= 60 ? 9 : Math.floor((n - 20) / 5) + 1; };
 const tvAgeColor = (i) => (i >= 0 ? TV_AGES[i][1] : '#8a7a6a');
 let truthMsgs = [];   // { type: 'truth'|'dare'|'', to, kws: [], text, act, age, gender, went, date }
 const truthHit = [], megaHit = [];
@@ -4120,7 +4121,7 @@ const tvIsl = (() => {
 // 天燈：立體的四面紙燈，照真的天燈的樣子——上半部飽滿、圓圓的肩膀、頂上收起來，往下慢慢收窄到底下的開口；
 // 紙從頂上的紅橘色漸層到下面被火照亮的金黃色（頂上的顏色帶一點「說這個詞最多的年齡層」的顏色），四面都直著寫同一個詞
 function tvLanternTex(word, col) {
-  const topC = '#' + new THREE.Color('#ff5a1f').lerp(new THREE.Color(col), 0.3).getHexString();
+  const topC = '#' + new THREE.Color('#ff5a1f').lerp(new THREE.Color(col), 0.5).getHexString();
   return canvasTex(512, 256, (c) => {
     const ch = [...word], fs = Math.min(52, 150 / ch.length);
     for (let f = 0; f < 4; f++) {
@@ -4176,7 +4177,7 @@ function tvMakeLantern(word, col) {
 function tvWords(list) {
   const m = new Map();
   for (const msg of list) for (const w of msg.kws) {
-    const e = m.get(w) || { w, n: 0, ages: [0, 0, 0, 0, 0, 0] };
+    const e = m.get(w) || { w, n: 0, ages: TV_AGES.map(() => 0) };
     e.n++; const ai = tvAgeIdx(msg.age); if (ai >= 0) e.ages[ai]++;
     m.set(w, e);
   }
@@ -4366,18 +4367,18 @@ async function loadTruth() {
 }
 function tvDemo() {
   const D = [
-    ['truth', '忠恕青年大會師', '溫暖、歸屬感', '第一次參加大會師，最感動的是大家把我當家人。希望每一屆都能留住這份溫暖。', '19–25', '女生'],
-    ['dare', '忠恕青年大會師', '音樂祭、年輕化', '大會師可以辦成音樂祭的形式，讓青年自己組樂團上台，用年輕人的方式把道傳出去！', '19–25', '男生'],
-    ['truth', '道場（班務、辦道、組織）', '傳承、溝通', '有時候不敢說出想法，怕被說不懂事。希望前賢可以多聽聽我們的聲音。', '26–35', '不重要'],
-    ['dare', '青年培育（社青班）', '實作、志工', '社青班可以多一點實際出去服務的機會，邊做邊學，比坐著聽課更有感。', '26–35', '女生'],
-    ['truth', '青年培育（社青班）', '陪伴、傳承', '很感謝帶我進來的學長姐，希望我也能成為陪伴學弟妹的人。', '36–45', '男生'],
-    ['dare', '道場（班務、辦道、組織）', '數位化、年輕化', '報名、課程資料都可以數位化，像群島這樣好玩的東西多做一點！', '19–25', '男生'],
-    ['truth', '忠恕青年大會師', '感恩、溫暖', '謝謝所有在幕後默默付出的幹部，你們辛苦了。', '46–55', '女生'],
-    ['dare', '忠恕青年大會師', '跨區交流', '各區的青年平常很少見面，大會師前可以先辦跨區的小聚會，當天就不會那麼陌生。', '26–35', '不重要'],
-    ['truth', '道場（班務、辦道、組織）', '傳承、責任', '看到老前人的精神很感動，我們這一代要接得住。', '36–45', '男生'],
-    ['dare', '青年培育（社青班）', '音樂祭', '辦一場青年音樂祭，邀請朋友一起來，是最好的渡人方式。', '18 歲以下', '女生'],
-    ['truth', '忠恕青年大會師', '歸屬感', '在這裡找到一群志同道合的朋友，是我這幾年最大的收穫。', '18 歲以下', '男生'],
-    ['dare', '道場（班務、辦道、組織）', '溝通、陪伴', '可以定期辦「真心話座談」，讓青年跟點傳師、講師面對面聊聊。', '56 以上', '女生'],
+    ['truth', '忠恕青年大會師', '溫暖、歸屬感', '第一次參加大會師，最感動的是大家把我當家人。希望每一屆都能留住這份溫暖。', '22', '女生'],
+    ['dare', '忠恕青年大會師', '音樂祭、年輕化', '大會師可以辦成音樂祭的形式，讓青年自己組樂團上台，用年輕人的方式把道傳出去！', '22', '男生'],
+    ['truth', '道場（班務、辦道、組織）', '傳承、溝通', '有時候不敢說出想法，怕被說不懂事。希望前賢可以多聽聽我們的聲音。', '31', '不重要'],
+    ['dare', '青年培育（社青班）', '實作、志工', '社青班可以多一點實際出去服務的機會，邊做邊學，比坐著聽課更有感。', '31', '女生'],
+    ['truth', '青年培育（社青班）', '陪伴、傳承', '很感謝帶我進來的學長姐，希望我也能成為陪伴學弟妹的人。', '41', '男生'],
+    ['dare', '道場（班務、辦道、組織）', '數位化、年輕化', '報名、課程資料都可以數位化，像群島這樣好玩的東西多做一點！', '22', '男生'],
+    ['truth', '忠恕青年大會師', '感恩、溫暖', '謝謝所有在幕後默默付出的幹部，你們辛苦了。', '50', '女生'],
+    ['dare', '忠恕青年大會師', '跨區交流', '各區的青年平常很少見面，大會師前可以先辦跨區的小聚會，當天就不會那麼陌生。', '31', '不重要'],
+    ['truth', '道場（班務、辦道、組織）', '傳承、責任', '看到老前人的精神很感動，我們這一代要接得住。', '41', '男生'],
+    ['dare', '青年培育（社青班）', '音樂祭', '辦一場青年音樂祭，邀請朋友一起來，是最好的渡人方式。', '17', '女生'],
+    ['truth', '忠恕青年大會師', '歸屬感', '在這裡找到一群志同道合的朋友，是我這幾年最大的收穫。', '17', '男生'],
+    ['dare', '道場（班務、辦道、組織）', '溝通、陪伴', '可以定期辦「真心話座談」，讓青年跟點傳師、講師面對面聊聊。', '58', '女生'],
   ];
   return D.map(([type, to, kw, text, age, gender], i) => ({ type, to, kws: tvSplitKws(kw), text, act: '', age, gender, went: '', date: '', demo: true }));
 }
