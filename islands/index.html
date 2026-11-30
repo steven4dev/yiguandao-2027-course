@@ -292,6 +292,10 @@
     transform: translateY(10px) scale(0.97); transition: transform 0.28s ease-out; }
   .write.on .write-card { transform: none; }
   .write.toss .write-card { transform: translateY(-40px) scale(0.6) rotate(-12deg); opacity: 0; transition: transform 0.5s ease-in, opacity 0.5s ease-in; }
+  .write.rise .write-card { transform: translateY(-70vh) scale(0.35); opacity: 0; transition: transform 0.9s cubic-bezier(.5, 0, .8, .4), opacity 0.9s ease-in; }
+  .write .tv-to-pick { margin-top: 6px; }
+  .write .tv-to-pick button { border: 1px solid var(--line); background: var(--chip); color: var(--ink); font: inherit; font-size: 12.5px; padding: 4px 10px; border-radius: 999px; cursor: pointer; }
+  .write .tv-to-pick button:hover { border-color: var(--brick); }
   .write h2 { margin: 0; font-family: var(--font-display); font-size: 20px; letter-spacing: 0.05em; }
   .write .wsub { margin: -6px 0 0; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
   .write fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 6px; min-width: 0; }
@@ -765,7 +769,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine">👣 已經有 <img id="hitsImg" alt="累計造訪人次" height="18" src="https://hits.sh/steven4dev.github.io/yiguandao-2027-course/islands.svg?style=flat-square&amp;label=%E4%BA%BA%E6%AC%A1&amp;color=d9a43a&amp;labelColor=3a3f5a" onerror="this.parentNode.hidden = true"> 來逛過群島</p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v261130.09</span>
+  <span class="ver">v261130.10</span>
   </div></div>
 </div>
 
@@ -808,6 +812,24 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
     <p class="werr" id="wErr" role="alert" hidden></p>
     <div class="wbtns"><button class="wgo" id="wGo" type="submit">🌊 丟進海裡</button><button class="wcancel" id="wCancel" type="button">先不要</button>
       <a class="wform" id="wForm" target="_blank" rel="noopener">改用 Google 表單</a></div>
+  </form>
+</div>
+<div class="write truth-write" id="tWrite" role="dialog" aria-modal="true" aria-labelledby="tWriteTitle" hidden>
+  <form class="card write-card" id="tWriteForm" novalidate>
+    <h2 id="tWriteTitle">🏮 說一句真心話</h2>
+    <p class="wsub">對忠恕青年的未來——大會師、道場、青年培育⋯⋯你心裡真正的想法是什麼？完全匿名，送出後你的話會寫上天燈、從真心話冒險島升空。</p>
+    <div><label class="wl" for="tText">說什麼？ <i>*</i></label>
+      <textarea id="tText" maxlength="500" placeholder="心裡的感受、一個觀察，或是一個大膽的提議都可以⋯"></textarea></div>
+    <span class="wcount" id="tCount">0 / 500</span>
+    <div><label class="wl" for="tTo">你想對誰說？ <i>*</i></label>
+      <input type="text" id="tTo" maxlength="40" placeholder="例如 點傳師、幹部、忠恕青年大會師⋯">
+      <div class="chips tv-to-pick" id="tToPick"></div></div>
+    <div><label class="wl" for="tAge">年齡（數值即可） <i>*</i></label>
+      <input type="text" id="tAge" inputmode="numeric" maxlength="3" placeholder="例如 25"></div>
+    <fieldset><legend>性別</legend><div class="chips" id="tGender"></div></fieldset>
+    <p class="werr" id="tErr" role="alert" hidden></p>
+    <div class="wbtns"><button class="wgo" id="tGo" type="submit">🏮 寫上天燈升空</button><button class="wcancel" id="tCancel" type="button">先不要</button>
+      <a class="wform" id="tForm" target="_blank" rel="noopener">改用 Google 表單</a></div>
   </form>
 </div>
 <div class="write join" id="join" role="dialog" aria-modal="true" aria-labelledby="joinTitle" hidden>
@@ -4159,6 +4181,24 @@ function tvLanterns() {
     L.add(sp);
   });
 }
+// 自己的真心話送出後：一盞大天燈從島中央慢慢升上天（約 12 秒），寫著你說的第一個詞
+function tvLaunch(word, col) {
+  const L = tvMakeLantern(word, col);
+  L.position.set(tvIsl.x, 2, tvIsl.z); L.scale.setScalar(2.4); L.userData.noMerge = true; scene.add(L);
+  const t0 = performance.now();
+  const step = () => {
+    const k = (performance.now() - t0) / 12000;
+    if (k >= 1) { scene.remove(L); L.userData.mats[0].map.dispose(); for (const m of L.userData.mats) m.dispose(); return; }
+    const e = k * k * (3 - 2 * k);
+    L.position.set(tvIsl.x + Math.sin(k * 6) * 0.8, 2 + e * 34, tvIsl.z + Math.cos(k * 5) * 0.6);
+    L.rotation.y = k * 3;
+    const op = Math.min(1, k / 0.05, (1 - k) / 0.2);
+    for (const m of L.userData.mats) m.opacity = op;
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+  tvFontSync(word);
+}
 // 點麥克風：「播出」一則大家的心聲（隨機挑一則，跟上一則不一樣）
 let tvType = 'all', tvTo = '', tvWord = '', tvPick = null;
 function tvPlay() {
@@ -4211,7 +4251,8 @@ async function loadTruth() {
         date: tm ? ymd(tm) : '',
       };
     }).filter((m) => (m.text || m.kws.length) && m.ok).reverse();
-    const sig = list.map((m) => m.text + m.kws.join()).join('|');
+    tvMergeMine(list);
+    const sig = list.map((m) => m.text + m.kws.join() + (m.mine ? '*' : '')).join('|');
     if (sig !== truthMsgs.sig) { truthMsgs = list; truthMsgs.sig = sig; tvLanterns(); lastView = ''; if (islandOf2(selected) === 'truth' && panelMode !== 'closed') renderPanel(); }
   } catch (e) {}
 }
@@ -7532,7 +7573,7 @@ function renderPanel() {
     const tos = [...new Set(all.map((m) => m.to).filter(Boolean))];
     const hits = tvWord ? list.filter((m) => m.kws.includes(tvWord) || m.text.includes(tvWord)) : [];
     const mark = (s) => (tvWord ? esc(s).split(esc(tvWord)).join(`<mark>${esc(tvWord)}</mark>`) : esc(s));
-    const card = (m) => `<div class="tv-card"><span class="tvm">${m.type === 'dare' ? '🚀 大冒險' : m.type === 'truth' ? '🎯 真心話' : '💬 心聲'}${m.to ? `・對${esc(m.to.replace(/（.*?）/, ''))}` : ''}</span>${mark(m.text || m.kws.join('、')).replace(/\n/g, '<br>')}${m.act ? `<span class="tvd">🤝 我願意一起：${esc(m.act)}</span>` : ''}<small>—— 一位${esc(m.age || '')}${m.age && !/歲/.test(m.age) ? ' 歲' : ''}的${m.gender && m.gender !== '不重要' ? esc(m.gender) : '夥伴'}${m.date ? `・${+m.date.slice(5, 7)}/${+m.date.slice(8)}` : ''}</small></div>`;
+    const card = (m) => `<div class="tv-card"><span class="tvm">${m.type === 'dare' ? '🚀 大冒險' : m.type === 'truth' ? '🎯 真心話' : '💬 心聲'}${m.to ? `・對${esc(m.to.replace(/（.*?）/, ''))}` : ''}</span>${mark(m.text || m.kws.join('、')).replace(/\n/g, '<br>')}${m.act ? `<span class="tvd">🤝 我願意一起：${esc(m.act)}</span>` : ''}<small>—— ${m.mine ? '你・' : ''}一位${esc(m.age || '')}${m.age && !/歲/.test(m.age) ? ' 歲' : ''}的${({ 乾: '乾道', 坤: '坤道' })[m.gender] || (m.gender && m.gender !== '不重要' ? esc(m.gender) : '夥伴')}${m.date ? `・${+m.date.slice(5, 7)}/${+m.date.slice(8)}` : ''}</small></div>`;
     title = '真心話冒險島'; info = n ? `${n} 則心聲・${words.length ? `最多人說「${words[0].w}」` : ''}` : '對忠恕青年的未來說真心話';
     html = `<header><span class="eyebrow">忠恕島旁・匿名心聲${TV_DEMO ? '・示範資料' : ''}</span><h2>🎯 真心話冒險島</h2><p class="sub">${n ? `已經有 ${n} 則心聲寫上天燈升空` : '對忠恕青年的未來，說一句真心話'}</p></header>
       <p class="note">島的正中間是一支巨大的復古麥克風（點它會播出一則大家的心聲），右邊的粉紅大聲公正在幫大家喊話（點大聲公就能去寫）。忠恕青年大會師、道場、青年培育⋯⋯你心裡真正的想法是什麼？不管是心裡的感受，還是一個大膽的提議，都可以說出來。完全匿名，送出後幾分鐘，你說的話就會寫上天燈、從島上升空——越多人說的詞，天燈越大。</p>
@@ -7545,7 +7586,7 @@ function renderPanel() {
       </div>
       ${tvWord ? `<div class="bars tv-hits"><h3>說到「${esc(tvWord)}」的心聲（${hits.length} 則）</h3>${hits.slice(0, 12).map(card).join('')}</div>` : ''}
       ${n ? bars('誰在說真心話（年齡層）', countBy(list, (m) => { const i = tvAgeIdx(m.age); return i >= 0 ? TV_AGES[i][0] : '沒填'; }).sort((a, b) => ((i) => (i < 0 ? 99 : i))(TV_AGES.findIndex((x) => x[0] === a[0])) - ((i) => (i < 0 ? 99 : i))(TV_AGES.findIndex((x) => x[0] === b[0]))), list.length) + bars('想對誰說', countBy(list, (m) => (m.to || '沒填').replace(/（.*?）/, '')), list.length) : ''}
-      <div class="cta"><p>你對忠恕青年的未來有什麼想法？匿名寫下來，讓我們攜手把這些真心話變成下一步。</p><a href="${TV_FORM}" target="_blank" rel="noopener">🎯 我也要說真心話</a></div>
+      <div class="cta"><p>你對忠恕青年的未來有什麼想法？匿名寫下來，讓我們攜手把這些真心話變成下一步。</p><button type="button" class="cta-write cta-truth">🏮 我也要說真心話</button></div>
       ${n ? '<button class="back" data-tvplay="1">🎤 聽一則心聲</button>' : ''}
       <button class="back" data-go="newisle">→ 看隔壁的忠恕島</button>
       <button class="back" data-go="temple">← 回到全真島</button>`;
@@ -7878,6 +7919,7 @@ const selectMember = (id) => select(SLOTS[id].key, 'm:' + id);
 document.getElementById('panelBody').addEventListener('click', (e) => {
   if (e.target.closest('[data-map]')) { openMap(); return; }
   if (e.target.closest('.cta-wish')) { openWrite(true); return; }
+  if (e.target.closest('.cta-truth')) { openTruthWrite(); return; }
   if (e.target.closest('.cta-write')) { openWrite(); return; }
   if (e.target.closest('.bottle-more')) { bottleAll = !bottleAll; lastView = ''; renderPanel(); return; }
   // 真心話冒險島：篩選、點詞、聽一則心聲
@@ -7924,7 +7966,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   // 中一島的涼亭＝凝聚晚會報名處：報名期間點了開報名表，截止後就打開中一島的介紹
   if (ray.intersectObjects(partyHit, false).length) { if (zyIsl.formOpen) window.open(PARTY_FORM, '_blank', 'noopener'); else select('zhongyi'); return; }
   if (ray.intersectObjects(truthHit, false).length) { tvPlay(); return; }   // 真心話冒險島的復古麥克風：播一則心聲
-  if (ray.intersectObjects(megaHit, false).length) { gc('動作/點大聲公'); if (selected !== 'truth') select('truth'); window.open(TV_FORM, '_blank', 'noopener'); return; }   // 大聲公：去寫真心話
+  if (ray.intersectObjects(megaHit, false).length) { gc('動作/點大聲公'); if (selected !== 'truth') select('truth'); openTruthWrite(); return; }   // 大聲公：去寫真心話
   const bh = ray.intersectObjects(bottleHit, false)[0];
   if (bh) { const i = bh.object.userData.bottle; select('bottle', i >= 0 ? 'b:' + i : 'bottle'); return; }
   if (!searching && !BAL.on && ray.intersectObjects(lookoutHit, false).length) { openSearch(); return; }
@@ -8599,6 +8641,83 @@ $('writeForm').addEventListener('submit', async (e) => {
     }
   }, 480);
   setTimeout(loadBottles, 90000);   // 一分半後再讀一次試算表，換成正式的瓶子
+});
+
+/* ---------- 真心話冒險島的填寫卡：跟瓶中信一樣在群島裡直接寫，送到同一份 Google 表單（formResponse） ----------
+   題目代號照「預先填入的連結」（2026/11/30）；表單題目增刪時這裡要跟著改。性別選項文字要跟表單一字不差 */
+const TV_POST = TV_FORM.replace('viewform', 'formResponse');
+const TV_ENTRY = { age: 'entry.893752779', gender: 'entry.1269049844', to: 'entry.719753985', text: 'entry.1553232739' };
+const TV_GENDERS = ['乾', '坤', '不重要'];
+const TV_TO_PICK = ['忠恕青年大會師', '點傳師', '講師', '幹部', '道場', '青年夥伴'];
+const TV_MINE_KEY = 'islands-truth-mine';
+let tvMine = [];
+try { tvMine = JSON.parse(localStorage.getItem(TV_MINE_KEY) || '[]').filter((m) => Date.now() - m.ts < 3 * 86400000); } catch (e) {}
+// 自己寫的真心話：試算表裡還沒出現的先放最前面（三天內），讓天燈馬上升空；出現了就用試算表那一筆並標成「你寫的」
+function tvMergeMine(list) {
+  for (const m of tvMine) {
+    const hit = list.find((x) => x.text === m.text);
+    if (hit) hit.mine = true;
+    else list.unshift({ type: '', to: m.to, text: m.text, act: '', kws: tvFromText(m.text), age: m.age, gender: m.gender, went: '', ok: true, date: iso(new Date(m.ts)), mine: true, local: true });
+  }
+}
+const tWriteEl = $('tWrite'), tText = $('tText'), tErr = $('tErr'), tGo = $('tGo');
+$('tForm').href = TV_FORM;
+$('tGender').innerHTML = TV_GENDERS.map((g) => `<label><input type="radio" name="tg" value="${g}"${g === '不重要' ? ' checked' : ''}><span>${g}</span></label>`).join('');
+$('tToPick').innerHTML = TV_TO_PICK.map((t) => `<button type="button" data-to="${esc(t)}">${esc(t)}</button>`).join('');
+$('tToPick').addEventListener('click', (e) => { const b = e.target.closest('[data-to]'); if (b) { $('tTo').value = b.dataset.to; tErr.hidden = true; } });
+tText.addEventListener('input', () => { $('tCount').textContent = `${tText.value.length} / 500`; });
+$('tWriteForm').addEventListener('input', () => { tErr.hidden = true; });
+function openTruthWrite() {
+  gc('動作/打開真心話卡');
+  tErr.hidden = true; tGo.disabled = false; tGo.textContent = '🏮 寫上天燈升空';
+  tWriteEl.classList.remove('rise');
+  tWriteEl.hidden = false;
+  requestAnimationFrame(() => tWriteEl.classList.add('on'));
+  setTimeout(() => tText.focus(), 60);
+}
+function closeTruthWrite() {
+  tWriteEl.classList.remove('on');
+  setTimeout(() => { tWriteEl.hidden = true; tWriteEl.classList.remove('rise'); }, 320);
+}
+$('tCancel').addEventListener('click', closeTruthWrite);
+tWriteEl.addEventListener('click', (e) => { if (e.target === tWriteEl) closeTruthWrite(); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !tWriteEl.hidden) closeTruthWrite(); });
+$('tWriteForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const text = tText.value.trim(), to = $('tTo').value.trim(), age = $('tAge').value.trim().replace(/[０-９]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 0xfee0));
+  const gender = (tWriteEl.querySelector('[name=tg]:checked') || {}).value || '不重要';
+  const err = (msg, el) => { tErr.textContent = msg; tErr.hidden = false; if (el) el.focus(); };
+  if (!text) return err('寫一句真心話再送出吧 ✍️', tText);
+  if (!to) return err('寫一下你想對誰說（也可以點下面的選項）', $('tTo'));
+  if (!/^\d{1,3}$/.test(age) || +age < 6 || +age > 120) return err('年齡請填數字，例如 25', $('tAge'));
+  tGo.disabled = true; tGo.textContent = '點燃天燈中⋯';
+  const body = new URLSearchParams();
+  body.set(TV_ENTRY.text, text); body.set(TV_ENTRY.to, to); body.set(TV_ENTRY.age, age); body.set(TV_ENTRY.gender, gender);
+  const ac = new AbortController(), timer = setTimeout(() => ac.abort(), 12000);
+  try {
+    // Google 表單不回應跨網域請求，只能用 no-cors 送出：看不到回覆內容，但網路斷了或逾時會丟錯
+    await fetch(TV_POST, { method: 'POST', mode: 'no-cors', body, signal: ac.signal });
+  } catch (x) {
+    clearTimeout(timer);
+    tGo.disabled = false; tGo.textContent = '🏮 再送一次';
+    return err('天燈沒點著（網路好像不太穩）。再試一次，或改用 Google 表單。');
+  }
+  clearTimeout(timer);
+  tWriteEl.classList.add('rise');
+  setTimeout(() => {
+    closeTruthWrite();
+    tText.value = ''; $('tTo').value = ''; $('tAge').value = ''; $('tCount').textContent = '0 / 500';
+    tvMine.push({ text, to, age, gender, ts: Date.now() });
+    try { localStorage.setItem(TV_MINE_KEY, JSON.stringify(tvMine)); } catch (x) {}
+    const list = truthMsgs.filter((m) => !m.local); tvMergeMine(list);
+    truthMsgs = list; truthMsgs.sig = null; tvLanterns();
+    tvPick = list.find((m) => m.mine && m.text === text) || null;
+    select('truth'); lastView = ''; renderPanel(); tvReveal('.tv-play');
+    tvLaunch((tvFromText(text)[0] || text.slice(0, 4)), tvAgeColor(tvAgeIdx(age)));
+    gc('動作/寫真心話');
+    joinToast('🏮 你的真心話寫上天燈，升空了！', 5000);
+  }, 900);
+  setTimeout(loadTruth, 90000);   // 一分半後再讀一次試算表，換成正式的那一筆
 });
 
 /* ---------- 登島船票：在群島裡直接填報名表，送到同一份 Google 報名表（formResponse），不用跳出去 ----------
