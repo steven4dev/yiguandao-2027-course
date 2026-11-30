@@ -37,6 +37,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<!-- 真心話冒險島天燈上的手寫字（改作自辰宇落雁體，OFL 1.1）：切成兩百小塊，只會下載天燈上用得到的字 -->
+<link rel="stylesheet" href="fonts/truth-hand/truth-hand.css">
 <style>
   /* 版面：全螢幕 3D 群島，左上品牌、右側（手機為底部）資訊卡、底部時光捲軸 */
   :root {
@@ -763,7 +765,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine">👣 已經有 <img id="hitsImg" alt="累計造訪人次" height="18" src="https://hits.sh/steven4dev.github.io/yiguandao-2027-course/islands.svg?style=flat-square&amp;label=%E4%BA%BA%E6%AC%A1&amp;color=d9a43a&amp;labelColor=3a3f5a" onerror="this.parentNode.hidden = true"> 來逛過群島</p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v261130.08</span>
+  <span class="ver">v261130.09</span>
   </div></div>
 </div>
 
@@ -4089,8 +4091,8 @@ function tvLanternTex(word, col) {
       const h = c.createLinearGradient(x0, 0, x0 + 128, 0);
       h.addColorStop(0, 'rgba(120,30,0,0.28)'); h.addColorStop(0.25, 'rgba(120,30,0,0)'); h.addColorStop(0.75, 'rgba(120,30,0,0)'); h.addColorStop(1, 'rgba(120,30,0,0.28)');
       c.fillStyle = h; c.fillRect(x0, 0, 128, 256);
-      // 黑色毛筆字：用頁面已經載入的楷書字型（霞鶩文楷），沒有的話用系統的標楷體／楷體；墨色再描一圈細邊，筆畫粗一點像毛筆
-      c.font = `700 ${fs}px "LXGW WenKai TC", "BiauKai", "DFKai-SB", "Kaiti TC", "STKaiti", "KaiTi", serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+      // 黑色手寫字：Truth Hand（改作自辰宇落雁體的手寫字型）；還沒下載好時先用楷書（霞鶩文楷、標楷體）；墨色描一圈細邊，筆畫粗一點
+      c.font = `700 ${fs}px "Truth Hand", "LXGW WenKai TC", "BiauKai", "DFKai-SB", "Kaiti TC", "STKaiti", "KaiTi", serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
       c.lineJoin = 'round'; c.strokeStyle = 'rgba(26,16,8,0.85)'; c.lineWidth = Math.max(1.5, fs * 0.05); c.fillStyle = '#1a1008';
       // 字寫在燈身的下半部、靠近開口（燈身是照高度貼圖的：畫布最上面＝燈頂、最下面＝開口）
       const y0 = 170 - ((ch.length - 1) * fs * 1.0) / 2;
@@ -4098,8 +4100,19 @@ function tvLanternTex(word, col) {
     }
   });
 }
-// 楷書字型下載好之後重畫一次天燈（一開始還沒載入時會先用備用字型畫）
-if (document.fonts) document.fonts.load('700 40px "LXGW WenKai TC"', '真心話').then(() => tvLanterns()).catch(() => {});
+// 手寫字型：點進真心話冒險島（或開頁面 20 秒後）才開始下載天燈上用到的字，下載好就重畫天燈；在那之前先用楷書
+let tvFontWant = false;
+const tvFontTried = new Set();   // 同一批字只下載一次，避免下載失敗時一直重來
+function tvFontSync(text) {
+  if (!tvFontWant || !document.fonts || !text || tvFontTried.has(text)) return;
+  const spec = '700 40px "Truth Hand"';
+  try { if (document.fonts.check(spec, text)) return; } catch (e) { return; }
+  tvFontTried.add(text);
+  document.fonts.load(spec, text).then(() => tvLanterns()).catch(() => {});
+}
+function tvFontStart() { if (tvFontWant) return; tvFontWant = true; tvLanterns(); }
+setTimeout(tvFontStart, 20000);
+if (document.fonts) document.fonts.load('700 40px "LXGW WenKai TC"', '真心話').then(() => { if (!tvFontWant) tvLanterns(); }).catch(() => {});
 const tvGlowTex = canvasTex(64, 64, (c) => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,235,150,1)'); g.addColorStop(0.35, 'rgba(255,190,80,0.5)'); g.addColorStop(1, 'rgba(255,150,60,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
 // 側面的輪廓（半徑, 高度），從底下開口往上：慢慢變寬、肩膀最寬、再圓圓地收到頂上；繞一圈只分 4 段＝四面
 const tvBodyGeo = new THREE.LatheGeometry([[0.44, -0.8], [0.5, -0.5], [0.58, -0.18], [0.66, 0.15], [0.72, 0.42], [0.69, 0.6], [0.56, 0.74], [0.34, 0.83], [0.001, 0.86]].map(([r, y]) => new THREE.Vector2(r, y)), 4, Math.PI / 4);
@@ -4134,6 +4147,7 @@ function tvLanterns() {
   let words = tvWords(truthMsgs).slice(0, 22);
   const empty = !words.length;
   if (empty) words = ['真心話', '大冒險', '說出來', '一起'].map((w) => ({ w, n: 1, age: -1 }));
+  tvFontSync(words.map((e) => e.w).join(''));
   const max = words[0].n;
   words.forEach((e, i) => {
     const col = empty ? (i % 2 ? '#2f9fa8' : '#d9503f') : tvAgeColor(e.age);
@@ -7506,6 +7520,7 @@ function renderPanel() {
       <div class="cta"><p>瓶子的顏色跟著心情：😃 黃、😍 桃紅、😘 粉、😥 藍、😭 紫、😠 紅、😑 灰。今天想丟哪一種顏色？</p><button type="button" class="cta-write">🍾 丟一個漂流瓶</button></div>
       <button class="back" data-go="temple">← 回到全真島</button>`;
   } else if (isl && isl.kind === 'truth') {
+    tvFontStart();
     const all = truthMsgs, n = all.length;
     const list = all.filter((m) => (tvType === 'all' || m.type === tvType) && (!tvTo || m.to === tvTo));
     const words = tvWords(list).slice(0, 45), max = words.length ? words[0].n : 1;
