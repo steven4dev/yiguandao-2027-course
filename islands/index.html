@@ -763,7 +763,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine">👣 已經有 <img id="hitsImg" alt="累計造訪人次" height="18" src="https://hits.sh/steven4dev.github.io/yiguandao-2027-course/islands.svg?style=flat-square&amp;label=%E4%BA%BA%E6%AC%A1&amp;color=d9a43a&amp;labelColor=3a3f5a" onerror="this.parentNode.hidden = true"> 來逛過群島</p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v261130.05</span>
+  <span class="ver">v261130.07</span>
   </div></div>
 </div>
 
@@ -4079,7 +4079,7 @@ const tvIsl = (() => {
 function tvLanternTex(word, col) {
   const topC = '#' + new THREE.Color('#ff5a1f').lerp(new THREE.Color(col), 0.3).getHexString();
   return canvasTex(512, 256, (c) => {
-    const ch = [...word], fs = Math.min(44, 150 / ch.length);
+    const ch = [...word], fs = Math.min(52, 150 / ch.length);
     for (let f = 0; f < 4; f++) {
       const x0 = f * 128;
       const g = c.createLinearGradient(0, 0, 0, 256);
@@ -4089,16 +4089,22 @@ function tvLanternTex(word, col) {
       const h = c.createLinearGradient(x0, 0, x0 + 128, 0);
       h.addColorStop(0, 'rgba(120,30,0,0.28)'); h.addColorStop(0.25, 'rgba(120,30,0,0)'); h.addColorStop(0.75, 'rgba(120,30,0,0)'); h.addColorStop(1, 'rgba(120,30,0,0.28)');
       c.fillStyle = h; c.fillRect(x0, 0, 128, 256);
-      c.font = `bold ${fs}px "Noto Sans TC", "PingFang TC", sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
-      c.lineJoin = 'round'; c.strokeStyle = 'rgba(110,30,0,0.6)'; c.lineWidth = Math.max(3, fs * 0.13); c.fillStyle = '#fffaf0';
-      const y0 = 118 - ((ch.length - 1) * fs * 1.02) / 2;
-      ch.forEach((x, k) => { c.strokeText(x, x0 + 64, y0 + k * fs * 1.02); c.fillText(x, x0 + 64, y0 + k * fs * 1.02); });
+      // 黑色毛筆字：用頁面已經載入的楷書字型（霞鶩文楷），沒有的話用系統的標楷體／楷體；墨色再描一圈細邊，筆畫粗一點像毛筆
+      c.font = `700 ${fs}px "LXGW WenKai TC", "BiauKai", "DFKai-SB", "Kaiti TC", "STKaiti", "KaiTi", serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.lineJoin = 'round'; c.strokeStyle = 'rgba(26,16,8,0.85)'; c.lineWidth = Math.max(1.5, fs * 0.05); c.fillStyle = '#1a1008';
+      // 字寫在燈身的下半部、靠近開口（燈身是照高度貼圖的：畫布最上面＝燈頂、最下面＝開口）
+      const y0 = 170 - ((ch.length - 1) * fs * 1.0) / 2;
+      ch.forEach((x, k) => { c.strokeText(x, x0 + 64, y0 + k * fs); c.fillText(x, x0 + 64, y0 + k * fs); });
     }
   });
 }
+// 楷書字型下載好之後重畫一次天燈（一開始還沒載入時會先用備用字型畫）
+if (document.fonts) document.fonts.load('700 40px "LXGW WenKai TC"', '真心話').then(() => tvLanterns()).catch(() => {});
 const tvGlowTex = canvasTex(64, 64, (c) => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,235,150,1)'); g.addColorStop(0.35, 'rgba(255,190,80,0.5)'); g.addColorStop(1, 'rgba(255,150,60,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
 // 側面的輪廓（半徑, 高度），從底下開口往上：慢慢變寬、肩膀最寬、再圓圓地收到頂上；繞一圈只分 4 段＝四面
 const tvBodyGeo = new THREE.LatheGeometry([[0.44, -0.8], [0.5, -0.5], [0.58, -0.18], [0.66, 0.15], [0.72, 0.42], [0.69, 0.6], [0.56, 0.74], [0.34, 0.83], [0.001, 0.86]].map(([r, y]) => new THREE.Vector2(r, y)), 4, Math.PI / 4);
+// LatheGeometry 的直向貼圖是照輪廓點的順序平均分的（肩膀那段點比較密），改成照高度分，字才會落在想要的高度
+{ const pos = tvBodyGeo.attributes.position, uv = tvBodyGeo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, (pos.getY(i) + 0.8) / 1.66); uv.needsUpdate = true; }
 const tvMouthGeo = new THREE.CircleGeometry(0.44, 4, Math.PI / 4).rotateX(Math.PI / 2);
 const tvFlameGeo = new THREE.SphereGeometry(0.1, 10, 8);
 function tvMakeLantern(word, col) {
