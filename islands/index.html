@@ -769,7 +769,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine">👣 已經有 <img id="hitsImg" alt="累計造訪人次" height="18" src="https://hits.sh/steven4dev.github.io/yiguandao-2027-course/islands.svg?style=flat-square&amp;label=%E4%BA%BA%E6%AC%A1&amp;color=d9a43a&amp;labelColor=3a3f5a" onerror="this.parentNode.hidden = true"> 來逛過群島</p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v261130.13</span>
+  <span class="ver">v261130.14</span>
   </div></div>
 </div>
 
@@ -4092,10 +4092,11 @@ const tvIsl = (() => {
     const nk = THREE.MathUtils.smoothstep(nightT, 0.25, 0.7);
     tvIsl.lanterns.visible = nk > 0.01;
     for (let i = 0; i < L.length && nk > 0.01; i++) {
-      const u = L[i].userData, k = ((t + u.ph) / u.P) % 1, a = u.a + t * 0.03, r = u.r + k * 4;
-      L[i].position.set(Math.sin(a) * r + Math.sin(t * 0.7 + u.ph) * 0.4, 9 + k * 20, Math.cos(a) * r);
+      // 天燈從高度 9 升到 79（原本只升到 29，鏡頭拉近時還在畫面中間就淡掉了），一路慢慢飄遠，快到頂端才淡出
+      const u = L[i].userData, k = ((t + u.ph) / u.P) % 1, a = u.a + t * 0.03, r = u.r + k * 12;
+      L[i].position.set(Math.sin(a) * r + Math.sin(t * 0.7 + u.ph) * 0.4, 9 + k * 70, Math.cos(a) * r);
       L[i].rotation.y = t * 0.25 + u.ph;   // 慢慢自轉，四面的字輪流轉過來
-      const op = u.op * nk * Math.max(0, Math.min(1, k / 0.1, (1 - k) / 0.25));
+      const op = u.op * nk * Math.max(0, Math.min(1, k / 0.06, (1 - k) / 0.2));
       for (const m of u.mats) m.opacity = op;
       L[i].visible = op > 0.01;
     }
@@ -4180,20 +4181,20 @@ function tvLanterns() {
     // 天燈從島的外圈升起（不擋住麥克風），越多人說的詞天燈越大；每盞升空的速度、起飛的時間錯開，天上隨時都有高高低低的天燈
     const s = 1.0 + 1.3 * Math.sqrt(e.n / max);
     sp.scale.setScalar(s);
-    Object.assign(sp.userData, { a: i * 2.39996, r: TV_R - 3 + (i % 3) * 2.2, P: 26 + (i % 5) * 4, ph: (i * 0.618 % 1) * 30, op: empty ? 0.8 : 1 });
+    Object.assign(sp.userData, { a: i * 2.39996, r: TV_R - 3 + (i % 3) * 2.2, P: 64 + (i % 5) * 8, ph: (i * 0.618 % 1) * 90, op: empty ? 0.8 : 1 });
     L.add(sp);
   });
 }
-// 自己的真心話送出後：一盞大天燈從島中央慢慢升上天（約 12 秒），寫著你說的第一個詞
+// 自己的真心話送出後：一盞大天燈從島中央慢慢升上天（約 16 秒，升到高空），寫著你說的第一個詞
 function tvLaunch(word, col) {
   const L = tvMakeLantern(word, col);
   L.position.set(tvIsl.x, 2, tvIsl.z); L.scale.setScalar(2.4); L.userData.noMerge = true; scene.add(L);
   const t0 = performance.now();
   const step = () => {
-    const k = (performance.now() - t0) / 12000;
+    const k = (performance.now() - t0) / 16000;
     if (k >= 1) { scene.remove(L); L.userData.mats[0].map.dispose(); for (const m of L.userData.mats) m.dispose(); return; }
     const e = k * k * (3 - 2 * k);
-    L.position.set(tvIsl.x + Math.sin(k * 6) * 0.8, 2 + e * 34, tvIsl.z + Math.cos(k * 5) * 0.6);
+    L.position.set(tvIsl.x + Math.sin(k * 6) * 0.8, 2 + e * 70, tvIsl.z + Math.cos(k * 5) * 0.6);
     L.rotation.y = k * 3;
     const op = Math.min(1, k / 0.05, (1 - k) / 0.2);
     for (const m of L.userData.mats) m.opacity = op;
