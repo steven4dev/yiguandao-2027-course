@@ -769,7 +769,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine">👣 已經有 <img id="hitsImg" alt="累計造訪人次" height="18" src="https://hits.sh/steven4dev.github.io/yiguandao-2027-course/islands.svg?style=flat-square&amp;label=%E4%BA%BA%E6%AC%A1&amp;color=d9a43a&amp;labelColor=3a3f5a" onerror="this.parentNode.hidden = true"> 來逛過群島</p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v261130.12</span>
+  <span class="ver">v261130.13</span>
   </div></div>
 </div>
 
@@ -4231,13 +4231,16 @@ function tvFromText(s) {
   const seg = new Intl.Segmenter('zh-Hant', { granularity: 'word' });
   // 瀏覽器斷詞會把「共辦」「班務」切成「共｜辦」「班｜務」：相鄰的兩個單字（都不是虛詞）併回一個詞
   const toks = [...seg.segment(s)].map((x) => (x.isWordLike ? x.segment : ''));
+  const one = (w) => !!w && [...w].length === 1 && !FN.has(w) && /[\u4e00-\u9fff]/.test(w);
   const words = [];
-  for (let i = 0; i < toks.length; i++) {
+  // 從右邊往左併：中文的名詞通常在後面，「辦｜跨｜區」要併成「跨區」，而不是「辦跨」
+  for (let i = toks.length - 1; i >= 0; i--) {
     const w = toks[i];
     if (!w) continue;
-    if ([...w].length === 1 && !FN.has(w) && /[\u4e00-\u9fff]/.test(w) && toks[i + 1] && [...toks[i + 1]].length === 1 && !FN.has(toks[i + 1]) && /[\u4e00-\u9fff]/.test(toks[i + 1])) { words.push(w + toks[i + 1]); i++; continue; }
+    if (one(w) && one(toks[i - 1])) { words.push(toks[i - 1] + w); i--; continue; }
     words.push(w);
   }
+  words.reverse();
   const got = words.filter((w) => [...w].length >= 2 && !/^[\d\s]+$/.test(w) && !stop.has(w) && !/^[的了是在和與也就都把被讓很有要會我你他她]|[的了是在和與也就都把被讓很]$/.test(w));
   // 每則最多 8 個詞（原本 5 個，後半段的詞會被截掉）
   return [...new Set([...keep, ...got])].slice(0, 8);
