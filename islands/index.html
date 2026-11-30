@@ -769,7 +769,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine">👣 已經有 <img id="hitsImg" alt="累計造訪人次" height="18" src="https://hits.sh/steven4dev.github.io/yiguandao-2027-course/islands.svg?style=flat-square&amp;label=%E4%BA%BA%E6%AC%A1&amp;color=d9a43a&amp;labelColor=3a3f5a" onerror="this.parentNode.hidden = true"> 來逛過群島</p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v261130.14</span>
+  <span class="ver">v261130.15</span>
   </div></div>
 </div>
 
@@ -3970,6 +3970,8 @@ const tvAgeIdx = (s) => { const n = parseInt(String(s).replace(/[^\d]+/, ' ').tr
 const tvAgeColor = (i) => (i >= 0 ? TV_AGES[i][1] : '#8a7a6a');
 let truthMsgs = [];   // { type: 'truth'|'dare'|'', to, kws: [], text, act, age, gender, went, date }
 const truthHit = [], megaHit = [];
+const tvFigs = [], tvPropG = new THREE.Group();   // 放天燈的兩位人偶、舞台上等著升空的天燈
+const TVC = { busy: false, n: 0, dim: 1 };                 // 轉場動畫進行中、輪到哪位人偶
 const tvIsl = (() => {
   const zyDir = Math.atan2(zyIsl.x - newIsl.x, zyIsl.z - newIsl.z);
   // 從中一島那條邊往鏡頭那一側數過去第二條邊（隔著朝向全真島、外面有總務島的那一條）
@@ -4077,6 +4079,15 @@ const tvIsl = (() => {
   // 島邊幾叢灌木
   for (const [x, z, s] of [[-7.5, -3.5, 1.1], [7.4, -3.2, 1.0], [-3.8, -7.4, 0.9], [4.2, -7.2, 1.2], [-8.6, 1.2, 0.8], [8.5, 1.5, 0.85]]) bush(x, z, s, mark);
   // —— 心聲天燈：每個關鍵詞一盞，從島上慢慢升上天、一邊繞著島轉，飛高了淡出再重新放一次；字越多人寫，天燈越大 ——
+  // —— 放天燈的人偶：乾、坤各一位，站在舞台前方，各捧著一盞還沒寫字的天燈；寫完真心話後，換他們把你的天燈放飛 ——
+  [[-2.8, 2.7, 0.3, false], [2.8, 3.0, -0.3, true]].forEach(([x, z, ry, kun]) => {
+    const f = figure(kun ? kunMat : qianMat, '', kun);
+    f.scale.setScalar(1.6); f.position.set(x, 0.45, z); f.rotation.y = ry; f.userData.noMerge = true; f.userData.home = { y: 0.45, ry };
+    f.userData.arms[0].rotation.set(-1.15, 0, -0.32); f.userData.arms[1].rotation.set(-1.15, 0, 0.32);   // 雙手往前捧著天燈
+    mark.add(f); tvFigs.push(f);
+    f.traverse((m) => { if (m.isMesh) megaHit.push(m); });   // 點人偶也能打開「說一句真心話」
+  });
+  tvPropG.userData.noMerge = true; mark.add(tvPropG);
   tvIsl.lanterns = new THREE.Group(); tvIsl.lanterns.position.set(tvIsl.x, 0, tvIsl.z); tvIsl.lanterns.userData.noMerge = true; scene.add(tvIsl.lanterns);
   animators.push((t) => {
     onAirMat.emissiveIntensity = 0.35 + (Math.sin(t * 2.2) * 0.5 + 0.5) * 0.9;
@@ -4091,12 +4102,16 @@ const tvIsl = (() => {
     // 天燈只在晚上放：黃昏開始慢慢出現、夜裡最多，白天完全看不到（跟島上的火把同一個天色開關）
     const nk = THREE.MathUtils.smoothstep(nightT, 0.25, 0.7);
     tvIsl.lanterns.visible = nk > 0.01;
+    // 兩位人偶站著輕輕晃（放天燈的轉場進行中就交給轉場）
+    tvFigs.forEach((f, i) => { if (f.userData.busy) return; const h = f.userData.home; f.position.y = h.y + Math.abs(Math.sin(t * 1.6 + i * 1.7)) * 0.035; f.rotation.y = h.ry + Math.sin(t * 0.5 + i) * 0.08; });
+    TVC.dim = (TVC.dim == null ? 1 : TVC.dim) + ((TVC.busy ? 0.18 : 1) - (TVC.dim == null ? 1 : TVC.dim)) * 0.06;   // 放天燈的轉場進行中，周圍的天燈淡下去，才看得到人偶
     for (let i = 0; i < L.length && nk > 0.01; i++) {
-      // 天燈從高度 9 升到 79（原本只升到 29，鏡頭拉近時還在畫面中間就淡掉了），一路慢慢飄遠，快到頂端才淡出
-      const u = L[i].userData, k = ((t + u.ph) / u.P) % 1, a = u.a + t * 0.03, r = u.r + k * 12;
-      L[i].position.set(Math.sin(a) * r + Math.sin(t * 0.7 + u.ph) * 0.4, 9 + k * 70, Math.cos(a) * r);
+      // 每一輪：先停在島上待一會兒（準備升空），再慢慢升到高度 80，一路飄遠，快到頂端才淡出
+      const u = L[i].userData, k = ((t + u.ph) / u.P) % 1, WAIT = 0.08, lift = k < WAIT ? 0 : (k - WAIT) / (1 - WAIT);
+      const e = Math.pow(lift, 1.3), a = u.a + lift * 1.3, r = u.r + e * 13, gnd = u.r < 5.4 ? 0.45 : 0.05;
+      L[i].position.set(Math.sin(a) * r + Math.sin(t * 0.7 + u.ph) * 0.35 * lift, gnd + 0.85 * u.s + e * 76, Math.cos(a) * r);
       L[i].rotation.y = t * 0.25 + u.ph;   // 慢慢自轉，四面的字輪流轉過來
-      const op = u.op * nk * Math.max(0, Math.min(1, k / 0.06, (1 - k) / 0.2));
+      const op = u.op * nk * TVC.dim * Math.max(0, Math.min(1, k / 0.02, (1 - k) / 0.2));
       for (const m of u.mats) m.opacity = op;
       L[i].visible = op > 0.01;
     }
@@ -4181,27 +4196,100 @@ function tvLanterns() {
     // 天燈從島的外圈升起（不擋住麥克風），越多人說的詞天燈越大；每盞升空的速度、起飛的時間錯開，天上隨時都有高高低低的天燈
     const s = 1.0 + 1.3 * Math.sqrt(e.n / max);
     sp.scale.setScalar(s);
-    Object.assign(sp.userData, { a: i * 2.39996, r: TV_R - 3 + (i % 3) * 2.2, P: 64 + (i % 5) * 8, ph: (i * 0.618 % 1) * 90, op: empty ? 0.8 : 1 });
+    Object.assign(sp.userData, { a: i * 2.39996, r: 3.8 + (i % 4) * 1.0, s, P: 64 + (i % 5) * 8, ph: (i * 0.618 % 1) * 90, op: empty ? 0.8 : 1 });
     L.add(sp);
   });
+  tvProps();
 }
-// 自己的真心話送出後：一盞大天燈從島中央慢慢升上天（約 16 秒，升到高空），寫著你說的第一個詞
-function tvLaunch(word, col) {
-  const L = tvMakeLantern(word, col);
-  L.position.set(tvIsl.x, 2, tvIsl.z); L.scale.setScalar(2.4); L.userData.noMerge = true; scene.add(L);
-  const t0 = performance.now();
+// 舞台上等著升空的三盞天燈、兩位人偶手上捧著的天燈（用同一個天燈模型，字寫著祝福的話）
+const tvKill = (g) => { g.userData.mats[0].map.dispose(); for (const m of g.userData.mats) m.dispose(); };
+function tvProps() {
+  if (TVC.busy) return;   // 轉場進行中不重建，免得人偶手上的天燈跳掉
+  for (const g of [...tvPropG.children]) { tvPropG.remove(g); tvKill(g); }
+  for (const f of tvFigs) if (f.userData.held) { f.remove(f.userData.held); tvKill(f.userData.held); f.userData.held = null; }
+  [['心願', '#d6456b', -3.4, -4.2, 0.9], ['勇氣', '#3d8fd6', 3.6, -4.0, 0.8], ['平安', '#9b6ad8', 0.4, -5.5, 0.7]].forEach(([w, c, x, z, sc]) => {
+    const L = tvMakeLantern(w, c); L.scale.setScalar(sc); L.position.set(x, 0.45 + 0.85 * sc, z); L.rotation.y = x * 0.25;
+    L.children.forEach((ch) => { if (ch.isSprite) ch.scale.setScalar(1.15); });
+    tvPropG.add(L);
+  });
+  tvFigs.forEach((f, i) => {
+    const L = tvMakeLantern(['真心', '說出來'][i], ['#3d8fd6', '#d6456b'][i]); L.scale.setScalar(0.55); L.position.set(0, 0.5, 0.66);
+    L.children.forEach((ch) => { if (ch.isSprite) ch.scale.setScalar(1.1); });
+    f.add(L); f.userData.held = L;
+  });
+  tvFontSync('心願勇氣平安真心說出來');
+}
+// 自己的真心話送出後的轉場（像希望島的噴泉）：鏡頭飛到人偶面前 → 人偶捧出寫了你那句話的天燈 → 雙手舉高、火光變亮 → 放手，
+// 天燈慢慢升上天 → 回到資訊卡，最上面是你剛寫的那則。減少動態效果、或前一場還沒演完時，直接顯示結果。
+function tvSoundRelease() {
+  if (!SND.ctx || !SND.sfx || SND.ctx.state !== 'running') return;
+  const t = SND.ctx.currentTime + 0.1, o = SND.sfxBus;
+  noiseHit(t + 1.8, o, { type: 'bandpass', f: 520, q: 0.8, peak: 0.06, attack: 0.5, dur: 1.4 });      // 火點著：呼～
+  for (let i = 0; i < 5; i++) ping(t + 3.8 + i * 0.22, o, 880 * Math.pow(1.26, i), 0.035, 0.5);      // 放手後：叮叮叮往上
+}
+async function tvRelease(word, col) {
+  const done = () => { lastView = ''; renderPanel(); tvReveal('.tv-play'); };
+  if (reduceMotion || TVC.busy || !tvFigs.length) { select('truth'); done(); joinToast('🏮 你的真心話寫上天燈，升空了！', 5000); return; }
+  TVC.busy = true;
+  const spec = '700 40px "Truth Hand"';   // 先等手寫字型載好（最多 1.5 秒），天燈上的字才會是手寫的
+  try { if (document.fonts && !document.fonts.check(spec, word)) await Promise.race([document.fonts.load(spec, word), new Promise((r) => setTimeout(r, 1500))]); } catch (e) {}
+  const fig = tvFigs[TVC.n++ % tvFigs.length], arms = fig.userData.arms, held = fig.userData.held;
+  select('truth'); setUI({ panel: 'mini' });
+  const fw = fig.getWorldPosition(new THREE.Vector3()), away = HOME.pos.clone().sub(fw).setY(0).normalize(), k = innerWidth < innerHeight ? 1.45 : 1;
+  // 鏡頭：在人偶前方偏右一點（避開舞台前面的火把），比人偶的頭高一些、稍微往下看，人偶落在畫面中間偏下，上面留給天空
+  const side = new THREE.Vector3(-away.z, 0, away.x), camBase = fw.clone().addScaledVector(away, 15 * k).addScaledVector(side, 3.5 * k);
+  flyTo(fw.clone().add(new THREE.Vector3(0, 3.0, 0)), camBase.clone().add(new THREE.Vector3(0, 7 * k, 0)), 1.8);
+  holdBadges(14000);
+  tvSoundRelease();
+  // 群島的鏡頭平常不能低過目標點（最大俯角 81°），轉場時要抬頭看天燈，先放寬；轉場結束飛回島嶼視角時再恢復
+  const maxP = controls.maxPolarAngle; controls.maxPolarAngle = Math.PI * 0.98;
+  const restoreP = () => { controls.maxPolarAngle = maxP; };
+  setTimeout(restoreP, 40000);   // 保險：不管中間發生什麼事，40 秒後一定恢復
+  fig.userData.busy = true; fig.rotation.y = Math.atan2(away.x, away.z) - tvIsl.mark.rotation.y; fig.position.y = fig.userData.home.y;
+  if (held) held.visible = false;
+  const L = tvMakeLantern(word, col); L.scale.setScalar(0.55); L.position.set(0, 0.5, 0.66); L.userData.noMerge = true; fig.add(L);
+  for (const m of L.userData.mats) m.opacity = 0;
+  const glow = L.children.find((c) => c.isSprite), TR = 3.8, END = 9.5, FIN = 18, t0 = performance.now(), ease = (x) => x * x * (3 - 2 * x), cl = (x) => Math.min(1, Math.max(0, x));
+  let released = false, camUp = false, ended = false, base = null, s0 = 0;
   const step = () => {
-    const k = (performance.now() - t0) / 16000;
-    if (k >= 1) { scene.remove(L); L.userData.mats[0].map.dispose(); for (const m of L.userData.mats) m.dispose(); return; }
-    const e = k * k * (3 - 2 * k);
-    L.position.set(tvIsl.x + Math.sin(k * 6) * 0.8, 2 + e * 70, tvIsl.z + Math.cos(k * 5) * 0.6);
-    L.rotation.y = k * 3;
-    const op = Math.min(1, k / 0.05, (1 - k) / 0.2);
-    for (const m of L.userData.mats) m.opacity = op;
-    requestAnimationFrame(step);
+    const s = (performance.now() - t0) / 1000;
+    if (!released) {
+      // 0～1.2 秒：天燈出現在人偶手上；1.8～3.6 秒：雙手舉高、火光越來越亮
+      const hold = ease(cl((s - 1.8) / 1.8));
+      for (const m of L.userData.mats) m.opacity = cl(s / 1.2);
+      L.position.set(0, 0.5 + hold * 1.1, 0.66 - hold * 0.5);
+      arms[0].rotation.set(-1.15 * (1 - hold), 0, -0.32 - hold * 2.55); arms[1].rotation.set(-1.15 * (1 - hold), 0, 0.32 + hold * 2.55);
+      if (glow) glow.scale.setScalar(1.6 + hold * 1.6 + Math.sin(s * 9) * 0.1 * hold);
+      if (s >= TR) {   // 放手：天燈離開人偶，自己飄上天
+        released = true; scene.attach(L); base = L.position.clone(); s0 = L.scale.x;
+        joinToast('🏮 你的真心話寫上天燈，放飛了！', 5000);
+      }
+    } else {
+      const r = cl((s - TR) / (FIN - TR)), e = Math.pow(r, 1.3);
+      L.position.set(base.x + Math.sin(r * 7) * 0.9 * r, base.y + e * 74, base.z + Math.cos(r * 6) * 0.7 * r);
+      L.scale.setScalar(s0 + (2.3 - s0) * cl(r * 1.6)); L.rotation.y = s * 0.6;
+      for (const m of L.userData.mats) m.opacity = Math.min(1, (1 - r) / 0.2);
+      // 放手後：人偶抬頭看著天燈，手慢慢放下，手上換一盞新的
+      const rel = ease(cl((s - TR - 1.0) / 1.6));
+      arms[0].rotation.set(-1.15 * rel, 0, -2.87 + rel * 2.55); arms[1].rotation.set(-1.15 * rel, 0, 2.87 - rel * 2.55);
+      // 鏡頭留在原地，視線慢慢追著天燈往天上看（人偶和島慢慢退到畫面下緣）
+      if (!camUp && s >= TR + 0.3) { camUp = true; controls.autoRotate = false; }
+      if (camUp && !ended && !tween) controls.target.lerp(fw.clone().lerp(L.position, 0.78), 0.05);   // 轉場結束（鏡頭飛回島嶼）後就不再追了
+      if (held) { held.visible = s > TR + 2.6; for (const m of held.userData.mats) m.opacity = cl((s - TR - 2.6) / 1.2); }
+      if (s >= TR + 3.4) fig.userData.busy = false;
+      if (!ended && s >= TR + END - TR) {   // 轉場結束：資訊卡打開，最上面是你剛寫的那則
+        ended = true; TVC.busy = false;
+        if (islandOf2(selected) === 'truth') {
+          select('truth');   // 鏡頭平滑飛回島嶼視角、資訊卡打開；飛到了再恢復鏡頭的俯角限制
+          if (tween) tween.then = () => { restoreP(); orbitIsland(); }; else restoreP();
+          done();
+        } else restoreP();
+      }
+    }
+    if (s < FIN + 0.5) requestAnimationFrame(step);
+    else { scene.remove(L); tvKill(L); }
   };
   requestAnimationFrame(step);
-  tvFontSync(word);
 }
 // 點麥克風：「播出」一則大家的心聲（隨機挑一則，跟上一則不一樣）
 let tvType = 'all', tvTo = '', tvWord = '', tvPick = null;
@@ -7596,7 +7684,7 @@ function renderPanel() {
     const card = (m) => `<div class="tv-card"><span class="tvm">${m.type === 'dare' ? '🚀 大冒險' : m.type === 'truth' ? '🎤 真心話' : '💬 心聲'}${m.to ? `・對${esc(m.to.replace(/（.*?）/, ''))}` : ''}</span>${mark(m.text || m.kws.join('、')).replace(/\n/g, '<br>')}${m.act ? `<span class="tvd">🤝 我願意一起：${esc(m.act)}</span>` : ''}<small>—— ${m.mine ? '你・' : ''}一位${esc(m.age || '')}${m.age && !/歲/.test(m.age) ? ' 歲' : ''}的${({ 乾: '乾道', 坤: '坤道' })[m.gender] || (m.gender && m.gender !== '不重要' ? esc(m.gender) : '夥伴')}${m.date ? `・${+m.date.slice(5, 7)}/${+m.date.slice(8)}` : ''}</small></div>`;
     title = '真心話冒險島'; info = n ? `${n} 則心聲・${words.length ? `最多人說「${words[0].w}」` : ''}` : '對全真、忠恕青年的未來說真心話';
     html = `<header><span class="eyebrow">忠恕島旁・匿名心聲${TV_DEMO ? '・示範資料' : ''}</span><h2>🎤 真心話冒險島</h2><p class="sub">${n ? `已經有 ${n} 則心聲寫上天燈升空` : '對全真、忠恕青年的未來，說一句真心話'}</p></header>
-      <p class="note">島的正中間是一支巨大的復古麥克風（點它會播出一則大家的心聲），右邊的粉紅大聲公正在幫大家喊話（點大聲公就能去寫）。全真青年、忠恕青年大會師、道場、青年培育⋯⋯你心裡真正的想法是什麼？不管是心裡的感受，還是一個大膽的提議，都可以說出來。完全匿名，送出後幾分鐘，你說的話就會寫上天燈。天黑之後，天燈會從島上一盞盞升空——越多人說的詞，天燈越大。</p>
+      <p class="note">島的正中間是一支巨大的復古麥克風（點它會播出一則大家的心聲），右邊的粉紅大聲公正在幫大家喊話（點大聲公或舞台前的人偶就能去寫）。寫完真心話，換人偶把你的天燈放飛。全真青年、忠恕青年大會師、道場、青年培育⋯⋯你心裡真正的想法是什麼？不管是心裡的感受，還是一個大膽的提議，都可以說出來。完全匿名，送出後幾分鐘，你說的話就會寫上天燈。天黑之後，天燈會從島上一盞盞升空——越多人說的詞，天燈越大。</p>
       ${tvPick != null ? `<div class="bars tv-play"><h3>🎤 麥克風播出一則心聲</h3>${tvPick ? card(tvPick) : '<p class="tip-small">麥克風還沒收到心聲，換你來當第一個 ✍️</p>'}${tvPick ? '<button class="back" data-tvplay="1">🎤 再聽一則</button>' : ''}</div>` : ''}
       <div class="bars"><h3>☁️ 心聲詞雲${list.length !== n ? `（${list.length} 則）` : ''}</h3>
         ${all.some((m) => m.type) ? `<div class="tv-filter" role="group" aria-label="篩選類型">${[['all', '全部'], ['truth', '🎤 真心話'], ['dare', '🚀 大冒險']].map(([k, t]) => `<button type="button" data-tvtype="${k}" aria-pressed="${tvType === k}">${t}</button>`).join('')}</div>` : ''}
@@ -8732,10 +8820,8 @@ $('tWriteForm').addEventListener('submit', async (e) => {
     const list = truthMsgs.filter((m) => !m.local); tvMergeMine(list);
     truthMsgs = list; truthMsgs.sig = null; tvLanterns();
     tvPick = list.find((m) => m.mine && m.text === text) || null;
-    select('truth'); lastView = ''; renderPanel(); tvReveal('.tv-play');
-    tvLaunch((tvFromText(text)[0] || text.slice(0, 4)), tvAgeColor(tvAgeIdx(age)));
     gc('動作/寫真心話');
-    joinToast('🏮 你的真心話寫上天燈，升空了！', 5000);
+    tvRelease((tvFromText(text)[0] || text.slice(0, 4)), tvAgeColor(tvAgeIdx(age)));
   }, 900);
   setTimeout(loadTruth, 90000);   // 一分半後再讀一次試算表，換成正式的那一筆
 });
