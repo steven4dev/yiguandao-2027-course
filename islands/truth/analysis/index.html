@@ -185,7 +185,7 @@
 
   /* 熱度圖：主題 × 年齡層（單色，越深比例越高） */
   .hmwrap { overflow-x: auto; }
-  .hm { width: 100%; border-collapse: separate; border-spacing: 3px; font-size: 0.9rem; min-width: 820px; }
+  .hm { width: 100%; border-collapse: separate; border-spacing: 3px; font-size: 0.9rem; min-width: 520px; }
   .hm th { font-weight: 500; color: var(--text-muted); padding: 2px 4px; text-align: center; font-size: 0.82rem; }
   .hm th small { display: block; font-size: 0.74rem; font-weight: 400; }
   .hm th.rl { text-align: left; color: var(--text-primary); font-weight: 500; font-size: 0.92rem; white-space: nowrap; padding-right: 10px; }
@@ -355,7 +355,7 @@
 
   <section class="card">
     <h2>不同年齡層，關注的重點一樣嗎？<span class="auto text">⚙ 自動產生文字</span></h2>
-    <p class="sub">每一格是「該年齡層裡有多少比例的心聲提到這個主題」，顏色越深比例越高；少於 5 則的年齡層不算比例，避免誤讀。</p>
+    <p class="sub">每一格是「該年齡層裡有多少比例的心聲提到這個主題」，顏色越深比例越高；這張圖每 10 歲一組（其他年齡層圖表是每 5 歲一組），少於 5 則的年齡層不算比例（顯示「—」），避免誤讀。</p>
     <div class="hmwrap" id="chHeat"></div>
   </section>
 
@@ -402,6 +402,7 @@ const DEMO = /[?&]demo\b/.test(location.search);   // 網址加 ?demo 看示範�
 const BANDS = ['19 歲以下', '20–24', '25–29', '30–34', '35–39', '40–44', '45–49', '50–54', '55–59', '60 以上'];
 const BAND_COLORS = ['#d98f00', '#e8603c', '#d6456b', '#b04fc4', '#7a5ae0', '#3d8fd6', '#1fa6b8', '#2fa66a', '#8bb02f', '#8a6a45'];
 const BAND_LAST = BANDS.length - 1;
+const HEAT_GROUPS = [['24 歲以下', [0, 1]], ['25–34 歲', [2, 3]], ['35–44 歲', [4, 5]], ['45–54 歲', [6, 7]], ['55 歲以上', [8, 9]]];   // 熱度圖的粗分組（每組是上面兩個 5 歲組）
 const bandOf = (n) => (n == null ? -1 : n <= 19 ? 0 : n >= 60 ? BAND_LAST : Math.floor((n - 20) / 5) + 1);
 const bandName = (i) => BANDS[i] + (i === 0 || i === BAND_LAST ? '' : ' 歲');
 const bandLabel = (i) => (i < 0 ? '年齡沒填' : bandName(i));
@@ -637,9 +638,10 @@ function renderDaily(rows) {
   $('colLabels').innerHTML = shown.map((d, i) => `<div>${i % step === 0 || i === shown.length - 1 ? md(d) : ''}</div>`).join('');
 }
 function renderHeat(rows) {
-  const cols = BANDS.map((b, i) => ({ b: bandName(i), i, n: rows.filter((m) => m.band === i).length }));
+  // 熱度圖用比較粗的分組（每 10 歲一組、共 5 欄）：每 5 歲一組的話每格人數太少、大半是「—」，看不出趨勢；其他年齡層的圖表仍是每 5 歲一組
+  const cols = HEAT_GROUPS.map(([b, bands]) => ({ b, bands, n: rows.filter((m) => bands.includes(m.band)).length }));
   if (cols.every((c) => c.n < 5)) { $('chHeat').innerHTML = '<p class="empty">每個年齡層都還不到 5 則，等更多人說了再來看。</p>'; return; }
-  const grid = THEMES.map(([t]) => [t, cols.map((c) => (c.n < 5 ? null : rows.filter((m) => m.band === c.i && m.themes.includes(t)).length))]);
+  const grid = THEMES.map(([t]) => [t, cols.map((c) => (c.n < 5 ? null : rows.filter((m) => c.bands.includes(m.band) && m.themes.includes(t)).length))]);
   const mx = Math.max(1, ...grid.flatMap(([, r]) => r.map((v, ci) => (v == null ? 0 : v / cols[ci].n))));
   $('chHeat').innerHTML = `<table class="hm"><thead><tr><th></th>${cols.map((c) => `<th>${c.b}<small>${c.n} 則</small></th>`).join('')}</tr></thead><tbody>${grid.map(([t, r]) => `<tr><th class="rl" scope="row">${t}</th>${r.map((v, ci) => { if (v == null) return `<td class="na" data-tip="${esc(t)}\n${cols[ci].b} 只有 ${cols[ci].n} 則，不算比例">—</td>`; const p = v / cols[ci].n; return `<td class="l${Math.min(5, Math.floor((p / mx) * 5.999))}" data-tip="${esc(t)}\n${cols[ci].b}：${v} / ${cols[ci].n} 則（${pct(v, cols[ci].n)}%）">${pct(v, cols[ci].n)}%</td>`; }).join('')}</tr>`).join('')}</tbody></table>`;
 }
