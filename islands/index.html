@@ -405,6 +405,10 @@
   .tv-card .tvm { display: block; margin-bottom: 4px; font-size: 12px; font-weight: 700; color: #a9473b; }
   .tv-card .tvd { display: block; margin-top: 6px; font-size: 12.5px; color: #3f8a6a; }
   .tv-card small { display: block; margin-top: 6px; font-size: 11.5px; color: #7a6455; }
+  .tv-card .tvl { display: flex; align-items: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; font-size: 12.5px; color: #7a6455; }
+  .tv-like { border: 1px solid #c9a24a; background: #fff; color: #7a4a10; font: inherit; font-size: 13px; font-weight: 700; padding: 5px 13px; border-radius: 999px; cursor: pointer; }
+  .tv-like:hover { background: #ffe9a8; }
+  .tv-like.on { background: #3f8a6a; border-color: #3f8a6a; color: #fff; cursor: default; }
   .tv-card mark { background: #ffe08a; color: inherit; border-radius: 3px; padding: 0 2px; }
   .letter { padding: 14px 16px; border-radius: 12px; background: #fff8e6; color: #3f2c22; font-size: 15px; line-height: 1.8; box-shadow: inset 0 0 0 1px rgba(160, 120, 60, 0.25); white-space: normal; word-break: break-word; }
   .letter span { display: block; margin-top: 8px; text-align: right; font-size: 13px; color: #7a6455; }
@@ -769,7 +773,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine">👣 已經有 <img id="hitsImg" alt="累計造訪人次" height="18" src="https://hits.sh/steven4dev.github.io/yiguandao-2027-course/islands.svg?style=flat-square&amp;label=%E4%BA%BA%E6%AC%A1&amp;color=d9a43a&amp;labelColor=3a3f5a" onerror="this.parentNode.hidden = true"> 來逛過群島</p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v261130.16</span>
+  <span class="ver">v261201.01</span>
   </div></div>
 </div>
 
@@ -830,6 +834,17 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
     <p class="werr" id="tErr" role="alert" hidden></p>
     <div class="wbtns"><button class="wgo" id="tGo" type="submit">🏮 寫上天燈升空</button><button class="wcancel" id="tCancel" type="button">先不要</button>
       <a class="wform" id="tForm" target="_blank" rel="noopener">改用 Google 表單</a></div>
+  </form>
+</div>
+<div class="write truth-write" id="tLike" role="dialog" aria-modal="true" aria-labelledby="tLikeTitle" hidden>
+  <form class="card write-card" id="tLikeForm" novalidate>
+    <h2 id="tLikeTitle">🤝 我也有同感</h2>
+    <p class="wsub">你的年齡和乾坤只用來分年齡層，完全匿名，只問這一次。</p>
+    <div><label class="wl" for="tlAge">年齡（數值即可） <i>*</i></label>
+      <input type="text" id="tlAge" inputmode="numeric" maxlength="3" placeholder="例如 25"></div>
+    <fieldset><legend>性別</legend><div class="chips" id="tlGender"></div></fieldset>
+    <p class="werr" id="tlErr" role="alert" hidden></p>
+    <div class="wbtns"><button class="wgo" type="submit">🤝 同感 +1</button><button class="wcancel" id="tlCancel" type="button">先不要</button></div>
   </form>
 </div>
 <div class="write join" id="join" role="dialog" aria-modal="true" aria-labelledby="joinTitle" hidden>
@@ -3968,6 +3983,21 @@ const TV_DEMO = /[?&]truth=demo\b/.test(location.search);
 // 年齡層：每 5 歲一組、各一個顏色（19 歲以下、20–24、25–29⋯55–59、60 以上，共 10 組）；詞雲、天燈的顏色跟著「說這個詞最多的年齡層」
 const TV_AGES = [['19 歲以下', '#d98f00'], ['20–24', '#e8603c'], ['25–29', '#d6456b'], ['30–34', '#b04fc4'], ['35–39', '#7a5ae0'], ['40–44', '#3d8fd6'], ['45–49', '#1fa6b8'], ['50–54', '#2fa66a'], ['55–59', '#8bb02f'], ['60 以上', '#8a6a45']];
 const tvAgeIdx = (s) => { const n = parseInt(String(s).replace(/[^\d]+/, ' ').trim(), 10); if (!n) return -1; return n <= 19 ? 0 : n >= 60 ? 9 : Math.floor((n - 20) / 5) + 1; };
+// —— 同感 +1：按下去就送一筆到同一份表單，說什麼＝「+1｜心聲編號｜前 12 個字」、對象＝「同感」，年齡、乾坤照填；島上和分析頁讀到這種列就不當心聲、改算同感數 ——
+const TV_LIKE_TO = '同感', TV_LIKE_RE = /^\+1｜([^｜]+)｜/, TV_WHO_KEY = 'islands-truth-who', TV_LIKED_KEY = 'islands-truth-liked';
+const tvHash = (s) => { let h = 5381; for (const ch of String(s)) h = ((h << 5) + h + ch.codePointAt(0)) | 0; return (h >>> 0).toString(16).padStart(8, '0').slice(-4); };
+// 心聲編號＝表單的時間戳記（年月日時分秒）＋內容的 4 碼雜湊；同一則在島上、分析頁算出來一樣
+const tvMsgId = (d, text) => (d ? [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()].map((n, i) => String(n).padStart(i ? 2 : 4, '0')).join('') : 'x') + '-' + tvHash(text);
+let tvLikes = new Map();   // 編號 → { n, ages }：試算表裡的同感列
+let tvLiked = {}; try { tvLiked = JSON.parse(localStorage.getItem(TV_LIKED_KEY) || '{}') || {}; } catch (e) {}   // 這支手機按過的：編號 → 按的當下試算表的同感數
+// 顯示的同感數：試算表的數字，或「自己剛按、試算表還沒讀到」的（按的當下的數字＋1），取大的
+const tvLikeCount = (id) => { const e = tvLikes.get(id), c = e ? e.n : 0, c0 = tvLiked[id]; return c0 != null ? Math.max(c, c0 + 1) : c; };
+function tvLikeHtml(m) {
+  if (!m.id) return '';   // 自己剛送出、試算表還沒讀到的那一則沒有編號，先不能同感
+  const n = tvLikeCount(m.id), liked = tvLiked[m.id] != null;
+  if (m.mine) return n ? `<div class="tvl"><span>🤝 ${n} 人同感</span></div>` : '';
+  return `<div class="tvl"><button type="button" class="tv-like${liked ? ' on' : ''}" data-tvlike="${esc(m.id)}"${liked ? ' disabled' : ''}>${liked ? '✓ 已同感' : '🤝 我也有同感 +1'}</button><span>${n ? n + ' 人同感' : '成為第一個同感的人'}</span></div>`;
+}
 const tvAgeColor = (i) => (i >= 0 ? TV_AGES[i][1] : '#8a7a6a');
 let truthMsgs = [];   // { type: 'truth'|'dare'|'', to, kws: [], text, act, age, gender, went, date }
 const truthHit = [], megaHit = [];
@@ -4177,11 +4207,12 @@ function tvMakeLantern(word, col) {
 function tvWords(list) {
   const m = new Map();
   for (const msg of list) for (const w of msg.kws) {
-    const e = m.get(w) || { w, n: 0, ages: TV_AGES.map(() => 0) };
-    e.n++; const ai = tvAgeIdx(msg.age); if (ai >= 0) e.ages[ai]++;
+    const e = m.get(w) || { w, n: 0, wt: 0, ages: TV_AGES.map(() => 0) };
+    e.n++; e.wt += 1 + Math.min(20, msg.id ? tvLikeCount(msg.id) : 0);   // 同感越多，這個詞越大
+    const ai = tvAgeIdx(msg.age); if (ai >= 0) e.ages[ai]++;
     m.set(w, e);
   }
-  return [...m.values()].map((e) => ({ ...e, age: e.ages.some((n) => n) ? e.ages.indexOf(Math.max(...e.ages)) : -1 })).sort((a, b) => b.n - a.n || a.w.localeCompare(b.w));
+  return [...m.values()].map((e) => ({ ...e, age: e.ages.some((n) => n) ? e.ages.indexOf(Math.max(...e.ages)) : -1 })).sort((a, b) => b.wt - a.wt || b.n - a.n || a.w.localeCompare(b.w));
 }
 function tvLanterns() {
   const L = tvIsl.lanterns;
@@ -4190,12 +4221,12 @@ function tvLanterns() {
   const empty = !words.length;
   if (empty) words = ['真心話', '大冒險', '說出來', '一起'].map((w) => ({ w, n: 1, age: -1 }));
   tvFontSync(words.map((e) => e.w).join(''));
-  const max = words[0].n;
+  const max = words[0].wt || 1;
   words.forEach((e, i) => {
     const col = empty ? (i % 2 ? '#2f9fa8' : '#d9503f') : tvAgeColor(e.age);
     const sp = tvMakeLantern(e.w, col);
     // 天燈從島的外圈升起（不擋住麥克風），越多人說的詞天燈越大；每盞升空的速度、起飛的時間錯開，天上隨時都有高高低低的天燈
-    const s = 1.0 + 1.3 * Math.sqrt(e.n / max);
+    const s = 1.0 + 1.3 * Math.sqrt(e.wt / max);
     sp.scale.setScalar(s);
     Object.assign(sp.userData, { a: i * 2.39996, r: 3.8 + (i % 4) * 1.0, s, P: 64 + (i % 5) * 8, ph: (i * 0.618 % 1) * 90, op: empty ? 0.8 : 1 });
     L.add(sp);
@@ -4228,9 +4259,10 @@ function tvSoundRelease() {
   noiseHit(t + 1.8, o, { type: 'bandpass', f: 520, q: 0.8, peak: 0.06, attack: 0.5, dur: 1.4 });      // 火點著：呼～
   for (let i = 0; i < 5; i++) ping(t + 3.8 + i * 0.22, o, 880 * Math.pow(1.26, i), 0.035, 0.5);      // 放手後：叮叮叮往上
 }
-async function tvRelease(word, col) {
-  const done = () => { lastView = ''; renderPanel(); tvReveal('.tv-play'); };
-  if (reduceMotion || TVC.busy || !tvFigs.length) { select('truth'); done(); joinToast('🏮 你的真心話寫上天燈，升空了！', 5000); return; }
+async function tvRelease(word, col, o = {}) {
+  // o.done：轉場結束後的畫面（預設是資訊卡最上面顯示你剛寫的那則）；o.toast：放手時的提示、o.quick：不演轉場時的提示
+  const done = o.done || (() => { lastView = ''; renderPanel(); tvReveal('.tv-play'); });
+  if (reduceMotion || TVC.busy || !tvFigs.length) { select('truth'); done(); joinToast(o.quick || '🏮 你的真心話寫上天燈，升空了！', 5000); return; }
   TVC.busy = true;
   const spec = '700 40px "Truth Hand"';   // 先等手寫字型載好（最多 1.5 秒），天燈上的字才會是手寫的
   try { if (document.fonts && !document.fonts.check(spec, word)) await Promise.race([document.fonts.load(spec, word), new Promise((r) => setTimeout(r, 1500))]); } catch (e) {}
@@ -4263,7 +4295,7 @@ async function tvRelease(word, col) {
       if (glow) glow.scale.setScalar(1.6 + hold * 1.6 + Math.sin(s * 9) * 0.1 * hold);
       if (s >= TR) {   // 放手：天燈離開人偶，自己飄上天
         released = true; scene.attach(L); base = L.position.clone(); s0 = L.scale.x;
-        joinToast('🏮 你的真心話寫上天燈，放飛了！', 5000);
+        joinToast(o.toast || '🏮 你的真心話寫上天燈，放飛了！', 5000);
       }
     } else {
       const r = cl((s - TR) / (FIN - TR)), e = Math.pow(r, 1.3);
@@ -4336,7 +4368,7 @@ function tvFromText(s) {
   return [...new Set([...keep, ...got])].slice(0, 8);
 }
 async function loadTruth() {
-  if (TV_DEMO) { truthMsgs = tvDemo(); tvLanterns(); lastView = ''; return; }
+  if (TV_DEMO) { truthMsgs = tvDemo(); tvLikes = new Map([[0, 12], [1, 7], [2, 4], [4, 9], [8, 3]].map(([i, n]) => ['demo-' + i, { n, ages: [] }])); tvLanterns(); lastView = ''; return; }
   if (!TV_SHEET_ID) return;
   try {
     const r = await fetch(`https://docs.google.com/spreadsheets/d/${TV_SHEET_ID}/gviz/tq?tqx=out:json&headers=1&t=${Date.now()}`, { cache: 'no-store' });
@@ -4349,19 +4381,24 @@ async function loadTruth() {
     c.time = col('時間戳記'); c.ok = col('審核'); c.age = col('年齡', '年紀'); c.gender = col('性別'); c.went = col('參加過');
     c.consent = col('同意', '公開'); c.act = col('願意', '一起做'); c.kw = col('關鍵', '個詞', '形容'); c.type = col('真心話', '冒險', '想說的是');
     c.to = col('對誰', '對象', '給誰', '針對'); c.text = col('說什麼', '完整', '建議', '心聲', '想說的話', '內容');
-    const list = json.table.rows.map((row) => {
+    const likes = new Map(), list = [];
+    for (const row of json.table.rows) {
       const get = (i) => (i >= 0 && row.c[i] && row.c[i].v != null ? String(row.c[i].v).trim() : '');
       const tm = toDate(c.time >= 0 && row.c[c.time] && row.c[c.time].v != null ? String(row.c[c.time].v) : '');
-      const text = get(c.text), kwRaw = get(c.kw), ty = get(c.type);
-      return {
+      const text = get(c.text), kwRaw = get(c.kw), ty = get(c.type), lk = TV_LIKE_RE.exec(text);
+      if (lk) { const e = likes.get(lk[1]) || { n: 0, ages: [] }; e.n++; if (get(c.age)) e.ages.push(get(c.age)); likes.set(lk[1], e); continue; }   // 同感的列：不是心聲，只算同感數
+      const m = {
         type: /冒險/.test(ty) ? 'dare' : /真心/.test(ty) ? 'truth' : '', to: get(c.to), text, act: get(c.act),
         kws: c.kw >= 0 && kwRaw ? tvSplitKws(kwRaw) : tvFromText(text), age: get(c.age), gender: get(c.gender), went: get(c.went),
         ok: (!TV_REVIEW || (c.ok >= 0 && /true|✅|是|通過/i.test(get(c.ok)))) && (c.consent < 0 || !!get(c.consent)),
-        date: tm ? ymd(tm) : '',
+        date: tm ? ymd(tm) : '', id: tvMsgId(tm, text),
       };
-    }).filter((m) => (m.text || m.kws.length) && m.ok).reverse();
+      if ((m.text || m.kws.length) && m.ok) list.push(m);
+    }
+    list.reverse();
+    tvLikes = likes;
     tvMergeMine(list);
-    const sig = list.map((m) => m.text + m.kws.join() + (m.mine ? '*' : '')).join('|');
+    const sig = list.map((m) => m.text + m.kws.join() + (m.mine ? '*' : '') + (likes.get(m.id) ? likes.get(m.id).n : '')).join('|');
     if (sig !== truthMsgs.sig) { truthMsgs = list; truthMsgs.sig = sig; tvLanterns(); lastView = ''; if (islandOf2(selected) === 'truth' && panelMode !== 'closed') renderPanel(); }
   } catch (e) {}
 }
@@ -4380,7 +4417,7 @@ function tvDemo() {
     ['truth', '忠恕青年大會師', '歸屬感', '在這裡找到一群志同道合的朋友，是我這幾年最大的收穫。', '17', '男生'],
     ['dare', '道場（班務、辦道、組織）', '溝通、陪伴', '可以定期辦「真心話座談」，讓青年跟點傳師、講師面對面聊聊。', '58', '女生'],
   ];
-  return D.map(([type, to, kw, text, age, gender], i) => ({ type, to, kws: tvSplitKws(kw), text, act: '', age, gender, went: '', date: '', demo: true }));
+  return D.map(([type, to, kw, text, age, gender], i) => ({ type, to, kws: tvSplitKws(kw), text, act: '', age, gender, went: '', date: '', demo: true, id: 'demo-' + i }));
 }
 tvLanterns();
 
@@ -7673,7 +7710,7 @@ function renderPanel() {
     tvFontStart();
     const all = truthMsgs, n = all.length;
     const list = all.filter((m) => (tvType === 'all' || m.type === tvType) && (!tvTo || m.to === tvTo));
-    const words = tvWords(list).slice(0, 45), max = words.length ? words[0].n : 1;
+    const words = tvWords(list).slice(0, 45), max = words.length ? (words[0].wt || 1) : 1;
     // 詞雲的排列：最大的放中間，其他照字的雜湊左右交錯，看起來才像一朵雲、不像排行榜
     const hash = (s) => [...s].reduce((h, ch) => (h * 31 + ch.codePointAt(0)) | 0, 7);
     const left = [], right = [];
@@ -7682,7 +7719,7 @@ function renderPanel() {
     const tos = [...new Set(all.map((m) => m.to).filter(Boolean))];
     const hits = tvWord ? list.filter((m) => m.kws.includes(tvWord) || m.text.includes(tvWord)) : [];
     const mark = (s) => (tvWord ? esc(s).split(esc(tvWord)).join(`<mark>${esc(tvWord)}</mark>`) : esc(s));
-    const card = (m) => `<div class="tv-card"><span class="tvm">${m.type === 'dare' ? '🚀 大冒險' : m.type === 'truth' ? '🎤 真心話' : '💬 心聲'}${m.to ? `・對${esc(m.to.replace(/（.*?）/, ''))}` : ''}</span>${mark(m.text || m.kws.join('、')).replace(/\n/g, '<br>')}${m.act ? `<span class="tvd">🤝 我願意一起：${esc(m.act)}</span>` : ''}<small>—— ${m.mine ? '你・' : ''}一位${esc(m.age || '')}${m.age && !/歲/.test(m.age) ? ' 歲' : ''}的${({ 乾: '乾道', 坤: '坤道' })[m.gender] || (m.gender && m.gender !== '不重要' ? esc(m.gender) : '夥伴')}${m.date ? `・${+m.date.slice(5, 7)}/${+m.date.slice(8)}` : ''}</small></div>`;
+    const card = (m) => `<div class="tv-card"><span class="tvm">${m.type === 'dare' ? '🚀 大冒險' : m.type === 'truth' ? '🎤 真心話' : '💬 心聲'}${m.to ? `・對${esc(m.to.replace(/（.*?）/, ''))}` : ''}</span>${mark(m.text || m.kws.join('、')).replace(/\n/g, '<br>')}${m.act ? `<span class="tvd">🤝 我願意一起：${esc(m.act)}</span>` : ''}<small>—— ${m.mine ? '你・' : ''}一位${esc(m.age || '')}${m.age && !/歲/.test(m.age) ? ' 歲' : ''}的${({ 乾: '乾道', 坤: '坤道' })[m.gender] || (m.gender && m.gender !== '不重要' ? esc(m.gender) : '夥伴')}${m.date ? `・${+m.date.slice(5, 7)}/${+m.date.slice(8)}` : ''}</small>${tvLikeHtml(m)}</div>`;
     title = '真心話冒險島'; info = n ? `${n} 則心聲・${words.length ? `最多人說「${words[0].w}」` : ''}` : '對全真、忠恕青年的未來說真心話';
     html = `<header><span class="eyebrow">忠恕島旁・匿名心聲${TV_DEMO ? '・示範資料' : ''}</span><h2>🎤 真心話冒險島</h2><p class="sub">${n ? `已經有 ${n} 則心聲寫上天燈升空` : '對全真、忠恕青年的未來，說一句真心話'}</p></header>
       <p class="note">島的正中間是一支巨大的復古麥克風（點它會播出一則大家的心聲），右邊的粉紅大聲公正在幫大家喊話（點大聲公或舞台前的人偶就能去寫）。寫完真心話，換人偶把你的天燈放飛。全真青年、忠恕青年大會師、道場、青年培育⋯⋯你心裡真正的想法是什麼？不管是心裡的感受，還是一個大膽的提議，都可以說出來。完全匿名，送出後幾分鐘，你說的話就會寫上天燈。天黑之後，天燈會從島上一盞盞升空——越多人說的詞，天燈越大。</p>
@@ -7690,7 +7727,7 @@ function renderPanel() {
       <div class="bars"><h3>☁️ 心聲詞雲${list.length !== n ? `（${list.length} 則）` : ''}</h3>
         ${all.some((m) => m.type) ? `<div class="tv-filter" role="group" aria-label="篩選類型">${[['all', '全部'], ['truth', '🎤 真心話'], ['dare', '🚀 大冒險']].map(([k, t]) => `<button type="button" data-tvtype="${k}" aria-pressed="${tvType === k}">${t}</button>`).join('')}</div>` : ''}
         ${tos.length > 1 ? `<div class="tv-filter" role="group" aria-label="篩選對象"><button type="button" data-tvto="" aria-pressed="${!tvTo}">所有對象</button>${tos.map((t) => `<button type="button" data-tvto="${esc(t)}" aria-pressed="${tvTo === t}">${esc(t.replace(/（.*?）/, ''))}</button>`).join('')}</div>` : ''}
-        <div class="tv-cloud">${cloud.length ? cloud.map((e) => `<button type="button" data-tvword="${esc(e.w)}" aria-pressed="${tvWord === e.w}" style="--c:${tvAgeColor(e.age)};font-size:${Math.round(13 + 22 * Math.sqrt(e.n / max))}px" title="${e.n} 人說">${esc(e.w)}</button>`).join('') : `<span class="empty">${n ? '這個篩選還沒有心聲' : TV_SHEET_ID ? '第一批心聲送出後，就會在這裡長成一朵詞雲 ☁️' : '心聲收集中，大家送出後就會在這裡長成一朵詞雲 ☁️'}</span>`}</div>
+        <div class="tv-cloud">${cloud.length ? cloud.map((e) => `<button type="button" data-tvword="${esc(e.w)}" aria-pressed="${tvWord === e.w}" style="--c:${tvAgeColor(e.age)};font-size:${Math.round(13 + 22 * Math.sqrt(e.wt / max))}px" title="${e.n} 人說">${esc(e.w)}</button>`).join('') : `<span class="empty">${n ? '這個篩選還沒有心聲' : TV_SHEET_ID ? '第一批心聲送出後，就會在這裡長成一朵詞雲 ☁️' : '心聲收集中，大家送出後就會在這裡長成一朵詞雲 ☁️'}</span>`}</div>
         ${cloud.length ? `<div class="tv-legend">${TV_AGES.map(([a, c]) => `<span style="--c:${c}"><i></i>${a}</span>`).join('')}</div><p class="tip-small">字越大＝越多人說；顏色是說這個詞最多的年齡層。點一個詞，看大家完整的心聲。</p>` : ''}
       </div>
       ${tvWord ? `<div class="bars tv-hits"><h3>說到「${esc(tvWord)}」的心聲（${hits.length} 則）</h3>${hits.slice(0, 12).map(card).join('')}</div>` : ''}
@@ -8032,6 +8069,7 @@ document.getElementById('panelBody').addEventListener('click', (e) => {
   if (e.target.closest('.cta-write')) { openWrite(); return; }
   if (e.target.closest('.bottle-more')) { bottleAll = !bottleAll; lastView = ''; renderPanel(); return; }
   // 真心話冒險島：篩選、點詞、聽一則心聲
+  const lk = e.target.closest('[data-tvlike]'); if (lk) { tvLikeStart(lk.dataset.tvlike); return; }
   const tv = e.target.closest('[data-tvtype],[data-tvto],[data-tvword],[data-tvplay]');
   if (tv) {
     if (tv.dataset.tvplay) { tvPlay(); return; }
@@ -8816,7 +8854,7 @@ $('tWriteForm').addEventListener('submit', async (e) => {
   setTimeout(() => {
     closeTruthWrite();
     tText.value = ''; $('tTo').value = ''; $('tAge').value = ''; $('tCount').textContent = '0 / 500';
-    tvMine.push({ text, to, age, gender, ts: Date.now() });
+    tvMine.push({ text, to, age, gender, ts: Date.now() }); tvSaveProfile(age, gender);
     try { localStorage.setItem(TV_MINE_KEY, JSON.stringify(tvMine)); } catch (x) {}
     const list = truthMsgs.filter((m) => !m.local); tvMergeMine(list);
     truthMsgs = list; truthMsgs.sig = null; tvLanterns();
@@ -8826,6 +8864,52 @@ $('tWriteForm').addEventListener('submit', async (e) => {
   }, 900);
   setTimeout(loadTruth, 90000);   // 一分半後再讀一次試算表，換成正式的那一筆
 });
+
+/* ---------- 同感 +1：這支手機寫過心聲（或按過 +1）已經有年齡就直接送，完全沒填過才問年齡與乾坤 ---------- */
+function tvProfile() {
+  try { const w = JSON.parse(localStorage.getItem(TV_WHO_KEY) || 'null'); if (w && w.age) return w; } catch (e) {}
+  const m = tvMine[tvMine.length - 1]; return m && m.age ? { age: m.age, gender: m.gender } : null;
+}
+const tvSaveProfile = (age, gender) => { try { localStorage.setItem(TV_WHO_KEY, JSON.stringify({ age, gender })); } catch (e) {} };
+const tLikeEl = $('tLike'), tlErr = $('tlErr'); let tvLikePend = '';
+$('tlGender').innerHTML = TV_GENDERS.map((g) => `<label><input type="radio" name="tlg" value="${g}"${g === '不重要' ? ' checked' : ''}><span>${g}</span></label>`).join('');
+function openTvLike(id) { tvLikePend = id; tlErr.hidden = true; tLikeEl.hidden = false; requestAnimationFrame(() => tLikeEl.classList.add('on')); setTimeout(() => $('tlAge').focus(), 60); }
+function closeTvLike() { tLikeEl.classList.remove('on'); setTimeout(() => { tLikeEl.hidden = true; }, 320); }
+$('tlCancel').addEventListener('click', closeTvLike);
+tLikeEl.addEventListener('click', (e) => { if (e.target === tLikeEl) closeTvLike(); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !tLikeEl.hidden) closeTvLike(); });
+$('tLikeForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const age = $('tlAge').value.trim().replace(/[０-９]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 0xfee0));
+  if (!/^\d{1,3}$/.test(age) || +age < 6 || +age > 120) { tlErr.textContent = '年齡請填數字，例如 25'; tlErr.hidden = false; $('tlAge').focus(); return; }
+  const gender = (tLikeEl.querySelector('[name=tlg]:checked') || {}).value || '不重要';
+  tvSaveProfile(age, gender); const id = tvLikePend; closeTvLike(); tvLikeSend(id, { age, gender });
+});
+function tvLikeStart(id) {
+  if (tvLiked[id] != null) return;
+  const w = tvProfile();
+  if (!w) openTvLike(id); else tvLikeSend(id, w);
+}
+async function tvLikeSend(id, w) {
+  const m = truthMsgs.find((x) => x.id === id), c0 = tvLikes.get(id) ? tvLikes.get(id).n : 0;
+  if (!TV_DEMO) {   // 示範資料（?truth=demo）只在畫面上算，不送出
+    const body = new URLSearchParams();
+    body.set(TV_ENTRY.text, `+1｜${id}｜${(m ? m.text : '').replace(/\s+/g, ' ').slice(0, 12)}`); body.set(TV_ENTRY.to, TV_LIKE_TO); body.set(TV_ENTRY.age, String(w.age)); body.set(TV_ENTRY.gender, w.gender || '不重要');
+    const ac = new AbortController(), timer = setTimeout(() => ac.abort(), 12000);
+    try { await fetch(TV_POST, { method: 'POST', mode: 'no-cors', body, signal: ac.signal }); }
+    catch (x) { clearTimeout(timer); joinToast('沒送出去（網路好像不太穩），再按一次吧', 4000); return; }
+    clearTimeout(timer);
+    setTimeout(loadTruth, 60000);   // 一分鐘後重新讀試算表，換成正式的數字
+  }
+  tvLiked[id] = c0; try { localStorage.setItem(TV_LIKED_KEY, JSON.stringify(tvLiked)); } catch (x) {}
+  const pb = $('panelBody'), st = pb ? pb.scrollTop : 0;
+  tvLanterns(); gc('動作/同感+1');
+  // 跟寫心聲一樣演「人偶放天燈」：天燈上寫著這則心聲的關鍵詞，顏色是按 +1 的人的年齡層；演完回到原本的資訊卡（留在原本捲到的位置，同感數已加一）
+  tvRelease((m && (m.kws[0] || m.text.slice(0, 4))) || '同感', tvAgeColor(tvAgeIdx(w.age)), {
+    toast: '🤝 你的同感寫上天燈，放飛了！', quick: '🤝 已同感，+1',
+    done: () => { lastView = ''; renderPanel(); const q = $('panelBody'); if (q) q.scrollTop = st; },
+  });
+}
 
 /* ---------- 登島船票：在群島裡直接填報名表，送到同一份 Google 報名表（formResponse），不用跳出去 ----------
    所屬單位是下拉選單，選項文字要跟表單一字不差，不然 Google 會把整筆丟掉；所以送出後會重新讀報名試算表，確認名字真的進去了 */
