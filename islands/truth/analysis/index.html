@@ -140,7 +140,7 @@
   .empty { color: var(--text-muted); font-size: 0.92rem; }
 
   /* 總覽數字 */
-  .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(176px, 1fr)); gap: 14px; }
   .stat { background: var(--bg-card); border: 1px solid var(--line); border-radius: 16px; padding: 18px 16px; box-shadow: var(--shadow); min-width: 0; }
   .stat .label { font-size: 0.88rem; color: var(--text-secondary); }
   .stat .num { font-size: 2.2rem; font-weight: 900; line-height: 1.2; font-variant-numeric: tabular-nums; margin-top: 4px; }
@@ -185,7 +185,7 @@
 
   /* 熱度圖：主題 × 年齡層（單色，越深比例越高） */
   .hmwrap { overflow-x: auto; }
-  .hm { width: 100%; border-collapse: separate; border-spacing: 3px; font-size: 0.9rem; min-width: 820px; }
+  .hm { width: 100%; border-collapse: separate; border-spacing: 3px; font-size: 0.9rem; min-width: 520px; }
   .hm th { font-weight: 500; color: var(--text-muted); padding: 2px 4px; text-align: center; font-size: 0.82rem; }
   .hm th small { display: block; font-size: 0.74rem; font-weight: 400; }
   .hm th.rl { text-align: left; color: var(--text-primary); font-weight: 500; font-size: 0.92rem; white-space: nowrap; padding-right: 10px; }
@@ -222,6 +222,18 @@
   .msg { background: var(--bg-soft); border-radius: 14px; padding: 14px 18px; border-left: 4px solid var(--accent); }
   .msg p { white-space: pre-wrap; overflow-wrap: anywhere; }
   .msg mark { background: var(--mark); color: inherit; border-radius: 3px; padding: 0 2px; }
+  .lk-row { display: grid; grid-template-columns: 2.2em 1fr auto; gap: 4px 12px; align-items: start; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .lk-row:last-child { border-bottom: 0; }
+  .lk-rank { font-family: var(--serif); font-size: 1.2rem; font-weight: 900; color: var(--accent); line-height: 1.4; }
+  .lk-txt { overflow-wrap: anywhere; }
+  .lk-meta { font-size: 0.82rem; color: var(--text-muted); margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+  .lk-n { font-weight: 900; font-size: 1.15rem; white-space: nowrap; text-align: right; }
+  .lk-n small { display: block; font-size: 0.74rem; font-weight: 500; color: var(--text-muted); }
+  .stack { display: flex; height: 10px; border-radius: 5px; overflow: hidden; gap: 1px; min-width: 120px; flex: 1; max-width: 220px; }
+  .stack i { display: block; min-width: 3px; }
+  .lk-sum { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-bottom: 8px; font-size: 0.95rem; color: var(--text-secondary); }
+  .lk-sum b { color: var(--text-primary); font-size: 1.15rem; }
+  .badge.lk { color: var(--gold); background: var(--gold-soft); }
   .msg .meta { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-size: 0.84rem; color: var(--text-muted); }
   .badge { font-size: 0.8rem; padding: 2px 8px; border-radius: 6px; white-space: nowrap; }
   .badge.q { color: var(--qian); background: color-mix(in srgb, var(--qian) 14%, transparent); }
@@ -276,7 +288,7 @@
     <button type="button" class="live" id="live" data-state="loading" title="點一下立即重新讀取">
       <span class="dot" aria-hidden="true">…</span><span id="liveText">正在連線最新資料…</span>
     </button>
-    <div class="ver">版本 <span id="ver">v261130.03</span></div>
+    <div class="ver">版本 <span id="ver">v261201.01</span></div>
   </div>
 </header>
 
@@ -343,8 +355,14 @@
 
   <section class="card">
     <h2>不同年齡層，關注的重點一樣嗎？<span class="auto text">⚙ 自動產生文字</span></h2>
-    <p class="sub">每一格是「該年齡層裡有多少比例的心聲提到這個主題」，顏色越深比例越高；少於 5 則的年齡層不算比例，避免誤讀。</p>
+    <p class="sub">每一格是「該年齡層裡有多少比例的心聲提到這個主題」，顏色越深比例越高；這張圖每 10 歲一組（其他年齡層圖表是每 5 歲一組），少於 5 則的年齡層不算比例（顯示「—」），避免誤讀。</p>
     <div class="hmwrap" id="chHeat"></div>
+  </section>
+
+  <section class="card">
+    <h2>最多人同感的心聲 🤝<span class="auto">⚙ 自動計算</span></h2>
+    <p class="sub">大家在島上按「我也有同感 +1」的次數。每一則的彩色條是「同感的人」的年齡層（顏色同上面的年齡層圖）。</p>
+    <div id="chLikes"></div>
   </section>
 
   <section class="card">
@@ -356,7 +374,7 @@
   <section class="card">
     <h2>每一則心聲<span class="auto">⚙ 自動計算</span></h2>
     <p class="sub" id="listCap">&nbsp;</p>
-    <div class="filters"><button type="button" class="btn" id="btnCsv">⬇ 下載目前這群的 CSV</button></div>
+    <div class="filters"><button type="button" class="btn" id="btnCsv">⬇ 下載目前這群的 CSV</button><button type="button" class="btn" id="btnSort" aria-pressed="false">🤝 依同感數排序</button></div>
     <div class="msgs" id="msgs"></div>
     <button type="button" class="btn more" id="more" hidden>顯示更多</button>
   </section>
@@ -384,10 +402,16 @@ const DEMO = /[?&]demo\b/.test(location.search);   // 網址加 ?demo 看示範�
 const BANDS = ['19 歲以下', '20–24', '25–29', '30–34', '35–39', '40–44', '45–49', '50–54', '55–59', '60 以上'];
 const BAND_COLORS = ['#d98f00', '#e8603c', '#d6456b', '#b04fc4', '#7a5ae0', '#3d8fd6', '#1fa6b8', '#2fa66a', '#8bb02f', '#8a6a45'];
 const BAND_LAST = BANDS.length - 1;
+const HEAT_GROUPS = [['24 歲以下', [0, 1]], ['25–34 歲', [2, 3]], ['35–44 歲', [4, 5]], ['45–54 歲', [6, 7]], ['55 歲以上', [8, 9]]];   // 熱度圖的粗分組（每組是上面兩個 5 歲組）
 const bandOf = (n) => (n == null ? -1 : n <= 19 ? 0 : n >= 60 ? BAND_LAST : Math.floor((n - 20) / 5) + 1);
 const bandName = (i) => BANDS[i] + (i === 0 || i === BAND_LAST ? '' : ' 歲');
 const bandLabel = (i) => (i < 0 ? '年齡沒填' : bandName(i));
 const GENDERS = ['乾', '坤', '不重要'];
+// 同感 +1：島上按 +1 會送一筆到同一份表單，說什麼＝「+1｜心聲編號｜前 12 個字」。這種列不算心聲，另外算同感。
+// 心聲編號＝時間戳記（年月日時分秒）＋內容的 4 碼雜湊（跟 islands/index.html 的 tvMsgId 同一套）
+const LIKE_RE = /^\+1｜([^｜]+)｜/;
+const tvHash = (s) => { let h = 5381; for (const ch of String(s)) h = ((h << 5) + h + ch.codePointAt(0)) | 0; return (h >>> 0).toString(16).padStart(8, '0').slice(-4); };
+const tvMsgId = (d, text) => (d ? [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()].map((n, i) => String(n).padStart(i ? 2 : 4, '0')).join('') : 'x') + '-' + tvHash(text);
 const GENDER_CLS = ['q', 'k', 'o'];
 const GENDER_VAR = ['--qian', '--kun', '--text-muted'];
 
@@ -448,6 +472,7 @@ const THEMES = [
 const themesOf = (text) => THEMES.filter(([, re]) => re.test(text)).map(([n]) => n);
 
 /* ---------- 資料 ---------- */
+let LIKES = new Map(), LIKE_ROWS = 0, SORT_LIKES = false;
 let ALL = [], EXCLUDED = 0, loadedAt = null, lastOk = null, loadErr = '';
 const pad = (n) => String(n).padStart(2, '0');
 const ymd = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
@@ -472,7 +497,7 @@ function makeRow(r, i) {
   const ageBad = age != null && (age < 6 || age > 110);   // 明顯填錯的年齡不列入年齡統計
   if (ageBad) age = null;
   const gender = String(r.gender || '').trim();
-  return { id: i, time: r.time, day: r.time ? ymd(r.time) : '', age, ageBad, band: bandOf(age), gender, to: (r.to || '').trim(), group: groupOf(r.to), text, kws: tvFromText(text), themes: themesOf(text) };
+  return { id: tvMsgId(r.time, text), idx: i, likes: 0, time: r.time, day: r.time ? ymd(r.time) : '', age, ageBad, band: bandOf(age), gender, to: (r.to || '').trim(), group: groupOf(r.to), text, kws: tvFromText(text), themes: themesOf(text) };
 }
 async function loadSheet() {
   const r = await fetch('https://docs.google.com/spreadsheets/d/' + SHEET_ID + '/gviz/tq?tqx=out:json&headers=1&t=' + Date.now(), { cache: 'no-store' });
@@ -484,7 +509,13 @@ async function loadSheet() {
   const col = (...ks) => { const i = head.findIndex((h, j) => !used.has(j) && ks.some((k) => h.includes(k))); if (i >= 0) used.add(i); return i; };
   const c = { time: col('時間戳記', '時間'), age: col('年齡', '年紀'), gender: col('性別'), to: col('對誰', '對象'), text: col('說什麼', '完整', '建議', '心聲', '內容') };
   const g = (row, i) => (i >= 0 && row.c[i] && row.c[i].v != null ? row.c[i].v : '');
-  return json.table.rows.map((row, i) => makeRow({ time: c.time >= 0 ? parseTime(row.c[c.time]) : null, age: g(row, c.age), gender: String(g(row, c.gender)), to: String(g(row, c.to)), text: String(g(row, c.text)) }, i)).filter((m) => m.text);
+  const rows = [], likes = [];
+  json.table.rows.forEach((row, i) => {
+    const m = makeRow({ time: c.time >= 0 ? parseTime(row.c[c.time]) : null, age: g(row, c.age), gender: String(g(row, c.gender)), to: String(g(row, c.to)), text: String(g(row, c.text)) }, i);
+    const lk = LIKE_RE.exec(m.text);
+    if (lk) likes.push({ id: lk[1], age: m.age, band: m.band, time: m.time }); else if (m.text) rows.push(m);
+  });
+  return { rows, likes };
 }
 function demoRows() {
   const T = ['忠恕青年大會師', '點傳師', '道場', '全真青年', '幹部', '講師', '青年夥伴', '社青班', '大會師', '前賢'];
@@ -500,7 +531,10 @@ function demoRows() {
     const d = new Date(t0.getTime() - (5 - Math.floor(i / 12)) * 86400000 + (8 + Math.floor(rnd() * 14)) * 3600000 + Math.floor(rnd() * 60) * 60000);
     out.push(makeRow({ time: d, age: ages[Math.floor(rnd() * ages.length)], gender: GENDERS[Math.floor(rnd() * 3)], to: T[Math.floor(rnd() * T.length)], text: X[Math.floor(rnd() * X.length)] }, i));
   }
-  return out;
+  // 示範的同感：前面幾則各有一些人同感，年齡亂數
+  const likes = [];
+  [[2, 9], [0, 7], [5, 5], [8, 3], [11, 2]].forEach(([k, n]) => { for (let j = 0; j < n; j++) { const a = ages[Math.floor(rnd() * ages.length)]; likes.push({ id: out[k].id, age: a, band: bandOf(a), time: out[k].time }); } });
+  return { rows: out, likes };
 }
 
 /* ---------- 篩選狀態 ---------- */
@@ -548,7 +582,22 @@ function renderKpis(rows) {
   $('kpis').innerHTML = S(hasFilter() ? '符合篩選的心聲' : '收到的心聲', `${n}<small>則</small>`, hasFilter() ? `全部共 ${ALL.length} 則` : `今天 ${td} 則・近 7 天 ${wk} 則`)
     + S('平均年齡', avg == null ? '–' : `${Math.round(avg)}<small>歲</small>`, med == null ? '' : `中位數 ${Number.isInteger(med) ? med : med.toFixed(1)} 歲`)
     + S('最多人想對誰說', tg ? esc(tg[0]) : '–', tg ? `${tg[1]} 則（${pct(tg[1], n)}%）` : '', true)
-    + S('最多人談的主題', th ? esc(th[0]) : '–', th ? `${th[1]} 則（${pct(th[1], n)}%）` : '', true);
+    + S('最多人談的主題', th ? esc(th[0]) : '–', th ? `${th[1]} 則（${pct(th[1], n)}%）` : '', true)
+    + S('同感 +1', `${rows.reduce((s, m) => s + m.likes, 0)}<small>次</small>`, (() => { const t = rows.slice().sort((a, b) => b.likes - a.likes)[0]; return t && t.likes ? `最多一則 ${t.likes} 人` : '還沒有人按同感'; })());
+}
+// 最多人同感的心聲：排行、同感者的年齡層、跨年齡層的同感比例
+function renderLikes(rows) {
+  const liked = rows.filter((m) => m.likes > 0).sort((a, b) => b.likes - a.likes || (b.time || 0) - (a.time || 0));
+  if (!liked.length) { $('chLikes').innerHTML = `<p class="empty">${hasFilter() ? '這一群還沒有心聲被同感。' : '還沒有人按「我也有同感 +1」；有人按了，這裡就會出現排行。'}</p>`; return; }
+  const total = liked.reduce((s, m) => s + m.likes, 0), bandsAll = BANDS.map((_, i) => liked.reduce((s, m) => s + m.likeBands[i], 0)), known = bandsAll.reduce((s, c) => s + c, 0);
+  // 跨年齡層：同感的人跟原作者不在同一個年齡層（只算雙方年齡都有填的）
+  let cross = 0, both = 0;
+  for (const m of liked) if (m.band >= 0) for (let i = 0; i < BANDS.length; i++) { both += m.likeBands[i]; if (i !== m.band) cross += m.likeBands[i]; }
+  const stack = (bands) => { const t = bands.reduce((s, c) => s + c, 0); return t ? `<span class="stack" aria-label="同感者年齡層">${bands.map((c, i) => (c ? `<i style="flex:${c} 1 0;background:${BAND_COLORS[i]}" data-tip="${bandName(i)}\n${c} 人"></i>` : '')).join('')}</span>` : ''; };
+  $('chLikes').innerHTML = `<div class="lk-sum"><span><b>${total}</b> 次同感，來自 <b>${liked.length}</b> 則心聲</span>${both ? `<span>跨年齡層的同感 <b>${pct(cross, both)}%</b>（同感的人和原作者不同年齡層）</span>` : ''}</div>`
+    + liked.slice(0, 8).map((m, i) => `<div class="lk-row"><span class="lk-rank">${i + 1}</span><div><div class="lk-txt">${esc(m.text.length > 70 ? m.text.slice(0, 70) + '…' : m.text)}</div><div class="lk-meta"><span>原作者：${bandLabel(m.band)}</span>${stack(m.likeBands)}<span>對：${esc(m.to || '沒填')}</span></div></div><div class="lk-n">${m.likes}<small>人同感</small></div></div>`).join('')
+    + (known ? `<div class="mini-title" style="margin-top:18px">誰有同感？年齡層分布（全部同感）</div>` : '');
+  if (known) { const div = document.createElement('div'); div.id = 'chLikeAges'; $('chLikes').appendChild(div); drawBars(div, bandsAll.map((c, i) => [bandName(i), c]), { total: known, color: (k) => BAND_COLORS[BANDS.findIndex((_, i) => bandName(i) === k)], isOn: () => false, onPick: () => {} }); }
 }
 function renderGender(rows) {
   const cnt = GENDERS.map((g) => [g, rows.filter((m) => m.gender === g).length]), sum = cnt.reduce((s, c) => s + c[1], 0);
@@ -589,9 +638,10 @@ function renderDaily(rows) {
   $('colLabels').innerHTML = shown.map((d, i) => `<div>${i % step === 0 || i === shown.length - 1 ? md(d) : ''}</div>`).join('');
 }
 function renderHeat(rows) {
-  const cols = BANDS.map((b, i) => ({ b: bandName(i), i, n: rows.filter((m) => m.band === i).length }));
+  // 熱度圖用比較粗的分組（每 10 歲一組、共 5 欄）：每 5 歲一組的話每格人數太少、大半是「—」，看不出趨勢；其他年齡層的圖表仍是每 5 歲一組
+  const cols = HEAT_GROUPS.map(([b, bands]) => ({ b, bands, n: rows.filter((m) => bands.includes(m.band)).length }));
   if (cols.every((c) => c.n < 5)) { $('chHeat').innerHTML = '<p class="empty">每個年齡層都還不到 5 則，等更多人說了再來看。</p>'; return; }
-  const grid = THEMES.map(([t]) => [t, cols.map((c) => (c.n < 5 ? null : rows.filter((m) => m.band === c.i && m.themes.includes(t)).length))]);
+  const grid = THEMES.map(([t]) => [t, cols.map((c) => (c.n < 5 ? null : rows.filter((m) => c.bands.includes(m.band) && m.themes.includes(t)).length))]);
   const mx = Math.max(1, ...grid.flatMap(([, r]) => r.map((v, ci) => (v == null ? 0 : v / cols[ci].n))));
   $('chHeat').innerHTML = `<table class="hm"><thead><tr><th></th>${cols.map((c) => `<th>${c.b}<small>${c.n} 則</small></th>`).join('')}</tr></thead><tbody>${grid.map(([t, r]) => `<tr><th class="rl" scope="row">${t}</th>${r.map((v, ci) => { if (v == null) return `<td class="na" data-tip="${esc(t)}\n${cols[ci].b} 只有 ${cols[ci].n} 則，不算比例">—</td>`; const p = v / cols[ci].n; return `<td class="l${Math.min(5, Math.floor((p / mx) * 5.999))}" data-tip="${esc(t)}\n${cols[ci].b}：${v} / ${cols[ci].n} 則（${pct(v, cols[ci].n)}%）">${pct(v, cols[ci].n)}%</td>`; }).join('')}</tr>`).join('')}</tbody></table>`;
 }
@@ -602,6 +652,8 @@ function renderAdvice(rows) {
   if (n < 5) { $('advice').innerHTML = `<li><span class="ico">🌿</span><div><b>心聲還不多</b><span>目前${hasFilter() ? '這一群' : ''}只有 ${n} 則，樣本太少不下結論；先持續邀請大家說說看，累積到 5 則以上再來看建議。</span></div></li>`; return; }
   const th = new Map(countBy(rows, (m) => m.themes)), gr = countBy(rows, (m) => m.group).filter(([k]) => k !== '沒填' && k !== '其他');
   const topWords = (t) => countBy(rows.filter((m) => m.themes.includes(t)), (m) => m.kws).slice(0, 3).map(([w]) => w);
+  const likedTop = rows.filter((m) => m.likes >= 3).sort((a, b) => b.likes - a.likes)[0];
+  if (likedTop) adv.push(['🤝', '先回應最有共鳴的那一則', `「${esc(likedTop.text.length > 26 ? likedTop.text.slice(0, 26) + '…' : likedTop.text)}」有 ${likedTop.likes} 人同感，是目前最有共鳴的一則。建議幹部會議先聊聊這個想法，也回覆給說的人和同感的人。`]);
   const [t1] = [...th.entries()];
   if (t1) adv.push(['🏮', `先從「${t1[0]}」聊起`, `這是最多人談的主題（${t1[1]} 則，${pct(t1[1], n)}%），常出現的詞有 ${topWords(t1[0]).map((w) => '「' + esc(w) + '」').join('、') || '—'}。建議幹部會議先從這個主題開始，一起想想可以先做什麼。`]);
   if ((th.get('幹部減壓與分工') || 0) >= 3) adv.push(['🤝', '一起幫幹部分擔', `${th.get('幹部減壓與分工')} 則提到幹部的負擔與分工，可以邀請各組一起盤點活動重疊的地方，看看哪些能共辦、整合，攜手把壓力分攤開來。`]);
@@ -621,12 +673,12 @@ function renderAdvice(rows) {
 /* ---------- 每一則心聲 ---------- */
 let shown = 20;
 function renderList(rows) {
-  const sorted = [...rows].sort((a, b) => (b.time || 0) - (a.time || 0));
-  $('listCap').textContent = `${sorted.length} 則，新的在前。只顯示年齡層與性別，不顯示精確年齡。`;
+  const sorted = [...rows].sort((a, b) => (SORT_LIKES ? b.likes - a.likes : 0) || (b.time || 0) - (a.time || 0));
+  $('listCap').textContent = `${sorted.length} 則，${SORT_LIKES ? '同感多的在前' : '新的在前'}。只顯示年齡層與性別，不顯示精確年齡。`;
   const terms = [F.word, F.q.trim()].filter(Boolean);
   const mark = (t) => { let h = esc(t); for (const w of terms) h = h.split(esc(w)).join('<mark>' + esc(w) + '</mark>'); return h; };
   const gb = (g) => (g === '乾' ? '<span class="badge q">乾道</span>' : g === '坤' ? '<span class="badge k">坤道</span>' : g ? esc(g) : '—');
-  $('msgs').innerHTML = sorted.length ? sorted.slice(0, shown).map((m) => `<article class="msg"><p>${terms.length ? mark(m.text) : esc(m.text)}</p><div class="meta"><span>${m.time ? md(ymd(m.time)) + ' ' + hm(m.time) : ''}</span><span>${bandLabel(m.band)}</span>${gb(m.gender)}<span>對：${esc(m.to || '沒填')}</span>${m.themes.map((t) => `<span class="badge th">${esc(t)}</span>`).join('')}</div></article>`).join('') : '<p class="empty">沒有符合篩選的心聲</p>';
+  $('msgs').innerHTML = sorted.length ? sorted.slice(0, shown).map((m) => `<article class="msg"><p>${terms.length ? mark(m.text) : esc(m.text)}</p><div class="meta"><span>${m.time ? md(ymd(m.time)) + ' ' + hm(m.time) : ''}</span><span>${bandLabel(m.band)}</span>${gb(m.gender)}<span>對：${esc(m.to || '沒填')}</span>${m.likes ? `<span class="badge lk">🤝 ${m.likes} 人同感</span>` : ''}${m.themes.map((t) => `<span class="badge th">${esc(t)}</span>`).join('')}</div></article>`).join('') : '<p class="empty">沒有符合篩選的心聲</p>';
   $('more').hidden = sorted.length <= shown;
   $('more').textContent = `顯示更多（還有 ${sorted.length - shown} 則）`;
 }
@@ -641,6 +693,7 @@ function renderNotes() {
   if (noTheme) notes.push(`${noTheme} 則沒有對到任何主題（${pct(noTheme, ALL.length)}%），主題是關鍵字規則歸類，這些請直接看原文。`);
   if (dup) notes.push(`${dup} 則內容完全相同（年齡、性別、對象也一樣），可能是重複送出，目前都有計入；有需要請到試算表確認。`);
   if (noTime) notes.push(`${noTime} 則讀不到時間，沒有出現在「每天有多少人說」。`);
+  if (LIKE_ROWS) { const matched = [...LIKES.entries()].filter(([id]) => ALL.some((m) => m.id === id)).reduce((s, [, e]) => s + e.n, 0); notes.push(`試算表裡有 ${LIKE_ROWS} 筆「同感 +1」（說什麼欄是「+1｜…」），不算心聲，另外計算同感；其中 ${matched} 筆對得到心聲${LIKE_ROWS - matched ? `，${LIKE_ROWS - matched} 筆對不到（那則可能被當成測試排除了）` : ''}。表單後台的回覆總數會包含這些列，所以比這裡的心聲數多。`); }
   if (EXCLUDED) notes.push(`已排除 ${EXCLUDED} 筆測試填寫（內容只有「測試」「test」這類字），不列入任何計算。`);
   notes.push('「想對誰說」是大家自由填寫的文字，歸類成「全真青年、忠恕青年・大會師、點傳師・前賢」等只是關鍵字規則，歸得不準的話請告訴作者調整。');
   notes.push('為了保護個資，網頁只顯示年齡層與性別，下載的 CSV 也一樣；完整資料請到試算表查看。');
@@ -667,7 +720,7 @@ function renderFilters() {
 /* ---------- 全部重畫 ---------- */
 function sync() {
   const rows = rowsNow();
-  renderFilters(); renderKpis(rows); renderGender(rows); renderTarget(rows); renderAge(rows); renderTheme(rows); renderDaily(rows); renderWords(rows); renderHeat(rows); renderAdvice(rows); renderList(rows); renderNotes();
+  renderFilters(); renderKpis(rows); renderLikes(rows); renderGender(rows); renderTarget(rows); renderAge(rows); renderTheme(rows); renderDaily(rows); renderWords(rows); renderHeat(rows); renderAdvice(rows); renderList(rows); renderNotes();
   // 上方的提示：還沒有人填答 > 篩選後樣本很少
   $('state').innerHTML = !ALL.length && lastOk ? '<div class="note-small">還沒有人填答，第一批心聲進來後這裡就會自動出現。想先看版面可以在網址後面加 <b>?demo</b>。</div>'
     : rows.length && rows.length < 5 && hasFilter() ? '<div class="note-small">目前篩選只有 ' + rows.length + ' 則，比例僅供參考。</div>' : '';
@@ -686,9 +739,13 @@ async function load() {
   busy = true;
   if (!lastOk) setLive('loading', '正在連線最新資料…');
   try {
-    const rows = DEMO ? demoRows() : await loadSheet();
+    const res = DEMO ? demoRows() : await loadSheet(), rows = res.rows;
     const clean = rows.filter((m) => !isTest(m.text));
     EXCLUDED = rows.length - clean.length; ALL = clean;
+    // 同感：依心聲編號對到每一則（對不到的，例如那則被當成測試排除了，只算在「+1 總筆數」）
+    LIKES = new Map(); LIKE_ROWS = res.likes.length;
+    for (const l of res.likes) { const e = LIKES.get(l.id) || { n: 0, bands: BANDS.map(() => 0) }; e.n++; if (l.band >= 0) e.bands[l.band]++; LIKES.set(l.id, e); }
+    for (const m of ALL) { const e = LIKES.get(m.id); m.likes = e ? e.n : 0; m.likeBands = e ? e.bands : BANDS.map(() => 0); }
     lastOk = new Date(); loadErr = '';
     setLive('ok', (DEMO ? '示範資料・' : '已連線最新資料・') + `${hm(lastOk)} 更新`);
     shown = 20; sync();
@@ -744,12 +801,13 @@ document.addEventListener('mousemove', (e) => { if (tip.classList.contains('show
 document.addEventListener('focusin', (e) => { const t = e.target.closest && e.target.closest('[data-tip]'); if (!t) return; tip.textContent = t.dataset.tip; tip.classList.add('show'); const b = t.getBoundingClientRect(); placeTip(b.left + 12, b.bottom + 6); });
 document.addEventListener('focusout', () => tip.classList.remove('show'));
 document.addEventListener('scroll', () => tip.classList.remove('show'), { passive: true });
+$('btnSort').addEventListener('click', () => { SORT_LIKES = !SORT_LIKES; $('btnSort').setAttribute('aria-pressed', SORT_LIKES); $('btnSort').textContent = SORT_LIKES ? '🕘 依時間排序' : '🤝 依同感數排序'; shown = 20; renderList(rowsNow()); });
 $('more').addEventListener('click', () => { shown += 30; renderList(rowsNow()); });
 $('q').addEventListener('input', (e) => { F.q = e.target.value; shown = 20; sync(); });
 $('btnCsv').addEventListener('click', () => {
   const rows = rowsNow(), q = (v) => '"' + String(v).replace(/"/g, '""') + '"';   // 只匯出年齡層，不含精確年齡
-  const csv = '﻿' + [['時間', '年齡層', '性別', '你想對誰說', '對象分類', '說什麼', '主題', '關鍵詞'].map(q).join(',')]
-    .concat(rows.map((m) => [m.time ? ymd(m.time) + ' ' + hm(m.time) : '', m.band >= 0 ? bandLabel(m.band) : '', m.gender, m.to, m.group, m.text, m.themes.join('、'), m.kws.join('、')].map(q).join(','))).join('\r\n');
+  const csv = '﻿' + [['時間', '年齡層', '性別', '你想對誰說', '對象分類', '說什麼', '同感數', '主題', '關鍵詞'].map(q).join(',')]
+    .concat(rows.map((m) => [m.time ? ymd(m.time) + ' ' + hm(m.time) : '', m.band >= 0 ? bandLabel(m.band) : '', m.gender, m.to, m.group, m.text, m.likes, m.themes.join('、'), m.kws.join('、')].map(q).join(','))).join('\r\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = '真心話冒險島心聲_' + ymd(new Date()) + '.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 });
 load();
