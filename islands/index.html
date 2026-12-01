@@ -791,7 +791,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine">👣 已經有 <img id="hitsImg" alt="累計造訪人次" height="18" src="https://hits.sh/steven4dev.github.io/yiguandao-2027-course/islands.svg?style=flat-square&amp;label=%E4%BA%BA%E6%AC%A1&amp;color=d9a43a&amp;labelColor=3a3f5a" onerror="this.parentNode.hidden = true"> 來逛過群島</p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v261201.07</span>
+  <span class="ver">v261201.08</span>
   </div></div>
 </div>
 
@@ -7380,27 +7380,29 @@ animators.push((t, dt = 1 / 60) => {
 });
 
 /* ---------- 搭筋斗雲：右上角 ☁️ 按鈕，跟著大聖繞群島一圈（第三人稱跟拍） ----------
-   從筋斗雲現在的位置起飛，全程只往同一個方向（順時針）轉、沒有髮夾彎：先繞著全真島盤旋往外升高 → 沿內圈依課程順序飛過課程島，
-   第 4 堂之後用一個大弧線擺到外海、掠過濟世靈山島和清淨菩提島，再用大弧線收回內圈 → 第 9 堂之後往內收，繞全真島盤旋降落回停靠點。
+   從筋斗雲現在的位置起飛，全程只往同一個方向（順時針）轉、沒有髮夾彎：第一圈邊盤旋邊往外拉，貼著外海繞一大圈（依序掠過各座外海島），
+   再收回內圈 → 第二圈沿內圈飛過課程島，最後往內收，繞全真島盤旋降落回停靠點（路線寫法見 rideRoute）。
    轉彎時大聖和雲朵往彎內側壓（像騎機車壓車），鏡頭也跟著傾一點點。
    鏡頭在大聖背後略高的位置跟拍；拖曳可以轉頭看四周，放開後慢慢轉回前方。點任何一座島（或標籤）就下雲飛過去；再按一次 ☁️ 或「✕ 下雲」也可以提早下來。
    搭乘只改變自己畫面裡的筋斗雲，別人看到的還是原本的來回航班 */
 let kintoOff = 2;   // 來回航班的時間錯位；搭完回到全真島時調整成「剛靠岸」，雲才不會瞬間跳走
 const RIDE = { on: false, t0: 0, dur: 60, curve: null, len: 1, bank: 0, look: 0, lookP: 0, drag: null, ret: null, tilt: null, wind: null, hintKey: '', last: 0 };
 const rideTa = new THREE.Vector3(), rideTb = new THREE.Vector3();
-const RIDE_SPEED = 9;   // 每秒飛幾個單位（整圈約一分鐘）
+const RIDE_SPEED = 12;   // 每秒飛幾個單位（整圈約一分鐘出頭）
 const rideTmp = new THREE.Vector3(), rideFwd = new THREE.Vector3(), rideCamWant = new THREE.Vector3(), rideTgtWant = new THREE.Vector3();
-// 航線用極座標畫：從起點的角度一路順時針轉兩圈（720°），半徑和高度都用平滑的 S 曲線變化，轉彎半徑最小約 15，不會急轉。
-// x 是「走過的角度 − 175°」（停靠點在 175°），各段：起飛盤旋（-175～15）、內圈（15～80）、外海大弧（80～255）、內圈（255～315）、降落盤旋（315～545）
+// 航線用極座標畫：從起點的角度（＝清淨菩提島的方位）一路順時針轉兩圈（720°），半徑和高度都用平滑的 S 曲線變化，不會急轉。
+// t 是「走過的角度」，跟停靠在哪個方位無關（2026/12/01 清淨菩提島搬到東側 75° 後重畫，之前是寫死 175°）。各段：
+//   第一圈＝外海大圈：起飛邊盤旋邊往外拉（0～140°）→ 貼著外海一圈（140～300°，半徑 96，大約依序飛過濟世靈山島、中一島、忠恕島、真心話冒險島、回來佛堂島、拂塵淨心島、廚神島，最後回到菩提島附近）→ 收回內圈（300～390°）；
+//   第二圈＝內圈（半徑 44，繞過課程島）→ 降落盤旋（490～720°）回全真島後方。
+// 外海島搬家或新增時：外海大圈半徑 ROUTE_OUT 要大約等於外海島的離中心距離（目前 104～121），不用改角度。
 function rideRoute() {
   const D = Math.PI / 180, ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   const p0 = kinto.position, a0 = Math.atan2(p0.x, p0.z) / D, r0 = Math.max(13.5, Math.hypot(p0.x, p0.z)), y0 = p0.y;
   const P = [p0.clone()];
   for (let t = 3; t < 720; t += 3) {
-    const x = t - 175, a = (a0 - t) * D;
-    const bump = ss(80, 150, x) * (1 - ss(185, 255, x));   // 外海大弧：濟世靈山島、清淨菩提島
-    const r = r0 + (30 - r0) * ss(-175, -40, x) + 14 * ss(-40, 15, x) + 41 * bump - 14 * ss(315, 370, x) - 16.5 * ss(370, 545, x);
-    const y = y0 + (22 - y0) * ss(-175, -60, x) - 7 * ss(-40, 15, x) + 5 * bump + 4 * ss(315, 370, x) - 10 * ss(450, 545, x);
+    const a = (a0 - t) * D, ROUTE_OUT = 96, ROUTE_IN = 44;
+    const r = r0 + (ROUTE_OUT - r0) * ss(0, 140, t) - (ROUTE_OUT - ROUTE_IN) * ss(300, 390, t) - (ROUTE_IN - 13.5) * ss(490, 720, t);
+    const y = y0 + (26 - y0) * ss(0, 110, t) - 8 * ss(300, 390, t) + 3 * ss(440, 500, t) - 12 * ss(625, 720, t);
     P.push(new THREE.Vector3(Math.sin(a) * r, y, Math.cos(a) * r));
   }
   P.push(KINTO_A.clone());
