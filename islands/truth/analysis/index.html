@@ -309,7 +309,7 @@
     <button type="button" class="live" id="live" data-state="loading" title="點一下立即重新讀取">
       <span class="dot" aria-hidden="true">…</span><span id="liveText">正在連線最新資料…</span>
     </button>
-    <div class="ver">版本 <span id="ver">v261201.08</span></div>
+    <div class="ver">版本 <span id="ver">v261201.09</span></div>
   </div>
 </header>
 
@@ -766,7 +766,13 @@ function renderHeat(rows) {
   };
   const opens = [...EXPS.open].filter((k) => k.startsWith('heat|')).map((k) => k.slice(5)).map((x) => { const [t, gl] = x.split('／'), ci = cols.findIndex((c) => c.b === gl); return ti(t) >= 0 && ci >= 0 && grid[ti(t)][1][ci] ? { x, t, ci } : null; }).filter(Boolean);
   function ti(t) { return grid.findIndex((g) => g[0] === t); }
-  $('chHeat').innerHTML = `<table class="hm"><thead><tr><th></th>${cols.map((c) => `<th>${c.b}<small>${c.n} 則</small></th>`).join('')}</tr></thead><tbody>${grid.map(([t, r]) => `<tr><th class="rl" scope="row">${t}</th>${r.map((v, ci) => cell(t, v, ci)).join('')}</tr>`).join('')}</tbody></table>`
+  // 整排（整列或整欄）都沒有資料就不畫，避免佔版面；下方一行小字說明被隱藏的
+  const keepR = grid.filter(([, r]) => r.some((v) => v > 0));
+  const keepC = cols.map((c, ci) => ci).filter((ci) => grid.some(([, r]) => r[ci] > 0));
+  if (!keepR.length || !keepC.length) { $('chHeat').innerHTML = '<p class="empty">目前這些年齡層與主題的交會處還沒有心聲，等更多人說了再來看。</p>'; return; }
+  const hidT = grid.filter(([, r]) => !r.some((v) => v > 0)).map(([t]) => t), hidC = cols.map((c, ci) => ci).filter((ci) => !keepC.includes(ci));
+  const hidNote = (hidT.length || hidC.length) ? `<p class="note" style="font-size:.78rem;opacity:.7;margin:.5rem 0 0">已隱藏沒有資料的：${[hidT.length ? '主題 ' + hidT.join('、') : '', hidC.length ? '年齡層 ' + hidC.map((ci) => `${cols[ci].b}（${cols[ci].n} 則${cols[ci].n < 5 ? '，不到 5 則' : ''}）`).join('、') : ''].filter(Boolean).join('；')}</p>` : '';
+  $('chHeat').innerHTML = `<table class="hm"><thead><tr><th></th>${keepC.map((ci) => `<th>${cols[ci].b}<small>${cols[ci].n} 則</small></th>`).join('')}</tr></thead><tbody>${keepR.map(([t, r]) => `<tr><th class="rl" scope="row">${t}</th>${keepC.map((ci) => cell(t, r[ci], ci)).join('')}</tr>`).join('')}</tbody></table>${hidNote}`
     + opens.map(({ x, t, ci }) => expWrap('heat', x, expInner('heat', x, rows.filter((m) => cols[ci].bands.includes(m.band) && m.themes.includes(t)), `主題「<b>${esc(t)}</b>」× <b>${cols[ci].b}</b> 的心聲`, '', false))).join('');
   $('chHeat').querySelectorAll('td[data-hk]').forEach((td) => { const go = () => expToggle('heat', td.dataset.hk); td.addEventListener('click', go); td.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }); });
 }
