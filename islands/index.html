@@ -788,7 +788,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine">👣 已經有 <img id="hitsImg" alt="累計造訪人次" height="18" src="https://hits.sh/steven4dev.github.io/yiguandao-2027-course/islands.svg?style=flat-square&amp;label=%E4%BA%BA%E6%AC%A1&amp;color=d9a43a&amp;labelColor=3a3f5a" onerror="this.parentNode.hidden = true"> 來逛過群島</p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v261201.04</span>
+  <span class="ver">v261201.05</span>
   </div></div>
 </div>
 
@@ -4277,7 +4277,8 @@ function tvSoundRelease() {
 async function tvRelease(word, col, o = {}) {
   // o.done：轉場結束後的畫面（預設是資訊卡最上面顯示你剛寫的那則）；o.toast：放手時的提示、o.quick：不演轉場時的提示
   const done = o.done || (() => { lastView = ''; renderPanel(); tvReveal('.tv-play'); });
-  if (reduceMotion || TVC.busy || !tvFigs.length) { select('truth'); done(); joinToast(o.quick || '🏮 你的真心話寫上天燈，升空了！', 5000); return; }
+  const giveBadge = () => { if (o.badge && !TV_DEMO) award(o.badge); };   // 示範資料（?truth=demo）不頒徽章
+  if (reduceMotion || TVC.busy || !tvFigs.length) { select('truth'); done(); joinToast(o.quick || '🏮 你的真心話寫上天燈，升空了！', 5000); giveBadge(); return; }
   TVC.busy = true;
   const spec = '700 40px "Truth Hand"';   // 先等手寫字型載好（最多 1.5 秒），天燈上的字才會是手寫的
   try { if (document.fonts && !document.fonts.check(spec, word)) await Promise.race([document.fonts.load(spec, word), new Promise((r) => setTimeout(r, 1500))]); } catch (e) {}
@@ -4287,7 +4288,7 @@ async function tvRelease(word, col, o = {}) {
   // 鏡頭：在人偶前方偏右一點（避開舞台前面的火把），比人偶的頭高一些、稍微往下看，人偶落在畫面中間偏下，上面留給天空
   const side = new THREE.Vector3(-away.z, 0, away.x), camBase = fw.clone().addScaledVector(away, 15 * k).addScaledVector(side, 3.5 * k);
   flyTo(fw.clone().add(new THREE.Vector3(0, 3.0, 0)), camBase.clone().add(new THREE.Vector3(0, 7 * k, 0)), 1.8);
-  holdBadges(14000);
+  holdBadges(14000); giveBadge();   // 轉場期間徽章先排隊，演完再跳
   tvSoundRelease();
   // 群島的鏡頭平常不能低過目標點（最大俯角 81°），轉場時要抬頭看天燈，先放寬；轉場結束飛回島嶼視角時再恢復
   const maxP = controls.maxPolarAngle; controls.maxPolarAngle = Math.PI * 0.98;
@@ -4346,12 +4347,15 @@ const tvFiltered = () => truthMsgs.filter((m) => (tvType === 'all' || m.type ===
 const tvHitsNow = () => (tvWord ? tvFiltered().filter((m) => m.kws.includes(tvWord) || m.text.includes(tvWord)) : []);
 const tvPickIdx = (items) => (tvPick ? Math.max(items.indexOf(tvPick), items.findIndex((m) => m.text === tvPick.text)) : -1);
 // 翻頁：kind＝'play'（麥克風播出的那一則）或 'hits'（點詞後的那一則）；翻完留在原本捲到的位置
+// 讀過的心聲記在這支手機上（徽章用）：滿 5 則不同的就頒「聽見心聲」；示範資料不算
+function tvSeen(m) { if (m && m.text && !TV_DEMO && seen('truth', m.text.slice(0, 40)).length >= 5) award('truth_read'); }
 function tvNav(kind, d) {
   const items = kind === 'play' ? tvFiltered() : tvHitsNow();
   if (!items.length) return;
   if (kind === 'play') { const i = tvPickIdx(items), j = Math.min(items.length - 1, Math.max(0, (i < 0 && d > 0 ? -1 : i) + d)); if (j === i) return; tvPick = items[j]; }
   else { const j = Math.min(items.length - 1, Math.max(0, tvHitIdx + d)); if (j === tvHitIdx) return; tvHitIdx = j; }
   tvDir = d; gc('動作/翻心聲');
+  tvSeen(kind === 'play' ? tvPick : tvHitsNow()[tvHitIdx]);
   const pb = $('panelBody'), st = pb ? pb.scrollTop : 0;
   lastView = ''; renderPanel(); const q = $('panelBody'); if (q) q.scrollTop = st; tvDir = 0;
 }
@@ -4360,7 +4364,7 @@ function tvPlay() {
   // 隨機也只在目前篩選（真心話／大冒險、對象）的範圍內抽，跟上一則不一樣；這個範圍沒有心聲時就從全部抽
   const pool = tvFiltered().length ? tvFiltered() : truthMsgs, from = pool.length > 1 ? pool.filter((m) => m !== tvPick) : pool;
   tvPick = from.length ? from[Math.floor(Math.random() * from.length)] : false;
-  gc('動作/聽一則心聲');
+  gc('動作/聽一則心聲'); tvSeen(tvPick);
   lastView = ''; renderPanel(); tvReveal('.tv-play');
 }
 // 麥克風播出的心聲、點詞的心聲列表出現後，資訊卡捲過去給大家看
@@ -8167,7 +8171,7 @@ document.getElementById('panelBody').addEventListener('click', (e) => {
     if (tv.dataset.tvword != null) { tvWord = tvWord === tv.dataset.tvword ? '' : tv.dataset.tvword; tvHitIdx = 0; }
     if (tv.dataset.tvtype != null || tv.dataset.tvto != null) tvHitIdx = 0;
     lastView = ''; renderPanel();
-    if (tv.dataset.tvword != null && tvWord) tvReveal('.tv-hits');
+    if (tv.dataset.tvword != null && tvWord) { tvReveal('.tv-hits'); tvSeen(tvHitsNow()[0]); }
     return;
   }
   const who = e.target.closest('.who'), back = e.target.closest('.back');
@@ -8952,7 +8956,7 @@ $('tWriteForm').addEventListener('submit', async (e) => {
     truthMsgs = list; truthMsgs.sig = null; tvLanterns();
     tvPick = list.find((m) => m.mine && m.text === text) || null;
     gc('動作/寫真心話');
-    tvRelease((tvFromText(text)[0] || text.slice(0, 4)), tvAgeColor(tvAgeIdx(age)));
+    tvRelease((tvFromText(text)[0] || text.slice(0, 4)), tvAgeColor(tvAgeIdx(age)), { badge: 'lantern_write' });
   }, 900);
   setTimeout(loadTruth, 90000);   // 一分半後再讀一次試算表，換成正式的那一筆
 });
@@ -9019,7 +9023,7 @@ async function tvLikeSend(id, w) {
   tvLanterns(); gc('動作/同感+1');
   // 跟寫心聲一樣演「人偶放天燈」：天燈上寫著這則心聲的關鍵詞，顏色是按 +1 的人的年齡層；演完回到原本的資訊卡（留在原本捲到的位置，同感數已加一）
   tvRelease((m && (m.kws[0] || m.text.slice(0, 4))) || '同感', tvAgeColor(tvAgeIdx(w.age)), {
-    toast: '🤝 你的同感寫上天燈，放飛了！', quick: '🤝 已同感，+1',
+    toast: '🤝 你的同感寫上天燈，放飛了！', quick: '🤝 已同感，+1', badge: 'lantern_like',
     done: () => { lastView = ''; renderPanel(); const q = $('panelBody'); if (q) q.scrollTop = st; },
   });
 }
@@ -9176,6 +9180,11 @@ const BADGES = [
   { id: 'bottle_read', e: '📬', n: '撿瓶子的人', c: '打開 5 封不同的瓶中信', bc: '#3f6fa8' },
   { id: 'wish', e: '🍎', n: '許願者', c: '在希望島寫一張祈福卡', bc: '#c8312b' },
   { id: 'fountain', e: '⛲', n: '噴泉噴高高', c: '祈福後看到噴泉噴高高', bc: '#3a9ab8' },
+  // 🏮 天燈（真心話冒險島）
+  { id: 'lantern_write', e: '🏮', n: '放天燈', c: '在真心話冒險島寫一句真心話，看人偶把你的天燈放飛', bc: '#e8803a' },
+  { id: 'lantern_like', e: '🤝', n: '我也有同感', c: '對別人的真心話按「我也有同感 +1」，再放一盞天燈', bc: '#d6456b' },
+  { id: 'truth_read', e: '🎤', n: '聽見心聲', c: '在真心話冒險島讀過 5 則不同的心聲', bc: '#7a5aa6' },
+  { id: 'lantern_night', e: '🌙', n: '夜空天燈', c: '晚上到真心話冒險島，看天燈一盞盞升空', bc: '#3a3f7a' },
   { id: 'jishi_draw', e: '🎋', n: '第一支籤', c: '在濟世靈山島淨手、參拜、搖籤，抽出第一支籤', bc: '#6f8f3a', hidden: !jsOpen },
   // 籤冊分 6 類、每類 18 支：集滿一類拿一個，108 支全部集滿再拿「籤冊集滿」
   { id: 'jishi_t0', e: '🪞', n: '修心籤集滿', c: '濟世靈山島「修心」類 18 支籤都抽過', bc: '#5b7a8a', hidden: !jsOpen },
@@ -9209,6 +9218,9 @@ const BADGES = [
   // 預留格算進總數，在徽章牆上顯示「？」，點了顯示「敬請期待」
   { id: 'kinto_ride', e: '☁️', n: '騰雲駕霧', c: '按右上角 ☁️ 搭大聖的筋斗雲，繞群島一圈', bc: '#e0a83a', hidden: !ptOpen },
   { id: 'balloon_ride', e: '🌬️', n: '乘風而行', c: '按右上角 🎈 搭熱氣球，繞群島一整圈', bc: '#c0503f' },
+  // 預留格（徽章總數維持 6 的倍數）：之後新增徽章時，直接把這兩格換成新的徽章
+  { id: 'soon1', e: '🎁', n: '敬請期待', c: '', bc: '#9aa3ab', hidden: true, soon: true },
+  { id: 'soon2', e: '🎁', n: '敬請期待', c: '', bc: '#9aa3ab', hidden: true, soon: true },
 ];
 const BADGE_KEY = 'islands-badges';
 let BS = { v: 1, got: {}, seen: {}, days: [] };
@@ -9308,6 +9320,7 @@ function badgeOnSelect(key, sel) {
   if (hasAll('isle', COURSES.filter((c) => c.pm).map((c) => c.pm.key))) award('pms');
   if (hasAll('isle', CADRE.map((o) => o.key))) award('cadres');
   if (key === 'yoga') award('yoga');
+  if (key === 'truth' && !TV_DEMO && nightT >= 0.7) award('lantern_night');   // 天黑之後來看天燈升空
   if (hasAll('isle', ['newisle', 'zhongyi'])) award('build');
   if (hasAll('isle', Object.keys(islands))) award('all_isles');
   if (key === 'zhongyi' && curISO() < '2026-11-28') award('party');
