@@ -225,7 +225,8 @@
   .lk-row { display: grid; grid-template-columns: 2.2em 1fr auto; gap: 4px 12px; align-items: start; padding: 12px 0; border-bottom: 1px solid var(--line); }
   .lk-row:last-child { border-bottom: 0; }
   .lk-rank { font-family: var(--serif); font-size: 1.2rem; font-weight: 900; color: var(--accent); line-height: 1.4; }
-  .lk-txt { overflow-wrap: anywhere; }
+  .lk-txt { overflow-wrap: anywhere; white-space: pre-wrap; }
+  @media (max-width: 560px) { .lk-row { grid-template-columns: 1.6em 1fr; } .lk-n { grid-column: 2; text-align: left; display: flex; align-items: baseline; gap: 6px; } .lk-n small { display: inline; } }
   .lk-meta { font-size: 0.82rem; color: var(--text-muted); margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
   .lk-n { font-weight: 900; font-size: 1.15rem; white-space: nowrap; text-align: right; }
   .lk-n small { display: block; font-size: 0.74rem; font-weight: 500; color: var(--text-muted); }
@@ -289,7 +290,7 @@
     <button type="button" class="live" id="live" data-state="loading" title="點一下立即重新讀取">
       <span class="dot" aria-hidden="true">…</span><span id="liveText">正在連線最新資料…</span>
     </button>
-    <div class="ver">版本 <span id="ver">v261201.03</span></div>
+    <div class="ver">版本 <span id="ver">v261201.04</span></div>
   </div>
 </header>
 
@@ -647,7 +648,7 @@ function renderLikes(rows) {
   for (const m of liked) if (m.band >= 0) for (let i = 0; i < BANDS.length; i++) { both += m.likeBands[i]; if (i !== m.band) cross += m.likeBands[i]; }
   const stack = (bands) => { const t = bands.reduce((s, c) => s + c, 0); return t ? `<span class="stack" aria-label="同感者年齡層">${bands.map((c, i) => (c ? `<i style="flex:${c} 1 0;background:${BAND_COLORS[i]}" data-tip="${bandName(i)}\n${c} 人"></i>` : '')).join('')}</span>` : ''; };
   $('chLikes').innerHTML = `<div class="lk-sum"><span><b>${total}</b> 次同感，來自 <b>${liked.length}</b> 則心聲</span>${both ? `<span>跨年齡層的同感 <b>${pct(cross, both)}%</b>（同感的人和原作者不同年齡層）</span>` : ''}</div>`
-    + liked.slice(0, 8).map((m, i) => `<div class="lk-row"><span class="lk-rank">${i + 1}</span><div><div class="lk-txt">${esc(m.text.length > 70 ? m.text.slice(0, 70) + '…' : m.text)}</div><div class="lk-meta"><span>原作者：${bandLabel(m.band)}</span>${stack(m.likeBands)}<span>對：${esc(m.to || '沒填')}</span></div></div><div class="lk-n">${m.likes}<small>人同感</small></div></div>`).join('')
+    + liked.slice(0, 8).map((m, i) => `<div class="lk-row"><span class="lk-rank">${i + 1}</span><div><div class="lk-txt">${esc(m.text)}</div><div class="lk-meta"><span>原作者：${bandLabel(m.band)}</span>${stack(m.likeBands)}<span>對：${esc(m.to || '沒填')}</span></div></div><div class="lk-n">${m.likes}<small>人同感</small></div></div>`).join('')
     + (known ? `<div class="mini-title" style="margin-top:18px">誰有同感？年齡層分布（全部同感）</div>` : '');
   if (known) { const div = document.createElement('div'); div.id = 'chLikeAges'; $('chLikes').appendChild(div); drawBars(div, bandsAll.map((c, i) => [bandName(i), c]), { total: known, color: (k) => BAND_COLORS[BANDS.findIndex((_, i) => bandName(i) === k)], isOn: () => false, onPick: () => {} }); }
 }
@@ -705,7 +706,7 @@ function renderAdvice(rows) {
   const th = new Map(countBy(rows, (m) => m.themes)), gr = countBy(rows, (m) => m.group).filter(([k]) => k !== '沒填' && k !== '其他');
   const topWords = (t) => countBy(rows.filter((m) => m.themes.includes(t)), (m) => m.kws).slice(0, 3).map(([w]) => w);
   const likedTop = rows.filter((m) => m.likes >= 3).sort((a, b) => b.likes - a.likes)[0];
-  if (likedTop) adv.push(['🤝', '先回應最有共鳴的那一則', `「${esc(likedTop.text.length > 26 ? likedTop.text.slice(0, 26) + '…' : likedTop.text)}」有 ${likedTop.likes} 人同感，是目前最有共鳴的一則。建議幹部會議先聊聊這個想法，也回覆給說的人和同感的人。`]);
+  if (likedTop) adv.push(['🤝', '先回應最有共鳴的那一則', `「${esc(likedTop.text)}」有 ${likedTop.likes} 人同感，是目前最有共鳴的一則。建議幹部會議先聊聊這個想法，也回覆給說的人和同感的人。`]);
   const [t1] = [...th.entries()];
   if (t1) adv.push(['🏮', `先從「${t1[0]}」聊起`, `這是最多人談的主題（${t1[1]} 則，${pct(t1[1], n)}%），常出現的詞有 ${topWords(t1[0]).map((w) => '「' + esc(w) + '」').join('、') || '—'}。建議幹部會議先從這個主題開始，一起想想可以先做什麼。`]);
   if ((th.get('幹部減壓與分工') || 0) >= 3) adv.push(['🤝', '一起幫幹部分擔', `${th.get('幹部減壓與分工')} 則提到幹部的負擔與分工，可以邀請各組一起盤點活動重疊的地方，看看哪些能共辦、整合，攜手把壓力分攤開來。`]);
