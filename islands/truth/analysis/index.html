@@ -223,10 +223,16 @@
   .msg p { white-space: pre-wrap; overflow-wrap: anywhere; }
   .msg mark { background: var(--mark); color: inherit; border-radius: 3px; padding: 0 2px; }
   [hidden] { display: none !important; }   /* 有 display 樣式的元素（按鈕、提示列）設了 hidden 也要真的藏起來 */
-  #secWords, #secMsgs { scroll-margin-top: 14px; }
-  .wordbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 14px; margin-bottom: 14px; border-radius: 12px; background: var(--accent-soft); color: var(--text-primary); font-size: 0.94rem; }
-  .wordbar b { color: var(--accent); }
-  .wordbar .btn { padding: 3px 12px; }
+  .chev { display: inline-block; width: 1.1em; color: var(--text-muted); font-style: normal; font-size: 0.85em; }
+  .bar-row[aria-expanded="true"] { background: var(--bg-soft); }
+  .exp { margin: 0 0 8px 6px; padding: 10px 12px 12px; border-left: 3px solid var(--accent); border-radius: 0 12px 12px 0; background: var(--bg-soft); }
+  .exp.opening { animation: expIn .22s ease-out; }
+  @keyframes expIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .exp.opening { animation: none; } }
+  .exp-h { font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 8px; }
+  .exp-h b { color: var(--accent); }
+  .exp .msg { background: var(--bg-card); border-left-width: 3px; padding: 10px 14px; margin-bottom: 8px; }
+  .exp-f { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
   .lk-row { display: grid; grid-template-columns: 2.2em 1fr auto; gap: 4px 12px; align-items: start; padding: 12px 0; border-bottom: 1px solid var(--line); }
   .lk-row:last-child { border-bottom: 0; }
   .lk-rank { font-family: var(--serif); font-size: 1.2rem; font-weight: 900; color: var(--accent); line-height: 1.4; }
@@ -295,7 +301,7 @@
     <button type="button" class="live" id="live" data-state="loading" title="點一下立即重新讀取">
       <span class="dot" aria-hidden="true">…</span><span id="liveText">正在連線最新資料…</span>
     </button>
-    <div class="ver">版本 <span id="ver">v261201.06</span></div>
+    <div class="ver">版本 <span id="ver">v261201.07</span></div>
   </div>
 </header>
 
@@ -353,9 +359,9 @@
     </section>
   </div>
 
-  <section class="card" id="secWords">
+  <section class="card">
     <h2>最常出現的詞<span class="auto text">⚙ 自動產生文字</span></h2>
-    <p class="sub">每則心聲同一個詞只算一次，點長條會跳到下面「每一則心聲」，只看含這個詞的心聲。</p>
+    <p class="sub">每則心聲同一個詞只算一次，點長條會在那一列下面展開含這個詞的心聲，再點一次收起；可以同時展開好幾個。</p>
     <div id="chWords"></div>
     <p class="axis-note">※ 每則心聲只抓「一組重點」（最多 3 個）：事先列好有意義的概念（約 50 個，例如「好忙好累、負擔、壓力」都歸成「減壓」），句子裡出現就歸成那個關鍵詞，不是把句子切成詞。跟島上詞雲同一套；每一則抓到什麼，可以在下面「每一則心聲」的最後一行看。</p>
   </section>
@@ -378,10 +384,9 @@
     <ul class="advice" id="advice"></ul>
   </section>
 
-  <section class="card" id="secMsgs">
+  <section class="card">
     <h2>每一則心聲<span class="auto">⚙ 自動計算</span></h2>
     <p class="sub" id="listCap">&nbsp;</p>
-    <div class="wordbar" id="wordBar" hidden></div>
     <div class="filters"><button type="button" class="btn" id="btnCsv">⬇ 下載目前這群的 CSV</button><button type="button" class="btn" id="btnSort" aria-pressed="false">🤝 依同感數排序</button></div>
     <div class="msgs" id="msgs"></div>
     <button type="button" class="btn more" id="more" hidden>顯示更多</button>
@@ -622,12 +627,13 @@ const median = (a) => { if (!a.length) return null; const s = [...a].sort((x, y)
 const countBy = (rows, f) => { const m = new Map(); for (const r of rows) { const ks = f(r); for (const k of [].concat(ks)) if (k !== '' && k != null) m.set(k, (m.get(k) || 0) + 1); } return [...m.entries()].sort((a, b) => b[1] - a[1]); };
 
 /* ---------- 共用：長條 ---------- */
-function drawBars(el, items, { total, active, isOn, onPick, color }) {
+function drawBars(el, items, { total, active, isOn, onPick, color, expand, isOpen, just }) {
   if (!items.length) { el.innerHTML = '<p class="empty">沒有符合的資料</p>'; return; }
   const max = Math.max(...items.map((i) => i[1]), 1), anyOn = items.some(([k]) => isOn(k));
   el.innerHTML = '<div class="bars">' + items.map(([name, n]) => {
     const dim = anyOn && !isOn(name);
-    return `<button type="button" class="bar-row${dim ? ' dim' : ''}" data-k="${esc(name)}" data-tip="${esc(name)}\n${n} 則（${pct(n, total)}%）" aria-pressed="${anyOn && !dim}" aria-label="${esc(name)}：${n} 則"><span class="bar-name">${esc(name)}</span><span class="bar-track"><span class="bar-fill" style="width:${(n / max) * 100}%${n ? '' : ';min-width:0'}${color ? ';background:' + color(name) : ''}"></span></span><span class="bar-val"><b>${n}</b> 則 <small>${pct(n, total)}%</small></span></button>`;
+    return `<button type="button" class="bar-row${dim ? ' dim' : ''}" data-k="${esc(name)}" data-tip="${esc(name)}\n${n} 則（${pct(n, total)}%）" aria-pressed="${anyOn && !dim}"${expand ? ` aria-expanded="${isOpen(name)}"` : ''} aria-label="${esc(name)}：${n} 則"><span class="bar-name">${expand ? `<i class="chev" aria-hidden="true">${isOpen(name) ? '▾' : '▸'}</i>` : ''}${esc(name)}</span><span class="bar-track"><span class="bar-fill" style="width:${(n / max) * 100}%${n ? '' : ';min-width:0'}${color ? ';background:' + color(name) : ''}"></span></span><span class="bar-val"><b>${n}</b> 則 <small>${pct(n, total)}%</small></span></button>`
+      + (expand && isOpen(name) ? `<div class="exp${just === name ? ' opening' : ''}" role="region" aria-label="含「${esc(name)}」的心聲">${expand(name)}</div>` : '');
   }).join('') + '</div>';
   el.querySelectorAll('.bar-row').forEach((b) => b.addEventListener('click', () => onPick(b.dataset.k)));
 }
@@ -682,11 +688,22 @@ function renderTheme(rows) {
   const none = rows.filter((m) => !m.themes.length).length;
   if (none) $('chTheme').insertAdjacentHTML('beforeend', `<p class="axis-note">另有 ${none} 則沒有對到任何主題，可以到下面直接看原文。</p>`);
 }
+// 最常出現的詞：點長條就在那一列的正下方展開含這個詞的心聲（像手風琴，頁面不會跳），再點一次收起；可以同時展開好幾個
+let EXP_OPEN = new Set(), EXP_N = {}, EXP_JUST = '';
 function renderWords(rows) {
-  drawBars($('chWords'), countBy(rows, (m) => m.kws).slice(0, 15), { total: rows.length, isOn: (k) => F.word === k, onPick: (k) => { const on = F.word !== k; F.word = on ? k : ''; shown = 20; sync(); if (on) scrollToId('secMsgs'); } });
+  const root = $('chWords');
+  const expand = (w) => {
+    const list = rows.filter((m) => m.kws.includes(w)).sort((a, b) => (b.time || 0) - (a.time || 0)), n = EXP_N[w] || 5, q = F.q.trim();
+    return `<div class="exp-h">含「<b>${esc(w)}</b>」的心聲，共 <b>${list.length}</b> 則${list.length > n ? `（先看 ${n} 則）` : ''}</div>`
+      + list.slice(0, n).map((m) => msgHtml(m, w, q)).join('')
+      + `<div class="exp-f">${list.length > n ? `<button type="button" class="btn" data-expmore="${esc(w)}">再看 5 則（還有 ${list.length - n} 則）</button>` : ''}<button type="button" class="btn" data-expclose="${esc(w)}">收起</button></div>`;
+  };
+  drawBars(root, countBy(rows, (m) => m.kws).slice(0, 15), { total: rows.length, isOn: () => false, expand, isOpen: (k) => EXP_OPEN.has(k), just: EXP_JUST,
+    onPick: (k) => { if (EXP_OPEN.has(k)) EXP_OPEN.delete(k); else { EXP_OPEN.add(k); EXP_N[k] = EXP_N[k] || 5; EXP_JUST = k; } renderWords(rowsNow()); } });
+  root.querySelectorAll('[data-expmore]').forEach((b) => b.addEventListener('click', () => { EXP_N[b.dataset.expmore] = (EXP_N[b.dataset.expmore] || 5) + 5; renderWords(rowsNow()); }));
+  root.querySelectorAll('[data-expclose]').forEach((b) => b.addEventListener('click', () => { EXP_OPEN.delete(b.dataset.expclose); renderWords(rowsNow()); }));
+  EXP_JUST = '';
 }
-// 平滑捲到某個區塊（減少動態效果的人直接跳過去）
-const scrollToId = (id) => requestAnimationFrame(() => { const el = $(id); if (el) el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); });
 function renderDaily(rows) {
   const byDay = new Map();
   for (const m of rows) if (m.day) byDay.set(m.day, (byDay.get(m.day) || 0) + 1);
@@ -735,27 +752,29 @@ function renderAdvice(rows) {
 
 /* ---------- 每一則心聲 ---------- */
 let shown = 20;
+// 點的詞如果是概念（例如「減壓」），原文不一定有這兩個字（可能寫「好忙好累」），所以標出「觸發這個概念的那幾個字」；其他情況標原字；搜尋的字也標
+function markText(t, word, q) {
+  const cpt = word && TV_CONCEPTS.find((c) => c[0] === word), ranges = [];
+  const add = (re) => { let m; while ((m = re.exec(t))) { if (m[0]) ranges.push([m.index, m.index + m[0].length]); else re.lastIndex++; } };
+  const lit = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (cpt) add(new RegExp(cpt[1].source, 'g')); else if (word) add(new RegExp(lit(word), 'g'));
+  if (q) add(new RegExp(lit(q), 'gi'));
+  ranges.sort((a, b) => a[0] - b[0]);
+  const merged = []; for (const r of ranges) { const l = merged[merged.length - 1]; if (l && r[0] <= l[1]) l[1] = Math.max(l[1], r[1]); else merged.push([...r]); }
+  let out = '', i = 0; for (const [a, b] of merged) { out += esc(t.slice(i, a)) + '<mark>' + esc(t.slice(a, b)) + '</mark>'; i = b; }
+  return out + esc(t.slice(i));
+}
+// 一則心聲的卡片（每一則心聲的列表、最常出現的詞展開後共用）
+function msgHtml(m, word, q) {
+  const gb = (g) => (g === '乾' ? '<span class="badge q">乾道</span>' : g === '坤' ? '<span class="badge k">坤道</span>' : `<span>${esc(genderName(g))}</span>`);
+  const terms = [word, q].filter(Boolean);
+  return `<article class="msg"><p>${terms.length ? markText(m.text, word, q) : esc(m.text)}</p><div class="meta"><span>${m.time ? md(ymd(m.time)) + ' ' + hm(m.time) : ''}</span><span>${bandLabel(m.band)}</span>${gb(m.gender)}<span>對：${esc(m.to || '沒填')}</span>${m.likes ? `<span class="badge lk">🤝 ${m.likes} 人同感</span>` : ''}${m.themes.map((t) => `<span class="badge th">${esc(t)}</span>`).join('')}<span class="kwtag">${m.kws.length ? '關鍵詞：' + m.kws.map(esc).join('、') : '關鍵詞：沒抓到'}</span></div></article>`;
+}
 function renderList(rows) {
   const sorted = [...rows].sort((a, b) => (SORT_LIKES ? b.likes - a.likes : 0) || (b.time || 0) - (a.time || 0));
   $('listCap').textContent = `${sorted.length} 則，${SORT_LIKES ? '同感多的在前' : '新的在前'}。只顯示年齡層與性別，不顯示精確年齡。`;
-  // 點的詞如果是概念（例如「減壓」），原文不一定有這兩個字（可能寫「好忙好累」），所以標出「觸發這個概念的那幾個字」；其他情況標原字
-  const cpt = F.word && TV_CONCEPTS.find((c) => c[0] === F.word), q = F.q.trim();
-  const mark = (t) => {
-    const ranges = [];
-    const add = (re) => { let m; while ((m = re.exec(t))) { if (m[0]) ranges.push([m.index, m.index + m[0].length]); else re.lastIndex++; } };
-    if (cpt) add(new RegExp(cpt[1].source, 'g')); else if (F.word) add(new RegExp(F.word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'));
-    if (q) add(new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'));
-    ranges.sort((a, b) => a[0] - b[0]);
-    const merged = []; for (const r of ranges) { const l = merged[merged.length - 1]; if (l && r[0] <= l[1]) l[1] = Math.max(l[1], r[1]); else merged.push([...r]); }
-    let out = '', i = 0; for (const [a, b] of merged) { out += esc(t.slice(i, a)) + '<mark>' + esc(t.slice(a, b)) + '</mark>'; i = b; }
-    return out + esc(t.slice(i));
-  };
-  const terms = [F.word, q].filter(Boolean);
-  const gb = (g) => (g === '乾' ? '<span class="badge q">乾道</span>' : g === '坤' ? '<span class="badge k">坤道</span>' : `<span>${esc(genderName(g))}</span>`);
-  $('msgs').innerHTML = sorted.length ? sorted.slice(0, shown).map((m) => `<article class="msg"><p>${terms.length ? mark(m.text) : esc(m.text)}</p><div class="meta"><span>${m.time ? md(ymd(m.time)) + ' ' + hm(m.time) : ''}</span><span>${bandLabel(m.band)}</span>${gb(m.gender)}<span>對：${esc(m.to || '沒填')}</span>${m.likes ? `<span class="badge lk">🤝 ${m.likes} 人同感</span>` : ''}${m.themes.map((t) => `<span class="badge th">${esc(t)}</span>`).join('')}<span class="kwtag">${m.kws.length ? '關鍵詞：' + m.kws.map(esc).join('、') : '關鍵詞：沒抓到'}</span></div></article>`).join('') : '<p class="empty">沒有符合篩選的心聲</p>';
-  const wb = $('wordBar');
-  if (F.word) { wb.hidden = false; wb.innerHTML = `<span>正在看含「<b>${esc(F.word)}</b>」的心聲，共 <b>${sorted.length}</b> 則</span><button type="button" class="btn" id="wbBack">↑ 回到最常出現的詞</button><button type="button" class="btn" id="wbClr">✕ 取消這個詞</button>`; $('wbBack').addEventListener('click', () => scrollToId('secWords')); $('wbClr').addEventListener('click', () => { F.word = ''; shown = 20; sync(); }); }
-  else { wb.hidden = true; wb.innerHTML = ''; }
+  const q = F.q.trim(), terms = [F.word, q].filter(Boolean);
+  $('msgs').innerHTML = sorted.length ? sorted.slice(0, shown).map((m) => msgHtml(m, F.word, q)).join('') : '<p class="empty">沒有符合篩選的心聲</p>';
   $('more').hidden = sorted.length <= shown;
   $('more').textContent = `顯示更多（還有 ${Math.max(0, sorted.length - shown)} 則）`;
 }
