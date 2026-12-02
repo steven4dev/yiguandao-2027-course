@@ -64,7 +64,8 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
   background:conic-gradient(var(--gold) calc(var(--p,0)*1%), rgba(255,255,255,.08) 0);padding:5px;filter:drop-shadow(0 4px 14px rgba(0,0,0,.6))}
 #ult .in{width:100%;height:100%;border-radius:50%;background:radial-gradient(circle at 50% 35%,#3a2350,#160c22);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
 #ult b{font:900 21px/1 var(--serif);color:#8d7aa3;letter-spacing:1px}
-#ult small{font-size:10.5px;color:#8d7aa3;margin-top:3px}
+#ult small{font-size:10.5px;color:#8d7aa3;margin-top:2px;line-height:1.15}
+#ult #ultSt{margin-top:0;font-size:9.5px;opacity:.85}
 #ult.ready{animation:ultglow 1.1s ease-in-out infinite}
 #ult.ready .in{background:radial-gradient(circle at 50% 35%,#ffe9a8,#ffb52e 55%,#b86a00)}
 #ult.ready b,#ult.ready small{color:#3a1800}
@@ -147,7 +148,7 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
 <div id="bossbar" hidden><div id="bossname"></div><div id="bosstrack"><i id="bossfill"></i></div></div>
 <button id="btnPause" class="ib" hidden aria-label="暫停">⏸</button>
 <button id="btnSound" class="ib" aria-label="聲音">🔊</button>
-<button id="ult" hidden aria-label="施展三寶"><div class="in"><b>三寶</b><small id="ultNext">守玄・蓄力中</small></div></button>
+<button id="ult" hidden aria-label="施展三寶"><div class="in"><b>三寶</b><small id="ultNext">守玄</small><small id="ultSt">蓄力中</small></div></button>
 <div id="banner"><h2 id="bnT"></h2><p id="bnS"></p></div>
 
 <div id="title" class="scr">
@@ -191,7 +192,7 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
 
 <script type="module">
 'use strict';
-const VER = 'v261202.06';
+const VER = 'v261202.07';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
@@ -557,9 +558,9 @@ const PAS = {
 };
 const MAXW = 6, MAXP = 6, MAXL = 5;
 const ULT = [
-  // 三招各對應一寶：只寫名稱（守玄、口訣、合同），不寫三寶的任何具體內容（要由點傳師傳授）
+  // 三招各對應一寶：只寫名稱（守玄、默念口訣、合同），不寫三寶的任何具體內容（要由點傳師傳授）
   { n: '壹', t: '守玄', name: '金光萬丈', sub: '三寶・壹' },
-  { n: '貳', t: '口訣', name: '龍騰九霄', sub: '三寶・貳' },
+  { n: '貳', t: '默念口訣', name: '龍騰九霄', sub: '三寶・貳' },
   { n: '參', t: '合同', name: '星河歸元', sub: '三寶・參' },
 ];
 
@@ -1208,11 +1209,12 @@ function drawUltScreen(now) {
   if (ti > 0 && ti < 2.4) {
     const U2 = ULT[U.k], stamp = ti < 0.22 ? 2.6 - (ti / 0.22) * 1.6 : 1 + Math.max(0, 0.04 - (ti - 0.22) * 0.04), a = ti < 1.7 ? 1 : Math.max(0, 1 - (ti - 1.7) / 0.7);
     ctx.save(); ctx.translate(W / 2, H * 0.4); ctx.scale(stamp, stamp); ctx.globalAlpha = a; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const fs = Math.min(W * 0.4, H * 0.3);   // 大字是寶名（兩個字），手機直式也放得下
+    const fs = Math.min((W * 0.8) / U2.t.length, H * 0.3);   // 大字是寶名（兩到四個字），字數多就縮小，手機直式也放得下
     ctx.font = `900 ${fs}px ${SERIF}`; ctx.shadowColor = '#ff9a2e'; ctx.shadowBlur = 40; ctx.lineWidth = fs * 0.05; ctx.strokeStyle = '#5a2200'; ctx.strokeText(U2.t, 0, 0);
     const g = ctx.createLinearGradient(0, -fs / 2, 0, fs / 2); g.addColorStop(0, '#fffbe8'); g.addColorStop(0.5, '#ffcf5a'); g.addColorStop(1, '#c87800'); ctx.fillStyle = g; ctx.fillText(U2.t, 0, 0);
-    ctx.shadowBlur = 16; ctx.font = `900 ${fs * 0.24}px ${SERIF}`; ctx.fillStyle = '#fff6d6'; ctx.fillText(U2.name, 0, fs * 0.66);
-    ctx.font = `900 ${fs * 0.13}px ${SERIF}`; ctx.fillStyle = '#ffd9a8'; ctx.fillText(U2.sub, 0, -fs * 0.68);
+    const f0 = Math.min(W * 0.4, H * 0.3);   // 招式名稱、小字跟兩個字時一樣大，不跟著寶名字數縮小
+    ctx.shadowBlur = 16; ctx.font = `900 ${f0 * 0.24}px ${SERIF}`; ctx.fillStyle = '#fff6d6'; ctx.fillText(U2.name, 0, fs * 0.5 + f0 * 0.2);
+    ctx.font = `900 ${f0 * 0.13}px ${SERIF}`; ctx.fillStyle = '#ffd9a8'; ctx.fillText(U2.sub, 0, -(fs * 0.5 + f0 * 0.17));
     ctx.restore();
   }
 }
@@ -1231,7 +1233,7 @@ function hud() {
   $('bossbar').hidden = !b; if (b) { setText('bossname', ET[b.type].name); $('bossfill').style.width = Math.max(0, b.hp / b.maxHp) * 100 + '%'; }
   const u = $('ult'); u.style.setProperty('--p', G.ub.toFixed(1));
   const ready = G.ub >= 100 && !G.ult; u.classList.toggle('ready', ready);
-  setText('ultNext', ULT[(G.ult ? G.ultIdx - 1 : G.ultIdx) % 3].t + (G.ult ? '・施展中' : ready ? '・可施展' : '・蓄力中'));
+  setText('ultNext', ULT[(G.ult ? G.ultIdx - 1 : G.ultIdx) % 3].t); setText('ultSt', G.ult ? '施展中' : ready ? '可施展' : '蓄力中');
 }
 function slotsHTML() {
   return P.weps.map((w) => `<div class="sl${w.evo ? ' evo' : ''}">${WEP[w.id].ch}<i>${w.evo ? '極' : w.lv}</i></div>`).join('') + P.pas.map((p) => `<div class="sl p">${PAS[p.id].ic}<i>${p.lv}</i></div>`).join('');
