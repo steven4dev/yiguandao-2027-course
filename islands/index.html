@@ -791,7 +791,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine">👣 已經有 <img id="hitsImg" alt="累計造訪人次" height="18" src="https://hits.sh/steven4dev.github.io/yiguandao-2027-course/islands.svg?style=flat-square&amp;label=%E4%BA%BA%E6%AC%A1&amp;color=d9a43a&amp;labelColor=3a3f5a" onerror="this.parentNode.hidden = true"> 來逛過群島</p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v261202.07</span>
+  <span class="ver">v261202.08</span>
   </div></div>
 </div>
 
@@ -6797,25 +6797,40 @@ addEventListener('message', (e) => {
       const wrap = (txt, maxW) => { const out = []; let line = ''; for (const tk of tokens(txt)) { if (line && c.measureText(line + tk).width > maxW) { out.push(line.trim()); line = tk.trimStart(); } else line += tk; } out.push(line.trim()); return out; };
       const fit = (txt, fs0, maxW) => { let fs = fs0; c.font = `400 ${fs}px ${HF}`; while (fs > 14 && c.measureText(txt).width > maxW) { fs -= 2; c.font = `400 ${fs}px ${HF}`; } return fs; };
       c.shadowColor = 'rgba(255,170,90,.75)'; c.shadowBlur = 0; c.fillStyle = 'rgba(255,227,166,.85)'; c.font = `400 ${Math.round(H * 0.07)}px ${HF}`; ink('回來佛堂 Way Back Home' + (stMV.yt === 2 ? '　（暫停中）' : ''), W / 2, H * 0.075, 1.4);
-      if (cur) {
-        const back = /^[（(]/.test(cur[2]);                       // 括號裡的是和聲：小一點、金色
-        let fs = Math.round(H * (back ? 0.098 : 0.125)), lines; c.font = `400 ${fs}px ${HF}`;
-        for (;;) {
-          c.font = `400 ${fs}px ${HF}`; lines = wrap(cur[2], W * 0.88);
-          if (lines.length === 2) {   // 兩行時對半分，優先在逗號斷開，不要剩單獨一個字
-            const txt = cur[2], mid = txt.length / 2; let cut = -1;
-            for (let i = 0; i < txt.length; i++) if (/[，、]/.test(txt[i]) && i > txt.length * 0.18 && i < txt.length * 0.82 && (cut < 0 || Math.abs(i - mid) < Math.abs(cut - mid))) cut = i;
-            if (cut >= 0) lines = [txt.slice(0, cut + 1), txt.slice(cut + 1).trim()]; else lines = wrap(txt, Math.max(c.measureText(txt).width / 2 * 1.12, 60));
-            if (lines.length > 2 || lines.some((l) => c.measureText(l).width > W * 0.9)) lines = wrap(txt, W * 0.88);
+      const gapLong = !cur && (!ST_LYRICS[k + 1] || ST_LYRICS[k + 1][0] - ST_LYRICS[Math.max(0, k)][1] > 2.2 || k < 0);   // 前奏、間奏、尾奏
+      if (!gapLong) {
+        // 歌詞牆：整面歌詞隨著唱到哪一句往上滾（新的一句用 0.45 秒滑到正中間放大，舊的一句縮小、往上退，再淡出）
+        const ease = (x) => x * x * (3 - 2 * x), PITCH = H * 0.25, CY = H * 0.57;
+        const p = k - 1 + ease(Math.min(1, Math.max(0, (lt - ST_LYRICS[k][0]) / 0.45)));
+        const layout = (i) => {   // 每句的換行與字級：算一次存起來（字型載好前不存，載好後重算）
+          const L = ST_LYRICS[i]; let e = L.lay;
+          if (e && (e.ok || !document.fonts.check('400 40px "Truth Hand"', L[2]))) return e;
+          const back = /^[（(]/.test(L[2]); let fs = Math.round(H * (back ? 0.098 : 0.125)), lines;
+          for (;;) {
+            c.font = `400 ${fs}px ${HF}`; lines = wrap(L[2], W * 0.88);
+            if (lines.length === 2) {   // 兩行時對半分，優先在逗號斷開，不要剩單獨一個字
+              const txt = L[2], mid = txt.length / 2; let cut = -1;
+              for (let n = 0; n < txt.length; n++) if (/[，、]/.test(txt[n]) && n > txt.length * 0.18 && n < txt.length * 0.82 && (cut < 0 || Math.abs(n - mid) < Math.abs(cut - mid))) cut = n;
+              if (cut >= 0) lines = [txt.slice(0, cut + 1), txt.slice(cut + 1).trim()]; else lines = wrap(txt, Math.max(c.measureText(txt).width / 2 * 1.12, 60));
+              if (lines.length > 2 || lines.some((l2) => c.measureText(l2).width > W * 0.9)) lines = wrap(txt, W * 0.88);
+            }
+            if (lines.length <= 2 || fs <= H * 0.06) break; fs -= 2;
           }
-          if (lines.length <= 2 || fs <= H * 0.06) break; fs -= 2;
+          return (L.lay = { lines, fs, back, ok: document.fonts.check('400 40px "Truth Hand"', L[2]) });
+        };
+        for (let i = k - 2; i <= k + 2; i++) {
+          if (i < 0 || i >= ST_LYRICS.length) continue;
+          const d = i - p, ad = Math.abs(d), y = CY + d * PITCH;
+          if (y < H * 0.13 || y > H * 0.93 || ad >= 2) continue;
+          const lay = layout(i), w = Math.max(0, 1 - ad), sc = (0.44 + 0.56 * w) * (lay.back ? 0.82 : 1);   // 越靠近正中間越大
+          c.globalAlpha = Math.min(1, Math.max(0, 2 - ad)) * (0.4 + 0.6 * w) * (cur || i !== k ? 1 : 0.6);   // 唱完的空檔（短）當前句稍微暗一點
+          c.fillStyle = lay.back ? '#ffd37a' : '#ffffff'; c.shadowColor = 'rgba(255,170,90,.75)'; c.shadowBlur = 22 * w;
+          const lh = lay.fs * 1.28; c.font = `400 ${lay.fs}px ${HF}`;
+          c.save(); c.translate(W / 2, y); c.scale(sc, sc);
+          lay.lines.forEach((ln, n) => ink(ln, 0, (n - (lay.lines.length - 1) / 2) * lh, Math.max(2, lay.fs * 0.05)));
+          c.restore();
         }
-        const age = Math.min(1, Math.max(0, lt - cur[0]) / 0.25), lh = fs * 1.28, y0 = H * 0.56 - (lines.length - 1) * lh / 2;
-        c.globalAlpha = 0.35 + 0.65 * age; c.shadowBlur = 22; c.fillStyle = back ? '#ffd37a' : '#ffffff';
-        lines.forEach((ln, i) => ink(ln, W / 2, y0 + i * lh + (1 - age) * 10, Math.max(2, fs * 0.05))); c.globalAlpha = 1; c.shadowBlur = 0;
-        const prev = ST_LYRICS[k - 1], next = ST_LYRICS[k + 1];
-        c.fillStyle = 'rgba(255,255,255,.4)'; if (prev && lt - prev[1] < 6) { fs = fit(prev[2], Math.round(H * 0.07), W * 0.9); ink(prev[2], W / 2, H * 0.27, 1.2); }
-        c.fillStyle = 'rgba(255,255,255,.58)'; if (next && next[0] - lt < 6) { fs = fit(next[2], Math.round(H * 0.074), W * 0.9); ink(next[2], W / 2, H * 0.84, 1.2); }
+        c.globalAlpha = 1; c.shadowBlur = 0;
       } else {
         // 前奏、間奏、尾奏：音符跳動，預告下一句
         const nx = ST_LYRICS.find((l) => l[0] > lt);
