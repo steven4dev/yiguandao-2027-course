@@ -793,7 +793,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine">👣 已經有 <img id="hitsImg" alt="累計造訪人次" height="18" src="https://hits.sh/steven4dev.github.io/yiguandao-2027-course/islands.svg?style=flat-square&amp;label=%E4%BA%BA%E6%AC%A1&amp;color=d9a43a&amp;labelColor=3a3f5a" onerror="this.parentNode.hidden = true"> 來逛過群島</p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v261202.24</span>
+  <span class="ver">v261202.30</span>
   </div></div>
 </div>
 
@@ -6751,11 +6751,18 @@ addEventListener('message', (e) => {
     }
   };
   // —— 舞台：黑色平台＋鋼架腳＋前面三階紅地毯 ——
-  STOCC.push(mesh(new THREE.BoxGeometry(11.2, 0.8, 5.6), black, 0, 0.4, -3.6, mark));
-  STOCC.push(mesh(new THREE.BoxGeometry(11.4, 0.1, 5.8), steel, 0, 0.78, -3.6, mark));   // 台面鋁框
-  for (const x of [-5.5, 5.5]) mesh(new THREE.BoxGeometry(0.25, 0.9, 0.25), steelD, x, 0.3, -0.7, mark);
-  mesh(new THREE.BoxGeometry(4.2, 0.27, 0.9), red, 0, 0.135, 0.15, mark);
-  mesh(new THREE.BoxGeometry(4.2, 0.53, 0.9), red, 0, 0.265, -0.55, mark);
+  // 台面做成梯形：後緣維持原寬（11.2），前緣（靠近觀眾那一面）加寬到 14.6，深度不變（5.6，z 從 -6.4 到 -0.8）；用梯形擠出，鋁框也是梯形，台下紅地毯階梯跟著加寬
+  const STW = 11.2, STF = 14.6, STZB = -6.4, STZF = -0.8;
+  const trap = (hw0, hw1, z0, z1, h, mat, y, shadow = true) => {   // hw0＝後緣半寬、hw1＝前緣半寬
+    const sh = new THREE.Shape(); sh.moveTo(-hw0, z0); sh.lineTo(hw0, z0); sh.lineTo(hw1, z1); sh.lineTo(-hw1, z1); sh.closePath();
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false }); geo.rotateX(Math.PI / 2);   // 圖形在 xy 平面、往 +z 擠；轉成「圖形的 y 變成世界的 -z（前後）、擠出方向往 -y（向下）」
+    const m = new THREE.Mesh(geo, mat); m.position.set(0, y + h, 0); m.castShadow = shadow; m.receiveShadow = true; mark.add(m); return m;
+  };
+  STOCC.push(trap(STW / 2, STF / 2, STZB, STZF, 0.8, black, 0));                                       // 台身（黑色）
+  STOCC.push(trap(STW / 2 + 0.1, STF / 2 + 0.1, STZB - 0.1, STZF + 0.1, 0.1, steel, 0.73));          // 台面鋁框
+  for (const x of [-STF / 2 + 0.25, STF / 2 - 0.25]) mesh(new THREE.BoxGeometry(0.25, 0.9, 0.25), steelD, x, 0.3, STZF + 0.1, mark);   // 前緣兩角的腳
+  mesh(new THREE.BoxGeometry(4.6, 0.27, 0.9), red, 0, 0.135, 0.15, mark);
+  mesh(new THREE.BoxGeometry(4.6, 0.53, 0.9), red, 0, 0.265, -0.55, mark);
   // —— ㄇ字型鋼架：兩根立柱＋橫梁，柱腳有底板 ——
   const COLX = 6.2, COLZ = -6.1, TOP = 7.3;
   for (const s of [-1, 1]) {
@@ -6865,7 +6872,7 @@ addEventListener('message', (e) => {
     pivot.add(beam); heads.push({ pivot, beam, lens, i });
   }
   // —— 樂器與喇叭 ——
-  const drum = new THREE.Group(); drum.position.set(0, 0.8, -4.9); mark.add(drum);
+  const drum = new THREE.Group(); drum.position.set(0, 0.8, -4.55); drum.scale.setScalar(0.78); mark.add(drum);   // 鼓組縮小，鼓手的頭和肩膀才露得出來；鼓手坐在鼓凳後面
   { const shell = lam('#8e1f2b'), skin = lam('#f3ece0');
     const kick = mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.55, 20), shell, 0, 0.62, 0, drum); kick.rotation.x = Math.PI / 2;
     const kf = mesh(new THREE.CylinderGeometry(0.58, 0.58, 0.02, 20), black, 0, 0.62, 0.285, drum); kf.rotation.x = Math.PI / 2;
@@ -6877,11 +6884,7 @@ addEventListener('message', (e) => {
   mesh(new THREE.BoxGeometry(1.9, 0.12, 0.62), black, 0, 0.82, 0, keyG);
   { const kw = lam('#f6f1e6'); for (let i = 0; i < 12; i++) mesh(new THREE.BoxGeometry(0.13, 0.03, 0.4), kw, -0.82 + i * 0.15, 0.9, 0.08, keyG); }
   for (const s of [-1, 1]) { rod(new THREE.Vector3(s * 0.8, 0.8, 0), new THREE.Vector3(s * 0.4, 0, 0), 0.03, steelD, keyG); rod(new THREE.Vector3(s * 0.8, 0.8, 0), new THREE.Vector3(s * 0.4, 0, 0.0), 0.03, steelD, keyG); }
-  // 喇叭：低音喇叭（超低音）落地疊在舞台前緣兩側，矮矮的；主喇叭（線陣列）落地疊放在兩側、男女主角布條的外側（見下面布條那一段）
-  for (const s of [-1, 1]) {
-    const sub = new THREE.Group(); sub.position.set(s * 6.55, 0, -0.9); mark.add(sub);
-    for (let k = 0; k < 2; k++) { STOCC.push(mesh(new THREE.BoxGeometry(1.2, 0.85, 1.0), k ? blackL : black, 0, 0.43 + k * 0.86, 0, sub)); const cn = mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.05, 16), lam('#33333d'), 0, 0.43 + k * 0.86, 0.52, sub); cn.rotation.x = Math.PI / 2; }
-  }
+  // 喇叭：主喇叭（落地疊放）在兩側男女主角布條的外側（見下面布條那一段）；舞台前緣兩側原本的低音喇叭疊已移除（太靠近觀眾，也擋視線）
   for (const x of [-3.4, 3.4]) { const m = mesh(new THREE.BoxGeometry(0.95, 0.45, 0.6), blackL, x, 1.0, -1.15, mark); m.rotation.x = -0.5; }   // 前緣監聽喇叭
   { const amp = new THREE.Group(); amp.position.set(4.7, 0.8, -5.1); mark.add(amp); mesh(new THREE.BoxGeometry(1.0, 0.8, 0.5), lam('#2a2a31'), 0, 0.4, 0, amp); mesh(new THREE.BoxGeometry(1.0, 0.55, 0.5), black, 0, 1.08, 0, amp); }
   // 麥克風架（主唱前方）＋前緣兩支
@@ -6891,16 +6894,32 @@ addEventListener('message', (e) => {
   const stFigs = [];
   const perf = (color, x, z, scale, extra = {}) => { const f = figure(lam(color), '', false, extra); f.position.set(x, 0.8, z); f.scale.setScalar(scale); mark.add(f); f.userData.noMerge = true; return f; };
   const singer = perf('#ffe2a3', 0, -2.3, 1.55, { hat: '#e0602a' });   // 主唱
-  const drummer = perf('#9bd0ff', 0, -5.85, 1.35);
+  const drummer = perf('#9bd0ff', 0, -5.7, 1.25);   // 坐在鼓凳上：在鼓組後面、比台面低一點，鼓組的鼓和鈸都在他前面，不會穿進鼓裡
   const guitarist = perf('#f4a3c0', -3.0, -3.1, 1.5);
   const bassist = perf('#b9e29a', 3.0, -3.1, 1.5);
+  { // 鼓手的兩支鼓棒：握在兩隻手上（手臂是人偶的 userData.arms，樞紐在肩膀）
+    const stick = lam('#e8d2a0'); drummer.userData.sticks = [-1, 1].map((sx) => { const st = mesh(new THREE.CylinderGeometry(0.015, 0.02, 0.5, 6), stick, 0, -0.3, 0.12, drummer.userData.arms[sx < 0 ? 0 : 1]); st.rotation.x = -1.25; st.castShadow = false; return st; });
+  }
   const keys = perf('#c9b7f2', -4.0, -5.0, 1.4);
   // 主唱手上的麥克風
   { const hm = mesh(new THREE.SphereGeometry(0.075, 10, 8), lam('#2a2a31'), 0.16, 0.62, 0.2, singer); hm.castShadow = false; mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.2, 6), lam('#2a2a31'), 0.16, 0.5, 0.2, singer); }
-  // 吉他／貝斯：身體橢圓＋琴頸（掛在人偶的前面，跟著一起縮放）
-  const guitar = (parent, bodyColor, long) => { const G = new THREE.Group(); G.position.set(0, 0.42, 0.2); G.rotation.z = 0.5; parent.add(G); const b = mesh(new THREE.SphereGeometry(0.2, 12, 8), lam(bodyColor), 0, 0, 0, G); b.scale.set(1, 0.85, 0.35); const nk = mesh(new THREE.BoxGeometry(long, 0.045, 0.04), lam('#5b3a22'), long / 2 + 0.12, 0.02, 0, G); mesh(new THREE.BoxGeometry(0.14, 0.07, 0.05), lam('#3a2616'), long + 0.2, 0.02, 0, G); return G; };
-  const gG = guitar(guitarist, '#d4402a', 0.55), bG = guitar(bassist, '#e8b53a', 0.7);
-  gG.rotation.z = 0.35; bG.rotation.z = 0.35;
+  // 吉他／貝斯：整把掛在人偶「前面」（琴身離開肚子表面、不埋進身體，琴頸往身體外側斜上伸出去，不再像一把劍穿過身體）；
+  // 雙凹的琴身（下大上小）、琴頸、琴頭、護板與拾音器，再加一條背帶斜過胸前（人偶座標：高約 0.94、肚子前緣約 z=0.3）
+  const guitar = (parent, bodyColor, neckLen, bass) => {
+    const G = new THREE.Group(); G.position.set(-0.06, 0.4, 0.42); G.rotation.z = bass ? 0.3 : 0.42; parent.add(G);
+    const bodyM = lam(bodyColor), dark = lam('#3a2616'), neckM = lam('#7a4a26'), white = lam('#f4efe2'), steelM = lam('#c9ccd2');
+    const lower = mesh(new THREE.SphereGeometry(0.17, 14, 10), bodyM, -0.02, -0.02, 0, G); lower.scale.set(1, 0.95, 0.3);
+    const upper = mesh(new THREE.SphereGeometry(0.12, 14, 10), bodyM, 0.15, 0.05, 0, G); upper.scale.set(1, 0.95, 0.3);
+    mesh(new THREE.BoxGeometry(0.22, 0.13, 0.025), white, 0.0, 0.03, 0.045, G);              // 護板
+    for (const x of [0.07, -0.05]) mesh(new THREE.BoxGeometry(0.04, 0.1, 0.03), dark, x, 0.02, 0.06, G);   // 拾音器
+    mesh(new THREE.BoxGeometry(0.03, 0.12, 0.03), steelM, -0.15, -0.03, 0.05, G);           // 琴橋
+    mesh(new THREE.BoxGeometry(neckLen, 0.05, 0.035), neckM, 0.2 + neckLen / 2, 0.05, 0.02, G);   // 琴頸
+    const hd = mesh(new THREE.BoxGeometry(0.13, 0.075, 0.03), dark, 0.2 + neckLen + 0.055, 0.05, 0.02, G); hd.rotation.z = 0.1;   // 琴頭
+    for (let i = 0; i < (bass ? 4 : 6); i++) mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.035, 6), steelM, 0.2 + neckLen + 0.02 + i * 0.022, 0.095, 0.02, G);   // 弦鈕
+    return G;
+  };
+  const gG = guitar(guitarist, '#d4402a', 0.5, false), bG = guitar(bassist, '#e8b53a', 0.66, true);
+  for (const f of [guitarist, bassist]) rod(new THREE.Vector3(-0.02, 0.5, 0.36), new THREE.Vector3(-0.2, 0.74, 0.27), 0.016, lam('#2b1d14'), f);   // 背帶
   stFigs.push({ f: singer, k: 'singer', y0: 0.8 }, { f: drummer, k: 'drum', y0: 0.8 }, { f: guitarist, k: 'gtr', y0: 0.8 }, { f: bassist, k: 'bass', y0: 0.8 }, { f: keys, k: 'key', y0: 0.8 });
   // —— 台下觀眾：擠在護欄後面一大群，會跳、一部分揮螢光棒 ——
   { const fence = mesh(new THREE.BoxGeometry(9.0, 0.08, 0.08), steel, 0, 0.95, 1.55, mark); for (let i = 0; i <= 8; i++) mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.0, 6), steelD, -4.5 + i, 0.5, 1.55, mark); fence.castShadow = false; }
@@ -6909,12 +6928,13 @@ addEventListener('message', (e) => {
   { // 像真的演唱會：前排最擠（衝到護欄邊）、越後面越鬆；有人朝舞台、有人轉頭跟朋友講話；高矮不一；跳法分三種（前排跟拍跳、中間搖擺、後面像波浪傳過來）
     let seed = 11; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
     const pts = [];
-    for (let tries = 0; tries < 5000 && pts.length < 56; tries++) {
-      const z = 2.15 + Math.pow(rnd(), 1.55) * 6.6, x = (rnd() * 2 - 1) * 8.6 * (0.55 + 0.45 * Math.min(1, (z - 2) / 4));   // 前排偏中間（正對舞台）、越後面越散開
-      if (Math.hypot(x, z) > 9.6) continue;
-      const near = z < 4.4, minD = near ? 0.66 : 0.9 + (z - 4.4) * 0.05;
+    for (let tries = 0; tries < 20000 && pts.length < 125; tries++) {
+      const z = 2.0 + Math.pow(rnd(), 1.35) * 7.9, x = (rnd() * 2 - 1) * 10.4 * (0.6 + 0.4 * Math.min(1, (z - 2) / 4));   // 前排偏中間（正對舞台，約跟舞台前緣同寬）、越後面越散開
+      if (Math.hypot(x, z) > 10.6) continue;                                 // 不超出島的草地
+      if (Math.hypot(x - 3.9, z - 9.35) < 1.9) continue;                    // 名牌那一帶不放人
+      const near = z < 4.6, minD = near ? 0.56 : 0.72 + (z - 4.6) * 0.04;     // 前排最擠
       if (pts.some((q) => Math.hypot(q[0] - x, q[1] - z) < minD)) continue;
-      if (rnd() > 0.9 - (z - 2.15) * 0.07 - Math.abs(x) * 0.03) continue;   // 後面、邊邊多留空隙
+      if (rnd() > 0.96 - (z - 2.0) * 0.045 - Math.abs(x) * 0.015) continue;  // 後面、邊邊稍微疏一點
       pts.push([x, z]);
     }
     pts.forEach(([x, z], k) => {
@@ -6929,11 +6949,6 @@ addEventListener('message', (e) => {
       crowd.push(o);
     }); }
   // —— 立牌（右前）、岩石草叢、小花 ——
-  { const S = new THREE.Group(); S.position.set(5.6, 0, 5.4); S.rotation.y = -0.45; mark.add(S);
-    const tx = canvasTex(512, 200, (c) => { c.fillStyle = '#1d1b2b'; c.fillRect(0, 0, 512, 200); c.strokeStyle = '#ffb347'; c.lineWidth = 8; c.strokeRect(8, 8, 496, 184); c.fillStyle = '#ffe3a6'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = 'bold 74px "Noto Sans TC","PingFang TC",sans-serif'; c.fillText('青春舞台島', 256, 78); c.fillStyle = '#ff9ec7'; c.font = 'bold 40px "Noto Sans TC","PingFang TC",sans-serif'; c.fillText('主題曲・Way Back Home', 256, 150); });
-    const woodD = lam('#5b3a22');
-    for (const x of [-1.5, 1.5]) mesh(new THREE.CylinderGeometry(0.08, 0.1, 2.2, 8), woodD, x, 1.1, 0, S);
-    mesh(new THREE.BoxGeometry(3.6, 1.4, 0.1), [woodD, woodD, woodD, woodD, new THREE.MeshLambertMaterial({ map: tx }), woodD], 0, 1.55, 0, S); }
   // —— 男女主角（阿傑、小晴）直式布條：單人立繪、高度從地面到ㄇ形鋼架頂端；立在舞台左右兩側，整幅對齊島嶼六邊形其中一條邊線（跟邊線平行），面向觀眾席 ——
   // 立繪是 MV 的角色動作圖（綠幕）去背後的 islands/stage/ajie.webp（男）、xiaoqing.webp（女）；圖還沒載好前先畫底色與文字，載好後自動重畫
   const BANNERS = [];
@@ -7007,7 +7022,7 @@ addEventListener('message', (e) => {
     const play = stMV.playing, vig = play ? 1.35 : 1;
     for (const { f, k, y0 } of stFigs) {
       if (k === 'singer') { const hop = Math.max(0, Math.sin(t * 4.2 * vig)); f.position.y = y0 + hop * 0.22; f.rotation.z = Math.sin(t * 2.1) * 0.12; f.rotation.y = Math.sin(t * 0.8) * 0.3; }
-      else if (k === 'drum') { f.position.y = y0 + Math.abs(Math.sin(t * 7.5 * vig)) * 0.06; f.rotation.z = Math.sin(t * 3.7) * 0.06; }
+      else if (k === 'drum') { f.position.y = y0 + Math.abs(Math.sin(t * 7.8 * vig)) * 0.05; f.rotation.z = Math.sin(t * 3.7) * 0.05; const a = f.userData.arms; if (a) { a[0].rotation.x = -1.0 - Math.max(0, Math.sin(t * 7.8 * vig)) * 0.9; a[1].rotation.x = -1.0 - Math.max(0, Math.sin(t * 7.8 * vig + Math.PI)) * 0.9; } }   // 兩手交替舉起、落下敲鼓
       else { const ph = k === 'gtr' ? 0 : k === 'bass' ? 1.6 : 3.1; f.position.y = y0 + Math.abs(Math.sin(t * 3.0 * vig + ph)) * 0.08; f.rotation.z = Math.sin(t * 1.9 + ph) * 0.14; f.rotation.y = (k === 'gtr' ? 0.25 : k === 'bass' ? -0.25 : 0) + Math.sin(t * 1.3 + ph) * 0.12; }
     }
     const beat = t * 7.8 * vig;   // 全場的拍子（跟鼓手同一個節奏）
@@ -7952,16 +7967,17 @@ const TORCHES = [];
 const torchPoleMat = lam('#6b4a2f'), torchCupMat = lam('#3a3a42');
 const flameOuterGeo = new THREE.ConeGeometry(0.22, 0.75, 10).translate(0, 0.37, 0), flameInnerGeo = new THREE.ConeGeometry(0.11, 0.45, 8).translate(0, 0.22, 0);
 const torchGlowTex = canvasTex(64, 64, (c) => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,200,110,0.9)'); g.addColorStop(0.4, 'rgba(255,150,60,0.35)'); g.addColorStop(1, 'rgba(255,120,40,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
-function addTorch(parent, x, z, h = 1.9) {
+function addTorch(parent, x, z, h = 1.9, big = 1) {   // big：火把規模，1＝一般；青春舞台島的四支用 1.9（火焰、光暈放大、火把加粗），比其他島更亮更旺
   const t = new THREE.Group(); t.position.set(x, 0, z); parent.add(t);
-  mesh(new THREE.CylinderGeometry(0.06, 0.08, h, 6), torchPoleMat, 0, h / 2, 0, t);
-  mesh(new THREE.CylinderGeometry(0.17, 0.09, 0.22, 10), torchCupMat, 0, h + 0.06, 0, t);
+  mesh(new THREE.CylinderGeometry(0.06 * Math.sqrt(big), 0.08 * Math.sqrt(big), h, 6), torchPoleMat, 0, h / 2, 0, t);
+  mesh(new THREE.CylinderGeometry(0.17 * big, 0.09 * big, 0.22 * big, 10), torchCupMat, 0, h + 0.06, 0, t);
   const outer = mesh(flameOuterGeo, new THREE.MeshBasicMaterial({ color: '#ff8a2a', transparent: true, opacity: 0, depthWrite: false }), 0, h + 0.16, 0, t, false);
   const inner = mesh(flameInnerGeo, new THREE.MeshBasicMaterial({ color: '#ffe08a', transparent: true, opacity: 0, depthWrite: false }), 0, h + 0.16, 0, t, false);
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: torchGlowTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
-  glow.position.y = h + 0.35; glow.scale.setScalar(1.6); t.add(glow);
+  glow.position.y = h + 0.35 * big; glow.scale.setScalar(1.6); t.add(glow);
+  outer.scale.setScalar(big); inner.scale.setScalar(big);
   addObst(parent, { x, z, r: 0.35 });
-  TORCHES.push({ outer, inner, glow, phase: Math.random() * 10 });
+  TORCHES.push({ outer, inner, glow, phase: Math.random() * 10, big });
 }
 for (const isl of Object.values(islands)) {
   // 六邊形的角在 30°、90°…；挑最靠近一開始鏡頭方向的兩個角，插在角的內側
@@ -7969,7 +7985,9 @@ for (const isl of Object.values(islands)) {
   const corners = [0, 1, 2, 3, 4, 5].map((k) => Math.PI / 6 + (k * Math.PI) / 3)
     .sort((a, b) => Math.abs(Math.atan2(Math.sin(a - face), Math.cos(a - face))) - Math.abs(Math.atan2(Math.sin(b - face), Math.cos(b - face)))).slice(0, 2);
   const r = isl.R - (isl.R > 10 ? 1.6 : 1.0), h = isl.R > 10 ? 2.4 : 1.9;
-  for (const a of corners) addTorch(isl.group, Math.sin(a) * r, Math.cos(a) * r, h);
+  for (const a of corners) addTorch(isl.group, Math.sin(a) * r, Math.cos(a) * r, isl.key === 'stage' ? 3.1 : h, isl.key === 'stage' ? 1.9 : 1);
+  // 青春舞台島：兩側（舞台左右、男女主角布條外面）再各加一支，總共四支，都比其他島的更高、更大、更亮
+  if (isl.key === 'stage') for (const sd of [-1, 1]) { const q = new THREE.Vector3(sd * 10.3, 0, 3.6).applyAxisAngle(new THREE.Vector3(0, 1, 0), isl.mark.rotation.y); addTorch(isl.group, q.x, q.z, 3.1, 1.9); }
 }
 animators.push((t) => {
   // 黃昏開始慢慢點亮，夜晚最亮；白天完全熄掉
@@ -7978,11 +7996,11 @@ animators.push((t) => {
     const fl = 0.85 + Math.sin(t * 13 + f.phase) * 0.1 + Math.sin(t * 7.3 + f.phase * 2) * 0.08;
     f.outer.visible = f.inner.visible = f.glow.visible = lit > 0.01;
     if (!f.outer.visible) continue;
-    f.outer.scale.set(1, fl * lit, 1); f.inner.scale.set(1, (0.9 + Math.sin(t * 17 + f.phase) * 0.15) * lit, 1);
+    f.outer.scale.set(f.big, fl * lit * f.big * (1 + (f.big - 1) * 0.35), f.big); f.inner.scale.set(f.big, (0.9 + Math.sin(t * 17 + f.phase) * 0.15) * lit * f.big * (1 + (f.big - 1) * 0.35), f.big);   // 大火把的火焰再高一點
     f.outer.rotation.y = t * 2 + f.phase;
     f.outer.material.opacity = 0.9 * lit; f.inner.material.opacity = lit;
     f.glow.material.opacity = (0.75 + Math.sin(t * 9 + f.phase) * 0.15) * lit;
-    f.glow.scale.setScalar(2.2 + fl * 0.5);
+    f.glow.scale.setScalar((2.2 + fl * 0.5) * f.big * (1 + (f.big - 1) * 0.3));   // 光暈也跟著放大
   }
 });
 
