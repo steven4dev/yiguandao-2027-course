@@ -182,6 +182,8 @@
   .icon.sm { position: relative; width: 30px; height: 30px; box-shadow: none; background: var(--chip); backdrop-filter: none; -webkit-backdrop-filter: none; }
   .icon.sm svg { width: 16px; height: 16px; }
   .icon.sm::after { content: ''; position: absolute; inset: -7px; }   /* 看起來還是 30px，但點擊範圍有 44px */
+  /* 品牌卡的收合鈕要固定在卡片右上角（收合成膠囊時垂直置中）：上面 .icon.sm 的 position: relative 優先權比 .brand-toggle 高，會把它變成跟著文字排、跑到左上角，所以這裡再蓋回 absolute */
+  .icon.sm.brand-toggle { position: absolute; }
   /* 日夜按鈕顯示目前的模式：自動（半日半月）、固定白天（太陽）、固定夜晚（月亮） */
   #night svg { display: none; }
   #night[data-mode="auto"] .auto, #night[data-mode="day"] .sun, #night[data-mode="night"] .moon { display: block; }
@@ -791,7 +793,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine">👣 已經有 <img id="hitsImg" alt="累計造訪人次" height="18" src="https://hits.sh/steven4dev.github.io/yiguandao-2027-course/islands.svg?style=flat-square&amp;label=%E4%BA%BA%E6%AC%A1&amp;color=d9a43a&amp;labelColor=3a3f5a" onerror="this.parentNode.hidden = true"> 來逛過群島</p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v261202.09</span>
+  <span class="ver">v261202.21</span>
   </div></div>
 </div>
 
@@ -6737,13 +6739,13 @@ addEventListener('message', (e) => {
     m.position.copy(a).add(b).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(Y, d.normalize()); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m;
   };
   // 方管桁架：四根主管＋四面之字斜撐（立柱用 x/z 當斷面，橫梁用 y/z 當斷面）
-  const truss = (p0, p1, w, step, u, v) => {
+  const truss = (p0, p1, w, step, u, v, parent = mark, rs = 1) => {
     const cs = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => u.clone().multiplyScalar(a * w / 2).add(v.clone().multiplyScalar(b * w / 2)));
-    cs.forEach((c) => rod(p0.clone().add(c), p1.clone().add(c), 0.07, steel));
+    cs.forEach((c) => rod(p0.clone().add(c), p1.clone().add(c), 0.07 * rs, steel, parent));
     const n = Math.max(2, Math.round(p0.distanceTo(p1) / step));
     for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) {
       const c0 = cs[k], c1 = cs[(k + 1) % 4], t0 = i / n, t1 = (i + 1) / n, A = i % 2 ? c1 : c0, B = i % 2 ? c0 : c1;
-      rod(p0.clone().lerp(p1, t0).add(A), p0.clone().lerp(p1, t1).add(B), 0.028, steelD);
+      rod(p0.clone().lerp(p1, t0).add(A), p0.clone().lerp(p1, t1).add(B), 0.028 * rs, steelD, parent);
     }
   };
   // —— 舞台：黑色平台＋鋼架腳＋前面三階紅地毯 ——
@@ -6873,9 +6875,10 @@ addEventListener('message', (e) => {
   mesh(new THREE.BoxGeometry(1.9, 0.12, 0.62), black, 0, 0.82, 0, keyG);
   { const kw = lam('#f6f1e6'); for (let i = 0; i < 12; i++) mesh(new THREE.BoxGeometry(0.13, 0.03, 0.4), kw, -0.82 + i * 0.15, 0.9, 0.08, keyG); }
   for (const s of [-1, 1]) { rod(new THREE.Vector3(s * 0.8, 0.8, 0), new THREE.Vector3(s * 0.4, 0, 0), 0.03, steelD, keyG); rod(new THREE.Vector3(s * 0.8, 0.8, 0), new THREE.Vector3(s * 0.4, 0, 0.0), 0.03, steelD, keyG); }
-  for (const s of [-1, 1]) {   // 兩側喇叭塔
-    const T = new THREE.Group(); T.position.set(s * 7.4, 0, -2.4); T.rotation.y = -s * 0.25; mark.add(T);
-    for (let k = 0; k < 4; k++) { mesh(new THREE.BoxGeometry(1.5, 0.95, 1.1), k % 2 ? blackL : black, 0, 0.48 + k * 0.97, 0, T); for (const dx of [-0.35, 0.35]) { const cn = mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.05, 14), lam('#33333d'), dx, 0.48 + k * 0.97, 0.56, T); cn.rotation.x = Math.PI / 2; } }
+  // 喇叭：低音喇叭（超低音）落地疊在舞台前緣兩側，矮矮的；主喇叭（線陣列）掛在兩側的喇叭鋼架上——跟男女主角布條同一套配置（見下面布條那一段）
+  for (const s of [-1, 1]) {
+    const sub = new THREE.Group(); sub.position.set(s * 6.55, 0, -0.9); mark.add(sub);
+    for (let k = 0; k < 2; k++) { mesh(new THREE.BoxGeometry(1.2, 0.85, 1.0), k ? blackL : black, 0, 0.43 + k * 0.86, 0, sub); const cn = mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.05, 16), lam('#33333d'), 0, 0.43 + k * 0.86, 0.52, sub); cn.rotation.x = Math.PI / 2; }
   }
   for (const x of [-3.4, 3.4]) { const m = mesh(new THREE.BoxGeometry(0.95, 0.45, 0.6), blackL, x, 1.0, -1.15, mark); m.rotation.x = -0.5; }   // 前緣監聽喇叭
   { const amp = new THREE.Group(); amp.position.set(4.7, 0.8, -5.1); mark.add(amp); mesh(new THREE.BoxGeometry(1.0, 0.8, 0.5), lam('#2a2a31'), 0, 0.4, 0, amp); mesh(new THREE.BoxGeometry(1.0, 0.55, 0.5), black, 0, 1.08, 0, amp); }
@@ -6929,6 +6932,71 @@ addEventListener('message', (e) => {
     const woodD = lam('#5b3a22');
     for (const x of [-1.5, 1.5]) mesh(new THREE.CylinderGeometry(0.08, 0.1, 2.2, 8), woodD, x, 1.1, 0, S);
     mesh(new THREE.BoxGeometry(3.6, 1.4, 0.1), [woodD, woodD, woodD, woodD, new THREE.MeshLambertMaterial({ map: tx }), woodD], 0, 1.55, 0, S); }
+  // —— 男女主角（阿傑、小晴）直式布條：單人立繪、高度從地面到ㄇ形鋼架頂端；立在舞台左右兩側，整幅對齊島嶼六邊形其中一條邊線（跟邊線平行），面向觀眾席 ——
+  // 立繪是 MV 的角色動作圖（綠幕）去背後的 islands/stage/ajie.webp（男）、xiaoqing.webp（女）；圖還沒載好前先畫底色與文字，載好後自動重畫
+  const BANNERS = [];
+  { const BW = 3.4, BH = 7.0, BTOP = 7.3, POLE_TOP = 7.58;   // 布條高度 ＝ 鋼架頂端（立柱頂 7.3＋橫梁半高）
+    const CW = 768, CH = Math.round(CW * BH / BW);               // 畫布比例跟布條一樣（768 × 1581）
+    const IMG = { qian: new Image(), kun: new Image() }; IMG.qian.src = 'stage/ajie.webp'; IMG.kun.src = 'stage/xiaoqing.webp';
+    const drawBanner = (kind, c) => {
+      const W = CW, H = CH, male = kind === 'qian', img = IMG[kind], bot = male ? '125,143,184' : '255,217,160';
+      const g1 = c.createLinearGradient(0, 0, 0, H);
+      if (male) { g1.addColorStop(0, '#1d2540'); g1.addColorStop(0.5, '#3d4b73'); g1.addColorStop(1, '#7d8fb8'); } else { g1.addColorStop(0, '#4a2a2a'); g1.addColorStop(0.5, '#c9803f'); g1.addColorStop(1, '#ffd9a0'); }
+      c.fillStyle = g1; c.fillRect(0, 0, W, H);
+      // 背景：阿傑＝灰藍「沒電」的雨夜城市窗格；小晴＝佛堂的暖光與燭光（色調依 MV 企劃：前半段冷藍 4000K → 佛堂琥珀 2700K）
+      if (male) { for (let i = 0; i < 34; i++) { const x = (i * 97) % (W - 60) + 20, y = 720 + ((i * 151) % 640), w = 24 + (i % 3) * 10; c.fillStyle = `rgba(255,${200 + (i % 3) * 18},${120 + (i % 4) * 30},${0.12 + (i % 4) * 0.05})`; c.fillRect(x, y, w, w * 1.5); } }
+      else { const rg = c.createRadialGradient(W / 2, 820, 30, W / 2, 820, 560); rg.addColorStop(0, 'rgba(255,235,170,.7)'); rg.addColorStop(1, 'rgba(255,200,120,0)'); c.fillStyle = rg; c.fillRect(0, 260, W, 1100); for (let i = 0; i < 24; i++) { c.fillStyle = `rgba(255,240,200,${0.3 + (i % 3) * 0.2})`; c.beginPath(); c.arc((i * 233) % W, 330 + (i * 109) % 960, 4 + (i % 3) * 2.5, 0, 6.3); c.fill(); } }
+      // 立繪：依高度放大、水平置中；腳（或鼓組）在格子底邊被切齊，所以用漸層融進底色
+      const base = 1365, IH = 1190;
+      if (img.complete && img.naturalWidth) { const sc = IH / img.naturalHeight, w = img.naturalWidth * sc, cr = 4; c.drawImage(img, cr, cr, img.naturalWidth - cr * 2, img.naturalHeight - cr * 2, (W - w) / 2 + cr * sc, base - IH + cr * sc, w - cr * 2 * sc, IH - cr * 2 * sc); }   // 四邊各切掉 4px：來源格子的邊有一條細亮線
+      const fade = c.createLinearGradient(0, base - 200, 0, base); fade.addColorStop(0, `rgba(${bot},0)`); fade.addColorStop(0.75, `rgba(${bot},.82)`); fade.addColorStop(1, `rgba(${bot},1)`); c.fillStyle = fade; c.fillRect(0, base - 200, W, 202);
+      c.fillStyle = `rgb(${bot})`; c.fillRect(0, base + 1, W, H - base);
+      c.textAlign = 'center'; c.textBaseline = 'middle'; const F = '"Truth Hand","Noto Sans TC","PingFang TC",sans-serif', FS = '"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
+      // 標題只留名字（橫排）：舞台現場看的是人物和歌，不放「男／女主角」「年齡職業」這類電影海報式的說明
+      c.lineJoin = 'round'; c.fillStyle = '#fff2cf'; c.strokeStyle = '#fff2cf'; c.lineWidth = 6; c.font = `400 190px ${F}`;
+      (male ? '阿傑' : '小晴').split('').forEach((ch, i) => { const x = W / 2 + (i ? 120 : -120); c.strokeText(ch, x, 150); c.fillText(ch, x, 150); });
+      c.fillStyle = male ? '#fff' : '#4a2410'; c.font = `400 54px ${F}`; c.strokeStyle = c.fillStyle; c.lineWidth = 1.6;
+      (male ? ['不是不想修，', '只是喘不過氣'] : ['這裡沒有說教，', '只有最純粹的擁抱']).forEach((ln, i) => { c.strokeText(ln, W / 2, 1428 + i * 60); c.fillText(ln, W / 2, 1428 + i * 60); });
+      c.fillStyle = male ? '#ffe9b0' : '#6b3410'; c.font = `700 34px sans-serif`; c.fillText('Way Back Home', W / 2, 1538);
+    };
+    const poleM = lam('#8a939b'), goldB = new THREE.MeshStandardMaterial({ color: '#e3b44f', roughness: 0.4, metalness: 0.4 });
+    // 對齊島的六邊形邊線：邊的法線在世界座標 60° 的倍數。先取「最接近觀眾方向」的那一條（舞台正對的前緣）當基準，
+    // 男布條（左）從這裡逆時針轉 60°，變成跟島嶼左上那條邊平行；女布條（右）反方向順時針轉 60°，跟右上那條邊平行——兩幅都面向觀眾席、往中間內收（V 字）
+    const audience = mark.rotation.y, snap = Math.round(audience / (Math.PI / 3)) * (Math.PI / 3);
+    const TX = new THREE.Vector3(1, 0, 0), TY = new THREE.Vector3(0, 1, 0), TZ = new THREE.Vector3(0, 0, 1), cxT = BW / 2 + 0.24, beamY = POLE_TOP - 0.17;
+    for (const [kind, sx] of [['qian', -1], ['kun', 1]]) {
+      const pos = new THREE.Vector3(sx * 8.3, 0, -3.7).applyAxisAngle(new THREE.Vector3(0, 1, 0), audience);   // 靠近電視牆兩側、鋼架立柱外面（舞台座標 → 島座標）；在喇叭塔後面，斜放後不會撞到
+      const B = new THREE.Group(); const yaw = snap + (sx < 0 ? Math.PI / 3 : -Math.PI / 3); B.position.copy(pos); B.rotation.y = yaw; g.add(B);
+      // 支架：跟舞台ㄇ形鋼架同款的方管桁架——兩根立柱＋一根橫梁，柱腳有底板，高度到鋼架頂端
+      const frame = (P, half) => {
+        for (const dx of [-1, 1]) {
+          truss(new THREE.Vector3(dx * half, 0.1, 0), new THREE.Vector3(dx * half, POLE_TOP, 0), 0.28, 0.8, TX, TZ, P, 0.6);
+          mesh(new THREE.BoxGeometry(0.7, 0.1, 0.7), steelD, dx * half, 0.05, 0, P); mesh(new THREE.BoxGeometry(0.4, 0.4, 0.4), steelD, dx * half, beamY, 0, P);
+        }
+        truss(new THREE.Vector3(-half, beamY, 0), new THREE.Vector3(half, beamY, 0), 0.28, 0.8, TY, TZ, P, 0.6);
+      };
+      frame(B, cxT);
+      mesh(new THREE.BoxGeometry(BW + 0.1, 0.1, 0.1), steel, 0, BTOP - BH, 0.02, B);   // 布條下緣的配重桿
+      // 喇叭鋼架：跟布條「一樣的配置」——同款桁架、同樣的轉向（左逆時針 60°、右順時針 60°）、同樣的高度，緊鄰在布條外側（沿著布條所在的那條線往外 cxT＋1.26，兩座鋼架之間留約 0.3 公尺空隙），
+      // 主喇叭（線陣列，6 只往下越彎）用吊鏈掛在橫梁下，朝向觀眾；在布條旁邊而不是前面，所以不會擋到布條
+      const along = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)).multiplyScalar((sx < 0 ? -1 : 1) * (cxT + 1.26));
+      const SPK = new THREE.Group(); SPK.position.copy(pos).add(along); SPK.rotation.y = yaw; g.add(SPK);
+      frame(SPK, 0.62);
+      for (const dx of [-0.2, 0.2]) rod(new THREE.Vector3(dx, beamY - 0.17, 0), new THREE.Vector3(dx, beamY - 0.3, 0), 0.025, steelD, SPK);   // 吊鏈
+      mesh(new THREE.BoxGeometry(0.75, 0.1, 0.85), steel, 0, beamY - 0.35, 0, SPK);                                                         // 吊架
+      for (let k = 0; k < 6; k++) {
+        const m = new THREE.Group(); m.position.set(0, beamY - 0.7 - k * 0.56, 0.02); m.rotation.x = 0.02 + k * 0.055; SPK.add(m);
+        mesh(new THREE.BoxGeometry(0.62, 0.54, 0.74), k % 2 ? blackL : black, 0, 0, 0, m);
+        mesh(new THREE.BoxGeometry(0.5, 0.4, 0.03), lam('#3a3a45'), 0, 0, 0.375, m);   // 前面的網罩
+      }
+      const cv = document.createElement('canvas'); cv.width = CW; cv.height = CH; const cx2 = cv.getContext('2d');
+      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+      const redraw = () => { drawBanner(kind, cx2); tex.needsUpdate = true; };
+      redraw(); IMG[kind].addEventListener('load', redraw); if (document.fonts && document.fonts.load) document.fonts.load('400 40px "Truth Hand"', '男女主角阿傑小晴不是不想修只是喘不過氣這裡沒有說教只有最純粹的擁抱先回來的人科學園區工程師歲').then(redraw).catch(() => {});
+      const geo = new THREE.PlaneGeometry(BW, BH, 1, 16), baseArr = geo.attributes.position.array.slice();
+      const cloth = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+      cloth.position.set(0, BTOP - BH / 2, 0.02); cloth.castShadow = false; B.add(cloth); BANNERS.push({ geo, base: baseArr, B, sx, BH, rot: yaw });
+    } }
   { const rm = [lam('#9a9a92', { flatShading: true }), lam('#7fae6a', { flatShading: true }), lam('#b0aba0', { flatShading: true })];
     [[-8.6, 3.6, 0.7], [8.7, 2.4, 0.6], [-7.4, 6.4, 0.55], [8.0, -3.0, 0.5], [-8.6, -4.6, 0.6]].forEach(([x, z, r], i) => { const m = mesh(new THREE.DodecahedronGeometry(r, 0), rm[i % 3], x, r * 0.45, z, mark); m.rotation.set(i, i * 2, 0); m.scale.y = 0.75; });
     bush(-8.8, 0.6, 0.7, mark); bush(8.9, 0.2, 0.7, mark); bush(-6.6, 7.2, 0.6, mark); bush(7.0, 7.0, 0.55, mark); bush(0, 9.4, 0.6, mark); }
@@ -6954,6 +7022,11 @@ addEventListener('message', (e) => {
     for (const h of heads) {
       h.pivot.rotation.x = -0.42 + 0.3 * Math.sin(t * 0.9 + h.i * 0.8); h.pivot.rotation.z = 0.55 * Math.sin(t * 0.7 + h.i * 1.3);
       h.beam.material.opacity = 0.05 + night * 0.26 + (play ? 0.05 * kick : 0);
+    }
+    for (const b of BANNERS) {   // 布條越往下飄得越多，像被風輕輕吹（上緣固定在橫桿）
+      const ps = b.geo.attributes.position;
+      for (let i = 0; i < ps.count; i++) { const y = b.base[i * 3 + 1], f = (b.BH / 2 - y) / b.BH; ps.setZ(i, Math.sin(t * 2 + y * 0.9 + b.sx) * 0.1 * f * f + Math.sin(t * 1.1 + b.sx * 2) * 0.05 * f); }
+      ps.needsUpdate = true;
     }
     if (ledAcc > 0.09 && stIsl.group.visible) { ledAcc = 0; drawLed(t); }
   });
