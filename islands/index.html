@@ -791,7 +791,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine">👣 已經有 <img id="hitsImg" alt="累計造訪人次" height="18" src="https://hits.sh/steven4dev.github.io/yiguandao-2027-course/islands.svg?style=flat-square&amp;label=%E4%BA%BA%E6%AC%A1&amp;color=d9a43a&amp;labelColor=3a3f5a" onerror="this.parentNode.hidden = true"> 來逛過群島</p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v261202.02</span>
+  <span class="ver">v261202.03</span>
   </div></div>
 </div>
 
@@ -6761,15 +6761,28 @@ const stMV = { want: false, playing: false };   // want：下一次開資訊卡�
   { const fence = mesh(new THREE.BoxGeometry(9.0, 0.08, 0.08), steel, 0, 0.95, 1.55, mark); for (let i = 0; i <= 8; i++) mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.0, 6), steelD, -4.5 + i, 0.5, 1.55, mark); fence.castShadow = false; }
   const crowdCols = ['#ff8fa3', '#ffd166', '#7bdff2', '#b2f7ef', '#c4a5ff', '#9fe870', '#ffa45c', '#f6f1e6', '#ff6f91'];
   const crowd = [];
-  { let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-    for (let row = 0; row < 5; row++) for (let i = 0; i < 9; i++) {
-      const x = (i - 4) * 1.05 + (rnd() - 0.5) * 0.55 + (row % 2 ? 0.5 : 0), z = 2.4 + row * 1.15 + (rnd() - 0.5) * 0.3;
+  { // 像真的演唱會：前排最擠（衝到護欄邊）、越後面越鬆；有人朝舞台、有人轉頭跟朋友講話；高矮不一；跳法分三種（前排跟拍跳、中間搖擺、後面像波浪傳過來）
+    let seed = 11; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    const pts = [];
+    for (let tries = 0; tries < 5000 && pts.length < 56; tries++) {
+      const z = 2.15 + Math.pow(rnd(), 1.55) * 6.6, x = (rnd() * 2 - 1) * 8.6 * (0.55 + 0.45 * Math.min(1, (z - 2) / 4));   // 前排偏中間（正對舞台）、越後面越散開
       if (Math.hypot(x, z) > 9.6) continue;
-      const p = figure(lam(crowdCols[Math.floor(rnd() * crowdCols.length)]), '', false); p.position.set(x, 0, z); p.rotation.y = Math.PI + (rnd() - 0.5) * 0.4; p.scale.setScalar(1.12 + rnd() * 0.18); p.userData.noMerge = true; mark.add(p);
-      const o = { f: p, ph: rnd() * 6.28, sp: 3 + rnd() * 2.5, stick: null };
-      if (rnd() < 0.34) { const sm = new THREE.MeshBasicMaterial({ color: ['#ff4d8d', '#4dd2ff', '#ffe14d', '#7dff6b'][Math.floor(rnd() * 4)] }); const st = mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.5, 6), sm, 0.18, 1.18, 0.05, p, false); st.userData.noMerge = true; o.stick = st; }
+      const near = z < 4.4, minD = near ? 0.66 : 0.9 + (z - 4.4) * 0.05;
+      if (pts.some((q) => Math.hypot(q[0] - x, q[1] - z) < minD)) continue;
+      if (rnd() > 0.9 - (z - 2.15) * 0.07 - Math.abs(x) * 0.03) continue;   // 後面、邊邊多留空隙
+      pts.push([x, z]);
+    }
+    pts.forEach(([x, z], k) => {
+      const p = figure(lam(crowdCols[Math.floor(rnd() * crowdCols.length)]), '', false);
+      const toStage = Math.atan2(0 - x, -3.0 - z);   // 朝向舞台中央
+      const chat = rnd() < 0.14;                      // 少數人轉頭跟朋友講話、或看向別處
+      p.position.set(x, 0, z); p.rotation.y = chat ? toStage + (rnd() < 0.5 ? 1 : -1) * (0.9 + rnd() * 0.9) : toStage + (rnd() - 0.5) * 0.55;
+      p.scale.setScalar(1.0 + rnd() * 0.38); p.userData.noMerge = true; mark.add(p);
+      const zone = z < 4.0 ? 'front' : z < 6.3 ? 'mid' : 'back';
+      const o = { f: p, x, z, zone, ph: rnd() * 6.28, sp: 2.4 + rnd() * 2.8, amp: 0.1 + rnd() * 0.2, lean: rnd() < 0.5 ? 1 : -1, stick: null, tilt: p.rotation.y };
+      if (rnd() < (zone === 'back' ? 0.2 : 0.42)) { const sm = new THREE.MeshBasicMaterial({ color: ['#ff4d8d', '#4dd2ff', '#ffe14d', '#7dff6b'][Math.floor(rnd() * 4)] }); const st = mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.5, 6), sm, 0.18, 1.18, 0.05, p, false); st.userData.noMerge = true; o.stick = st; }
       crowd.push(o);
-    } }
+    }); }
   // —— 立牌（右前）、岩石草叢、小花 ——
   { const S = new THREE.Group(); S.position.set(5.6, 0, 5.4); S.rotation.y = -0.45; mark.add(S);
     const tx = canvasTex(512, 200, (c) => { c.fillStyle = '#1d1b2b'; c.fillRect(0, 0, 512, 200); c.strokeStyle = '#ffb347'; c.lineWidth = 8; c.strokeRect(8, 8, 496, 184); c.fillStyle = '#ffe3a6'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = 'bold 74px "Noto Sans TC","PingFang TC",sans-serif'; c.fillText('青春舞台島', 256, 78); c.fillStyle = '#ff9ec7'; c.font = 'bold 40px "Noto Sans TC","PingFang TC",sans-serif'; c.fillText('主題曲・Way Back Home', 256, 150); });
@@ -6789,7 +6802,14 @@ const stMV = { want: false, playing: false };   // want：下一次開資訊卡�
       else if (k === 'drum') { f.position.y = y0 + Math.abs(Math.sin(t * 7.5 * vig)) * 0.06; f.rotation.z = Math.sin(t * 3.7) * 0.06; }
       else { const ph = k === 'gtr' ? 0 : k === 'bass' ? 1.6 : 3.1; f.position.y = y0 + Math.abs(Math.sin(t * 3.0 * vig + ph)) * 0.08; f.rotation.z = Math.sin(t * 1.9 + ph) * 0.14; f.rotation.y = (k === 'gtr' ? 0.25 : k === 'bass' ? -0.25 : 0) + Math.sin(t * 1.3 + ph) * 0.12; }
     }
-    for (const o of crowd) { const s = Math.sin(t * o.sp * vig + o.ph); o.f.position.y = Math.max(0, s) * 0.2; if (o.stick) o.stick.rotation.z = Math.sin(t * 3 * vig + o.ph) * 0.6; }
+    const beat = t * 7.8 * vig;   // 全場的拍子（跟鼓手同一個節奏）
+    for (const o of crowd) {
+      const f = o.f;
+      if (o.zone === 'front') { const j = Math.max(0, Math.sin(beat + o.ph * 0.25)); f.position.y = j * (0.16 + o.amp); f.rotation.z = Math.sin(beat * 0.5 + o.ph) * 0.07 * o.lean; }   // 前排：跟著拍子用力跳，身體左右甩
+      else if (o.zone === 'mid') { f.position.y = Math.max(0, Math.sin(t * o.sp * vig + o.ph)) * o.amp * 0.8; f.rotation.z = Math.sin(t * 1.7 * vig + o.ph) * 0.13; }   // 中間：自己的節奏，邊跳邊搖
+      else { f.position.y = Math.max(0, Math.sin(t * 3.2 * vig - o.z * 0.9)) * 0.1; f.rotation.z = Math.sin(t * 1.3 + o.ph) * 0.1; }   // 後面：輕輕跳，像波浪從舞台傳到後排
+      if (o.stick) o.stick.rotation.z = Math.sin(t * 3.4 * vig + o.ph) * 0.7;
+    }
     const night = nightT, kick = 0.5 + 0.5 * Math.sin(t * 7.8 * vig);
     for (const h of heads) {
       h.pivot.rotation.x = -0.42 + 0.3 * Math.sin(t * 0.9 + h.i * 0.8); h.pivot.rotation.z = 0.55 * Math.sin(t * 0.7 + h.i * 1.3);
