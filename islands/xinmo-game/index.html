@@ -5,6 +5,13 @@
 <script>if (/(^#|&)(acct|acct_err)=/.test(location.hash)) { window.__acctHash = location.hash; history.replaceState(null, '', location.href.split('#')[0]); }</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#120a1e">
+<link rel="manifest" href="xinmo.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="心魔島">
+<link rel="apple-touch-icon" href="icon-xinmo-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-xinmo-192.png">
 <title>心魔島｜全真群島</title>
 <meta name="description" content="全真群島的心魔島：酒色財氣化成心魔排山倒海湧來，你只管移動，八德自動出手；集滿三寶施展大招，撐過十分鐘迎戰末劫大魔。">
 <meta property="og:type" content="website">
@@ -56,9 +63,11 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
 #bosstrack{height:10px;border-radius:6px;background:rgba(0,0,0,.6);border:1px solid #ff4d6a;overflow:hidden}
 #bossfill{display:block;height:100%;width:100%;background:linear-gradient(90deg,#8a0018,#ff1a3c,#ff8a5a)}
 
-.ib{position:fixed;z-index:8;top:calc(12px + env(safe-area-inset-top));width:42px;height:42px;border-radius:50%;background:rgba(30,18,46,.8);border:1px solid var(--line);font-size:19px;display:grid;place-items:center;box-shadow:0 3px 12px rgba(0,0,0,.4)}
-#btnSound{right:12px}
-#btnPause{right:60px}
+#tr{position:fixed;z-index:11;top:calc(12px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));display:flex;gap:6px}
+.ib{width:42px;height:42px;flex:none;color:var(--ink);border-radius:50%;background:rgba(30,18,46,.8);border:1px solid var(--line);font-size:19px;display:grid;place-items:center;box-shadow:0 3px 12px rgba(0,0,0,.4)}
+#btnFS svg{width:20px;height:20px}
+@media (max-width:430px){#tr{gap:4px;right:calc(8px + env(safe-area-inset-right))}#tr .ib{width:38px;height:38px;font-size:17px}#btnFS svg{width:18px;height:18px}}   /* 窄手機：讓出中間的計時器 */
+@media (max-width:360px){#timer{left:40%;font-size:21px}}   /* 特別窄（iPhone SE）：計時器往左挪 */
 
 /* 三寶大招按鈕 */
 /* 三寶按鈕：三顆，各自的收集進度（金光珠、青玉珠、紫晶珠） */
@@ -205,8 +214,11 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
   <div id="slots"></div>
 </div>
 <div id="bossbar" hidden><div id="bossname"></div><div id="bosstrack"><i id="bossfill"></i></div></div>
-<button id="btnPause" class="ib" hidden aria-label="暫停">⏸</button>
-<button id="btnSound" class="ib" aria-label="聲音">🔊</button>
+<div id="tr">
+  <button id="btnFS" class="ib" aria-label="全螢幕" title="全螢幕"><svg id="fsIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  <button id="btnPause" class="ib" hidden aria-label="暫停">⏸</button>
+  <button id="btnSound" class="ib" aria-label="聲音">🔊</button>
+</div>
 <div id="ults" hidden>
   <button class="ub" data-k="0" style="--c:#ffcf5a;--d:#b86a00" aria-label="施展三寶・意守玄關"><div class="in"><b>意守玄關</b><small><i></i>0/8</small></div></button>
   <button class="ub" data-k="1" style="--c:#5af0c0;--d:#0a7a60" aria-label="施展三寶・默念口訣"><div class="in"><b>默念口訣</b><small><i></i>0/8</small></div></button>
@@ -297,6 +309,11 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
   <img id="cardImg" alt="心魔島成績卡" style="width:100%;max-width:340px;border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.5);-webkit-touch-callout:default;user-select:auto">
   <div class="stack" style="margin-top:12px"><a class="btn" id="cardDl">⬇️ 下載圖片</a><button class="btn ghost" id="cardCopy">📋 複製邀請文字（附連結）</button><button class="btn ghost" id="cardClose">關閉</button></div>
 </div></div>
+<div id="fsHelp" class="scr dim" hidden><div class="box">
+  <div class="mt" style="font-size:22px">📱 全螢幕玩心魔島</div>
+  <div id="fsHelpBody" class="endmsg" style="text-align:left"></div>
+  <button class="btn" id="fsHelpOk">知道了</button>
+</div></div>
 <div id="safe" style="position:fixed;left:0;top:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);visibility:hidden;pointer-events:none"></div>
 <div id="loading">3D 場景準備中…</div>
 <div class="ver" id="ver"></div>
@@ -304,7 +321,7 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
 <script src="../../game/qrcode.js"></script>
 <script type="module">
 'use strict';
-const VER = 'v261202.15';
+const VER = 'v261202.17';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
@@ -338,6 +355,7 @@ function audio() {
   const comp = ac.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 5; comp.attack.value = 0.004;
   A.out.connect(comp); comp.connect(ac.destination);
   A.music = ac.createGain(); A.music.gain.value = 0.5; A.music.connect(A.out);
+  A.mus = createMusic(ac, A.music);
   A.sfx = ac.createGain(); A.sfx.gain.value = 0.75; A.sfx.connect(A.out);
   A.rev = ac.createConvolver(); A.rev.buffer = impulse(ac, 3.2, 2.4);
   const rg = ac.createGain(); rg.gain.value = 0.42; A.rev.connect(rg); rg.connect(A.out);
@@ -398,26 +416,19 @@ const SFX = {
   ready() { [12, 19, 24].forEach((s, i) => voice({ f: N(s), dur: 1.2, vol: 0.07, at: i * 0.12, rev: 0.9 })); },
 };
 
-/* 史詩配樂：太鼓＋低音弦樂＋頑固低音，時間越久層次越多；三寶施展時壓低背景、換上大和弦與合唱 */
-const BGM = { on: false, next: 0, step: 0 };
-const PROG = [[0, 3, 7], [-4, 0, 3], [-7, -3, 0], [-2, 2, 5]];   // Dm → B♭ → Gm → C（以 D 為 0）
-const MEL = [12, 15, 17, 19, 17, 15, 12, 10, 12, 15, 19, 22, 19, 17, 15, 12];
-function bgmTick() {
-  const ac = A.ac; if (!ac || SAVE.muted || !BGM.on) return;
-  const e8 = 60 / 124 / 2;
-  if (BGM.next < ac.currentTime) BGM.next = ac.currentTime + 0.05;
-  const I = G.state === 'title' ? 0 : (G.boss2 ? 4 : G.t > 420 ? 3 : G.t > 200 ? 2 : G.t > 60 ? 1 : 0);
-  while (BGM.next < ac.currentTime + 0.15) {
-    const s = BGM.step % 16, bar = Math.floor(BGM.step / 16), at = BGM.next - ac.currentTime, ch = PROG[bar % 4], bus = A.music;
-    if ([0, 3, 6, 8, 11, 14].includes(s) || (I >= 2 && [10, 12, 13].includes(s)) || (I >= 4 && s % 2 === 1)) taiko(at, s === 0 || s === 8 ? 0.5 : 0.32, bus);
-    if (s === 0) chord(ch.map((n) => N(n - 12)), { at, dur: e8 * 16, vol: 0.022, att: 0.6, lp: 300, lp2: I >= 3 ? 1600 : 900, rev: 0.4, bus });
-    if (I >= 1 && s % 2 === 0) voice({ f: N(ch[0] - 12) * (s % 4 ? 2 : 1), dur: e8 * 0.9, type: 'sawtooth', vol: 0.035, lp: 900, lp2: 300, at, bus });
-    if (I >= 1) hiss({ dur: 0.04, vol: s % 2 ? 0.03 : 0.018, lp: 7000, ft: 'highpass', at, bus });
-    if (I >= 3 && s % 2 === 0) voice({ f: N(MEL[(bar % 2) * 8 + s / 2] + (ch[0] < -3 ? -2 : 0)), dur: e8 * 1.8, type: 'square', vol: 0.022, lp: 2200, at, bus, rev: 0.3 });
-    if (I >= 4 && s === 0) choir([N(ch[1]), N(ch[2])], { at, dur: e8 * 15, vol: 0.016, bus });
-    BGM.next += e8; BGM.step++;
-  }
+/* 配樂：互動配樂引擎（music.js，緊張但舒服）——每小節問一次「現在是哪一段」，跟著遊戲切換；
+   靜心（標題、暫停、結算）→ 潛伏 → 逼近 → 交鋒 → 激戰；心魔圍城、群魔過境先蓄力再高潮；魔考戰、末劫戰；收圓、暫歇是一次性樂段 */
+const { createMusic } = await import('./music.js');
+const BGM = { on: false };
+function musSection() {
+  if (G.state === 'title' || G.state === 'paused' || G.state === 'over' || G.state === 'mpwait' || G.won) return 'calm';
+  if (G.boss2 || G.t > RUN - 30) return 'doom';
+  if (G.boss && !G.boss.dead) return 'boss';
+  return G.t < 60 ? 'play0' : G.t < 180 ? 'play1' : G.t < 360 ? 'play2' : 'play3';
 }
+function bgmTick() { const ac = A.ac; if (!ac || SAVE.muted || !BGM.on || !A.mus) return; A.mus.tick(ac.currentTime + 0.2, musSection); }
+const musEvent = (e) => { if (A.mus) A.mus.event(e); };
+const musCue = (c) => { if (A.mus && !SAVE.muted) A.mus.cue(c); };
 function duck(v, t = 0.3) { if (!A.ac) return; const g = A.music.gain, n = A.ac.currentTime; g.cancelScheduledValues(n); g.setValueAtTime(g.value, n); g.linearRampToValueAtTime(v, n + t); }
 
 /* ═════════════ 3D 場景：three.js，跟全真群島同一套引擎；空拍斜俯視 ═════════════ */
@@ -768,7 +779,7 @@ function spawning(dt) {
   if (G.t >= G.nextWave && G.t < RUN - 20) {   // 心魔圍城：一整圈同時湧上來
     G.nextWave += 60; const n = Math.round(40 + G.t / 6), t = pickType();
     for (let i = 0; i < n; i++) { const [x, y] = edgePos((i / n) * TAU, 1.06); if (enemies.length < 900) makeEnemy(Math.random() < 0.7 ? t : pickType(), x, y); }
-    banner('心魔圍城', '八方湧來，穩住心！', 'red'); SFX.warn(); shake(6);
+    banner('心魔圍城', '八方湧來，穩住心！', 'red'); SFX.warn(); shake(6); musEvent('build');
   }
   if (G.t >= G.nextHorde && G.t < RUN - 30) {   // 群魔過境：一大群色魔直直衝過畫面
     G.nextHorde += 210; const a = rand(0, TAU), [bx, by] = edgePos(a, 1.15), vx = -Math.cos(a), vy = -Math.sin(a), px = -vy, py = vx, n = 70 + Math.round(G.t / 8);
@@ -776,7 +787,7 @@ function spawning(dt) {
       const off = rand(-1, 1) * 380, back = rand(0, 260);
       makeEnemy('se', bx + Math.cos(a) * back + px * off, by + Math.sin(a) * back + py * off, { extra: { fixed: true, life: 14, dx: vx * 175, dy: vy * 175 } });
     }
-    banner('群魔過境', '色魔成群，閃開或硬闖！', 'red'); SFX.warn();
+    banner('群魔過境', '色魔成群，閃開或硬闖！', 'red'); SFX.warn(); musEvent('build');
   }
   if (G.t >= G.nextElite) { G.nextElite += 48; const n = G.t > 300 ? 2 : 1; for (let i = 0; i < n; i++) spawnAround(pickType(), { elite: true }); }
   if (!G.boss1 && G.t >= 300) { G.boss1 = true; G.boss = spawnAround('kao'); banner('魔考當前', '考驗來了，信心別動搖', 'red'); SFX.warn(); shake(10); }
@@ -982,7 +993,7 @@ function castUlt(k) {
   voice({ f: 55, f2: 110, dur: 1.3, type: 'sawtooth', vol: 0.12, lp: 300, lp2: 1200 });
   taiko(0.95, 0.9); voice({ f: 70, f2: 28, dur: 1.4, vol: 0.5, at: 0.95, rev: 0.6 }); hiss({ dur: 0.9, vol: 0.4, lp: 400, at: 0.95, rev: 0.6 });
   const keys = [[0, 4, 7, 12], [-2, 2, 5, 10], [0, 3, 7, 12]][k];
-  chord(keys.map((s) => N(s)), { at: 0.95, dur: 4.2, vol: 0.045, att: 0.08, lp: 600, lp2: 4500 });
+  chord(keys.map((s) => N(s)), { at: 0.95, dur: 4.2, vol: 0.045, att: 0.08, lp: 600, lp2: 2200 });
   choir(keys.slice(1).map((s) => N(s + 12)), { at: 0.95, dur: 4.5, vol: 0.05 });
   [0, 0.35, 0.7, 1.05].forEach((a, i) => taiko(1.7 + a, 0.55 + i * 0.08));
   if (k === 1) { voice({ f: 90, f2: 55, dur: 1.6, type: 'sawtooth', vol: 0.18, lp: 700, at: 1.0 }); voice({ f: 140, f2: 70, dur: 1.4, type: 'square', vol: 0.06, lp: 900, at: 1.05 }); }
@@ -1143,14 +1154,13 @@ function update(rdt) {
 function damageP(d) {
   if (GOD || G.ult) return;
   P.hp -= d; P.inv = 0.5; G.hurtT = 0.35; shake(7); SFX.hurt();
-  if (P.hp <= 0 && !G.dieT) { P.hp = 0; G.dieT = 1.4; flash('#000', 0.6); }
+  if (P.hp <= 0 && !G.dieT) { P.hp = 0; G.dieT = 1.4; flash('#000', 0.6); musCue('lose'); }
 }
 function winSeq(e) {
   G.won = true; G.winT = 3.2; G.boss = null;
   for (const x of enemies) if (!x.dead && x !== e) kill(x, true);
-  ebul = []; flash('#fff6d6', 1); shake(30); SFX.boom(); duck(0.08, 0.3);
-  chord([N(0), N(4), N(7), N(12)], { dur: 4.5, vol: 0.05, att: 0.1 }); choir([N(16), N(19), N(24)], { dur: 5, vol: 0.05 });
-  [0, 0.3, 0.6].forEach((a) => taiko(a, 0.8));
+  ebul = []; flash('#fff6d6', 1); shake(30); SFX.boom(); duck(0.5, 0.1);   // 收圓樂段在音樂聲道上，不能壓低
+  musCue('win');   // 收圓樂段：B♭ → C → D 大調
   banner('收圓', '返本還原', '');
 }
 
@@ -1469,7 +1479,7 @@ UB.forEach((u, k) => { u.onclick = (e) => { e.stopPropagation(); castUlt(k); }; 
 
 function endGame(win) {
   if (G.mp) { mpLocalEnd(!!win); return; }   // 切磋琢磨：交給練功坊結算
-  G.state = 'over'; BGM.on = !!win;
+  G.state = 'over'; BGM.on = true;   // 結算畫面回到靜心
   const t = Math.round(G.t), rec = { win, t, kills: G.kills, lv: P.lv };
   const b = SAVE.best, better = !b || (win && !b.win) || (win === !!b.win && (t > b.t || (t === b.t && G.kills > b.kills)));
   if (better) SAVE.best = rec;
@@ -1693,6 +1703,7 @@ $('mpShare').onclick = async () => {
 $('mpLeave').onclick = mpLeave; $('mpWaitLeave').onclick = mpLeave; $('mpEndLeave').onclick = mpLeave;
 $('mpAgain').onclick = () => mpSend({ t: 'rematch' });
 window.__xmLv = () => { P.lv = 4; P.xp = P.next; G.pendingLv = 0; addXP(1); };   // 測試：直接升到 Lv 5（4 張卡）
+window.__musSec = () => (A.mus ? (A.ac && A.ac.state) + ':' + musSection() : 'no-music');
 window.__xmEnd = (win) => { G.won = !!win; endGame(!!win); };
 window.__mpGift = (n) => { MP.giftAt = 0; mpGift(n); };
 window.__mp = () => ({ code: MP.code, phase: MP.st && MP.st.phase, you: MP.st && MP.st.you, inGame: MP.inGame, score: G.score | 0, done: !!G.mpDone, result: MP.st && MP.st.result && MP.st.result.rank.map((p) => p.name + ':' + p.score + ':' + p.title).join(',') });
@@ -1786,6 +1797,35 @@ $('btnShare').onclick = () => shareCard('solo');
 $('mpShareCard').onclick = () => shareCard('mp');
 // 在 LINE 內建瀏覽器裡打開：標題畫面提示改用瀏覽器開（畫面、聲音比較順，也才能直接分享成績卡）
 if (IN_LINE) { const a = $('lineHint'); a.hidden = false; a.href = extUrl(location.href.replace(/[?&]openExternalBrowser=1/, '')); }
+
+/* ═════════════ 全螢幕：支援的瀏覽器（Android Chrome、iPad Safari、電腦）直接切換；
+   iPhone 的 Safari 不開放網頁全螢幕（系統限制），改教玩家「加入主畫面」，從主畫面圖示打開就是沒有網址列的全螢幕 ═════════════ */
+const FS_OK = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+const IS_IPHONE = /iPhone|iPod/.test(navigator.userAgent);
+const STANDALONE = (() => { try { return matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } })();
+const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+function fsPaint() {
+  $('btnFS').hidden = STANDALONE;   // 已經從主畫面打開：本來就是全螢幕
+  $('fsIcon').innerHTML = fsEl() ? '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>' : '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>';
+  $('btnFS').setAttribute('aria-label', fsEl() ? '離開全螢幕' : '全螢幕');
+}
+async function toggleFS() {
+  audio();
+  if (fsEl()) { try { await (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) {} return; }
+  if (FS_OK) { const el = document.documentElement; try { await (el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' }) : el.webkitRequestFullscreen()); return; } catch (e) {} }
+  // 不能直接全螢幕：教玩家加入主畫面
+  const share = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#5ab8ff" stroke-width="2" style="vertical-align:-3px"><path d="M12 3v12M8 7l4-4 4 4M5 11v9h14v-9"/></svg>';
+  $('fsHelpBody').innerHTML = IN_LINE
+    ? '你現在是在 LINE 裡面開的，LINE 不支援全螢幕。<br><br>① 點右上角「⋯」或右下角的指南針，選「用預設瀏覽器開啟」<br>② 在 Safari／Chrome 裡再按一次 ⛶ 全螢幕'
+    : IS_IPHONE
+      ? `iPhone 的 Safari 不開放網頁全螢幕，但可以把心魔島「加入主畫面」，從主畫面打開就是全螢幕：<br><br>① 點畫面下方（或網址列旁）的分享按鈕 ${share}<br>② 往下滑，選「<b>加入主畫面</b>」<br>③ 回到手機主畫面，點「<b>心魔島</b>」圖示開始玩<br><br><small style="color:var(--muted)">從主畫面打開的心魔島，跟 Safari 的紀錄是分開的；用 LINE 登入就能讓兩邊的紀錄同步。</small>`
+      : '這個瀏覽器不支援網頁全螢幕。可以試試瀏覽器選單裡的「加入主畫面」或「安裝應用程式」，從主畫面打開就是全螢幕。';
+  $('fsHelp').hidden = false;
+}
+$('btnFS').onclick = (e) => { e.stopPropagation(); toggleFS(); };
+$('fsHelpOk').onclick = () => { $('fsHelp').hidden = true; };
+document.addEventListener('fullscreenchange', fsPaint); document.addEventListener('webkitfullscreenchange', fsPaint);
+fsPaint();
 
 /* ═════════════ LINE 登入：群島共用的帳號（account-worker/），紀錄跟著 LINE 帳號走 ═════════════
    不登入照樣能玩；登入後這支手機的紀錄（islands-xinmo）和雲端合併（規則在 islands/account-merge.js），換手機登入就取回。
