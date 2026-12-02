@@ -791,7 +791,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine">👣 已經有 <img id="hitsImg" alt="累計造訪人次" height="18" src="https://hits.sh/steven4dev.github.io/yiguandao-2027-course/islands.svg?style=flat-square&amp;label=%E4%BA%BA%E6%AC%A1&amp;color=d9a43a&amp;labelColor=3a3f5a" onerror="this.parentNode.hidden = true"> 來逛過群島</p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v261202.11</span>
+  <span class="ver">v261202.12</span>
   </div></div>
 </div>
 
@@ -6958,11 +6958,12 @@ addEventListener('message', (e) => {
       c.fillStyle = male ? '#ffe9b0' : '#6b3410'; c.font = `700 30px sans-serif`; c.fillText('Way Back Home', W / 2, 1490);
     };
     const poleM = lam('#8a939b'), goldB = new THREE.MeshStandardMaterial({ color: '#e3b44f', roughness: 0.4, metalness: 0.4 });
-    // 對齊島的六邊形邊線：邊的法線在世界座標 60° 的倍數；取「最接近觀眾方向」的那一條，布條就跟那條邊平行、面向觀眾
+    // 對齊島的六邊形邊線：邊的法線在世界座標 60° 的倍數。先取「最接近觀眾方向」的那一條（舞台正對的前緣）當基準，
+    // 男布條（左）從這裡逆時針轉 60°，變成跟島嶼左上那條邊平行；女布條（右）反方向順時針轉 60°，跟右上那條邊平行——兩幅都面向觀眾席、往中間內收（V 字）
     const audience = mark.rotation.y, snap = Math.round(audience / (Math.PI / 3)) * (Math.PI / 3);
     for (const [kind, sx] of [['qian', -1], ['kun', 1]]) {
-      const pos = new THREE.Vector3(sx * 6.95, 0, -0.9).applyAxisAngle(new THREE.Vector3(0, 1, 0), audience);   // 舞台前緣左右兩端（舞台座標 → 島座標）
-      const B = new THREE.Group(); B.position.copy(pos); B.rotation.y = snap; g.add(B);
+      const pos = new THREE.Vector3(sx * 7.15, 0, -0.1).applyAxisAngle(new THREE.Vector3(0, 1, 0), audience);   // 舞台左右兩側、稍微靠前（舞台座標 → 島座標）；斜放之後要避開喇叭塔
+      const B = new THREE.Group(); const yaw = snap + (sx < 0 ? Math.PI / 3 : -Math.PI / 3); B.position.copy(pos); B.rotation.y = yaw; g.add(B);
       for (const dx of [-1, 1]) mesh(new THREE.CylinderGeometry(0.06, 0.08, POLE_TOP, 8), poleM, dx * (BW / 2 + 0.08), POLE_TOP / 2, 0, B);   // 兩根立桿一直到鋼架頂端的高度
       mesh(new THREE.BoxGeometry(BW + 0.3, 0.12, 0.12), goldB, 0, BTOP + 0.08, 0, B); mesh(new THREE.BoxGeometry(BW + 0.16, 0.1, 0.1), goldB, 0, BTOP - BH, 0.02, B);
       for (const dx of [-1, 1]) mesh(new THREE.SphereGeometry(0.1, 10, 8), goldB, dx * (BW / 2 + 0.08), POLE_TOP + 0.08, 0, B);
@@ -6972,7 +6973,7 @@ addEventListener('message', (e) => {
       redraw(); IMG[kind].addEventListener('load', redraw); if (document.fonts && document.fonts.load) document.fonts.load('400 40px "Truth Hand"', '男女主角阿傑小晴不是不想修只是喘不過氣這裡沒有說教只有最純粹的擁抱先回來的人科學園區工程師歲').then(redraw).catch(() => {});
       const geo = new THREE.PlaneGeometry(BW, BH, 1, 16), baseArr = geo.attributes.position.array.slice();
       const cloth = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
-      cloth.position.set(0, BTOP - BH / 2, 0.02); cloth.castShadow = false; B.add(cloth); BANNERS.push({ geo, base: baseArr, B, sx, BH, rot: snap });
+      cloth.position.set(0, BTOP - BH / 2, 0.02); cloth.castShadow = false; B.add(cloth); BANNERS.push({ geo, base: baseArr, B, sx, BH, rot: yaw });
     } }
   { const rm = [lam('#9a9a92', { flatShading: true }), lam('#7fae6a', { flatShading: true }), lam('#b0aba0', { flatShading: true })];
     [[-8.6, 3.6, 0.7], [8.7, 2.4, 0.6], [-7.4, 6.4, 0.55], [8.0, -3.0, 0.5], [-8.6, -4.6, 0.6]].forEach(([x, z, r], i) => { const m = mesh(new THREE.DodecahedronGeometry(r, 0), rm[i % 3], x, r * 0.45, z, mark); m.rotation.set(i, i * 2, 0); m.scale.y = 0.75; });
