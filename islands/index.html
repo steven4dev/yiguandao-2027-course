@@ -791,7 +791,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine">👣 已經有 <img id="hitsImg" alt="累計造訪人次" height="18" src="https://hits.sh/steven4dev.github.io/yiguandao-2027-course/islands.svg?style=flat-square&amp;label=%E4%BA%BA%E6%AC%A1&amp;color=d9a43a&amp;labelColor=3a3f5a" onerror="this.parentNode.hidden = true"> 來逛過群島</p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v261202.13</span>
+  <span class="ver">v261202.14</span>
   </div></div>
 </div>
 
@@ -6737,13 +6737,13 @@ addEventListener('message', (e) => {
     m.position.copy(a).add(b).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(Y, d.normalize()); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m;
   };
   // 方管桁架：四根主管＋四面之字斜撐（立柱用 x/z 當斷面，橫梁用 y/z 當斷面）
-  const truss = (p0, p1, w, step, u, v) => {
+  const truss = (p0, p1, w, step, u, v, parent = mark, rs = 1) => {
     const cs = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => u.clone().multiplyScalar(a * w / 2).add(v.clone().multiplyScalar(b * w / 2)));
-    cs.forEach((c) => rod(p0.clone().add(c), p1.clone().add(c), 0.07, steel));
+    cs.forEach((c) => rod(p0.clone().add(c), p1.clone().add(c), 0.07 * rs, steel, parent));
     const n = Math.max(2, Math.round(p0.distanceTo(p1) / step));
     for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) {
       const c0 = cs[k], c1 = cs[(k + 1) % 4], t0 = i / n, t1 = (i + 1) / n, A = i % 2 ? c1 : c0, B = i % 2 ? c0 : c1;
-      rod(p0.clone().lerp(p1, t0).add(A), p0.clone().lerp(p1, t1).add(B), 0.028, steelD);
+      rod(p0.clone().lerp(p1, t0).add(A), p0.clone().lerp(p1, t1).add(B), 0.028 * rs, steelD, parent);
     }
   };
   // —— 舞台：黑色平台＋鋼架腳＋前面三階紅地毯 ——
@@ -6873,9 +6873,18 @@ addEventListener('message', (e) => {
   mesh(new THREE.BoxGeometry(1.9, 0.12, 0.62), black, 0, 0.82, 0, keyG);
   { const kw = lam('#f6f1e6'); for (let i = 0; i < 12; i++) mesh(new THREE.BoxGeometry(0.13, 0.03, 0.4), kw, -0.82 + i * 0.15, 0.9, 0.08, keyG); }
   for (const s of [-1, 1]) { rod(new THREE.Vector3(s * 0.8, 0.8, 0), new THREE.Vector3(s * 0.4, 0, 0), 0.03, steelD, keyG); rod(new THREE.Vector3(s * 0.8, 0.8, 0), new THREE.Vector3(s * 0.4, 0, 0.0), 0.03, steelD, keyG); }
-  for (const s of [-1, 1]) {   // 兩側喇叭塔
-    const T = new THREE.Group(); T.position.set(s * 9.8, 0, -1.2); T.rotation.y = -s * 0.25; mark.add(T);   // 喇叭塔在布條外側（布條靠近電視牆兩側，不被塔擋住）
-    for (let k = 0; k < 4; k++) { mesh(new THREE.BoxGeometry(1.5, 0.95, 1.1), k % 2 ? blackL : black, 0, 0.48 + k * 0.97, 0, T); for (const dx of [-0.35, 0.35]) { const cn = mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.05, 14), lam('#33333d'), dx, 0.48 + k * 0.97, 0.56, T); cn.rotation.x = Math.PI / 2; } }
+  // 喇叭（照實務）：主喇叭是「線陣列」，用吊鏈掛在ㄇ形鋼架的橫梁下、電視牆兩側，離地很高，不佔地面；低音喇叭（超低音）落地疊在舞台前緣兩側，矮矮的。都不會擋到兩側的布條
+  for (const s of [-1, 1]) {
+    const AR = new THREE.Group(); AR.position.set(s * 5.7, 0, -5.45); mark.add(AR);
+    for (const dx of [-0.2, 0.2]) rod(new THREE.Vector3(dx, 7.03, 0), new THREE.Vector3(dx, 6.9, 0), 0.025, steelD, AR);   // 吊鏈（鏈條馬達）
+    mesh(new THREE.BoxGeometry(0.75, 0.1, 0.85), steel, 0, 6.85, 0, AR);                                                  // 吊架
+    for (let k = 0; k < 6; k++) {   // 6 只喇叭箱，往下越彎、朝向觀眾
+      const m = new THREE.Group(); m.position.set(0, 6.5 - k * 0.56, 0.02); m.rotation.x = 0.02 + k * 0.055; AR.add(m);
+      mesh(new THREE.BoxGeometry(0.62, 0.54, 0.74), k % 2 ? blackL : black, 0, 0, 0, m);
+      mesh(new THREE.BoxGeometry(0.5, 0.4, 0.03), lam('#3a3a45'), 0, 0, 0.375, m);   // 前面的網罩
+    }
+    const sub = new THREE.Group(); sub.position.set(s * 6.55, 0, -0.9); mark.add(sub);
+    for (let k = 0; k < 2; k++) { mesh(new THREE.BoxGeometry(1.2, 0.85, 1.0), k ? blackL : black, 0, 0.43 + k * 0.86, 0, sub); const cn = mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.05, 16), lam('#33333d'), 0, 0.43 + k * 0.86, 0.52, sub); cn.rotation.x = Math.PI / 2; }
   }
   for (const x of [-3.4, 3.4]) { const m = mesh(new THREE.BoxGeometry(0.95, 0.45, 0.6), blackL, x, 1.0, -1.15, mark); m.rotation.x = -0.5; }   // 前緣監聽喇叭
   { const amp = new THREE.Group(); amp.position.set(4.7, 0.8, -5.1); mark.add(amp); mesh(new THREE.BoxGeometry(1.0, 0.8, 0.5), lam('#2a2a31'), 0, 0.4, 0, amp); mesh(new THREE.BoxGeometry(1.0, 0.55, 0.5), black, 0, 1.08, 0, amp); }
@@ -6964,9 +6973,14 @@ addEventListener('message', (e) => {
     for (const [kind, sx] of [['qian', -1], ['kun', 1]]) {
       const pos = new THREE.Vector3(sx * 7.65, 0, -4.5).applyAxisAngle(new THREE.Vector3(0, 1, 0), audience);   // 靠近電視牆兩側、鋼架立柱外面（舞台座標 → 島座標）；在喇叭塔後面，斜放後不會撞到
       const B = new THREE.Group(); const yaw = snap + (sx < 0 ? Math.PI / 3 : -Math.PI / 3); B.position.copy(pos); B.rotation.y = yaw; g.add(B);
-      for (const dx of [-1, 1]) mesh(new THREE.CylinderGeometry(0.06, 0.08, POLE_TOP, 8), poleM, dx * (BW / 2 + 0.08), POLE_TOP / 2, 0, B);   // 兩根立桿一直到鋼架頂端的高度
-      mesh(new THREE.BoxGeometry(BW + 0.3, 0.12, 0.12), goldB, 0, BTOP + 0.08, 0, B); mesh(new THREE.BoxGeometry(BW + 0.16, 0.1, 0.1), goldB, 0, BTOP - BH, 0.02, B);
-      for (const dx of [-1, 1]) mesh(new THREE.SphereGeometry(0.1, 10, 8), goldB, dx * (BW / 2 + 0.08), POLE_TOP + 0.08, 0, B);
+      // 支架：跟舞台ㄇ形鋼架同款的方管桁架——兩根立柱＋一根橫梁，柱腳有底板，高度到鋼架頂端
+      const TX = new THREE.Vector3(1, 0, 0), TY = new THREE.Vector3(0, 1, 0), TZ = new THREE.Vector3(0, 0, 1), cxT = BW / 2 + 0.24, beamY = POLE_TOP - 0.17;
+      for (const dx of [-1, 1]) {
+        truss(new THREE.Vector3(dx * cxT, 0.1, 0), new THREE.Vector3(dx * cxT, POLE_TOP, 0), 0.34, 0.8, TX, TZ, B, 0.7);
+        mesh(new THREE.BoxGeometry(0.8, 0.1, 0.8), steelD, dx * cxT, 0.05, 0, B); mesh(new THREE.BoxGeometry(0.46, 0.46, 0.46), steelD, dx * cxT, beamY, 0, B);
+      }
+      truss(new THREE.Vector3(-cxT, beamY, 0), new THREE.Vector3(cxT, beamY, 0), 0.34, 0.8, TY, TZ, B, 0.7);
+      mesh(new THREE.BoxGeometry(BW + 0.1, 0.1, 0.1), steel, 0, BTOP - BH, 0.02, B);   // 布條下緣的配重桿
       const cv = document.createElement('canvas'); cv.width = CW; cv.height = CH; const cx2 = cv.getContext('2d');
       const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
       const redraw = () => { drawBanner(kind, cx2); tex.needsUpdate = true; };
