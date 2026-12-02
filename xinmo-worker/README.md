@@ -25,6 +25,10 @@ Cloudflare Worker + Durable Objects。一座練功坊＝一個 Durable Object（
 | → | `st {score, kills, hp, mhp, lv, gt}` | 遊戲中每 0.5 秒回報一次（分數只增不減） |
 | → | `dead {...}` / `fin {won?, ...}` | 倒下／打完（五分鐘到、或收圓 `won:true`） |
 | → | `gift {n}` | 贈一關 |
+| → | `p {x, y, fx, fy, mv, hp}` | 位置（每秒約 6 次），轉給其他同修 `p {s, ...}`，不存檔 |
+| → | `fx {k, x, y}` | 施展三寶，轉給其他同修（純特效） |
+| → | `spec {s}` | 打完的人觀看座位 `s`（`-1` 取消）；被看的人收到 `watched {n}` |
+| → | `v {x, y, fx, fy, mv, e}` | 被看的人送出附近的心魔（`e` 是 `[編號, 種類×2＋菁英, x, y]` 的平坦陣列，最多 1000 個數），只轉給正在看他的人 |
 | → | `rematch` / `leave` / `ping {c}` | 再切磋一回（回練功坊）、離開、校時 |
 | ← | `welcome {pid, slot}` / `state {...}` / `sc {players}` | 通行碼、整份快照（含 `result` 精進榜）、遊戲中的分數小快照 |
 | ← | `gift {from, name, n}` / `giftfx {from, to, n}` | 收到同修贈一關／大家看得到的贈一關特效 |

@@ -106,6 +106,22 @@ console.log('觀摩');
   cs.forEach((c) => c.close()); W.close();
 }
 
+console.log('看得到同修：位置、三寶特效、觀看');
+{
+  const { cs } = await room(3); const [A, B, D] = cs; await go(cs);
+  A.send({ t: 'p', x: 120.6, y: -40, fx: 70, fy: 70, mv: 1, hp: 90 }); await until(() => B.got('p').length && D.got('p').length);
+  const pp = B.got('p')[0]; ok(pp.s === 0 && pp.x === 121 && pp.y === -40 && pp.mv === 1 && A.got('p').length === 0, '位置轉給其他同修（自己不會收到）');
+  A.send({ t: 'fx', k: 2, x: 10, y: 20 }); await until(() => B.got('fx').length); ok(B.got('fx')[0].k === 2 && B.got('fx')[0].s === 0, '三寶特效轉給同修');
+  A.send({ t: 'fx', k: 9, x: 0, y: 0 }); await sleep(120); ok(B.got('fx').length === 1, '不合法的三寶編號忽略');
+  A.send({ t: 'v', x: 0, y: 0, e: [1, 0, 5, 5] }); await sleep(150); ok(B.got('v').length === 0, '沒人觀看時，畫面不轉送');
+  D.send({ t: 'fin', score: 5 }); await sleep(100);
+  D.send({ t: 'spec', s: 0 }); await until(() => A.got('watched').length); ok(A.got('watched').at(-1).n === 1, '被觀看的同修收到 watched');
+  A.send({ t: 'v', x: 3, y: 4, e: [1, 0, 5, 5, 2, 3, 9, 9] }); await until(() => D.got('v').length); ok(D.got('v')[0].e.length === 8 && B.got('v').length === 0, '畫面只轉給正在觀看的人');
+  B.send({ t: 'spec', s: 0 }); await sleep(150); ok(!A.got('watched').some((w) => w.n === 2), '還在打的人不能觀看');
+  A.send({ t: 'fin', score: 9 }); await until(() => A.got('watched').at(-1).n === 0); ok(true, '被觀看的同修打完：觀看自動解除');
+  cs.forEach((c) => c.close());
+}
+
 console.log('五分鐘共修逾時');
 {
   const { cs } = await room(2); await go(cs); cs[0].send({ t: 'fin', score: 10 });

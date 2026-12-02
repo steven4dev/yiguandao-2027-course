@@ -8,7 +8,7 @@
 import { DurableObject } from 'cloudflare:workers';
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // 去掉容易看錯的 I、O、0、1
-const CODE_LEN = 5, MAXP = 4, MINP = 2, MAX_WATCHERS = 8, IDLE_MS = 30 * 60 * 1000, MAX_MSG = 2000;
+const CODE_LEN = 5, MAXP = 4, MINP = 2, MAX_WATCHERS = 8, IDLE_MS = 30 * 60 * 1000, MAX_MSG = 2000, MAX_VIEW = 9000;   // v（給觀看者的畫面）比較大
 const MODES = ['timed', 'survive'];
 const TITLES = ['琢磨有成', '切磋精進', '持續琢磨', '勇於切磋'];
 const CFG = (env) => ({
@@ -65,6 +65,8 @@ export class Room extends DurableObject {
   isConnected(pid) { return this.sockets().some((w) => w !== this.closing && this.att(w).pid === pid); }
   watchers() { return this.sockets().filter((w) => this.att(w).watch === true); }
   sendWs(w, obj) { try { w.send(JSON.stringify(obj)); } catch (e) {} }
+  toOthers(me, obj) { const t = JSON.stringify(obj); for (const w of this.sockets()) { const a = this.att(w); if (a.pid === me.pid) continue; try { w.send(t); } catch (e) {} } }
+  notifyWatched() { for (const p of this.list()) { const n = this.list().filter((q) => q.spec === p.slot).length; if (n !== (p.watchedN || 0)) { p.watchedN = n; this.sendPid(p.pid, { t: 'watched', n }); } } }
   sendPid(pid, obj) { for (const w of this.sockets()) if (this.att(w).pid === pid) this.sendWs(w, obj); }
   toAll(obj) { const t = JSON.stringify(obj); for (const w of this.sockets()) { try { w.send(t); } catch (e) {} } }
   pairOn() { return this.s.pair && this.list().length === 4; }
@@ -100,7 +102,7 @@ export class Room extends DurableObject {
   startGame() {
     const s = this.s; s.phase = 'play'; s.result = null; s.deaths = 0;
     s.seed = crypto.getRandomValues(new Uint32Array(1))[0]; s.startAt = Date.now() + this.cfg.COUNTDOWN;
-    for (const p of this.list()) { p.st = this.freshSt(); p.lastGift = 0; }
+    for (const p of this.list()) { p.st = this.freshSt(); p.lastGift = 0; p.spec = -1; p.watchedN = 0; }
   }
   // 結束判斷：五分鐘共修＝大家都打完（或倒下、離場）；堅持到底＝有人收圓，或場上只剩一位（兩兩相扶：只剩一組）
   checkEnd(force = false) {
@@ -140,7 +142,7 @@ export class Room extends DurableObject {
 
   async webSocketMessage(ws, raw) {
     if (!this.s) { ws.close(1011, 'no room'); return; }
-    if (typeof raw !== 'string' || raw.length > MAX_MSG) { ws.close(1009, 'too big'); return; }
+    if (typeof raw !== 'string' || raw.length > MAX_VIEW || (raw.length > MAX_MSG && !raw.startsWith('{"t":"v"'))) { ws.close(1009, 'too big'); return; }
     let m; try { m = JSON.parse(raw); } catch (e) { return; }
     const a = this.att(ws), s = this.s; s.touched = Date.now();
     if (m.t === 'ping') { this.sendWs(ws, { t: 'pong', c: m.c, s: Date.now() }); return; }
@@ -187,7 +189,27 @@ export class Room extends DurableObject {
       await this.save(); this.broadcast(); return;
     }
     if (s.phase !== 'play' || Date.now() < s.startAt - 500) return;
+    // 觀看同修：打完（或倒下）的人選一位還在打的同修看他的畫面；被看的人收到 watched {n}，有人看才送 v
+    if (m.t === 'spec') {
+      const tgt = Number.isInteger(m.s) ? this.bySlot(m.s) : null;
+      me.spec = tgt && tgt !== me && this.active(tgt) && !this.active(me) ? tgt.slot : -1; this.notifyWatched(); return;   // 只有打完、倒下的人能觀看
+    }
     if (!this.active(me) && m.t !== 'st') return;
+    // 位置（每秒約 6 次）：轉給其他同修，畫同修的人偶、小地圖；不存檔
+    if (m.t === 'p') {
+      const f = (v, lim) => { v = Math.round(+v || 0); return v < -lim ? -lim : v > lim ? lim : v; };
+      this.toOthers(me, { t: 'p', s: me.slot, x: f(m.x, 1e6), y: f(m.y, 1e6), fx: f(m.fx, 100), fy: f(m.fy, 100), mv: m.mv ? 1 : 0, hp: f(m.hp, 1000) });
+      return;
+    }
+    // 施展三寶：轉給其他同修，在他們的畫面上也看得到這一招（純特效，不影響別人的心魔與分數）
+    if (m.t === 'fx') { const k = m.k | 0; if (k >= 0 && k <= 2) this.toOthers(me, { t: 'fx', s: me.slot, k, x: Math.round(+m.x || 0), y: Math.round(+m.y || 0) }); return; }
+    // 給觀看者的畫面：只轉給正在看我的人
+    if (m.t === 'v') {
+      if (!Array.isArray(m.e) || m.e.length > 1000) return;
+      const out = JSON.stringify({ t: 'v', s: me.slot, x: Math.round(+m.x || 0), y: Math.round(+m.y || 0), fx: +m.fx || 0, fy: +m.fy || 0, mv: m.mv ? 1 : 0, u: Number.isInteger(m.u) ? m.u : -1, e: m.e.map((n) => n | 0) });
+      for (const q of this.list()) if (q.spec === me.slot) for (const w of this.sockets()) if (this.att(w).pid === q.pid) { try { w.send(out); } catch (e) {} }
+      return;
+    }
     if (m.t === 'st' || m.t === 'dead' || m.t === 'fin') {
       // 分數只增不減；其他欄位夾在合理範圍（朋友之間切磋，伺服器不驗證遊戲過程）
       const st = me.st;
@@ -197,6 +219,7 @@ export class Room extends DurableObject {
       }
       if (m.t === 'dead' && this.active(me)) { st.alive = false; st.hp = 0; st.deadAt = Date.now() + (++s.deaths) / 1000; }   // 同一毫秒倒下也分得出先後
       if (m.t === 'fin' && this.active(me)) { st.fin = true; st.won = s.mode === 'survive' && !!m.won; }
+      if (m.t !== 'st' && !this.active(me)) { for (const q of this.list()) if (q.spec === me.slot) q.spec = -1; this.notifyWatched(); }
       const ended = m.t !== 'st' && this.checkEnd();
       if (m.t === 'st' && !ended) { this.scoreboard(); return; }   // 一般回報不存檔，只轉分數
       await this.save(); this.broadcast(); return;
