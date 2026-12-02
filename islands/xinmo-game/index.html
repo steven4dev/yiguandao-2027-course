@@ -323,7 +323,7 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
 <script src="../../game/qrcode.js"></script>
 <script type="module">
 'use strict';
-const VER = 'v261202.19';
+const VER = 'v261202.20';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
@@ -1367,11 +1367,19 @@ function drawUltScreen(now) {
     const U2 = ULT[U.k], stamp = ti < 0.22 ? 2.6 - (ti / 0.22) * 1.6 : 1 + Math.max(0, 0.04 - (ti - 0.22) * 0.04), a = ti < 1.7 ? 1 : Math.max(0, 1 - (ti - 1.7) / 0.7);
     ctx.save(); ctx.translate(W / 2, H * 0.4); ctx.scale(stamp, stamp); ctx.globalAlpha = a; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const fs = Math.min((W * 0.8) / U2.t.length, H * 0.3);   // 大字是寶名（兩到四個字），字數多就縮小，手機直式也放得下
-    ctx.font = `900 ${fs}px ${BRUSH}`; ctx.shadowColor = '#ff9a2e'; ctx.shadowBlur = 40; ctx.lineWidth = fs * 0.05; ctx.strokeStyle = '#5a2200'; ctx.strokeText(U2.t, 0, 0);
-    const g = ctx.createLinearGradient(0, -fs / 2, 0, fs / 2); g.addColorStop(0, '#fffbe8'); g.addColorStop(0.5, '#ffcf5a'); g.addColorStop(1, '#c87800'); ctx.fillStyle = g; ctx.fillText(U2.t, 0, 0);
+    // 光暈不用 shadowBlur：iPhone Safari 處理大範圍的陰影模糊會被切出一條直線（畫在有限大小的暫存區）。
+    // 改成①字後面一團漸層光 ②由寬到窄、越來越淡的幾層描邊當發光邊緣 ③深色描邊＋金色漸層字，任何瀏覽器都一樣
     const f0 = Math.min(W * 0.4, H * 0.3);   // 招式名稱、小字跟兩個字時一樣大，不跟著寶名字數縮小
-    ctx.shadowBlur = 16; ctx.font = `900 ${f0 * 0.24}px ${BRUSH}`; ctx.fillStyle = '#fff6d6'; ctx.fillText(U2.name, 0, fs * 0.5 + f0 * 0.2);
-    ctx.font = `900 ${f0 * 0.13}px ${BRUSH}`; ctx.fillStyle = '#ffd9a8'; ctx.fillText(U2.sub, 0, -(fs * 0.5 + f0 * 0.17));
+    const tw = fs * U2.t.length, halo = ctx.createRadialGradient(0, 0, fs * 0.2, 0, 0, tw * 0.62);
+    halo.addColorStop(0, 'rgba(255,154,46,.42)'); halo.addColorStop(0.55, 'rgba(255,120,30,.16)'); halo.addColorStop(1, 'rgba(255,120,30,0)');
+    ctx.save(); ctx.scale(1, 0.55); ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(0, fs * 0.15 / 0.55, tw * 0.62, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    const glowText = (text, size, y, col, widths) => { ctx.font = `900 ${size}px ${BRUSH}`; ctx.lineJoin = 'round'; for (const [w, al] of widths) { ctx.lineWidth = size * w; ctx.strokeStyle = `rgba(${col},${al})`; ctx.strokeText(text, 0, y); } };
+    glowText(U2.t, fs, 0, '255,154,46', [[0.34, 0.07], [0.24, 0.1], [0.15, 0.16], [0.09, 0.24]]);
+    ctx.lineWidth = fs * 0.05; ctx.strokeStyle = '#5a2200'; ctx.strokeText(U2.t, 0, 0);
+    const g = ctx.createLinearGradient(0, -fs / 2, 0, fs / 2); g.addColorStop(0, '#fffbe8'); g.addColorStop(0.5, '#ffcf5a'); g.addColorStop(1, '#c87800'); ctx.fillStyle = g; ctx.fillText(U2.t, 0, 0);
+    const ny = fs * 0.5 + f0 * 0.2, sy = -(fs * 0.5 + f0 * 0.17);
+    glowText(U2.name, f0 * 0.24, ny, '255,154,46', [[0.3, 0.08], [0.16, 0.16]]); ctx.fillStyle = '#fff6d6'; ctx.fillText(U2.name, 0, ny);
+    glowText(U2.sub, f0 * 0.13, sy, '40,10,0', [[0.3, 0.35]]); ctx.fillStyle = '#ffd9a8'; ctx.fillText(U2.sub, 0, sy);
     ctx.restore();
   }
 }
@@ -1741,6 +1749,8 @@ window.__mp = () => ({ code: MP.code, phase: MP.st && MP.st.phase, you: MP.st &&
 const GAME_URL = 'https://steven4dev.github.io/yiguandao-2027-course/islands/xinmo-game/';
 const extUrl = (u) => u + (u.includes('?') ? '&' : '?') + 'openExternalBrowser=1';
 const IN_LINE = /\bLine\//i.test(navigator.userAgent);
+// 發光字：幾層由寬到窄、越來越淡的描邊（不用 shadowBlur，iPhone Safari 的大範圍陰影模糊會被切出直線）
+function glowStroke(g, text, x, y, size, rgb) { g.save(); g.lineJoin = 'round'; for (const [w, al] of [[0.3, 0.07], [0.2, 0.11], [0.12, 0.18], [0.07, 0.26]]) { g.lineWidth = size * w; g.strokeStyle = `rgba(${rgb},${al})`; g.strokeText(text, x, y); } g.restore(); }
 function cardQR(g, text, x, y, size) {
   try {
     const q = window.qrcode(0, 'M'); q.addData(text); q.make(); const n = q.getModuleCount(), m = size / (n + 2);
@@ -1761,7 +1771,7 @@ function cardBase() {
   const top = g.createLinearGradient(0, 0, 0, 220); top.addColorStop(0, 'rgba(18,10,30,.85)'); top.addColorStop(1, 'rgba(18,10,30,0)'); g.fillStyle = top; g.fillRect(0, 0, W2, 220);
   g.textAlign = 'center'; g.textBaseline = 'middle';
   g.font = `700 34px ${SANS}`; g.fillStyle = '#ffd9a8'; g.fillText('全真群島・心魔島', W2 / 2, 70);
-  g.font = `900 64px ${SERIF}`; g.fillStyle = '#ffe9a8'; g.shadowColor = '#ff8a2e'; g.shadowBlur = 24; g.fillText('持守八德・淨化心魔', W2 / 2, 140); g.shadowBlur = 0;
+  g.font = `900 64px ${SERIF}`; glowStroke(g, '持守八德・淨化心魔', W2 / 2, 140, 64, '255,138,46'); g.fillStyle = '#ffe9a8'; g.fillText('持守八德・淨化心魔', W2 / 2, 140);
   // 頁尾：邀請＋QR code
   g.fillStyle = 'rgba(255,255,255,.06)'; g.beginPath(); g.roundRect(48, 1150, W2 - 96, 160, 24); g.fill();
   g.textAlign = 'left'; g.font = `900 40px ${SERIF}`; g.fillStyle = '#fff6e6'; g.fillText('一起來淨化心魔 →', 84, 1205);
@@ -1776,8 +1786,8 @@ function cardChip(g, x, y, text, gold) {
 }
 function makeSoloCard() {
   const { c, g, W2 } = cardBase(), win = !!G.won, t = Math.round(G.t);
-  g.textAlign = 'center'; g.font = `900 100px ${SERIF}`; g.fillStyle = win ? '#fff6d6' : '#ffe9a8'; g.shadowColor = win ? '#ffcf5a' : '#ff6a3a'; g.shadowBlur = 30;
-  g.fillText(win ? '收圓・返本還原' : '原靈暫歇', W2 / 2, 700); g.shadowBlur = 0;
+  g.textAlign = 'center'; g.font = `900 100px ${SERIF}`; glowStroke(g, win ? '收圓・返本還原' : '原靈暫歇', W2 / 2, 700, 100, win ? '255,207,90' : '255,106,58');
+  g.fillStyle = win ? '#fff6d6' : '#ffe9a8'; g.fillText(win ? '收圓・返本還原' : '原靈暫歇', W2 / 2, 700);
   g.font = `500 30px ${SANS}`; g.fillStyle = '#d8c9e6'; g.fillText(`${SAVE.name ? SAVE.name + '・' : ''}${SAVE.kun ? '坤道' : '乾道'}・${new Date().toLocaleDateString('zh-TW')}`, W2 / 2, 778);
   [[mmss(Math.min(t, 5999)), '撐了多久'], [G.kills.toLocaleString(), '淨化心魔'], ['Lv ' + P.lv, '修為等級'], [G.maxCombo.toLocaleString(), '最高連擊']].forEach(([v, l], i) => {
     const x = 60 + (i % 2) * 490, y = 818 + Math.floor(i / 2) * 116;
@@ -1792,7 +1802,7 @@ function makeSoloCard() {
 }
 function makeMpCard() {
   const { c, g, W2 } = cardBase(), st = MP.st, r = st && st.result; if (!r) return null;
-  g.textAlign = 'center'; g.font = `900 96px ${SERIF}`; g.fillStyle = '#ffe9a8'; g.shadowColor = '#ff8a2e'; g.shadowBlur = 30; g.fillText('📜 精進榜', W2 / 2, 690); g.shadowBlur = 0;
+  g.textAlign = 'center'; g.font = `900 96px ${SERIF}`; glowStroke(g, '📜 精進榜', W2 / 2, 690, 96, '255,138,46'); g.fillStyle = '#ffe9a8'; g.fillText('📜 精進榜', W2 / 2, 690);
   g.font = `700 32px ${SANS}`; g.fillStyle = '#d8c9e6'; g.fillText(`切磋琢磨・${MP_MODE[r.mode][0].slice(2)}${r.pair ? '・兩兩相扶' : ''}・如切如磋，如琢如磨`, W2 / 2, 770);
   r.rank.slice(0, 4).forEach((p, i) => {
     const y = 820 + i * 78, me = p.slot === st.you, first = r.pair ? r.teams[0].members.includes(p.slot) : i === 0;
