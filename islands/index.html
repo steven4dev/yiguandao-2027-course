@@ -791,7 +791,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine">👣 已經有 <img id="hitsImg" alt="累計造訪人次" height="18" src="https://hits.sh/steven4dev.github.io/yiguandao-2027-course/islands.svg?style=flat-square&amp;label=%E4%BA%BA%E6%AC%A1&amp;color=d9a43a&amp;labelColor=3a3f5a" onerror="this.parentNode.hidden = true"> 來逛過群島</p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v261202.03</span>
+  <span class="ver">v261202.04</span>
   </div></div>
 </div>
 
@@ -6642,7 +6642,17 @@ const stOpen = ST_LIVE || stTester;
 const ST_ANG = (198.5 * Math.PI) / 180, ST_R = 12;
 const stIsl = makeIsland('stage', ST_R, Math.sin(ST_ANG) * 112, Math.cos(ST_ANG) * 112, 'stage');
 const stageHit = [];                  // 點了電視牆就播 MV
-const stMV = { want: false, playing: false };   // want：下一次開資訊卡時直接播；playing：資訊卡裡的 MV 正在播（電視牆跟著熱鬧）
+const stMV = { want: false, playing: false, yt: null };   // want：下一次開資訊卡時直接播；playing：MV 正在播（電視牆跟著熱鬧、背景音樂淡出讓路）；yt：YouTube 回報的播放狀態（1 播放中、2 暫停、0 播完，null＝還沒收到）
+const stFrameHtml = () => `<iframe src="https://www.youtube-nocookie.com/embed/${ST_VIDEO}?autoplay=1&rel=0&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}" title="回來佛堂 Way Back Home" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" onload="try{this.contentWindow.postMessage('{&quot;event&quot;:&quot;listening&quot;,&quot;id&quot;:1,&quot;channel&quot;:&quot;widget&quot;}','*')}catch(e){}" style="width:100%;aspect-ratio:16/9;border:0;border-radius:10px;display:block"></iframe>`;
+// 聽 YouTube 播放器回報的狀態：暫停或播完，背景音樂就回來；再按播放又淡出
+addEventListener('message', (e) => {
+  try {
+    if (!/(^|\.)youtube(-nocookie)?\.com$/.test(new URL(e.origin).hostname)) return;
+    const d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data;
+    if (d && d.event === 'onStateChange' && typeof d.info === 'number') stMV.yt = d.info;
+    else if (d && d.event === 'infoDelivery' && d.info && typeof d.info.playerState === 'number') stMV.yt = d.info.playerState;
+  } catch (err) {}
+});
 {
   const g = stIsl.group;
   const mark = new THREE.Group(); mark.rotation.y = faceCam(stIsl.x, stIsl.z); g.add(mark); stIsl.mark = mark;   // 本地 +z 朝向預設鏡頭（＝觀眾席），舞台在 -z
@@ -6851,7 +6861,8 @@ const stMV = { want: false, playing: false };   // want：下一次開資訊卡�
     if (t - chk < 0.5) return; chk = t;
     const body = document.getElementById('panelBody'), fr = body && body.querySelector('#stFrame iframe');
     if (fr && (panelMode === 'closed' || islandOf2(selected) !== 'stage')) { const box = document.getElementById('stFrame'); if (box) box.innerHTML = ''; }
-    stMV.playing = !!(document.querySelector('#stFrame iframe'));
+    const hasFr = !!document.querySelector('#stFrame iframe'); if (!hasFr) stMV.yt = null;
+    stMV.playing = hasFr && stMV.yt !== 2 && stMV.yt !== 0;   // 還沒收到狀態前先當作播放中；暫停／播完才讓背景音樂回來
   });
 }
 
@@ -8145,10 +8156,10 @@ function renderPanel() {
   } else if (isl && isl.kind === 'stage') {
     title = '青春舞台島'; info = '主題曲 MV・Way Back Home';
     const want = stMV.want; stMV.want = false;
-    const frame = (ST_VIDEO) => `<iframe src="https://www.youtube-nocookie.com/embed/${ST_VIDEO}?autoplay=1&rel=0&playsinline=1" title="回來佛堂 Way Back Home" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" style="width:100%;aspect-ratio:16/9;border:0;border-radius:10px;display:block"></iframe>`;
+    const frame = () => stFrameHtml();
     html = `<header><span class="eyebrow">Way Back Home・全真島後方偏左外海・${ST_LIVE ? '演唱舞台' : '測試中'}</span><h2>🎤 青春舞台島</h2><p class="sub">主唱在台中央唱、樂團在後面，台下擠滿了人——電視牆上放的，就是我們的主題曲《回來佛堂 Way Back Home》</p></header>
       <div class="cta"><p>${stTester && !ST_LIVE ? '🔧 測試中：只有這支手機看得到入口，其他人看到的是施工圍籬。<br>' : ''}週末只想耍廢？她選擇這樣幫自己充電。全真社青班原創 MV，點下面播放，電視牆上的等化器會跟著一起跳。</p>
-        <div id="stFrame" style="margin:8px 0">${want ? frame(ST_VIDEO) : ''}</div>
+        <div id="stFrame" style="margin:8px 0">${want ? frame() : ''}</div>
         ${want ? '' : `<a href="${ST_VIDEO_URL}" id="stPlay" role="button">▶ 播放主題曲 MV</a>`}
       </div>
       <p class="note">島的後方是一面 LED 電視牆，外面框著ㄇ字型鋼架，梁下掛了八盞搖頭燈，晚上光束會掃過觀眾席。台上中間是拿著麥克風的主唱，後面是鼓手、吉他手、貝斯手和鍵盤手，兩側立著喇叭塔；台前一道護欄，擠著一大群觀眾，有人揮著螢光棒。<a class="cta-link" href="${ST_VIDEO_URL}" target="_blank" rel="noopener">在 YouTube 開啟</a></p>
@@ -8417,7 +8428,7 @@ function goHome() { flyTo(HOME_VIEW.target.clone(), HOME_VIEW.pos.clone()); }
 const selectMember = (id) => select(SLOTS[id].key, 'm:' + id);
 document.getElementById('panelBody').addEventListener('click', (e) => {
   if (e.target.closest('[data-map]')) { openMap(); return; }
-  { const pb = e.target.closest('#stPlay'); if (pb) { e.preventDefault(); const box = document.getElementById('stFrame'); if (box) { box.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${ST_VIDEO}?autoplay=1&rel=0&playsinline=1" title="回來佛堂 Way Back Home" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" style="width:100%;aspect-ratio:16/9;border:0;border-radius:10px;display:block"></iframe>`; pb.remove(); stMV.playing = true; } return; } }
+  { const pb = e.target.closest('#stPlay'); if (pb) { e.preventDefault(); const box = document.getElementById('stFrame'); if (box) { box.innerHTML = stFrameHtml(); stMV.yt = null; pb.remove(); stMV.playing = true; } return; } }
   if (e.target.closest('.cta-wish')) { openWrite(true); return; }
   if (e.target.closest('.cta-truth')) { openTruthWrite(); return; }
   if (e.target.closest('.cta-write')) { openWrite(); return; }
@@ -10235,8 +10246,8 @@ function audioTick() {
   if (SND.nextNote < now - 1) SND.nextNote = now;
   // 鏡頭拉近時環境音大一點，拉遠時小一點
   const near = THREE.MathUtils.clamp(1.5 - camera.position.distanceTo(controls.target) / 200, 0.35, 1);
-  // 清淨菩提島開麥克風吹氣時，背景音樂和音效都先淡出：喇叭的聲音會被麥克風收進去，干擾吹氣判斷
-  const duck = PT.duck ? 0 : 1;
+  // 清淨菩提島開麥克風吹氣時，背景音樂和音效都先淡出：喇叭的聲音會被麥克風收進去，干擾吹氣判斷；青春舞台島的 MV 播放時也一樣淡出，避免兩邊的聲音疊在一起
+  const duck = (PT.duck || stMV.playing) ? 0 : 1;   // 青春舞台島的 MV 播放中也讓路：背景音樂和音效淡出，暫停／關掉就回來
   SND.sfxBus.gain.setTargetAtTime(SND.sfx ? 0.9 * near * duck : 0, now, 0.4);
   SND.trainBus.gain.setTargetAtTime(SND.sfx ? duck : 0, now, 0.3);
   SND.musicBus.gain.setTargetAtTime(SND.music ? 0.8 * duck : 0, now, 0.6);
