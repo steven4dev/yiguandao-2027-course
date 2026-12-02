@@ -191,11 +191,12 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
 
 <script type="module">
 'use strict';
-const VER = 'v261202.03';
+const VER = 'v261202.04';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
 const NORENDER = Q.has('norender'), BOT = Q.has('bot'), GOD = Q.has('god'), FF = Math.max(1, Math.min(30, +Q.get('ff') || 1)), T0 = +Q.get('t') || 0;
+const TESTING = BOT || GOD || T0 > 0;   // 測試用參數玩的不算徽章
 const SANS = '"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
 const SERIF = '"Noto Serif TC","Songti TC",serif';
 const TAU = Math.PI * 2, RUN = 600;
@@ -206,7 +207,7 @@ const wrapA = (a) => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - 
 
 /* ───────── 紀錄（只存在這支手機） ───────── */
 const SKEY = 'islands-xinmo';
-const SAVE = (() => { const d = { best: null, plays: 0, wins: 0, coins: 0, muted: false, kun: false }; try { return Object.assign(d, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) { return d; } })();
+const SAVE = (() => { const d = { best: null, plays: 0, wins: 0, ults: 0, coins: 0, muted: false, kun: false }; try { return Object.assign(d, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) { return d; } })();
 const persist = () => { try { localStorage.setItem(SKEY, JSON.stringify(SAVE)); } catch (e) { /* 私密瀏覽 */ } };
 
 /* ═════════════ 聲音：全部用 Web Audio 合成（太鼓、弦樂、銅管、合唱、殘響） ═════════════ */
@@ -841,6 +842,7 @@ const ultDmg = (b) => b * S.dmg * (1 + G.t / 60);
 function castUlt() {
   if (G.state !== 'play' || G.ult || G.ub < 100 || G.won || G.dieT) return;
   const k = G.ultIdx % 3; G.ultIdx++; G.ub = 0;
+  if (!TESTING) { SAVE.ults = (SAVE.ults || 0) + 1; persist(); }   // 群島的「施展三寶」徽章看這個
   G.ult = { k, t: 0, hit: new Set(), done: [], stars: [], pillars: [], dragon: null };
   P.inv = 99;
   audio(); duck(0.08, 0.4);
@@ -1317,7 +1319,7 @@ function endGame(win) {
   const t = Math.round(G.t), rec = { win, t, kills: G.kills, lv: P.lv };
   const b = SAVE.best, better = !b || (win && !b.win) || (win === !!b.win && (t > b.t || (t === b.t && G.kills > b.kills)));
   if (better) SAVE.best = rec;
-  SAVE.coins += G.coins; if (win) SAVE.wins++; persist();
+  SAVE.coins += G.coins; if (win && !TESTING) SAVE.wins++; persist();   // 群島的「首次收圓」徽章看 wins
   $('over').classList.toggle('win', win);
   $('overT').textContent = win ? '收圓・返本還原' : '原靈暫歇';
   $('overM').innerHTML = win ? '末劫已化，心魔盡淨。<br>原靈循著光，回到理天的家。' : '修道路上跌倒不要緊，<br>重新站起來，就是最好的功夫。';
