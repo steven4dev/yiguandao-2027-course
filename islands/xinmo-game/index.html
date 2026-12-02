@@ -339,7 +339,7 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
 <script src="../../game/qrcode.js"></script>
 <script type="module">
 'use strict';
-const VER = 'v261202.23';
+const VER = 'v261202.24';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
@@ -604,7 +604,10 @@ function buildEnemyMeshes() {
 const crown = new THREE.Group(); scene.add(crown); crown.visible = false;
 { const m = new THREE.MeshLambertMaterial({ color: '#2a0610', emissive: '#6a0010' }); for (let i = 0; i < 9; i++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.55, 6), m); const a = (i / 9) * TAU; c.position.set(Math.cos(a) * 0.55, 0.15, Math.sin(a) * 0.55); c.rotation.set(Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5); crown.add(c); } }
 // 金龍的頭
-const dragonHead = new THREE.Group(); scene.add(dragonHead); dragonHead.visible = false;
+const dragonHead = new THREE.Group(); scene.add(dragonHead); dragonHead.visible = false;   // 舊的龍頭（已改用 dragon.js，保留不用）
+const { makeDragon } = await import('../dragon.js');
+const DRAGONS = [];
+function getDragon(i) { if (!DRAGONS[i]) { const D = makeDragon(THREE, { r: 34, glow: 2.2 }); D.sp = []; D.setOpacity(0); scene.add(D.group); DRAGONS[i] = D; } return DRAGONS[i]; }
 {
   const gold = new THREE.MeshLambertMaterial({ color: '#ffcf5a', emissive: '#a85a00' }), red = new THREE.MeshLambertMaterial({ color: '#ff5a2a', emissive: '#7a1a00' }), eye = new THREE.MeshBasicMaterial({ color: '#ff2a2a' }), cream = new THREE.MeshLambertMaterial({ color: '#fff3c4', emissive: '#806030' });
   const head = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 14), gold); head.scale.set(1, 0.8, 1.5); dragonHead.add(head);
@@ -1053,7 +1056,7 @@ function updUlt(rdt) {
   } else if (U.k === 1) {   // 貳・龍騰九霄：一條金龍繞著你盤旋而上，所過之處心魔盡淨
     if (!U.dragon) { U.dragon = { pts: [], a: 0, R: 70 }; }
     const D = U.dragon, k = Math.min(1, at / 2.8);
-    D.a += rdt * (5.2 - k * 1.8); D.R = 70 + k * (vr * 0.9);
+    D.a += rdt * (4.6 - k * 1.6); D.R = 90 + k * Math.min(430, vr * 0.5);   // 繞在主角四周、留在畫面裡
     const hx = P.x + Math.cos(D.a) * D.R, hy = P.y + Math.sin(D.a) * D.R * 0.82;
     D.pts.unshift([hx, hy, 40 + k * 340 + Math.sin(D.a * 1.5) * 30]); if (D.pts.length > 64) D.pts.length = 64;
     for (let i = 0; i < D.pts.length; i += 3) {
@@ -1308,6 +1311,7 @@ function ult3D(now) {
   const U = G.ult;
   for (const m of pillarMeshes) m.visible = false;
   dragonHead.visible = false;
+  for (const D of DRAGONS) { if (!D.used) D.setOpacity(0); D.used = false; }
   if (!U) return;
   const at = U.t - 0.95;
   if (at < 0) { P_GLOW.bb(P.x, 50, P.y, 120 + U.t * 260, C_.gold, 0.4 + U.t); return; }
@@ -1320,19 +1324,15 @@ function ult3D(now) {
       P_RING.flat(p.x, p.y, 4, (p.big ? 900 : 260) * (1.1 - a * 0.7), (p.big ? 900 : 260) * (1.1 - a * 0.7), 0, C_.gold, a * 1.6);
       P_GLOWF.flat(p.x, p.y, 3, (p.big ? 800 : 240) * (0.6 + a * 0.5), (p.big ? 800 : 240) * (0.6 + a * 0.5), 0, C_.white, a);
     });
-  } else if (U.k === 1 && U.dragon) {
-    const pts = U.dragon.pts, fade = at > 3.2 ? Math.max(0, 1 - (at - 3.2) * 3) : 1;
-    if (pts.length > 3 && fade > 0) {
-      for (let i = pts.length - 1; i >= 1; i--) {
-        const [x, z, y] = pts[i], r = 34 * (1 - i / 80) + 7, [qx, qz, qy] = pts[i - 1];
-        P_DRAG.put(x, y, z, qI, r, r, r, DRAG_C[i % 2], fade); P_DRAG.put((x + qx) / 2, (y + qy) / 2, (z + qz) / 2, qI, r * 0.95, r * 0.95, r * 0.95, DRAG_C[0], fade);
-        if (i % 2 === 0) P_GLOW.bb(x, y, z, r * 3.4, C_.gold, 0.35 * fade);
-        if (i % 3 === 0 && i > 3) { const [px, pz, py] = pts[i - 1]; _q.setFromAxisAngle(Y_AXIS, Math.atan2(px - x, pz - z)); _q2.setFromAxisAngle(X_AXIS, -0.6); _q.multiply(_q2); P_FIN.put(x, y + r * 0.9, z, _q, r * 0.55, r * 1.5, r * 0.55, C_.one, fade); }
-      }
-      const [hx, hz, hy] = pts[0], [nx, nz, ny] = pts[2];
-      dragonHead.visible = true; dragonHead.position.set(hx, hy, hz); dragonHead.scale.setScalar(26 * fade + 1);
-      dragonHead.lookAt(hx + (hx - nx), hy + (hy - ny), hz + (hz - nz));
-      P_GLOW.bb(hx, hy, hz, 140, C_.gold, 0.6 * fade);
+  } else if (U.k === 1 && U.dragon) {   // 一條中國金龍（dragon.js，跟心魔島上空那條同一個模型）
+    const pts = U.dragon.pts, fade = at > 3.2 ? Math.max(0, 1 - (at - 3.2) * 3) : 1, D = getDragon(0);
+    if (pts.length > 6 && fade > 0) {
+      // 身體直接用盤旋的公式排（不靠龍頭經過的軌跡，畫面卡的時候也不會被拉成一條細線）
+      const Dr = U.dragon, k = Math.min(1, at / 2.8), sp = D.sp;
+      for (let i = 0; i <= 40; i++) { const a = Dr.a - i * 0.11, R = Math.max(90, Dr.R - i * 5); (sp[i] || (sp[i] = new THREE.Vector3())).set(P.x + Math.cos(a) * R, 60 + k * 170 + Math.sin(a * 1.5) * 35 - i * 1.2, P.y + Math.sin(a) * R * 0.82); }
+      D.update(sp.slice(0, 41)); D.setOpacity(fade); D.used = true;
+      for (let i = 0; i < pts.length; i += 4) { const [x, z, y] = pts[i]; P_GLOW.bb(x, y, z, 120 * (1 - i / 90), C_.gold, 0.3 * fade); }
+      const [hx, hz, hy] = pts[0]; P_GLOW.bb(hx, hy, hz, 160, C_.gold, 0.5 * fade);
     }
   } else {
     for (const s of U.stars) {
@@ -1781,6 +1781,7 @@ window.__xmLv = () => { P.lv = 4; P.xp = P.next; G.pendingLv = 0; addXP(1); };  
 window.__musSec = () => (A.mus ? (A.ac && A.ac.state) + ':' + musSection() : 'no-music');
 window.__xmEnd = (win) => { G.won = !!win; endGame(!!win); };
 window.__mpPeers = () => MP.peers || {};
+window.__ultT = () => (G.ult ? +G.ult.t.toFixed(2) : null);
 window.__mpGift = (n) => { MP.giftAt = 0; mpGift(n); };
 window.__mp = () => ({ code: MP.code, phase: MP.st && MP.st.phase, you: MP.st && MP.st.you, inGame: MP.inGame, score: G.score | 0, done: !!G.mpDone, result: MP.st && MP.st.result && MP.st.result.rank.map((p) => p.name + ':' + p.score + ':' + p.title).join(',') });
 
@@ -1854,13 +1855,13 @@ function remoteFx3D(now, rdt) {
         m.visible = true; m.scale.set(w, h, w); m.position.set(q.x, 1800 - h / 2, q.y); m.material.opacity = a * 0.9;
         P_GLOWF.flat(q.x, q.y, 3, (q.big ? 520 : 170) * (0.6 + a * 0.5), (q.big ? 520 : 170) * (0.6 + a * 0.5), 0, C_.white, a);
       }
-    } else if (f.k === 1) {   // 默念口訣・龍騰九霄：一條金龍繞著同修盤旋上升
-      const k = Math.min(1, t / 2.4), fade = t > 2.4 ? Math.max(0, 1 - (t - 2.4) * 3) : 1;
-      for (let i = 0; i < 40; i++) {
-        const u = t * 4.2 - i * 0.13; if (u < 0) continue;
-        const R = 60 + Math.min(1, u / 9) * 360, x = f.x + Math.cos(u) * R, z = f.y + Math.sin(u) * R * 0.82, y = 40 + k * 260 + Math.sin(u * 1.5) * 25, r = 26 * (1 - i / 55) + 5;
-        P_DRAG.put(x, y, z, qI, r, r, r, DRAG_C[i % 2], fade); if (i % 3 === 0) P_GLOW.bb(x, y, z, r * 3.2, C_.gold, 0.3 * fade);
+    } else if (f.k === 1) {   // 默念口訣・龍騰九霄：一條中國金龍繞著同修盤旋上升
+      const k = Math.min(1, t / 2.4), fade = Math.min(1, t * 4) * (t > 2.4 ? Math.max(0, 1 - (t - 2.4) * 3) : 1), D = getDragon(1 + (f.di ??= (MP.rfxDragonI = ((MP.rfxDragonI || 0) + 1) % 3)));   // 每一招固定用同一條龍
+      for (let i = 0; i <= 40; i++) {
+        const u = Math.max(0, t * 4.2 - i * 0.11) - i * 0.0004, R = 60 + Math.min(1, u / 9) * 360;
+        (D.sp[i] || (D.sp[i] = new THREE.Vector3())).set(f.x + Math.cos(u) * R, 40 + k * 260 + Math.sin(u * 1.5) * 25 - i * 0.3, f.y + Math.sin(u) * R * 0.82);
       }
+      D.update(D.sp.slice(0, 41)); D.setOpacity(fade); D.used = true;
     } else {   // 手抱合仝・星河歸元：流星雨落下，最後一圈光環向外擴散
       for (const q of f.pts) {
         const lt = t - q.d, qc = RGB(q.col); if (lt < 0) continue;

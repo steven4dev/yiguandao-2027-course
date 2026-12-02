@@ -797,7 +797,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine">👣 已經有 <img id="hitsImg" alt="累計造訪人次" height="18" src="https://hits.sh/steven4dev.github.io/yiguandao-2027-course/islands.svg?style=flat-square&amp;label=%E4%BA%BA%E6%AC%A1&amp;color=d9a43a&amp;labelColor=3a3f5a" onerror="this.parentNode.hidden = true"> 來逛過群島</p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v261202.39</span>
+  <span class="ver">v261202.40</span>
   </div></div>
 </div>
 
@@ -983,6 +983,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { HorizontalTiltShiftShader } from 'three/addons/shaders/HorizontalTiltShiftShader.js';
 import { VerticalTiltShiftShader } from 'three/addons/shaders/VerticalTiltShiftShader.js';
+import { makeDragon } from './dragon.js';
 // 濟世靈山島的 108 支籤詩放在獨立檔案，審稿改字只要換這個檔案
 import { JS_FORTUNES, JS_TYPES } from './jishi/fortunes.js?v=1';
 
@@ -7105,7 +7106,7 @@ addEventListener('message', (e) => {
 
 /* ---------- 心魔島：外海（方位 100°、離中心 118，清淨菩提島和拂塵淨心島中間，三座遊戲島排在一起）----------
    位置：2026/12/02 新增。舞台島和拂塵島中間被高鐵橋穿過，改放這裡：不會被橋擋到；離最近的人事島（幹部小島）空隙約 23、離清淨菩提島約 24、離廚神養成島約 28。
-   島上：中央三層石砌祭壇，小原靈（群島的人偶）站在頂上發金光，一條金龍在頭頂盤旋；外圈八座石碑刻著孝悌忠信禮義廉恥；
+   島上：中央三層石砌祭壇，小原靈（群島的人偶）站在頂上發金光，一條中國金龍（dragon.js）在頭頂盤旋；外圈八座石碑刻著孝悌忠信禮義廉恥；
         七隻心魔（氣、色、酒、財、疑、傲、懶）繞著島飄；正前方入口兩座石燈、右前一塊「心魔島」立牌。
    互動：資訊卡 →「進入心魔島」→ islands/xinmo-game/（倖存者類爆量清怪，全 3D）。 */
 const XM_ANG = (100 * Math.PI) / 180, XM_R = 13;
@@ -7161,20 +7162,10 @@ const xmIsl = makeIsland('xinmo', XM_R, Math.sin(XM_ANG) * 118, Math.cos(XM_ANG)
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false })); sp.scale.setScalar(1.3); sp.position.set(0, 0.6, 0); G.add(sp);
     return { G, ph: (i / 7) * Math.PI * 2, r: 9.4 + (i % 2) * 0.7 };
   });
-  // —— 金龍：一串金色圓球繞著祭壇上空盤旋，龍頭有角、紅眼 ——
-  const dGold = new THREE.MeshStandardMaterial({ color: '#ffc23d', roughness: 0.4, metalness: 0.3, emissive: '#a85a00', emissiveIntensity: 0.6 });
-  const dGold2 = new THREE.MeshStandardMaterial({ color: '#ffdb7a', roughness: 0.4, metalness: 0.3, emissive: '#a85a00', emissiveIntensity: 0.6 });
-  const NSEG = 30, segs = Array.from({ length: NSEG }, (_, i) => { const m = mesh(new THREE.SphereGeometry(1, 14, 10), i % 2 ? dGold : dGold2, 0, 0, 0, AN, false); m.scale.setScalar(0.5 * (1 - i / (NSEG * 1.25)) + 0.12); return m; });
-  const fins = Array.from({ length: 9 }, () => { const f = mesh(new THREE.ConeGeometry(0.16, 0.5, 5), lam('#ff6a3a', { emissive: '#7a1a00' }), 0, 0, 0, AN, false); return f; });
-  const head = new THREE.Group(); AN.add(head);
-  { const hm = mesh(new THREE.SphereGeometry(0.55, 16, 12), dGold, 0, 0, 0, head, false); hm.scale.set(1, 0.8, 1.4);
-    mesh(new THREE.ConeGeometry(0.3, 0.8, 10), dGold, 0, -0.05, 0.85, head, false).rotation.x = Math.PI / 2;
-    for (const sx of [-1, 1]) {
-      mesh(new THREE.ConeGeometry(0.08, 0.8, 6), lam('#fff3c4', { emissive: '#806030' }), sx * 0.28, 0.5, -0.3, head, false).rotation.set(-0.9, 0, sx * -0.3);
-      mesh(new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshBasicMaterial({ color: '#ff2a2a' }), sx * 0.3, 0.2, 0.5, head, false);
-    } }
+  // —— 金龍：一條中國金龍（共用 dragon.js：平滑長身、背鰭、四爪、龍角龍鬚）繞著祭壇上空盤旋 ——
+  const DRAGON = makeDragon(THREE, { r: 0.78 }); AN.add(DRAGON.group);
   const dragonAt = (u, out) => out.set(Math.cos(u) * 4.6, TOP + 4.6 + Math.sin(u * 2) * 0.7, Math.sin(u) * 4.6);
-  const _a = new THREE.Vector3(), _b = new THREE.Vector3();
+  const spine = Array.from({ length: 41 }, () => new THREE.Vector3());
   // —— 石燈（前方兩側）＋立牌（右前） ——
   for (const sx of [-1, 1]) {
     const L = new THREE.Group(); L.position.set(sx * 2.6, 0, 9.6); L.scale.setScalar(1.7); mark.add(L);
@@ -7190,9 +7181,8 @@ const xmIsl = makeIsland('xinmo', XM_R, Math.sin(XM_ANG) * 118, Math.cos(XM_ANG)
   animators.push((t) => {
     if (!g.visible) return;
     for (const o of GH) { const a = o.ph + t * 0.35; o.G.position.set(Math.sin(a) * o.r, 1.0 + Math.sin(t * 2 + o.ph * 3) * 0.35, Math.cos(a) * o.r); o.G.rotation.y = a + Math.PI; }
-    for (let i = 0; i < NSEG; i++) dragonAt(t * 0.9 - i * 0.14, segs[i].position);
-    for (let k = 0; k < fins.length; k++) { const i = 2 + k * 3, p = segs[i].position; fins[k].position.set(p.x, p.y + segs[i].scale.y * 0.9, p.z); }
-    dragonAt(t * 0.9 + 0.12, _a); dragonAt(t * 0.9, _b); head.position.copy(_a); head.lookAt(_a.x * 2 - _b.x, _a.y * 2 - _b.y, _a.z * 2 - _b.z);
+    for (let i = 0; i < spine.length; i++) dragonAt(t * 0.9 - i * 0.1, spine[i]);
+    DRAGON.update(spine);
     hero.position.y = TOP + Math.sin(t * 2) * 0.06; hero.rotation.y = Math.sin(t * 0.5) * 0.5;
     haloM.opacity = 0.45 + Math.sin(t * 3) * 0.15; glowM.opacity = 0.18 + Math.sin(t * 2.2) * 0.07; halo.rotation.z = t * 0.6;
   });
