@@ -321,7 +321,7 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
 <script src="../../game/qrcode.js"></script>
 <script type="module">
 'use strict';
-const VER = 'v261202.17';
+const VER = 'v261202.18';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
@@ -348,7 +348,7 @@ function impulse(ac, sec, decay) {
   return b;
 }
 function audio() {
-  if (A.ac) { if (A.ac.state === 'suspended') A.ac.resume(); return A.ac; }
+  if (A.ac) { if (A.ac.state !== 'running' && A.ac.state !== 'closed') A.ac.resume().catch(() => {}); return A.ac; }   // iPhone 切回來可能是 'interrupted'，不只 'suspended'
   const C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
   const ac = A.ac = new C();
   A.out = ac.createGain(); A.out.gain.value = SAVE.muted ? 0 : 0.85;
@@ -1517,7 +1517,31 @@ cv.addEventListener('pointerdown', (e) => { if (G.state !== 'play' || (joy && jo
 cv.addEventListener('pointermove', (e) => { if (!joy || !joy.on || e.pointerId !== joy.id) return; let dx = (e.clientX - joy.ox) / JOY_R, dy = (e.clientY - joy.oy) / JOY_R; const m = Math.hypot(dx, dy); if (m > 1) { joy.ox += (dx / m) * (m - 1) * JOY_R; joy.oy += (dy / m) * (m - 1) * JOY_R; dx /= m; dy /= m; } joy.dx = dx; joy.dy = dy; });
 const joyEnd = (e) => { if (joy && e.pointerId === joy.id) joy = null; };
 cv.addEventListener('pointerup', joyEnd); cv.addEventListener('pointercancel', joyEnd);
-document.addEventListener('visibilitychange', () => { if (document.hidden) { if (!G.mp) pauseGame(); if (A.ac) A.ac.suspend(); } else if (A.ac) A.ac.resume(); });
+/* 聲音在背景切回來後恢復：
+   ① 切到背景先暫停聲音；切回來（含返回上一頁的快取、視窗重新取得焦點）先自動恢復（電腦、Android 通常就好了）
+   ② iPhone 規定從背景回來要「使用者實際點一下」才能重新發聲：之後第一次點擊或按鍵，聲音還沒恢復就趁這次叫醒
+   ③ 叫醒後 0.5 秒還是沒聲音（iPhone 在背景太久會把音效系統中斷）：重建整個音效系統，配樂從目前的段落接著播 */
+let wakeTry = 0;
+function audioWake(fromGesture) {
+  const ac = A.ac; if (!ac || SAVE.muted) return;
+  if (ac.state === 'running') { wakeTry = 0; return; }
+  ac.resume().catch(() => {});
+  if (!fromGesture) return;
+  const me = ++wakeTry;
+  setTimeout(() => { if (me !== wakeTry || !A.ac || A.ac.state === 'running' || SAVE.muted) return; rebuildAudio(); }, 500);
+}
+function rebuildAudio() {
+  const old = A.ac; A.ac = null; A.mus = null; try { old && old.close(); } catch (e) {}
+  audio();   // 重新建立整個音效系統（總音量、殘響、配樂引擎）；BGM.on 不變，下一個排程就從目前的段落接著播
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { if (!G.mp) pauseGame(); if (A.ac && A.ac.state === 'running') A.ac.suspend().catch(() => {}); }
+  else audioWake(false);
+});
+addEventListener('pageshow', () => audioWake(false));
+addEventListener('focus', () => audioWake(false));
+for (const ev of ['pointerdown', 'touchend', 'keydown']) addEventListener(ev, () => audioWake(true), { capture: true, passive: true });
+window.__audioState = () => (A.ac ? A.ac.state : 'none');
 
 // 測試用自動駕駛（網址加 ?bot）：躲開心魔、撿功德
 function botMove() {
