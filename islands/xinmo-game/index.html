@@ -27,6 +27,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet">
+<!-- 三寶大招的書法字：Yuji Boku（SIL OFL 開源授權，可嵌入網頁）；只載入大招用到的字 -->
+<link href="https://fonts.googleapis.com/css2?family=Yuji+Boku&text=%E6%84%8F%E5%AE%88%E7%8E%84%E9%97%9C%E9%BB%98%E5%BF%B5%E5%8F%A3%E8%A8%A3%E6%89%8B%E6%8A%B1%E5%90%88%E4%BB%9D%E9%87%91%E5%85%89%E8%90%AC%E4%B8%88%E9%BE%8D%E9%A8%B0%E4%B9%9D%E9%9C%84%E6%98%9F%E6%B2%B3%E6%AD%B8%E5%85%83%E4%B8%89%E5%AF%B6%E5%A3%B9%E8%B2%B3%E5%8F%83%E3%83%BB&display=swap" rel="stylesheet">
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
 </script>
@@ -321,7 +323,7 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
 <script src="../../game/qrcode.js"></script>
 <script type="module">
 'use strict';
-const VER = 'v261202.18';
+const VER = 'v261202.19';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
@@ -329,6 +331,7 @@ const NORENDER = Q.has('norender'), BOT = Q.has('bot'), GOD = Q.has('god'), FF =
 const TESTING = BOT || GOD || T0 > 0;   // 測試用參數玩的不算徽章
 const SANS = '"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
 const SERIF = '"Noto Serif TC","Songti TC",serif';
+const BRUSH = '"Yuji Boku", "Noto Serif TC", "Songti TC", serif';   // 三寶大招的書法字
 const TAU = Math.PI * 2, RUN = 600;
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -1364,11 +1367,11 @@ function drawUltScreen(now) {
     const U2 = ULT[U.k], stamp = ti < 0.22 ? 2.6 - (ti / 0.22) * 1.6 : 1 + Math.max(0, 0.04 - (ti - 0.22) * 0.04), a = ti < 1.7 ? 1 : Math.max(0, 1 - (ti - 1.7) / 0.7);
     ctx.save(); ctx.translate(W / 2, H * 0.4); ctx.scale(stamp, stamp); ctx.globalAlpha = a; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const fs = Math.min((W * 0.8) / U2.t.length, H * 0.3);   // 大字是寶名（兩到四個字），字數多就縮小，手機直式也放得下
-    ctx.font = `900 ${fs}px ${SERIF}`; ctx.shadowColor = '#ff9a2e'; ctx.shadowBlur = 40; ctx.lineWidth = fs * 0.05; ctx.strokeStyle = '#5a2200'; ctx.strokeText(U2.t, 0, 0);
+    ctx.font = `900 ${fs}px ${BRUSH}`; ctx.shadowColor = '#ff9a2e'; ctx.shadowBlur = 40; ctx.lineWidth = fs * 0.05; ctx.strokeStyle = '#5a2200'; ctx.strokeText(U2.t, 0, 0);
     const g = ctx.createLinearGradient(0, -fs / 2, 0, fs / 2); g.addColorStop(0, '#fffbe8'); g.addColorStop(0.5, '#ffcf5a'); g.addColorStop(1, '#c87800'); ctx.fillStyle = g; ctx.fillText(U2.t, 0, 0);
     const f0 = Math.min(W * 0.4, H * 0.3);   // 招式名稱、小字跟兩個字時一樣大，不跟著寶名字數縮小
-    ctx.shadowBlur = 16; ctx.font = `900 ${f0 * 0.24}px ${SERIF}`; ctx.fillStyle = '#fff6d6'; ctx.fillText(U2.name, 0, fs * 0.5 + f0 * 0.2);
-    ctx.font = `900 ${f0 * 0.13}px ${SERIF}`; ctx.fillStyle = '#ffd9a8'; ctx.fillText(U2.sub, 0, -(fs * 0.5 + f0 * 0.17));
+    ctx.shadowBlur = 16; ctx.font = `900 ${f0 * 0.24}px ${BRUSH}`; ctx.fillStyle = '#fff6d6'; ctx.fillText(U2.name, 0, fs * 0.5 + f0 * 0.2);
+    ctx.font = `900 ${f0 * 0.13}px ${BRUSH}`; ctx.fillStyle = '#ffd9a8'; ctx.fillText(U2.sub, 0, -(fs * 0.5 + f0 * 0.17));
     ctx.restore();
   }
 }
@@ -1902,7 +1905,7 @@ window.__xmDbg = () => ({ cam: cam.position.toArray().map(Math.round), CAM: { ..
 window.__xmCast = (k = 0) => { G.tb[k] = G.need[k]; castUlt(k); };
 window.__xmGive = () => { for (const id in WEP) if (P.weps.length < MAXW && !P.weps.some((w) => w.id === id)) addWep(id); for (const w of P.weps) w.lv = MAXL; refreshSlots(); };
 
-try { await Promise.race([document.fonts.load(`900 40px ${SERIF}`, '氣色酒財疑傲懶考劫'), new Promise((r) => setTimeout(r, 2500))]); } catch (e) { /* 字型載入失敗就用系統字 */ }
+try { await Promise.race([Promise.all([document.fonts.load(`900 40px ${SERIF}`, '氣色酒財疑傲懶考劫'), document.fonts.load(`900 80px ${BRUSH}`, '意守玄關默念口訣手抱合仝金光萬丈龍騰九霄星河歸元三寶壹貳參・')]), new Promise((r) => setTimeout(r, 2500))]); } catch (e) { /* 字型載入失敗就用系統字 */ }
 buildEnemyMeshes();
 resize(); placeJoy();
 $('pQian').classList.toggle('on', !SAVE.kun); $('pKun').classList.toggle('on', !!SAVE.kun);
