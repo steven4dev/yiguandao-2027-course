@@ -39,6 +39,17 @@ export const SYNC_RULES = {
   'islands-touhu': { ok: (o) => isObj(o) && o.v === 1, strip: ({ nick, nickCustom, mode, flipX, ...o }) => o, merge(a, b) {
     const r = { ...a, v: 1 }; for (const k of ['best', 'plays', 'ins', 'ears', 'throws']) r[k] = maxN(a[k], b[k]) || 0; return r;
   } },
+  // 心魔島：最佳紀錄取比較好的（先比有沒有收圓、再比撐多久、再比淨化數）；玩過幾場、收圓次數、施展三寶次數、累計天幣取較大值
+  // （兩邊各自累計，相加會重複算）；暱稱、乾坤、音效只留在手機，不上傳
+  'islands-xinmo': { ok: (o) => isObj(o) && o.v === 1, strip: ({ name, kun, muted, ...o }) => o, merge(a, b) {
+    const r = { ...a, v: 1 }; for (const k of ['plays', 'wins', 'ults', 'coins']) r[k] = maxN(a[k], b[k]) || 0;
+    const ok = (x) => isObj(x) && num(x.t) != null, key = (x) => [x.win ? 1 : 0, num(x.t) || 0, num(x.kills) || 0];
+    const x = ok(a.best) ? a.best : null, y = ok(b.best) ? b.best : null;
+    if (!x || !y) r.best = x || y || null;
+    else { const p = key(x), q = key(y); let i = 0; while (i < 3 && p[i] === q[i]) i++; r.best = i < 3 && q[i] > p[i] ? y : x; }
+    if (r.best) r.best = { win: !!r.best.win, t: num(r.best.t) || 0, kills: num(r.best.kills) || 0, lv: num(r.best.lv) || 0 };
+    return r;
+  } },
   // 自己寫過的瓶中信、祈福卡（本來就是公開貼出去的內容）：用時間戳記去重，留最近 20 封
   'islands-mybottles': { ok: (o) => Array.isArray(o), merge(a, b) {
     const by = new Map(); for (const x of [...a, ...b]) if (isObj(x) && num(x.ts) != null && !by.has(x.ts)) by.set(x.ts, x);
