@@ -156,14 +156,15 @@
   /* 收合鈕一直都在（初始狀態也可以自己收起來） */
   .brand { padding-right: 46px; }
   /* 收合成膠囊：寬度把內距算進去（手機上 box-sizing 是 border-box），字和右邊的圓鈕各有位置，不會疊在一起 */
-  .brand.brand-mini { box-sizing: border-box; padding: 7px 48px 7px 16px; max-width: 200px; cursor: pointer; }
+  /* 收到最小：只留一顆圓（圓鈕在正中間），「全真群島」四個字不佔版面（留給螢幕閱讀器，視覺上藏起來） */
+  .brand.brand-mini { box-sizing: border-box; width: 44px; height: 44px; max-width: 44px; padding: 0; border-radius: 50%; cursor: pointer; }
   .brand.brand-mini h1 { white-space: nowrap; }
   .brand.brand-mini .brand-more > div { white-space: nowrap; }
-  .brand.brand-mini h1 { font-size: 17px; }
+  .brand.brand-mini h1 { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .brand.brand-mini h1 small { max-width: 0; max-height: 0; margin: 0; opacity: 0; }
   .brand.brand-mini .brand-more { grid-template-rows: 0fr; opacity: 0; margin-top: -4px; visibility: hidden;
     transition: grid-template-rows var(--bt), opacity var(--bt), margin var(--bt), visibility 0s linear 0.32s; }
-  .brand.brand-mini .brand-toggle { top: 50%; right: 5px; transform: translateY(-50%); }
+  .brand.brand-mini .brand-toggle { top: 50%; left: 50%; right: auto; transform: translate(-50%, -50%); }
   .brand .count b { font-family: var(--font-display); font-size: 18px; color: var(--brick); font-variant-numeric: tabular-nums; margin-right: 2px; }
 
   #sound .on, #sound[aria-pressed="true"] .off { display: none; }
@@ -557,7 +558,6 @@
       right: calc(64px + env(safe-area-inset-right, 0px)); width: auto; max-height: 58%; }
     .brand h1 { font-size: 22px; }
     .brand h1 small { display: block; margin: 2px 0 0; }
-    .brand.brand-mini h1 { font-size: 16px; }
     /* 手機：資訊卡是底部抽屜；展開時時光捲軸讓位，收合時疊在時光膠囊上方 */
     .panel { top: auto; left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); width: auto;
       bottom: calc(14px + env(safe-area-inset-bottom, 0px)); max-height: 46%; }
@@ -793,7 +793,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine">👣 已經有 <img id="hitsImg" alt="累計造訪人次" height="18" src="https://hits.sh/steven4dev.github.io/yiguandao-2027-course/islands.svg?style=flat-square&amp;label=%E4%BA%BA%E6%AC%A1&amp;color=d9a43a&amp;labelColor=3a3f5a" onerror="this.parentNode.hidden = true"> 來逛過群島</p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v261202.30</span>
+  <span class="ver">v261202.33</span>
   </div></div>
 </div>
 
@@ -6707,6 +6707,7 @@ const ST_LYRICS = [
   [179.879, 183.45, "夥伴們快跟上，我們一起回鄉"],
   [186.419, 189.923, "我們一起回鄉"]
 ];   // 《回來佛堂 Way Back Home》歌詞：[開始秒, 結束秒, 這句]（來源：MV 的字幕檔 v20.srt；括號的是和聲）
+const ST_BADGE_WATCH = 30;   // 「回家 MV」勳章：累計播放幾秒
 const ST_LYRIC_OFFSET = 0;   // 歌詞整體要提早（負）或延後（正）幾秒：MV 開頭有黑畫面、或覺得歌詞太快／太慢時調這裡
 const stFontText = ST_LYRICS.map((l) => l[2]).join('') + '回來佛堂 Way Back Home';
 let stFontP = null;
@@ -6719,6 +6720,7 @@ addEventListener('message', (e) => {
   try {
     if (!/(^|\.)youtube(-nocookie)?\.com$/.test(new URL(e.origin).hostname)) return;
     const d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data;
+    if (d && (d.event === 'onStateChange' || d.event === 'infoDelivery')) stMV.reported = true;   // 播放器有在回報狀態（勳章計時就只算「播放中」）
     if (d && d.event === 'onStateChange' && typeof d.info === 'number') stMV.yt = d.info;
     else if (d && d.event === 'infoDelivery' && d.info) {
       if (typeof d.info.playerState === 'number') stMV.yt = d.info.playerState;
@@ -7086,6 +7088,14 @@ addEventListener('message', (e) => {
     if (islandOf2(selected) === 'stage') stLoadFont();   // 點進青春舞台島就先把歌詞的字載好
     const hasFr = !!document.querySelector('#stFrame iframe'); stMV.frame = hasFr; if (!hasFr) { stMV.yt = null; stMV.time = null; }
     stMV.playing = hasFr && stMV.yt !== 2 && stMV.yt !== 0;   // 還沒收到狀態前先當作播放中；暫停／播完才讓背景音樂回來
+    // 勳章：「回家 MV」＝在島上實際播放主題曲累計 30 秒；「全場安可」＝晚上（天黑後）看到最後一句歌詞（以 YouTube 回報的播放秒數為準，收不到回報時用累計播放時間 190 秒當備援）
+    const dtw = stMV.lastChk ? Math.min(2, t - stMV.lastChk) : 0; stMV.lastChk = t;
+    if (stMV.playing && stMV.frame && typeof badgeOnSelect === 'function') {
+      if (stMV.reported ? stMV.yt === 1 : true) stMV.watch = (stMV.watch || 0) + dtw;   // 播放器有回報：只有「播放中（1）」才算（未開始、緩衝中不算）；收不到回報就用時鐘當備援
+      if (stMV.watch >= ST_BADGE_WATCH) award('stage_mv');
+      const reached = stMV.time != null ? stMV.time >= ST_LYRICS[ST_LYRICS.length - 1][0] : stMV.watch >= 190;
+      if (reached && nightT >= 0.7) award('stage_encore');
+    }
   });
 }
 
@@ -7985,9 +7995,10 @@ for (const isl of Object.values(islands)) {
   const corners = [0, 1, 2, 3, 4, 5].map((k) => Math.PI / 6 + (k * Math.PI) / 3)
     .sort((a, b) => Math.abs(Math.atan2(Math.sin(a - face), Math.cos(a - face))) - Math.abs(Math.atan2(Math.sin(b - face), Math.cos(b - face)))).slice(0, 2);
   const r = isl.R - (isl.R > 10 ? 1.6 : 1.0), h = isl.R > 10 ? 2.4 : 1.9;
-  for (const a of corners) addTorch(isl.group, Math.sin(a) * r, Math.cos(a) * r, isl.key === 'stage' ? 3.1 : h, isl.key === 'stage' ? 1.9 : 1);
-  // 青春舞台島：兩側（舞台左右、男女主角布條外面）再各加一支，總共四支，都比其他島的更高、更大、更亮
-  if (isl.key === 'stage') for (const sd of [-1, 1]) { const q = new THREE.Vector3(sd * 10.3, 0, 3.6).applyAxisAngle(new THREE.Vector3(0, 1, 0), isl.mark.rotation.y); addTorch(isl.group, q.x, q.z, 3.1, 1.9); }
+  // 青春舞台島：火把照樣插在六邊形的角上，但插「最靠近鏡頭的四個角」（其他島是兩個），而且更高、更大、更亮
+  const isSt = isl.key === 'stage', pick = isSt ? [0, 1, 2, 3, 4, 5].map((k) => Math.PI / 6 + (k * Math.PI) / 3)
+    .sort((x, y) => Math.abs(Math.atan2(Math.sin(x - face), Math.cos(x - face))) - Math.abs(Math.atan2(Math.sin(y - face), Math.cos(y - face)))).slice(0, 4) : corners;
+  for (const a of pick) addTorch(isl.group, Math.sin(a) * r, Math.cos(a) * r, isSt ? 3.1 : h, isSt ? 1.9 : 1);
 }
 animators.push((t) => {
   // 黃昏開始慢慢點亮，夜晚最亮；白天完全熄掉
@@ -9721,8 +9732,8 @@ const BADGES = [
   { id: 'kinto_ride', e: '☁️', n: '騰雲駕霧', c: '按右上角 ☁️ 搭大聖的筋斗雲，繞群島一圈', bc: '#e0a83a', hidden: !ptOpen },
   { id: 'balloon_ride', e: '🌬️', n: '乘風而行', c: '按右上角 🎈 搭熱氣球，繞群島一整圈', bc: '#c0503f' },
   // 預留格（徽章總數維持 6 的倍數）：之後新增徽章時，直接把這兩格換成新的徽章
-  { id: 'soon1', e: '🎁', n: '敬請期待', c: '', bc: '#9aa3ab', hidden: true, soon: true },
-  { id: 'soon2', e: '🎁', n: '敬請期待', c: '', bc: '#9aa3ab', hidden: true, soon: true },
+  { id: 'stage_mv', e: '🎬', n: '回家 MV', c: '在青春舞台島播放主題曲《回來佛堂》，看超過 30 秒', bc: '#c2527f', hidden: !stOpen },
+  { id: 'stage_encore', e: '🎤', n: '全場安可', c: '晚上（天黑後）到青春舞台島，把主題曲看到最後一句', bc: '#5a4a9a', hidden: !stOpen },
 ];
 const BADGE_KEY = 'islands-badges';
 let BS = { v: 1, got: {}, seen: {}, days: [] };
