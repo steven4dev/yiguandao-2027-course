@@ -85,7 +85,10 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
 @keyframes pulse{50%{opacity:.55}}
 
 /* 畫面 */
-.scr{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));overflow-y:auto}
+.scr{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+/* 放得下就置中，放不下就從頂端排、可以往下捲（justify-content:center 會把超出的上半部切掉、捲不上去） */
+.scr>:first-child{margin-top:auto}.scr>:last-child{margin-bottom:auto}
+
 .dim{background:rgba(8,4,14,.72);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
 .box{width:100%;max-width:440px;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:20px 18px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;padding:10px 16px;border-radius:16px;font-weight:900;font-size:17px;background:linear-gradient(180deg,#ffcf5a,#f0a020);color:#2a1300;box-shadow:0 4px 0 #9a5a00}
@@ -175,6 +178,17 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
 .linkbtn.inl{display:inline;width:auto;padding:0 2px;font-size:13px}
 .btn.line{background:#06c755;color:#fff;box-shadow:0 4px 0 #04943f}.btn.line:active{box-shadow:0 1px 0 #04943f}
 #loading{position:fixed;left:0;right:0;bottom:30%;text-align:center;font-size:13px;color:var(--muted);z-index:9}
+/* 手機橫放、畫面矮：升級卡、錦囊左右並排成一列直立卡片（像攤開一手牌），一眼看完、兩手拇指都點得到 */
+@media (orientation:landscape) and (max-height:560px){
+  .scr{padding-top:max(10px,env(safe-area-inset-top));padding-bottom:max(10px,env(safe-area-inset-bottom))}
+  #lvup .box,#chest .box{max-width:min(940px,100%);padding:12px 14px}
+  #cards,#chestItems{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px;align-items:stretch}
+  #cards .cd,#chestItems .cd{flex-direction:column;align-items:center;text-align:center;gap:6px;padding:12px 10px}
+  .ci{width:52px;height:52px;font-size:26px}
+  .cn{font-size:15px;line-height:1.35}.cn .tag{display:block;width:max-content;margin:4px auto 0}
+  .cdsc{font-size:12px;line-height:1.45}
+  #lvup .mt,#chest .mt{font-size:20px}#lvup .ms,#chest .ms{margin:2px 0 8px}#chestItems{margin:4px 0 10px}
+}
 </style>
 </head>
 <body>
@@ -290,7 +304,7 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
 <script src="../../game/qrcode.js"></script>
 <script type="module">
 'use strict';
-const VER = 'v261202.14';
+const VER = 'v261202.15';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
@@ -434,6 +448,7 @@ function toScreen(x, y, z) { _v.set(x, y, z).project(cam); return [((_v.x + 1) /
 const randGround = () => groundAt(rand(-0.85, 0.85), rand(-0.7, 0.7));
 function resize() {
   W = innerWidth; H = innerHeight; DPR = dprCap;
+  try { scrollTo(0, 0); } catch (e) {}   // iPhone 轉向後頁面可能殘留捲動位置，看到的和點到的會對不上
   renderer.setPixelRatio(DPR); renderer.setSize(W, H);
   ov.width = Math.round(W * DPR); ov.height = Math.round(H * DPR); ov.style.width = W + 'px'; ov.style.height = H + 'px';
   const asp = W / H; cam.aspect = asp; cam.updateProjectionMatrix();
@@ -1677,6 +1692,7 @@ $('mpShare').onclick = async () => {
 };
 $('mpLeave').onclick = mpLeave; $('mpWaitLeave').onclick = mpLeave; $('mpEndLeave').onclick = mpLeave;
 $('mpAgain').onclick = () => mpSend({ t: 'rematch' });
+window.__xmLv = () => { P.lv = 4; P.xp = P.next; G.pendingLv = 0; addXP(1); };   // 測試：直接升到 Lv 5（4 張卡）
 window.__xmEnd = (win) => { G.won = !!win; endGame(!!win); };
 window.__mpGift = (n) => { MP.giftAt = 0; mpGift(n); };
 window.__mp = () => ({ code: MP.code, phase: MP.st && MP.st.phase, you: MP.st && MP.st.you, inGame: MP.inGame, score: G.score | 0, done: !!G.mpDone, result: MP.st && MP.st.result && MP.st.result.rank.map((p) => p.name + ':' + p.score + ':' + p.title).join(',') });
