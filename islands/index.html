@@ -793,7 +793,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine">👣 已經有 <img id="hitsImg" alt="累計造訪人次" height="18" src="https://hits.sh/steven4dev.github.io/yiguandao-2027-course/islands.svg?style=flat-square&amp;label=%E4%BA%BA%E6%AC%A1&amp;color=d9a43a&amp;labelColor=3a3f5a" onerror="this.parentNode.hidden = true"> 來逛過群島</p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v261202.26</span>
+  <span class="ver">v261202.27</span>
   </div></div>
 </div>
 
@@ -6751,11 +6751,18 @@ addEventListener('message', (e) => {
     }
   };
   // —— 舞台：黑色平台＋鋼架腳＋前面三階紅地毯 ——
-  STOCC.push(mesh(new THREE.BoxGeometry(11.2, 0.8, 5.6), black, 0, 0.4, -3.6, mark));
-  STOCC.push(mesh(new THREE.BoxGeometry(11.4, 0.1, 5.8), steel, 0, 0.78, -3.6, mark));   // 台面鋁框
-  for (const x of [-5.5, 5.5]) mesh(new THREE.BoxGeometry(0.25, 0.9, 0.25), steelD, x, 0.3, -0.7, mark);
-  mesh(new THREE.BoxGeometry(4.2, 0.27, 0.9), red, 0, 0.135, 0.15, mark);
-  mesh(new THREE.BoxGeometry(4.2, 0.53, 0.9), red, 0, 0.265, -0.55, mark);
+  // 台面做成梯形：後緣維持原寬（11.2），前緣（靠近觀眾那一面）加寬到 14.6，深度不變（5.6，z 從 -6.4 到 -0.8）；用梯形擠出，鋁框也是梯形，台下紅地毯階梯跟著加寬
+  const STW = 11.2, STF = 14.6, STZB = -6.4, STZF = -0.8;
+  const trap = (hw0, hw1, z0, z1, h, mat, y, shadow = true) => {   // hw0＝後緣半寬、hw1＝前緣半寬
+    const sh = new THREE.Shape(); sh.moveTo(-hw0, z0); sh.lineTo(hw0, z0); sh.lineTo(hw1, z1); sh.lineTo(-hw1, z1); sh.closePath();
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false }); geo.rotateX(Math.PI / 2);   // 圖形在 xy 平面、往 +z 擠；轉成「圖形的 y 變成世界的 -z（前後）、擠出方向往 -y（向下）」
+    const m = new THREE.Mesh(geo, mat); m.position.set(0, y + h, 0); m.castShadow = shadow; m.receiveShadow = true; mark.add(m); return m;
+  };
+  STOCC.push(trap(STW / 2, STF / 2, STZB, STZF, 0.8, black, 0));                                       // 台身（黑色）
+  STOCC.push(trap(STW / 2 + 0.1, STF / 2 + 0.1, STZB - 0.1, STZF + 0.1, 0.1, steel, 0.73));          // 台面鋁框
+  for (const x of [-STF / 2 + 0.25, STF / 2 - 0.25]) mesh(new THREE.BoxGeometry(0.25, 0.9, 0.25), steelD, x, 0.3, STZF + 0.1, mark);   // 前緣兩角的腳
+  mesh(new THREE.BoxGeometry(4.6, 0.27, 0.9), red, 0, 0.135, 0.15, mark);
+  mesh(new THREE.BoxGeometry(4.6, 0.53, 0.9), red, 0, 0.265, -0.55, mark);
   // —— ㄇ字型鋼架：兩根立柱＋橫梁，柱腳有底板 ——
   const COLX = 6.2, COLZ = -6.1, TOP = 7.3;
   for (const s of [-1, 1]) {
