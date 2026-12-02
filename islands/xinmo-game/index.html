@@ -2,6 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
+<script>if (/(^#|&)(acct|acct_err)=/.test(location.hash)) { window.__acctHash = location.hash; history.replaceState(null, '', location.href.split('#')[0]); }</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#120a1e">
 <title>心魔島｜全真群島</title>
@@ -84,7 +85,10 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
 @keyframes pulse{50%{opacity:.55}}
 
 /* 畫面 */
-.scr{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));overflow-y:auto}
+.scr{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+/* 放得下就置中，放不下就從頂端排、可以往下捲（justify-content:center 會把超出的上半部切掉、捲不上去） */
+.scr>:first-child{margin-top:auto}.scr>:last-child{margin-bottom:auto}
+
 .dim{background:rgba(8,4,14,.72);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
 .box{width:100%;max-width:440px;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:20px 18px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;padding:10px 16px;border-radius:16px;font-weight:900;font-size:17px;background:linear-gradient(180deg,#ffcf5a,#f0a020);color:#2a1300;box-shadow:0 4px 0 #9a5a00}
@@ -167,7 +171,24 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
 #mpWatch .box{max-width:760px}#mpWatch .mb{font-size:20px;padding:10px 14px 12px;border-radius:14px}#mpWatch .mb b{font-size:22px;width:28px}#mpWatch .mb .hp{height:4px;left:14px;right:14px}
 #mpWatchBoard{display:flex;flex-direction:column;gap:8px;margin:12px 0}
 #mpWaitBoard .mb{font-size:15px;padding:8px 12px 10px}
+/* LINE 登入（群島共用帳號） */
+.acct{margin:10px 0 0;text-align:center;font-size:13px;color:var(--muted);line-height:1.55}
+.acct b{color:var(--ink)}.acct .am{font-size:12px;margin-top:2px}.acct.left{text-align:left;margin:0 0 4px}
+.linkbtn{display:block;width:100%;text-align:center;font-size:13.5px;font-weight:700;color:var(--muted);text-decoration:underline;text-underline-offset:3px;padding:6px 0}
+.linkbtn.inl{display:inline;width:auto;padding:0 2px;font-size:13px}
+.btn.line{background:#06c755;color:#fff;box-shadow:0 4px 0 #04943f}.btn.line:active{box-shadow:0 1px 0 #04943f}
 #loading{position:fixed;left:0;right:0;bottom:30%;text-align:center;font-size:13px;color:var(--muted);z-index:9}
+/* 手機橫放、畫面矮：升級卡、錦囊左右並排成一列直立卡片（像攤開一手牌），一眼看完、兩手拇指都點得到 */
+@media (orientation:landscape) and (max-height:560px){
+  .scr{padding-top:max(10px,env(safe-area-inset-top));padding-bottom:max(10px,env(safe-area-inset-bottom))}
+  #lvup .box,#chest .box{max-width:min(940px,100%);padding:12px 14px}
+  #cards,#chestItems{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px;align-items:stretch}
+  #cards .cd,#chestItems .cd{flex-direction:column;align-items:center;text-align:center;gap:6px;padding:12px 10px}
+  .ci{width:52px;height:52px;font-size:26px}
+  .cn{font-size:15px;line-height:1.35}.cn .tag{display:block;width:max-content;margin:4px auto 0}
+  .cdsc{font-size:12px;line-height:1.45}
+  #lvup .mt,#chest .mt{font-size:20px}#lvup .ms,#chest .ms{margin:2px 0 8px}#chestItems{margin:4px 0 10px}
+}
 </style>
 </head>
 <body>
@@ -209,6 +230,7 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
   </div>
   <div class="how">⌨️ 電腦：WASD／方向鍵移動<br>📱 左下是搖桿，也可以在畫面任一處按住拖曳；右下是三寶按鈕<br>三寶分別收集：金光珠（淨化心魔掉落）、青玉珠（連擊）、紫晶珠（菁英與魔王掉落），集滿就能施展（電腦按 1、2、3）</div>
   <div class="rec" id="rec"></div>
+  <div class="acct" id="acctRow"></div>
   <a class="home" href="../#xinmo">← 回全真群島</a>
 </div>
 
@@ -237,6 +259,7 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
     <div class="mt">⚔️ 切磋琢磨</div>
     <div class="ms">如切如磋，如琢如磨——相約同修到練功坊，各自淨化心魔，看誰精進得多</div>
     <div class="stack">
+      <div id="mpLoginBox"></div>
       <input class="field" id="mpName" maxlength="12" placeholder="你的暱稱（同修看得到）" autocomplete="nickname">
       <button class="btn" id="mpCreate">🏯 相約練功坊（我來建坊）</button>
       <div class="optlbl">已經有坊號了？</div>
@@ -281,7 +304,7 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
 <script src="../../game/qrcode.js"></script>
 <script type="module">
 'use strict';
-const VER = 'v261202.13';
+const VER = 'v261202.15';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
@@ -297,7 +320,7 @@ const wrapA = (a) => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - 
 
 /* ───────── 紀錄（只存在這支手機） ───────── */
 const SKEY = 'islands-xinmo';
-const SAVE = (() => { const d = { best: null, plays: 0, wins: 0, ults: 0, coins: 0, muted: false, kun: false }; try { return Object.assign(d, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) { return d; } })();
+const SAVE = (() => { const d = { v: 1, best: null, plays: 0, wins: 0, ults: 0, coins: 0, muted: false, kun: false }; try { return Object.assign(d, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) { return d; } })();
 const persist = () => { try { localStorage.setItem(SKEY, JSON.stringify(SAVE)); } catch (e) { /* 私密瀏覽 */ } };
 
 /* ═════════════ 聲音：全部用 Web Audio 合成（太鼓、弦樂、銅管、合唱、殘響） ═════════════ */
@@ -425,6 +448,7 @@ function toScreen(x, y, z) { _v.set(x, y, z).project(cam); return [((_v.x + 1) /
 const randGround = () => groundAt(rand(-0.85, 0.85), rand(-0.7, 0.7));
 function resize() {
   W = innerWidth; H = innerHeight; DPR = dprCap;
+  try { scrollTo(0, 0); } catch (e) {}   // iPhone 轉向後頁面可能殘留捲動位置，看到的和點到的會對不上
   renderer.setPixelRatio(DPR); renderer.setSize(W, H);
   ov.width = Math.round(W * DPR); ov.height = Math.round(H * DPR); ov.style.width = W + 'px'; ov.style.height = H + 'px';
   const asp = W / H; cam.aspect = asp; cam.updateProjectionMatrix();
@@ -1515,7 +1539,7 @@ function mpMsg(t, which = 'mpMsg') { $(which).textContent = t || ''; }
 async function mpHealth() { try { const r = await fetch(MP_API + '/health', { cache: 'no-store' }); if ((await r.json()).ok) { $('btnMP').hidden = false; return true; } } catch (e) {} return false; }
 function mpOpenEntry(code = '') {
   audio(); mpShow('mp'); $('mpEntry').hidden = false; $('mpRoom').hidden = true; mpMsg('');
-  $('mpName').value = SAVE.name || ''; if (code) $('mpCodeIn').value = code;
+  $('mpName').value = SAVE.name || lineName(); if (code) $('mpCodeIn').value = code;
 }
 function mpName() { const n = $('mpName').value.trim().slice(0, 12); SAVE.name = n; persist(); return n || '同修'; }
 async function mpCreate() {
@@ -1668,6 +1692,7 @@ $('mpShare').onclick = async () => {
 };
 $('mpLeave').onclick = mpLeave; $('mpWaitLeave').onclick = mpLeave; $('mpEndLeave').onclick = mpLeave;
 $('mpAgain').onclick = () => mpSend({ t: 'rematch' });
+window.__xmLv = () => { P.lv = 4; P.xp = P.next; G.pendingLv = 0; addXP(1); };   // 測試：直接升到 Lv 5（4 張卡）
 window.__xmEnd = (win) => { G.won = !!win; endGame(!!win); };
 window.__mpGift = (n) => { MP.giftAt = 0; mpGift(n); };
 window.__mp = () => ({ code: MP.code, phase: MP.st && MP.st.phase, you: MP.st && MP.st.you, inGame: MP.inGame, score: G.score | 0, done: !!G.mpDone, result: MP.st && MP.st.result && MP.st.result.rank.map((p) => p.name + ':' + p.score + ':' + p.title).join(',') });
@@ -1762,6 +1787,35 @@ $('mpShareCard').onclick = () => shareCard('mp');
 // 在 LINE 內建瀏覽器裡打開：標題畫面提示改用瀏覽器開（畫面、聲音比較順，也才能直接分享成績卡）
 if (IN_LINE) { const a = $('lineHint'); a.hidden = false; a.href = extUrl(location.href.replace(/[?&]openExternalBrowser=1/, '')); }
 
+/* ═════════════ LINE 登入：群島共用的帳號（account-worker/），紀錄跟著 LINE 帳號走 ═════════════
+   不登入照樣能玩；登入後這支手機的紀錄（islands-xinmo）和雲端合併（規則在 islands/account-merge.js），換手機登入就取回。
+   暱稱、乾坤、音效只留在手機上，不上傳。 */
+let ACCT = null;
+const lineName = () => { try { const a = JSON.parse(localStorage.getItem('islands-account') || 'null'); return a && a.t && a.nm ? String(a.nm).slice(0, 12) : ''; } catch (e) { return ''; } };
+const CAME_FROM_LOGIN = /(^#|&)acct=/.test(window.__acctHash || ''); let autoJoined = false;
+function acctPaint() {
+  const nm = lineName(), msg = ACCT && ACCT.msg ? `<div class="am">${esc(ACCT.msg)}</div>` : '';
+  $('acctRow').innerHTML = nm
+    ? `☁️ 已用 LINE 登入：<b>${esc(nm)}</b>・紀錄會跟著你 <button class="linkbtn inl" data-act="logout" type="button">登出</button>${msg}`
+    : `<button class="linkbtn" data-act="login" type="button">👤 用 LINE 登入，紀錄換手機也在（選用）</button>${msg}`;
+  $('mpLoginBox').innerHTML = nm
+    ? `<div class="acct left">✅ 已用 LINE 登入：<b>${esc(nm)}</b>　<button class="linkbtn inl" data-act="logout" type="button">登出</button></div>`
+    : `<button class="btn line" data-act="login" type="button" style="min-height:44px;font-size:15px">👤 用 LINE 登入（名字自動帶入）</button><div class="acct" style="margin:4px 0 6px">不登入也能切磋，直接在下面取個暱稱。</div>`;
+  if (!$('mp').hidden && !$('mpEntry').hidden && !$('mpName').value) $('mpName').value = SAVE.name || nm;
+  showRec();
+}
+function acctAct(e) {
+  const b = e.target.closest('[data-act]'); if (!b) return; e.stopPropagation();
+  const A = window.__acct; if (!A) { mpMsg('登入功能還在載入，或這個網路連不上，晚點再試'); return; }
+  if (b.dataset.act === 'login') A.loginLine(); else if (b.dataset.act === 'logout') A.logout();
+}
+['acctRow', 'mpLoginBox'].forEach((id) => $(id).addEventListener('click', acctAct));
+addEventListener('acct', (e) => { ACCT = e.detail; acctPaint(); tryAutoJoin(); });
+if (window.__acctState) ACCT = window.__acctState;
+// 掃練功坊 QR code 進來、為了帶入名字才去登入：登入完回來直接前往原本的練功坊
+function tryAutoJoin() { const room = (Q.get('room') || '').toUpperCase(); if (autoJoined || !CAME_FROM_LOGIN || !room || Q.has('watch') || !lineName() || MP.ws) return; autoJoined = true; mpOpenEntry(room); $('mpName').value = SAVE.name || lineName(); mpJoin(room); }
+acctPaint();
+
 /* ───────── 迴圈與效能自動調整 ───────── */
 let last = performance.now(), ema = 16, lowT = 0;
 function frame(nowMs) {
@@ -1804,6 +1858,13 @@ $('loading').hidden = true;
 }
 requestAnimationFrame((t) => { last = t; frame(t); });
 if ((BOT && !Q.has('mpauto')) || Q.has('autostart')) startGame();
+</script>
+<script type="module">
+// 群島共用的帳號：LINE 登入與紀錄同步（開頁、每 45 秒、離開頁面時同步；規則見 islands/account-merge.js）。這支載入失敗不影響遊戲
+import { initAccount, onAccount, loginLine, logout } from '../account.js';
+window.__acct = { loginLine, logout };
+onAccount((st) => { window.__acctState = st; dispatchEvent(new CustomEvent('acct', { detail: st })); });   // 主程式（要等 3D 引擎載入）可能還沒開始聽，先存一份
+initAccount();
 </script>
 </body>
 </html>
