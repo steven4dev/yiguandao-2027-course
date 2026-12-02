@@ -5,6 +5,13 @@
 <script>if (/(^#|&)(acct|acct_err)=/.test(location.hash)) { window.__acctHash = location.hash; history.replaceState(null, '', location.href.split('#')[0]); }</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#120a1e">
+<link rel="manifest" href="xinmo.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="心魔島">
+<link rel="apple-touch-icon" href="icon-xinmo-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-xinmo-192.png">
 <title>心魔島｜全真群島</title>
 <meta name="description" content="全真群島的心魔島：酒色財氣化成心魔排山倒海湧來，你只管移動，八德自動出手；集滿三寶施展大招，撐過十分鐘迎戰末劫大魔。">
 <meta property="og:type" content="website">
@@ -20,6 +27,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet">
+<!-- 三寶大招的書法字：Yuji Boku（SIL OFL 開源授權，可嵌入網頁）；只載入大招用到的字 -->
+<link href="https://fonts.googleapis.com/css2?family=Yuji+Boku&text=%E6%84%8F%E5%AE%88%E7%8E%84%E9%97%9C%E9%BB%98%E5%BF%B5%E5%8F%A3%E8%A8%A3%E6%89%8B%E6%8A%B1%E5%90%88%E4%BB%9D%E9%87%91%E5%85%89%E8%90%AC%E4%B8%88%E9%BE%8D%E9%A8%B0%E4%B9%9D%E9%9C%84%E6%98%9F%E6%B2%B3%E6%AD%B8%E5%85%83%E4%B8%89%E5%AF%B6%E5%A3%B9%E8%B2%B3%E5%8F%83%E3%83%BB&display=swap" rel="stylesheet">
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
 </script>
@@ -40,13 +49,13 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
 #hud{position:fixed;left:0;right:0;top:0;z-index:5;pointer-events:none;padding-top:env(safe-area-inset-top)}
 #xpbar{height:8px;background:rgba(0,0,0,.45);border-bottom:1px solid rgba(255,207,90,.3)}
 #xpfill{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffb52e,#ffe9a8);box-shadow:0 0 10px #ffcf5a}
-.hrow{display:flex;align-items:center;padding:6px 12px 0}
+.hrow{display:flex;align-items:center;padding:6px max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left))}
 #lv{font-weight:900;font-size:15px;color:var(--gold);text-shadow:0 2px 6px #000}
 #timer{position:absolute;left:50%;transform:translateX(-50%);top:calc(14px + env(safe-area-inset-top));font:900 24px/1 var(--serif);letter-spacing:2px;text-shadow:0 2px 8px #000}
 #timer.doom{color:#ff6a5a;animation:pulse 1s infinite}
-#cnt{position:fixed;right:12px;top:calc(62px + env(safe-area-inset-top));display:flex;flex-direction:column;align-items:flex-end;font-size:12.5px;font-weight:700;text-shadow:0 2px 6px #000;line-height:1.35}
+#cnt{position:fixed;right:max(12px, env(safe-area-inset-right));top:calc(62px + env(safe-area-inset-top));display:flex;flex-direction:column;align-items:flex-end;font-size:12.5px;font-weight:700;text-shadow:0 2px 6px #000;line-height:1.35}
 #cnt b{font-size:14px;color:var(--gold2)}
-#slots{display:flex;flex-wrap:wrap;gap:4px;padding:6px 12px 0;max-width:330px}
+#slots{display:flex;flex-wrap:wrap;gap:4px;padding:6px 0 0 max(12px, env(safe-area-inset-left));max-width:calc(330px + env(safe-area-inset-left))}
 .sl{position:relative;width:26px;height:26px;border-radius:8px;background:rgba(0,0,0,.5);border:1px solid rgba(255,207,90,.35);display:grid;place-items:center;font:900 14px/1 var(--serif);color:var(--gold)}
 .sl.p{font:15px/1 var(--sans);border-color:rgba(79,214,184,.4)}
 .sl.evo{background:linear-gradient(135deg,#ffcf5a,#ff7a59);color:#2a1300;border-color:#fff3c4;box-shadow:0 0 8px #ffcf5a}
@@ -56,9 +65,11 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
 #bosstrack{height:10px;border-radius:6px;background:rgba(0,0,0,.6);border:1px solid #ff4d6a;overflow:hidden}
 #bossfill{display:block;height:100%;width:100%;background:linear-gradient(90deg,#8a0018,#ff1a3c,#ff8a5a)}
 
-.ib{position:fixed;z-index:8;top:calc(12px + env(safe-area-inset-top));width:42px;height:42px;border-radius:50%;background:rgba(30,18,46,.8);border:1px solid var(--line);font-size:19px;display:grid;place-items:center;box-shadow:0 3px 12px rgba(0,0,0,.4)}
-#btnSound{right:12px}
-#btnPause{right:60px}
+#tr{position:fixed;z-index:11;top:calc(12px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));display:flex;gap:6px}
+.ib{width:42px;height:42px;flex:none;color:var(--ink);border-radius:50%;background:rgba(30,18,46,.8);border:1px solid var(--line);font-size:19px;display:grid;place-items:center;box-shadow:0 3px 12px rgba(0,0,0,.4)}
+#btnFS svg{width:20px;height:20px}
+@media (max-width:430px){#tr{gap:4px;right:calc(8px + env(safe-area-inset-right))}#tr .ib{width:38px;height:38px;font-size:17px}#btnFS svg{width:18px;height:18px}}   /* 窄手機：讓出中間的計時器 */
+@media (max-width:360px){#timer{left:40%;font-size:21px}}   /* 特別窄（iPhone SE）：計時器往左挪 */
 
 /* 三寶大招按鈕 */
 /* 三寶按鈕：三顆，各自的收集進度（金光珠、青玉珠、紫晶珠） */
@@ -136,7 +147,7 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
 .endmsg{text-align:center;font-size:14.5px;line-height:1.75;color:#eadbc8;margin:6px 0 4px}
 #over.win .mt{font-size:32px;color:#fff6d6;text-shadow:0 0 22px #ffcf5a,0 0 40px #ff9a2e}
 .build{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin:4px 0 12px}
-.ver{position:fixed;right:10px;bottom:max(4px,env(safe-area-inset-bottom));font-size:10px;color:rgba(247,236,216,.35);z-index:11;pointer-events:none}
+.ver{position:fixed;right:max(10px, env(safe-area-inset-right));bottom:max(4px,env(safe-area-inset-bottom));font-size:10px;color:rgba(247,236,216,.35);z-index:11;pointer-events:none}
 
 /* ───── 切磋琢磨（相約練功坊） ───── */
 .field{width:100%;min-height:48px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--ink);font:700 17px var(--sans);padding:10px 14px;outline:none}
@@ -157,7 +168,7 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
 .optlbl{font-size:12px;color:var(--muted);margin-top:6px}
 #mpCount{position:fixed;inset:0;z-index:12;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;background:rgba(8,4,14,.45)}
 #mpCount b{font:900 120px/1 var(--serif);color:var(--gold2);text-shadow:0 0 30px #ff9a2e}#mpCount span{font:700 18px var(--serif);letter-spacing:6px;margin-top:10px}
-#mpBoard{position:fixed;z-index:5;left:10px;top:calc(96px + env(safe-area-inset-top));width:158px;pointer-events:none;display:flex;flex-direction:column;gap:3px}
+#mpBoard{margin:8px 0 0 max(12px, env(safe-area-inset-left));width:158px;pointer-events:none;display:flex;flex-direction:column;gap:3px}
 .mb{position:relative;display:flex;align-items:center;gap:5px;padding:3px 7px 5px;border-radius:9px;background:rgba(10,5,20,.62);font-size:12px;overflow:hidden}
 .mb b{font:900 12px var(--serif);color:var(--gold);width:12px}.mb span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
 .mb em{font-style:normal;font-weight:900;color:var(--gold2)}.mb.me{outline:1.5px solid rgba(255,207,90,.7)}.mb.dead{opacity:.5}
@@ -170,6 +181,9 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
 .rk.first{background:linear-gradient(90deg,rgba(255,207,90,.28),rgba(255,207,90,.06));border:1px solid rgba(255,207,90,.6)}.rk.me .nm div::after{content:'（你）';font-size:12px;color:var(--gold)}
 #mpWatch .box{max-width:760px}#mpWatch .mb{font-size:20px;padding:10px 14px 12px;border-radius:14px}#mpWatch .mb b{font-size:22px;width:28px}#mpWatch .mb .hp{height:4px;left:14px;right:14px}
 #mpWatchBoard{display:flex;flex-direction:column;gap:8px;margin:12px 0}
+#specBar{position:fixed;z-index:9;left:max(12px, env(safe-area-inset-left));top:calc(12px + env(safe-area-inset-top));max-width:calc(100vw - 170px - env(safe-area-inset-left) - env(safe-area-inset-right));display:flex;flex-direction:column;gap:6px;padding:9px 12px;border-radius:14px;background:rgba(12,6,22,.8);border:1px solid var(--line);font-size:12.5px;line-height:1.45;box-shadow:0 6px 20px rgba(0,0,0,.5)}
+#specBar .sb{display:flex;gap:6px}#specBar .btn{min-height:32px;width:auto;flex:1;padding:4px 12px;font-size:13px;border-radius:10px}
+#specInfo b{font-size:15px}
 #mpWaitBoard .mb{font-size:15px;padding:8px 12px 10px}
 /* LINE 登入（群島共用帳號） */
 .acct{margin:10px 0 0;text-align:center;font-size:13px;color:var(--muted);line-height:1.55}
@@ -203,10 +217,14 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
   </div>
   <div id="timer">00:00</div>
   <div id="slots"></div>
+  <div id="mpBoard" hidden></div>
 </div>
 <div id="bossbar" hidden><div id="bossname"></div><div id="bosstrack"><i id="bossfill"></i></div></div>
-<button id="btnPause" class="ib" hidden aria-label="暫停">⏸</button>
-<button id="btnSound" class="ib" aria-label="聲音">🔊</button>
+<div id="tr">
+  <button id="btnFS" class="ib" aria-label="全螢幕" title="全螢幕"><svg id="fsIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  <button id="btnPause" class="ib" hidden aria-label="暫停">⏸</button>
+  <button id="btnSound" class="ib" aria-label="聲音">🔊</button>
+</div>
 <div id="ults" hidden>
   <button class="ub" data-k="0" style="--c:#ffcf5a;--d:#b86a00" aria-label="施展三寶・意守玄關"><div class="in"><b>意守玄關</b><small><i></i>0/8</small></div></button>
   <button class="ub" data-k="1" style="--c:#5af0c0;--d:#0a7a60" aria-label="施展三寶・默念口訣"><div class="in"><b>默念口訣</b><small><i></i>0/8</small></div></button>
@@ -286,9 +304,9 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
     </div>
   </div>
 </div></div>
+<div id="specBar" hidden><span id="specInfo"></span><span class="sb"><button class="btn ghost" id="specNext">換人</button><button class="btn ghost" id="specBack">返回</button></span></div>
 <div id="mpCount" hidden><b id="mpCountN">3</b><span id="mpCountT">切磋即將開始</span></div>
-<div id="mpBoard" hidden></div>
-<div id="mpWait" class="scr dim" hidden><div class="box"><div class="mt" id="mpWaitT">等候同修</div><p class="endmsg" id="mpWaitM"></p><div class="rank" id="mpWaitBoard"></div><button class="btn ghost" id="mpWaitLeave">離開練功坊</button></div></div>
+<div id="mpWait" class="scr dim" hidden><div class="box"><div class="mt" id="mpWaitT">等候同修</div><p class="endmsg" id="mpWaitM"></p><div class="rank" id="mpWaitBoard"></div><div id="mpWaitSpec" style="margin:0 0 10px"></div><button class="btn ghost" id="mpWaitLeave">離開練功坊</button></div></div>
 <div id="mpEnd" class="scr dim" hidden><div class="box"><div class="mt">📜 精進榜</div><div class="ms" id="mpEndSub"></div><div class="rank" id="mpRank"></div>
   <div class="stack"><button class="btn" id="mpAgain">⚔️ 再切磋一回</button><button class="btn ghost" id="mpShareCard">📤 分享精進榜到 LINE</button><button class="btn ghost" id="mpEndLeave">離開練功坊</button></div></div></div>
 <div id="mpWatch" class="scr dim" hidden><div class="box"><div class="mt" id="mpWatchT">📺 練功坊觀摩</div><div class="mpcode"><span>坊號</span><b id="mpWatchCode"></b></div><div class="mpqr" id="mpWatchQR"></div><div class="ms" id="mpWatchPhase"></div><div id="mpWatchBoard"></div></div></div>
@@ -297,6 +315,11 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
   <img id="cardImg" alt="心魔島成績卡" style="width:100%;max-width:340px;border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.5);-webkit-touch-callout:default;user-select:auto">
   <div class="stack" style="margin-top:12px"><a class="btn" id="cardDl">⬇️ 下載圖片</a><button class="btn ghost" id="cardCopy">📋 複製邀請文字（附連結）</button><button class="btn ghost" id="cardClose">關閉</button></div>
 </div></div>
+<div id="fsHelp" class="scr dim" hidden><div class="box">
+  <div class="mt" style="font-size:22px">📱 全螢幕玩心魔島</div>
+  <div id="fsHelpBody" class="endmsg" style="text-align:left"></div>
+  <button class="btn" id="fsHelpOk">知道了</button>
+</div></div>
 <div id="safe" style="position:fixed;left:0;top:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);visibility:hidden;pointer-events:none"></div>
 <div id="loading">3D 場景準備中…</div>
 <div class="ver" id="ver"></div>
@@ -304,7 +327,7 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
 <script src="../../game/qrcode.js"></script>
 <script type="module">
 'use strict';
-const VER = 'v261202.15';
+const VER = 'v261202.21';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
@@ -312,6 +335,7 @@ const NORENDER = Q.has('norender'), BOT = Q.has('bot'), GOD = Q.has('god'), FF =
 const TESTING = BOT || GOD || T0 > 0;   // 測試用參數玩的不算徽章
 const SANS = '"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
 const SERIF = '"Noto Serif TC","Songti TC",serif';
+const BRUSH = '"Yuji Boku", "Noto Serif TC", "Songti TC", serif';   // 三寶大招的書法字
 const TAU = Math.PI * 2, RUN = 600;
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -331,13 +355,14 @@ function impulse(ac, sec, decay) {
   return b;
 }
 function audio() {
-  if (A.ac) { if (A.ac.state === 'suspended') A.ac.resume(); return A.ac; }
+  if (A.ac) { if (A.ac.state !== 'running' && A.ac.state !== 'closed') A.ac.resume().catch(() => {}); return A.ac; }   // iPhone 切回來可能是 'interrupted'，不只 'suspended'
   const C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
   const ac = A.ac = new C();
   A.out = ac.createGain(); A.out.gain.value = SAVE.muted ? 0 : 0.85;
   const comp = ac.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 5; comp.attack.value = 0.004;
   A.out.connect(comp); comp.connect(ac.destination);
   A.music = ac.createGain(); A.music.gain.value = 0.5; A.music.connect(A.out);
+  A.mus = createMusic(ac, A.music);
   A.sfx = ac.createGain(); A.sfx.gain.value = 0.75; A.sfx.connect(A.out);
   A.rev = ac.createConvolver(); A.rev.buffer = impulse(ac, 3.2, 2.4);
   const rg = ac.createGain(); rg.gain.value = 0.42; A.rev.connect(rg); rg.connect(A.out);
@@ -398,26 +423,20 @@ const SFX = {
   ready() { [12, 19, 24].forEach((s, i) => voice({ f: N(s), dur: 1.2, vol: 0.07, at: i * 0.12, rev: 0.9 })); },
 };
 
-/* 史詩配樂：太鼓＋低音弦樂＋頑固低音，時間越久層次越多；三寶施展時壓低背景、換上大和弦與合唱 */
-const BGM = { on: false, next: 0, step: 0 };
-const PROG = [[0, 3, 7], [-4, 0, 3], [-7, -3, 0], [-2, 2, 5]];   // Dm → B♭ → Gm → C（以 D 為 0）
-const MEL = [12, 15, 17, 19, 17, 15, 12, 10, 12, 15, 19, 22, 19, 17, 15, 12];
-function bgmTick() {
-  const ac = A.ac; if (!ac || SAVE.muted || !BGM.on) return;
-  const e8 = 60 / 124 / 2;
-  if (BGM.next < ac.currentTime) BGM.next = ac.currentTime + 0.05;
-  const I = G.state === 'title' ? 0 : (G.boss2 ? 4 : G.t > 420 ? 3 : G.t > 200 ? 2 : G.t > 60 ? 1 : 0);
-  while (BGM.next < ac.currentTime + 0.15) {
-    const s = BGM.step % 16, bar = Math.floor(BGM.step / 16), at = BGM.next - ac.currentTime, ch = PROG[bar % 4], bus = A.music;
-    if ([0, 3, 6, 8, 11, 14].includes(s) || (I >= 2 && [10, 12, 13].includes(s)) || (I >= 4 && s % 2 === 1)) taiko(at, s === 0 || s === 8 ? 0.5 : 0.32, bus);
-    if (s === 0) chord(ch.map((n) => N(n - 12)), { at, dur: e8 * 16, vol: 0.022, att: 0.6, lp: 300, lp2: I >= 3 ? 1600 : 900, rev: 0.4, bus });
-    if (I >= 1 && s % 2 === 0) voice({ f: N(ch[0] - 12) * (s % 4 ? 2 : 1), dur: e8 * 0.9, type: 'sawtooth', vol: 0.035, lp: 900, lp2: 300, at, bus });
-    if (I >= 1) hiss({ dur: 0.04, vol: s % 2 ? 0.03 : 0.018, lp: 7000, ft: 'highpass', at, bus });
-    if (I >= 3 && s % 2 === 0) voice({ f: N(MEL[(bar % 2) * 8 + s / 2] + (ch[0] < -3 ? -2 : 0)), dur: e8 * 1.8, type: 'square', vol: 0.022, lp: 2200, at, bus, rev: 0.3 });
-    if (I >= 4 && s === 0) choir([N(ch[1]), N(ch[2])], { at, dur: e8 * 15, vol: 0.016, bus });
-    BGM.next += e8; BGM.step++;
-  }
+/* 配樂：互動配樂引擎（music.js，緊張但舒服）——每小節問一次「現在是哪一段」，跟著遊戲切換；
+   靜心（標題、暫停、結算）→ 潛伏 → 逼近 → 交鋒 → 激戰；心魔圍城、群魔過境先蓄力再高潮；魔考戰、末劫戰；收圓、暫歇是一次性樂段 */
+const { createMusic } = await import('./music.js');
+const BGM = { on: false };
+function musSection() {
+  if (G.state === 'spec') return 'play2';
+  if (G.state === 'title' || G.state === 'paused' || G.state === 'over' || G.state === 'mpwait' || G.won) return 'calm';
+  if (G.boss2 || G.t > RUN - 30) return 'doom';
+  if (G.boss && !G.boss.dead) return 'boss';
+  return G.t < 60 ? 'play0' : G.t < 180 ? 'play1' : G.t < 360 ? 'play2' : 'play3';
 }
+function bgmTick() { const ac = A.ac; if (!ac || SAVE.muted || !BGM.on || !A.mus) return; A.mus.tick(ac.currentTime + 0.2, musSection); }
+const musEvent = (e) => { if (A.mus) A.mus.event(e); };
+const musCue = (c) => { if (A.mus && !SAVE.muted) A.mus.cue(c); };
 function duck(v, t = 0.3) { if (!A.ac) return; const g = A.music.gain, n = A.ac.currentTime; g.cancelScheduledValues(n); g.setValueAtTime(g.value, n); g.linearRampToValueAtTime(v, n + t); }
 
 /* ═════════════ 3D 場景：three.js，跟全真群島同一套引擎；空拍斜俯視 ═════════════ */
@@ -735,9 +754,10 @@ const viewR = () => VIEW_R;
 
 /* ───────── 心魔 ───────── */
 const hpMul = () => 1 + G.t / 90 + (G.t / 150) ** 2 * 1.0 + Math.max(0, (G.t - 300) / 100) ** 2 * 1.5;
+let EID = 0;
 function makeEnemy(type, x, y, o = {}) {
   const d = ET[type], el = !!o.elite, m = d.boss ? 1 : hpMul();
-  const e = { type, x, y, r: d.r * (el ? 1.7 : 1), hp: d.hp * m * (el ? 14 : 1), spd: d.spd * (1 + G.t / 1500) * (el ? 0.9 : 1), dmg: d.dmg * (1 + G.t / 400) * (el ? 1.5 : 1),
+  const e = { id: ++EID, type, x, y, r: d.r * (el ? 1.7 : 1), hp: d.hp * m * (el ? 14 : 1), spd: d.spd * (1 + G.t / 1500) * (el ? 0.9 : 1), dmg: d.dmg * (1 + G.t / 400) * (el ? 1.5 : 1),
     xp: d.xp * (el ? 10 : 1), col: d.col, elite: el, boss: d.boss || 0, kx: 0, ky: 0, flash: 0, tiCd: 0, slow: 0, ph: Math.random() * TAU, ct: rand(2, 4), dash: 0, dx: 0, dy: 0, dead: false, at: 0, fixed: false, life: 0 };
   e.maxHp = e.hp; Object.assign(e, o.extra || {});
   enemies.push(e); return e;
@@ -768,7 +788,7 @@ function spawning(dt) {
   if (G.t >= G.nextWave && G.t < RUN - 20) {   // 心魔圍城：一整圈同時湧上來
     G.nextWave += 60; const n = Math.round(40 + G.t / 6), t = pickType();
     for (let i = 0; i < n; i++) { const [x, y] = edgePos((i / n) * TAU, 1.06); if (enemies.length < 900) makeEnemy(Math.random() < 0.7 ? t : pickType(), x, y); }
-    banner('心魔圍城', '八方湧來，穩住心！', 'red'); SFX.warn(); shake(6);
+    banner('心魔圍城', '八方湧來，穩住心！', 'red'); SFX.warn(); shake(6); musEvent('build');
   }
   if (G.t >= G.nextHorde && G.t < RUN - 30) {   // 群魔過境：一大群色魔直直衝過畫面
     G.nextHorde += 210; const a = rand(0, TAU), [bx, by] = edgePos(a, 1.15), vx = -Math.cos(a), vy = -Math.sin(a), px = -vy, py = vx, n = 70 + Math.round(G.t / 8);
@@ -776,7 +796,7 @@ function spawning(dt) {
       const off = rand(-1, 1) * 380, back = rand(0, 260);
       makeEnemy('se', bx + Math.cos(a) * back + px * off, by + Math.sin(a) * back + py * off, { extra: { fixed: true, life: 14, dx: vx * 175, dy: vy * 175 } });
     }
-    banner('群魔過境', '色魔成群，閃開或硬闖！', 'red'); SFX.warn();
+    banner('群魔過境', '色魔成群，閃開或硬闖！', 'red'); SFX.warn(); musEvent('build');
   }
   if (G.t >= G.nextElite) { G.nextElite += 48; const n = G.t > 300 ? 2 : 1; for (let i = 0; i < n; i++) spawnAround(pickType(), { elite: true }); }
   if (!G.boss1 && G.t >= 300) { G.boss1 = true; G.boss = spawnAround('kao'); banner('魔考當前', '考驗來了，信心別動搖', 'red'); SFX.warn(); shake(10); }
@@ -972,7 +992,7 @@ function castUlt(k) {
   if (k == null || G.state !== 'play' || G.ult || G.tb[k] < G.need[k] || G.won || G.dieT) return;
   G.tb[k] = 0; G.need[k] = Math.min(20, G.need[k] + 3);   // 每放一次，那一寶下次要多集 3 顆（最多 20）
   G.ultN = G.ultN || [0, 0, 0]; G.ultN[k]++;
-  if (G.mp) mpGift(24);
+  if (G.mp) { mpGift(24); mpSend({ t: 'fx', k, x: Math.round(P.x), y: Math.round(P.y) }); }
   if (!TESTING) { SAVE.ults = (SAVE.ults || 0) + 1; persist(); }   // 群島的「施展三寶」徽章看這個
   G.ult = { k, t: 0, hit: new Set(), done: [], stars: [], pillars: [], dragon: null };
   P.inv = 99;
@@ -982,7 +1002,7 @@ function castUlt(k) {
   voice({ f: 55, f2: 110, dur: 1.3, type: 'sawtooth', vol: 0.12, lp: 300, lp2: 1200 });
   taiko(0.95, 0.9); voice({ f: 70, f2: 28, dur: 1.4, vol: 0.5, at: 0.95, rev: 0.6 }); hiss({ dur: 0.9, vol: 0.4, lp: 400, at: 0.95, rev: 0.6 });
   const keys = [[0, 4, 7, 12], [-2, 2, 5, 10], [0, 3, 7, 12]][k];
-  chord(keys.map((s) => N(s)), { at: 0.95, dur: 4.2, vol: 0.045, att: 0.08, lp: 600, lp2: 4500 });
+  chord(keys.map((s) => N(s)), { at: 0.95, dur: 4.2, vol: 0.045, att: 0.08, lp: 600, lp2: 2200 });
   choir(keys.slice(1).map((s) => N(s + 12)), { at: 0.95, dur: 4.5, vol: 0.05 });
   [0, 0.35, 0.7, 1.05].forEach((a, i) => taiko(1.7 + a, 0.55 + i * 0.08));
   if (k === 1) { voice({ f: 90, f2: 55, dur: 1.6, type: 'sawtooth', vol: 0.18, lp: 700, at: 1.0 }); voice({ f: 140, f2: 70, dur: 1.4, type: 'square', vol: 0.06, lp: 900, at: 1.05 }); }
@@ -1143,14 +1163,13 @@ function update(rdt) {
 function damageP(d) {
   if (GOD || G.ult) return;
   P.hp -= d; P.inv = 0.5; G.hurtT = 0.35; shake(7); SFX.hurt();
-  if (P.hp <= 0 && !G.dieT) { P.hp = 0; G.dieT = 1.4; flash('#000', 0.6); }
+  if (P.hp <= 0 && !G.dieT) { P.hp = 0; G.dieT = 1.4; flash('#000', 0.6); musCue('lose'); }
 }
 function winSeq(e) {
   G.won = true; G.winT = 3.2; G.boss = null;
   for (const x of enemies) if (!x.dead && x !== e) kill(x, true);
-  ebul = []; flash('#fff6d6', 1); shake(30); SFX.boom(); duck(0.08, 0.3);
-  chord([N(0), N(4), N(7), N(12)], { dur: 4.5, vol: 0.05, att: 0.1 }); choir([N(16), N(19), N(24)], { dur: 5, vol: 0.05 });
-  [0, 0.3, 0.6].forEach((a) => taiko(a, 0.8));
+  ebul = []; flash('#fff6d6', 1); shake(30); SFX.boom(); duck(0.5, 0.1);   // 收圓樂段在音樂聲道上，不能壓低
+  musCue('win');   // 收圓樂段：B♭ → C → D 大調
   banner('收圓', '返本還原', '');
 }
 
@@ -1194,7 +1213,7 @@ function render(now, rdt) {
   // 主角
   if (HM) {
     const r = HM.root, blink = P.inv > 0 && !G.ult && Math.floor(now * 20) % 2;
-    r.visible = play && !blink && !(G.dieT && G.dieT < 0.6);
+    r.visible = play && !blink && !(G.dieT && G.dieT < 0.6) && G.state !== 'spec' && G.state !== 'mpwait';
     r.position.set(P.x, 0, P.y);
     r.rotation.y += wrapA(Math.atan2(P.fx, P.fy) - r.rotation.y) * Math.min(1, rdt * 14);
     poseFigure(HM, P.moving, P.anim * 11, now);
@@ -1260,6 +1279,7 @@ function render(now, rdt) {
   }
   for (const p of parts) { if (!near(p.x, p.y)) continue; P_GLOW.bb(p.x, p.h || 16, p.y, p.s * 6, RGB(p.col), Math.max(0, p.life / p.max)); }
   ult3D(now);
+  peers3D(now, rdt); remoteFx3D(now, rdt);
   for (const pl of POOLS) pl.end();
   renderer.render(scene, cam);
   overlay(now);
@@ -1318,13 +1338,14 @@ function overlay(now) {
   }
   ctx.globalAlpha = 1;
   // 生命條
-  if (!G.ult) { const [x, y] = toScreen(P.x, 0, P.y), bw = 42; ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(x - bw / 2 - 1, y + 9, bw + 2, 7); ctx.fillStyle = P.hp / P.maxHp > 0.35 ? '#5af07a' : '#ff4d3d'; ctx.fillRect(x - bw / 2, y + 10, bw * Math.max(0, P.hp / P.maxHp), 5); }
+  if (!G.ult && G.state === 'play') { const [x, y] = toScreen(P.x, 0, P.y), bw = 42; ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(x - bw / 2 - 1, y + 9, bw + 2, 7); ctx.fillStyle = P.hp / P.maxHp > 0.35 ? '#5af07a' : '#ff4d3d'; ctx.fillRect(x - bw / 2, y + 10, bw * Math.max(0, P.hp / P.maxHp), 5); }
   // 魔王在畫面外：邊緣的紅色箭頭
   if (G.boss && !G.boss.dead && !inView(G.boss.x, G.boss.y, -0.05)) {
     const [bx, by] = toScreen(G.boss.x, 0, G.boss.y), a = Math.atan2(by - H / 2, bx - W / 2), rx = W / 2 - 30, ry = H / 2 - 120, t = Math.min(rx / Math.abs(Math.cos(a) || 1e-6), ry / Math.abs(Math.sin(a) || 1e-6));
     ctx.save(); ctx.translate(W / 2 + Math.cos(a) * t, H / 2 + Math.sin(a) * t); ctx.rotate(a); ctx.fillStyle = `rgba(255,40,70,${0.6 + Math.sin(now * 8) * 0.3})`; ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(-10, -13); ctx.lineTo(-10, 13); ctx.fill(); ctx.restore();
   }
-  if (!BOT && !G.ult) {   // 搖桿：沒按的時候停在左下；按住時畫在手指按下的位置
+  mpOverlay(now);
+  if (!BOT && !G.ult && G.state === 'play') {   // 搖桿：沒按的時候停在左下；按住時畫在手指按下的位置
     const on = joy && joy.on, ox = on ? joy.ox : JOY.x, oy = on ? joy.oy : JOY.y, kx = ox + (on ? joy.dx : 0) * JOY_R, ky = oy + (on ? joy.dy : 0) * JOY_R;
     ctx.fillStyle = `rgba(20,10,35,${on ? 0.4 : 0.28})`; ctx.beginPath(); ctx.arc(ox, oy, JOY_R, 0, TAU); ctx.fill();
     ctx.strokeStyle = `rgba(255,233,168,${on ? 0.55 : 0.3})`; ctx.lineWidth = 2; ctx.stroke();
@@ -1354,11 +1375,19 @@ function drawUltScreen(now) {
     const U2 = ULT[U.k], stamp = ti < 0.22 ? 2.6 - (ti / 0.22) * 1.6 : 1 + Math.max(0, 0.04 - (ti - 0.22) * 0.04), a = ti < 1.7 ? 1 : Math.max(0, 1 - (ti - 1.7) / 0.7);
     ctx.save(); ctx.translate(W / 2, H * 0.4); ctx.scale(stamp, stamp); ctx.globalAlpha = a; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const fs = Math.min((W * 0.8) / U2.t.length, H * 0.3);   // 大字是寶名（兩到四個字），字數多就縮小，手機直式也放得下
-    ctx.font = `900 ${fs}px ${SERIF}`; ctx.shadowColor = '#ff9a2e'; ctx.shadowBlur = 40; ctx.lineWidth = fs * 0.05; ctx.strokeStyle = '#5a2200'; ctx.strokeText(U2.t, 0, 0);
-    const g = ctx.createLinearGradient(0, -fs / 2, 0, fs / 2); g.addColorStop(0, '#fffbe8'); g.addColorStop(0.5, '#ffcf5a'); g.addColorStop(1, '#c87800'); ctx.fillStyle = g; ctx.fillText(U2.t, 0, 0);
+    // 光暈不用 shadowBlur：iPhone Safari 處理大範圍的陰影模糊會被切出一條直線（畫在有限大小的暫存區）。
+    // 改成①字後面一團漸層光 ②由寬到窄、越來越淡的幾層描邊當發光邊緣 ③深色描邊＋金色漸層字，任何瀏覽器都一樣
     const f0 = Math.min(W * 0.4, H * 0.3);   // 招式名稱、小字跟兩個字時一樣大，不跟著寶名字數縮小
-    ctx.shadowBlur = 16; ctx.font = `900 ${f0 * 0.24}px ${SERIF}`; ctx.fillStyle = '#fff6d6'; ctx.fillText(U2.name, 0, fs * 0.5 + f0 * 0.2);
-    ctx.font = `900 ${f0 * 0.13}px ${SERIF}`; ctx.fillStyle = '#ffd9a8'; ctx.fillText(U2.sub, 0, -(fs * 0.5 + f0 * 0.17));
+    const tw = fs * U2.t.length, halo = ctx.createRadialGradient(0, 0, fs * 0.2, 0, 0, tw * 0.62);
+    halo.addColorStop(0, 'rgba(255,154,46,.42)'); halo.addColorStop(0.55, 'rgba(255,120,30,.16)'); halo.addColorStop(1, 'rgba(255,120,30,0)');
+    ctx.save(); ctx.scale(1, 0.55); ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(0, fs * 0.15 / 0.55, tw * 0.62, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    const glowText = (text, size, y, col, widths) => { ctx.font = `900 ${size}px ${BRUSH}`; ctx.lineJoin = 'round'; for (const [w, al] of widths) { ctx.lineWidth = size * w; ctx.strokeStyle = `rgba(${col},${al})`; ctx.strokeText(text, 0, y); } };
+    glowText(U2.t, fs, 0, '255,154,46', [[0.34, 0.07], [0.24, 0.1], [0.15, 0.16], [0.09, 0.24]]);
+    ctx.lineWidth = fs * 0.05; ctx.strokeStyle = '#5a2200'; ctx.strokeText(U2.t, 0, 0);
+    const g = ctx.createLinearGradient(0, -fs / 2, 0, fs / 2); g.addColorStop(0, '#fffbe8'); g.addColorStop(0.5, '#ffcf5a'); g.addColorStop(1, '#c87800'); ctx.fillStyle = g; ctx.fillText(U2.t, 0, 0);
+    const ny = fs * 0.5 + f0 * 0.2, sy = -(fs * 0.5 + f0 * 0.17);
+    glowText(U2.name, f0 * 0.24, ny, '255,154,46', [[0.3, 0.08], [0.16, 0.16]]); ctx.fillStyle = '#fff6d6'; ctx.fillText(U2.name, 0, ny);
+    glowText(U2.sub, f0 * 0.13, sy, '40,10,0', [[0.3, 0.35]]); ctx.fillStyle = '#ffd9a8'; ctx.fillText(U2.sub, 0, sy);
     ctx.restore();
   }
 }
@@ -1450,6 +1479,8 @@ function startGame(mp) {
   audio(); BGM.on = true;
   newRun(); refreshSlots();
   G.mp = mp && mp.mode ? mp : null; G.mpDone = false; MP.stAt = 0; MP.lastBoard = '';
+  for (const q of Object.values(MP.peers || {})) if (q.F) scene.remove(q.F.root); MP.peers = {}; MP.rfx = []; MP.ping = {}; MP.watchedN = 0; MP.specS = -1; $('specBar').hidden = true;
+  if (G.mp) { const o = [[-80, -40], [80, -40], [-80, 60], [80, 60]][G.mp.slot] || [0, 0]; P.x = o[0]; P.y = o[1]; }   // 同修從起點附近出發，一開場就看得到彼此
   ['title', 'over', 'pause', 'lvup', 'chest', 'mp', 'mpWait', 'mpEnd'].forEach((id) => { $(id).hidden = true; });
   $('hud').hidden = false; $('btnPause').hidden = !!G.mp; $('ults').hidden = false; $('mpBoard').hidden = !G.mp; hudCache = {};
   CAM.x = P.x; CAM.z = P.y;
@@ -1469,7 +1500,7 @@ UB.forEach((u, k) => { u.onclick = (e) => { e.stopPropagation(); castUlt(k); }; 
 
 function endGame(win) {
   if (G.mp) { mpLocalEnd(!!win); return; }   // 切磋琢磨：交給練功坊結算
-  G.state = 'over'; BGM.on = !!win;
+  G.state = 'over'; BGM.on = true;   // 結算畫面回到靜心
   const t = Math.round(G.t), rec = { win, t, kills: G.kills, lv: P.lv };
   const b = SAVE.best, better = !b || (win && !b.win) || (win === !!b.win && (t > b.t || (t === b.t && G.kills > b.kills)));
   if (better) SAVE.best = rec;
@@ -1507,7 +1538,31 @@ cv.addEventListener('pointerdown', (e) => { if (G.state !== 'play' || (joy && jo
 cv.addEventListener('pointermove', (e) => { if (!joy || !joy.on || e.pointerId !== joy.id) return; let dx = (e.clientX - joy.ox) / JOY_R, dy = (e.clientY - joy.oy) / JOY_R; const m = Math.hypot(dx, dy); if (m > 1) { joy.ox += (dx / m) * (m - 1) * JOY_R; joy.oy += (dy / m) * (m - 1) * JOY_R; dx /= m; dy /= m; } joy.dx = dx; joy.dy = dy; });
 const joyEnd = (e) => { if (joy && e.pointerId === joy.id) joy = null; };
 cv.addEventListener('pointerup', joyEnd); cv.addEventListener('pointercancel', joyEnd);
-document.addEventListener('visibilitychange', () => { if (document.hidden) { if (!G.mp) pauseGame(); if (A.ac) A.ac.suspend(); } else if (A.ac) A.ac.resume(); });
+/* 聲音在背景切回來後恢復：
+   ① 切到背景先暫停聲音；切回來（含返回上一頁的快取、視窗重新取得焦點）先自動恢復（電腦、Android 通常就好了）
+   ② iPhone 規定從背景回來要「使用者實際點一下」才能重新發聲：之後第一次點擊或按鍵，聲音還沒恢復就趁這次叫醒
+   ③ 叫醒後 0.5 秒還是沒聲音（iPhone 在背景太久會把音效系統中斷）：重建整個音效系統，配樂從目前的段落接著播 */
+let wakeTry = 0;
+function audioWake(fromGesture) {
+  const ac = A.ac; if (!ac || SAVE.muted) return;
+  if (ac.state === 'running') { wakeTry = 0; return; }
+  ac.resume().catch(() => {});
+  if (!fromGesture) return;
+  const me = ++wakeTry;
+  setTimeout(() => { if (me !== wakeTry || !A.ac || A.ac.state === 'running' || SAVE.muted) return; rebuildAudio(); }, 500);
+}
+function rebuildAudio() {
+  const old = A.ac; A.ac = null; A.mus = null; try { old && old.close(); } catch (e) {}
+  audio();   // 重新建立整個音效系統（總音量、殘響、配樂引擎）；BGM.on 不變，下一個排程就從目前的段落接著播
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { if (!G.mp) pauseGame(); if (A.ac && A.ac.state === 'running') A.ac.suspend().catch(() => {}); }
+  else audioWake(false);
+});
+addEventListener('pageshow', () => audioWake(false));
+addEventListener('focus', () => audioWake(false));
+for (const ev of ['pointerdown', 'touchend', 'keydown']) addEventListener(ev, () => audioWake(true), { capture: true, passive: true });
+window.__audioState = () => (A.ac ? A.ac.state : 'none');
 
 // 測試用自動駕駛（網址加 ?bot）：躲開心魔、撿功德
 function botMove() {
@@ -1563,6 +1618,7 @@ function mpConnect(code, watch = false) {
   ws.onclose = () => { clearInterval(MP.ping); if (!MP.on || ws !== MP.ws) return; MP.retry++; mpMsg('連線中斷，重新連線中…', 'mpMsg2'); if (MP.retry < 20) setTimeout(() => MP.on && ws === MP.ws && mpConnect(MP.code, MP.watch), Math.min(5000, 600 * MP.retry)); };
 }
 function mpLeave() {
+  $('specBar').hidden = true; MP.specS = -1;
   mpSend({ t: 'leave' }); MP.on = false; MP.inGame = false; try { MP.ws && MP.ws.close(); } catch (e) {} MP.ws = null; mpSess.set(null);
   G.mp = null; $('mpBoard').hidden = true; $('hud').hidden = true; $('ults').hidden = true; $('btnPause').hidden = true;
   mpToTitleBg(); mpShow('title'); showRec(); history.replaceState(null, '', location.pathname + (Q.get('mp') ? '?mp=' + encodeURIComponent(Q.get('mp')) : ''));
@@ -1573,6 +1629,10 @@ function mpOnMsg(m) {
   if (m.t === 'error') { const t = { full: '這座練功坊已經滿了（最多 4 位）', started: '這座練功坊正在切磋中，等這一回結束再來', watch_full: '觀摩的人太多了' }[m.code] || '發生錯誤'; MP.on = false; try { MP.ws.close(); } catch (e) {} mpOpenEntry(MP.code); mpMsg(t); return; }
   if (m.t === 'sc') { MP.sc = m.players; mpBoards(); return; }
   if (m.t === 'gift') { mpReceiveGift(m); return; }
+  if (m.t === 'p') { mpOnPos(m); return; }
+  if (m.t === 'fx') { mpOnFx(m); return; }
+  if (m.t === 'v') { mpOnView(m); return; }
+  if (m.t === 'watched') { MP.watchedN = m.n | 0; return; }
   if (m.t === 'giftfx') { if (MP.watch) { const f = MP.st && MP.st.players[m.from], to = MP.st && MP.st.players[m.to]; if (f && to) banner('贈一關', `${f.name} → ${to.name}・${m.n} 隻心魔`, 'red'); } return; }
   if (m.t !== 'state') return;
   const prev = MP.st; MP.st = m; MP.sc = m.players; mpMsg('', 'mpMsg2');
@@ -1616,6 +1676,7 @@ const mpStat = () => ({ score: G.score | 0, kills: G.kills, hp: Math.max(0, Math
 function mpTick(rdt) {
   if (G.mpDone) return true;
   MP.stAt -= rdt; if (MP.stAt <= 0) { MP.stAt = 0.5; mpSend({ t: 'st', ...mpStat() }); }
+  mpSendPos(rdt);
   if (G.mp.mode === 'timed' && G.t >= 300) { mpLocalEnd('time'); return true; }   // 五分鐘共修：遊戲時間滿 5 分鐘就交卷（魔考出現前）
   return false;
 }
@@ -1640,7 +1701,7 @@ function mpLocalEnd(kind) {   // kind：true＝收圓、false＝倒下、'time'�
   else if (kind === true) mpShowWait('收圓・返本還原', '你先收圓了！等候同修……');
   else mpShowWait('五分鐘圓滿', `這一回你淨化了 ${G.kills.toLocaleString()} 隻心魔、得 ${s.score.toLocaleString()} 分。等候同修打完……`);
 }
-function mpShowWait(t, msg) { $('mpWaitT').textContent = t; $('mpWaitM').textContent = msg; mpShow('mpWait'); mpBoards(); }
+function mpShowWait(t, msg) { $('mpWaitT').textContent = t; $('mpWaitM').textContent = msg; mpShow('mpWait'); mpBoards(); mpSpecButtons(); }
 function mpRows() {
   const st = MP.st; if (!st) return [];
   const ps = (MP.sc || st.players).map((p, i) => p && { ...p, slot: i }).filter(Boolean);
@@ -1652,11 +1713,12 @@ function mpBoards() {
   const row = (p, i) => `<div class="mb ${p.slot === me ? 'me' : ''} ${!p.alive || p.gone ? 'dead' : ''}"><b>${i + 1}</b>${st.pair ? `<i class="tm" style="background:${TEAM_COL[p.team]}"></i>` : ''}<span>${esc(p.name)}${p.gone ? '・離場' : !p.alive ? '・暫歇' : p.fin ? (p.won ? '・收圓' : '・圓滿') : ''}</span><em>${(p.score | 0).toLocaleString()}</em><div class="hp"><i style="width:${p.mhp ? Math.max(0, Math.min(100, (p.hp / p.mhp) * 100)) : 0}%"></i></div></div>`;
   const html = rows.map(row).join('');
   if (G.mp && G.state !== 'title') { $('mpBoard').hidden = false; if (MP.lastBoard !== html) { MP.lastBoard = html; $('mpBoard').innerHTML = html; } }
-  if (!$('mpWait').hidden) $('mpWaitBoard').innerHTML = html;
+  if (!$('mpWait').hidden) { $('mpWaitBoard').innerHTML = html; mpSpecButtons(); }
   if (MP.watch) mpWatchBoard();
 }
 function mpShowEnd() {
   const st = MP.st, r = st.result; if (!r) return;
+  if (G.state === 'spec') { G.state = 'mpwait'; enemies = []; } $('specBar').hidden = true;
   if (G.state === 'play' || G.state === 'levelup' || G.state === 'chest') { G.mpDone = true; G.state = 'mpwait'; SAVE.coins += G.coins; persist(); }
   ['lvup', 'chest'].forEach((x) => { $(x).hidden = true; });
   $('mpBoard').hidden = true; $('hud').hidden = true; $('ults').hidden = true; $('btnPause').hidden = true;
@@ -1693,9 +1755,201 @@ $('mpShare').onclick = async () => {
 $('mpLeave').onclick = mpLeave; $('mpWaitLeave').onclick = mpLeave; $('mpEndLeave').onclick = mpLeave;
 $('mpAgain').onclick = () => mpSend({ t: 'rematch' });
 window.__xmLv = () => { P.lv = 4; P.xp = P.next; G.pendingLv = 0; addXP(1); };   // 測試：直接升到 Lv 5（4 張卡）
+window.__musSec = () => (A.mus ? (A.ac && A.ac.state) + ':' + musSection() : 'no-music');
 window.__xmEnd = (win) => { G.won = !!win; endGame(!!win); };
+window.__mpPeers = () => MP.peers || {};
 window.__mpGift = (n) => { MP.giftAt = 0; mpGift(n); };
 window.__mp = () => ({ code: MP.code, phase: MP.st && MP.st.phase, you: MP.st && MP.st.you, inGame: MP.inGame, score: G.score | 0, done: !!G.mpDone, result: MP.st && MP.st.result && MP.st.result.rank.map((p) => p.name + ':' + p.score + ':' + p.title).join(',') });
+
+/* ═════════════ 練功坊・看得到同修：同修的人偶與位置、同修的三寶特效、小地圖、打完後觀看同修 ═════════════
+   每台手機各自打自己的心魔，但座標是同一套（大家都從起點附近出發）：
+   - 位置 p（每秒約 6 次）→ 在自己的畫面畫出同修的人偶（名字、座位顏色的光圈），小地圖與畫面邊緣的箭頭指向同修
+   - 三寶 fx → 同修在附近施展大招，自己的畫面也看得到（純特效，不影響自己的心魔與分數）
+   - 打完的人可以選一位還在打的同修觀看：對方收到 watched，就每秒送 5 次附近的心魔位置 v 過來 */
+const ETK = Object.keys(ET);
+const PEER_STALE = 4000;
+function peerOf(slot) { MP.peers = MP.peers || {}; return MP.peers[slot] || (MP.peers[slot] = { slot, x: 0, y: 0, tx: 0, ty: 0, fx: 0, fy: 1, mv: 0, hp: 100, at: 0, F: null, anim: 0, kun: null }); }
+function peerInfo(slot) { const sc = (MP.sc || (MP.st && MP.st.players) || [])[slot]; return sc || null; }
+function peerAlive(slot) { const p = peerInfo(slot); return !!p && p.alive && !p.fin && !p.gone; }
+function mpOnPos(m) {
+  const q = peerOf(m.s), first = !q.at;
+  q.tx = m.x; q.ty = m.y; if (first) { q.x = m.x; q.y = m.y; }
+  if (m.fx || m.fy) { q.fx = m.fx / 100; q.fy = m.fy / 100; } q.mv = m.mv; if (m.hp != null) q.hp = m.hp; q.at = performance.now();
+}
+// 位置：每秒約 6 次；有人在看我時，每秒 5 次送附近的心魔給他
+function mpSendPos(rdt) {
+  MP.posAt = (MP.posAt || 0) - rdt;
+  if (MP.posAt <= 0) { MP.posAt = 0.16; mpSend({ t: 'p', x: P.x, y: P.y, fx: Math.round(P.fx * 100), fy: Math.round(P.fy * 100), mv: P.moving ? 1 : 0, hp: Math.round((P.hp / P.maxHp) * 100) }); }
+  if (MP.watchedN > 0) {
+    MP.viewAt = (MP.viewAt || 0) - rdt;
+    if (MP.viewAt <= 0) {
+      MP.viewAt = 0.2;
+      const near = []; for (const e of enemies) { if (e.dead) continue; const d = (e.x - P.x) ** 2 + (e.y - P.y) ** 2; if (d < 1300 * 1300) near.push([d, e]); }
+      near.sort((a, b) => a[0] - b[0]);
+      const arr = []; for (const [, e] of near.slice(0, 180)) arr.push(e.id, ETK.indexOf(e.type) * 2 + (e.elite ? 1 : 0), Math.round(e.x), Math.round(e.y));
+      mpSend({ t: 'v', x: Math.round(P.x), y: Math.round(P.y), fx: P.fx, fy: P.fy, mv: P.moving ? 1 : 0, e: arr });
+    }
+  }
+}
+// —— 同修的人偶 ——
+function peers3D(now, rdt) {
+  const mine = MP.st ? MP.st.you : -1, inGame = G.mp && (G.state === 'play' || G.state === 'levelup' || G.state === 'chest' || G.state === 'mpwait' || G.state === 'spec');
+  for (const [k, q] of Object.entries(MP.peers || {})) {
+    const slot = +k, info = peerInfo(slot), show = inGame && slot !== mine && info && performance.now() - q.at < PEER_STALE && peerAlive(slot) && (G.state !== 'spec' || slot === MP.specS || true);
+    if (!show) { if (q.F) q.F.root.visible = false; continue; }
+    const l = Math.min(1, rdt * 8); q.x += (q.tx - q.x) * l; q.y += (q.ty - q.y) * l; q.anim += rdt * (q.mv ? 1 : 0.5);
+    if (!q.F || q.kun !== !!info.kun) { if (q.F) scene.remove(q.F.root); q.kun = !!info.kun; q.F = makeFigure(q.kun); q.F.root.scale.setScalar(92); scene.add(q.F.root); }
+    const r = q.F.root; r.visible = true; r.position.set(q.x, 0, q.y);
+    r.rotation.y += wrapA(Math.atan2(q.fx, q.fy) - r.rotation.y) * Math.min(1, rdt * 12);
+    poseFigure(q.F, !!q.mv, q.anim * 11, now + slot);
+    const c = RGB(SEAT_COL[slot] || '#ffcf5a');
+    P_GLOWF.flat(q.x, q.y, 1.2, 150, 150, 0, c, 0.5); P_RING.flat(q.x, q.y, 1.4, 96, 96, now * 0.8, c, 0.9); P_SHADOW.flat(q.x, q.y, 0.9, 46, 30, 0, C_.one);
+  }
+}
+// —— 同修的三寶特效（在對方的位置演出，跟自己的大招同一套視覺語言，規模小一點） ——
+const rPillars = Array.from({ length: 12 }, () => { const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 24, 1, true), new THREE.MeshBasicMaterial({ map: TX.pillar, color: '#ffd36b', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false })); m.visible = false; m.renderOrder = 8; scene.add(m); return m; });
+function mpOnFx(m) {
+  const near = Math.hypot(m.x - P.x, m.y - P.y) < 1700;
+  MP.rfx = MP.rfx || []; MP.ping = MP.ping || {};
+  MP.ping[m.s] = performance.now();   // 小地圖上那位同修閃一下
+  if (!near) return;
+  const pts = Array.from({ length: m.k === 2 ? 22 : 9 }, () => { const a = rand(0, TAU), r = rand(40, m.k === 2 ? 320 : 260); return { x: m.x + Math.cos(a) * r, y: m.y + Math.sin(a) * r, d: rand(0, m.k === 2 ? 1.5 : 0.8), col: ['#ffe9a8', '#9fd8ff', '#ffb0e8', '#b8a8ff'][(Math.random() * 4) | 0] }; });
+  MP.rfx.push({ k: m.k, s: m.s, x: m.x, y: m.y, t: 0, pts });
+  if (gate('rfx', 300)) { taiko(0, 0.35); }
+}
+function remoteFx3D(now, rdt) {
+  for (const p of rPillars) p.visible = false;
+  if (!MP.rfx || !MP.rfx.length) return;
+  let pi = 0;
+  for (const f of MP.rfx) {
+    f.t += rdt; const t = f.t, c = RGB(SEAT_COL[f.s] || '#ffcf5a');
+    if (t < 0.5) P_RING.flat(f.x, f.y, 3, 60 + t * 900, 60 + t * 900, 0, c, (0.5 - t) * 3);   // 起手的光環
+    if (f.k === 0) {   // 意守玄關・金光萬丈：金光柱接連落下，最後一道大的
+      for (const q of [...f.pts, { x: f.x, y: f.y, d: 1.0, big: true }]) {
+        const lt = t - q.d, life = q.big ? 1.1 : 0.6; if (lt < 0 || lt > life || pi >= rPillars.length) continue;
+        const a = 1 - lt / life, w = (q.big ? 130 : 34) * (0.35 + a * 0.85), h = 1800 * Math.min(1, lt / 0.07), m = rPillars[pi++];
+        m.visible = true; m.scale.set(w, h, w); m.position.set(q.x, 1800 - h / 2, q.y); m.material.opacity = a * 0.9;
+        P_GLOWF.flat(q.x, q.y, 3, (q.big ? 520 : 170) * (0.6 + a * 0.5), (q.big ? 520 : 170) * (0.6 + a * 0.5), 0, C_.white, a);
+      }
+    } else if (f.k === 1) {   // 默念口訣・龍騰九霄：一條金龍繞著同修盤旋上升
+      const k = Math.min(1, t / 2.4), fade = t > 2.4 ? Math.max(0, 1 - (t - 2.4) * 3) : 1;
+      for (let i = 0; i < 40; i++) {
+        const u = t * 4.2 - i * 0.13; if (u < 0) continue;
+        const R = 60 + Math.min(1, u / 9) * 360, x = f.x + Math.cos(u) * R, z = f.y + Math.sin(u) * R * 0.82, y = 40 + k * 260 + Math.sin(u * 1.5) * 25, r = 26 * (1 - i / 55) + 5;
+        P_DRAG.put(x, y, z, qI, r, r, r, DRAG_C[i % 2], fade); if (i % 3 === 0) P_GLOW.bb(x, y, z, r * 3.2, C_.gold, 0.3 * fade);
+      }
+    } else {   // 手抱合仝・星河歸元：流星雨落下，最後一圈光環向外擴散
+      for (const q of f.pts) {
+        const lt = t - q.d, qc = RGB(q.col); if (lt < 0) continue;
+        if (lt < 0.45) { const kk = lt / 0.45; for (let j = 0; j < 6; j++) { const k2 = Math.max(0, kk - j * 0.04); P_GLOW.bb(q.x - 320 * (1 - k2), 900 * (1 - k2), q.y - 420 * (1 - k2), j ? 30 - j * 3 : 52, j ? qc : C_.white, j ? 0.85 - j * 0.1 : 1); } }
+        else if (lt < 0.85) { const a = 1 - (lt - 0.45) / 0.4; P_GLOWF.flat(q.x, q.y, 3, 200 * (1.3 - a), 200 * (1.3 - a), 0, C_.white, a); P_RING.flat(q.x, q.y, 4, 180 * (1.2 - a), 180 * (1.2 - a), 0, qc, a * 1.3); }
+      }
+      if (t > 2.1 && t < 3) { const a = 1 - (t - 2.1) / 0.9, r = (1 - a) * 1500; P_RING.flat(f.x, f.y, 5, r, r, 0, C_.white, a * 1.6); }
+    }
+  }
+  MP.rfx = MP.rfx.filter((f) => f.t < 3.2);
+}
+// —— 名字標籤、畫面邊緣指向同修的箭頭、右下角小地圖 ——
+function mpOverlay(now) {
+  if (!G.mp || !MP.st || !(G.state === 'play' || G.state === 'spec' || G.state === 'mpwait')) return;
+  const mine = MP.st.you, cx = P.x, cy = P.y, list = [];
+  for (const [k, q] of Object.entries(MP.peers || {})) { const s = +k; if (s === mine || !q.at || performance.now() - q.at > PEER_STALE || !peerAlive(s)) continue; if (G.state === 'spec' && s === MP.specS) continue; list.push(q); }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  for (const q of list) {
+    const info = peerInfo(q.slot), name = info ? info.name : '', col = SEAT_COL[q.slot] || '#ffcf5a';
+    if (inView(q.x, q.y, -0.04)) {   // 在畫面裡：頭上掛名字
+      const [x, y] = toScreen(q.x, 150, q.y); ctx.font = `900 13px ${SANS}`; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(10,5,20,.85)'; ctx.strokeText(name, x, y); ctx.fillStyle = col; ctx.fillText(name, x, y);
+    } else if (G.state !== 'mpwait') {   // 在畫面外：邊緣一個箭頭＋名字＋距離
+      const [sx, sy] = toScreen(q.x, 0, q.y), a = Math.atan2(sy - H / 2, sx - W / 2), rx = W / 2 - 46, ry = H / 2 - 70, t = Math.min(rx / Math.abs(Math.cos(a) || 1e-6), ry / Math.abs(Math.sin(a) || 1e-6));
+      const ex = W / 2 + Math.cos(a) * t, ey = H / 2 + Math.sin(a) * t, dist = Math.round(Math.hypot(q.x - cx, q.y - cy) / 10);
+      ctx.save(); ctx.translate(ex, ey); ctx.rotate(a); ctx.fillStyle = col; ctx.globalAlpha = 0.9; ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-8, -10); ctx.lineTo(-3, 0); ctx.lineTo(-8, 10); ctx.closePath(); ctx.fill(); ctx.restore();
+      ctx.font = `900 11px ${SANS}`; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(10,5,20,.85)'; const lx = ex - Math.cos(a) * 24, ly = ey - Math.sin(a) * 18;
+      ctx.strokeText(`${name} ${dist}m`, lx, ly); ctx.fillStyle = '#fff6e6'; ctx.fillText(`${name} ${dist}m`, lx, ly);
+    }
+  }
+  drawMinimap(now, list);
+}
+function drawMinimap(now, list) {
+  // 位置：直式在三寶按鈕上方；橫式在三寶按鈕左邊（都在右下角，右手拇指附近，不擋左手搖桿）
+  const u = $('ults').getBoundingClientRect(); if (u.width) MP.ultRect = { l: u.left, t: u.top, r: u.right, b: u.bottom }; const ur = MP.ultRect || { l: W - 210, t: H - 210, r: W - 14, b: H - 14 };
+  const S = W > H ? Math.min(128, H * 0.34) : 116, R = S / 2;
+  const x0 = W > H ? ur.l - S - 12 : ur.r - S, y0 = W > H ? ur.b - S : ur.t - S - 12, cx = x0 + R, cy = y0 + R, RANGE = 1600;
+  ctx.save();
+  ctx.fillStyle = 'rgba(12,6,22,.62)'; ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,207,90,.45)'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,.1)'; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.arc(cx, cy, R * 0.5, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+  ctx.beginPath(); ctx.moveTo(cx - R + 6, cy); ctx.lineTo(cx + R - 6, cy); ctx.moveTo(cx, cy - R + 6); ctx.lineTo(cx, cy + R - 6); ctx.stroke();
+  // 中心：自己（觀看時是被看的同修），三角形指向面對的方向
+  const meCol = G.state === 'spec' ? (SEAT_COL[MP.specS] || '#ffcf5a') : '#ffe9a8', fa = Math.atan2(P.fy, P.fx);
+  ctx.save(); ctx.translate(cx, cy); ctx.rotate(fa); ctx.fillStyle = meCol; ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(-5, -5.5); ctx.lineTo(-2, 0); ctx.lineTo(-5, 5.5); ctx.closePath(); ctx.fill(); ctx.restore();
+  for (const q of list) {
+    const dx = q.x - P.x, dy = q.y - P.y, d = Math.hypot(dx, dy), info = peerInfo(q.slot), col = SEAT_COL[q.slot] || '#ffcf5a', dist = Math.round(d / 10), ping = MP.ping && now * 1000 - (MP.ping[q.slot] || -1e9) < 2500;
+    const k = Math.min(1, d / RANGE) * (R - 10), a = Math.atan2(dy, dx), px = cx + Math.cos(a) * k, py = cy + Math.sin(a) * k;
+    if (ping) { const pr = 6 + ((now * 2) % 1) * 14; ctx.strokeStyle = col; ctx.globalAlpha = 1 - ((now * 2) % 1); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(px, py, pr, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1; }
+    if (d > RANGE) {   // 超出小地圖：邊緣畫箭頭指過去
+      ctx.save(); ctx.translate(px, py); ctx.rotate(a); ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(7, 0); ctx.lineTo(-5, -6); ctx.lineTo(-5, 6); ctx.closePath(); ctx.fill(); ctx.restore();
+    } else { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(px, py, 4.5, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(10,5,20,.9)'; ctx.lineWidth = 1.5; ctx.stroke(); }
+    // 名字的第一個字＋距離，排在點的外側
+    const out = k < 22 ? 0 : 1, lx = out ? px + Math.cos(a) * (d > RANGE ? -14 : 10) : px, ly = out ? py + Math.sin(a) * (d > RANGE ? -12 : 10) + (Math.sin(a) > 0 ? 4 : -4) : py + 22;   // 標籤放在點的外側；太靠近中心就放在下面，不蓋到自己
+    ctx.font = `900 10px ${SANS}`; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(10,5,20,.9)'; const lbl = `${(info ? info.name : '').slice(0, 4)} ${dist}m`;
+    ctx.strokeText(lbl, Math.max(x0 + 18, Math.min(x0 + S - 18, lx)), ly); ctx.fillStyle = '#fff6e6'; ctx.fillText(lbl, Math.max(x0 + 18, Math.min(x0 + S - 18, lx)), ly);
+  }
+  ctx.font = `700 9px ${SANS}`; ctx.fillStyle = 'rgba(255,233,168,.55)'; ctx.textAlign = 'center'; ctx.fillText(`${RANGE / 10}m`, cx, y0 + 8);
+  ctx.restore();
+}
+// —— 打完後觀看同修 ——
+function mpSpecList() {
+  const st = MP.st; if (!st) return [];
+  return (MP.sc || st.players).map((p, i) => p && { ...p, slot: i }).filter((p) => p && p.slot !== st.you && p.alive && !p.fin && !p.gone);
+}
+function mpSpecButtons() {
+  const el = $('mpWaitSpec'); if (!el) return;
+  const list = mpSpecList(), html = list.length ? '<div class="optlbl">打完先別閒著，看看同修怎麼淨化心魔：</div><div class="opts">' + list.map((p) => `<button data-spec="${p.slot}">👀 觀看 ${esc(p.name)}</button>`).join('') + '</div>' : '';
+  if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; }
+}
+function mpSpec(slot) {
+  if (slot == null) { const l = mpSpecList(); if (!l.length) { mpSpecExit(); return; } const i = l.findIndex((p) => p.slot === MP.specS); slot = l[(i + 1) % l.length].slot; }
+  MP.specS = slot; MP.specE = new Map(); MP.specAt = performance.now(); mpSend({ t: 'spec', s: slot });
+  G.state = 'spec'; G.ult = null; G.boss = null; enemies = []; projs = []; fxs = []; gems = []; picks = []; ebul = []; nums = [];
+  for (const w of P.weps) w.orbs = [];
+  $('mpWait').hidden = true; $('hud').hidden = true; $('specBar').hidden = false;
+  const q = peerOf(slot); P.x = q.x; P.y = q.y; CAM.x = P.x; CAM.z = P.y; specBarPaint();
+}
+function mpSpecExit() {
+  if (G.state !== 'spec') return; mpSend({ t: 'spec', s: -1 }); MP.specS = -1; enemies = [];
+  $('specBar').hidden = true; $('hud').hidden = false; G.state = 'mpwait'; mpShow('mpWait'); mpBoards();
+}
+function specBarPaint() {
+  const info = peerInfo(MP.specS); if (!info) return;
+  const html = `👀 觀看 <b style="color:${SEAT_COL[MP.specS]}">${esc(info.name)}</b><br>Lv ${info.lv}・${(info.score | 0).toLocaleString()} 分・淨化 ${(info.kills | 0).toLocaleString()}`;
+  if ($('specInfo').dataset.h !== html) { $('specInfo').dataset.h = html; $('specInfo').innerHTML = html; }
+}
+function mpOnView(m) {
+  if (G.state !== 'spec' || m.s !== MP.specS) return;
+  MP.specAt = performance.now();
+  const q = peerOf(m.s); q.tx = m.x; q.ty = m.y; q.fx = m.fx; q.fy = m.fy; q.mv = m.mv; q.at = performance.now();
+  const seen = new Set(), E = MP.specE;
+  for (let i = 0; i + 3 < m.e.length; i += 4) {
+    const id = m.e[i], code = m.e[i + 1], type = ETK[code >> 1], elite = !!(code & 1); if (!type) continue; seen.add(id);
+    let e = E.get(id);
+    if (!e) { const d = ET[type]; e = { id, type, elite, r: d.r * (elite ? 1.7 : 1), boss: d.boss || 0, col: d.col, x: m.e[i + 2], y: m.e[i + 3], flash: 0, ph: Math.random() * TAU, dash: 0, dead: false }; E.set(id, e); }
+    e.tx = m.e[i + 2]; e.ty = m.e[i + 3];
+  }
+  for (const [id, e] of E) if (!seen.has(id)) { if (Math.hypot(e.x - q.x, e.y - q.y) < 700) burst(e.x, e.y, e.col, 6, 160); E.delete(id); }   // 被淨化（或走遠）的心魔
+  enemies = [...E.values()];
+}
+function specTick(rdt) {
+  const q = MP.peers && MP.peers[MP.specS];
+  if (!q || !peerAlive(MP.specS) || performance.now() - (MP.specAt || 0) > 4000) { mpSpec(null); return; }   // 被看的同修打完或斷線：換下一位
+  const l = Math.min(1, rdt * 10);
+  for (const e of enemies) { if (e.tx == null) continue; e.x += (e.tx - e.x) * l; e.y += (e.ty - e.y) * l; }
+  P.x = q.x; P.y = q.y; P.fx = q.fx; P.fy = q.fy;
+  for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.x += p.vx * rdt; p.y += p.vy * rdt; p.vx *= 0.93; p.vy *= 0.93; p.life -= rdt; if (p.life <= 0) { parts[i] = parts[parts.length - 1]; parts.pop(); } }
+  MP.specPaintT = (MP.specPaintT || 0) - rdt; if (MP.specPaintT <= 0) { MP.specPaintT = 0.25; specBarPaint(); }
+}
+document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-spec]'); if (b) { audio(); mpSpec(+b.dataset.spec); } });
+$('specNext').onclick = () => mpSpec(null);
+$('specBack').onclick = () => mpSpecExit();
 
 /* ═════════════ 成績卡：遊戲結束當下的 3D 畫面＋成績＋QR code，分享到 LINE ═════════════
    分享連結一律加 openExternalBrowser=1：在 LINE 裡點開會直接用手機預設的瀏覽器（Safari／Chrome）開，不會停在 LINE 內建瀏覽器。
@@ -1703,6 +1957,8 @@ window.__mp = () => ({ code: MP.code, phase: MP.st && MP.st.phase, you: MP.st &&
 const GAME_URL = 'https://steven4dev.github.io/yiguandao-2027-course/islands/xinmo-game/';
 const extUrl = (u) => u + (u.includes('?') ? '&' : '?') + 'openExternalBrowser=1';
 const IN_LINE = /\bLine\//i.test(navigator.userAgent);
+// 發光字：幾層由寬到窄、越來越淡的描邊（不用 shadowBlur，iPhone Safari 的大範圍陰影模糊會被切出直線）
+function glowStroke(g, text, x, y, size, rgb) { g.save(); g.lineJoin = 'round'; for (const [w, al] of [[0.3, 0.07], [0.2, 0.11], [0.12, 0.18], [0.07, 0.26]]) { g.lineWidth = size * w; g.strokeStyle = `rgba(${rgb},${al})`; g.strokeText(text, x, y); } g.restore(); }
 function cardQR(g, text, x, y, size) {
   try {
     const q = window.qrcode(0, 'M'); q.addData(text); q.make(); const n = q.getModuleCount(), m = size / (n + 2);
@@ -1723,7 +1979,7 @@ function cardBase() {
   const top = g.createLinearGradient(0, 0, 0, 220); top.addColorStop(0, 'rgba(18,10,30,.85)'); top.addColorStop(1, 'rgba(18,10,30,0)'); g.fillStyle = top; g.fillRect(0, 0, W2, 220);
   g.textAlign = 'center'; g.textBaseline = 'middle';
   g.font = `700 34px ${SANS}`; g.fillStyle = '#ffd9a8'; g.fillText('全真群島・心魔島', W2 / 2, 70);
-  g.font = `900 64px ${SERIF}`; g.fillStyle = '#ffe9a8'; g.shadowColor = '#ff8a2e'; g.shadowBlur = 24; g.fillText('持守八德・淨化心魔', W2 / 2, 140); g.shadowBlur = 0;
+  g.font = `900 64px ${SERIF}`; glowStroke(g, '持守八德・淨化心魔', W2 / 2, 140, 64, '255,138,46'); g.fillStyle = '#ffe9a8'; g.fillText('持守八德・淨化心魔', W2 / 2, 140);
   // 頁尾：邀請＋QR code
   g.fillStyle = 'rgba(255,255,255,.06)'; g.beginPath(); g.roundRect(48, 1150, W2 - 96, 160, 24); g.fill();
   g.textAlign = 'left'; g.font = `900 40px ${SERIF}`; g.fillStyle = '#fff6e6'; g.fillText('一起來淨化心魔 →', 84, 1205);
@@ -1738,8 +1994,8 @@ function cardChip(g, x, y, text, gold) {
 }
 function makeSoloCard() {
   const { c, g, W2 } = cardBase(), win = !!G.won, t = Math.round(G.t);
-  g.textAlign = 'center'; g.font = `900 100px ${SERIF}`; g.fillStyle = win ? '#fff6d6' : '#ffe9a8'; g.shadowColor = win ? '#ffcf5a' : '#ff6a3a'; g.shadowBlur = 30;
-  g.fillText(win ? '收圓・返本還原' : '原靈暫歇', W2 / 2, 700); g.shadowBlur = 0;
+  g.textAlign = 'center'; g.font = `900 100px ${SERIF}`; glowStroke(g, win ? '收圓・返本還原' : '原靈暫歇', W2 / 2, 700, 100, win ? '255,207,90' : '255,106,58');
+  g.fillStyle = win ? '#fff6d6' : '#ffe9a8'; g.fillText(win ? '收圓・返本還原' : '原靈暫歇', W2 / 2, 700);
   g.font = `500 30px ${SANS}`; g.fillStyle = '#d8c9e6'; g.fillText(`${SAVE.name ? SAVE.name + '・' : ''}${SAVE.kun ? '坤道' : '乾道'}・${new Date().toLocaleDateString('zh-TW')}`, W2 / 2, 778);
   [[mmss(Math.min(t, 5999)), '撐了多久'], [G.kills.toLocaleString(), '淨化心魔'], ['Lv ' + P.lv, '修為等級'], [G.maxCombo.toLocaleString(), '最高連擊']].forEach(([v, l], i) => {
     const x = 60 + (i % 2) * 490, y = 818 + Math.floor(i / 2) * 116;
@@ -1754,7 +2010,7 @@ function makeSoloCard() {
 }
 function makeMpCard() {
   const { c, g, W2 } = cardBase(), st = MP.st, r = st && st.result; if (!r) return null;
-  g.textAlign = 'center'; g.font = `900 96px ${SERIF}`; g.fillStyle = '#ffe9a8'; g.shadowColor = '#ff8a2e'; g.shadowBlur = 30; g.fillText('📜 精進榜', W2 / 2, 690); g.shadowBlur = 0;
+  g.textAlign = 'center'; g.font = `900 96px ${SERIF}`; glowStroke(g, '📜 精進榜', W2 / 2, 690, 96, '255,138,46'); g.fillStyle = '#ffe9a8'; g.fillText('📜 精進榜', W2 / 2, 690);
   g.font = `700 32px ${SANS}`; g.fillStyle = '#d8c9e6'; g.fillText(`切磋琢磨・${MP_MODE[r.mode][0].slice(2)}${r.pair ? '・兩兩相扶' : ''}・如切如磋，如琢如磨`, W2 / 2, 770);
   r.rank.slice(0, 4).forEach((p, i) => {
     const y = 820 + i * 78, me = p.slot === st.you, first = r.pair ? r.teams[0].members.includes(p.slot) : i === 0;
@@ -1786,6 +2042,35 @@ $('btnShare').onclick = () => shareCard('solo');
 $('mpShareCard').onclick = () => shareCard('mp');
 // 在 LINE 內建瀏覽器裡打開：標題畫面提示改用瀏覽器開（畫面、聲音比較順，也才能直接分享成績卡）
 if (IN_LINE) { const a = $('lineHint'); a.hidden = false; a.href = extUrl(location.href.replace(/[?&]openExternalBrowser=1/, '')); }
+
+/* ═════════════ 全螢幕：支援的瀏覽器（Android Chrome、iPad Safari、電腦）直接切換；
+   iPhone 的 Safari 不開放網頁全螢幕（系統限制），改教玩家「加入主畫面」，從主畫面圖示打開就是沒有網址列的全螢幕 ═════════════ */
+const FS_OK = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+const IS_IPHONE = /iPhone|iPod/.test(navigator.userAgent);
+const STANDALONE = (() => { try { return matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } })();
+const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+function fsPaint() {
+  $('btnFS').hidden = STANDALONE;   // 已經從主畫面打開：本來就是全螢幕
+  $('fsIcon').innerHTML = fsEl() ? '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>' : '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>';
+  $('btnFS').setAttribute('aria-label', fsEl() ? '離開全螢幕' : '全螢幕');
+}
+async function toggleFS() {
+  audio();
+  if (fsEl()) { try { await (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) {} return; }
+  if (FS_OK) { const el = document.documentElement; try { await (el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' }) : el.webkitRequestFullscreen()); return; } catch (e) {} }
+  // 不能直接全螢幕：教玩家加入主畫面
+  const share = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#5ab8ff" stroke-width="2" style="vertical-align:-3px"><path d="M12 3v12M8 7l4-4 4 4M5 11v9h14v-9"/></svg>';
+  $('fsHelpBody').innerHTML = IN_LINE
+    ? '你現在是在 LINE 裡面開的，LINE 不支援全螢幕。<br><br>① 點右上角「⋯」或右下角的指南針，選「用預設瀏覽器開啟」<br>② 在 Safari／Chrome 裡再按一次 ⛶ 全螢幕'
+    : IS_IPHONE
+      ? `iPhone 的 Safari 不開放網頁全螢幕，但可以把心魔島「加入主畫面」，從主畫面打開就是全螢幕：<br><br>① 點畫面下方（或網址列旁）的分享按鈕 ${share}<br>② 往下滑，選「<b>加入主畫面</b>」<br>③ 回到手機主畫面，點「<b>心魔島</b>」圖示開始玩<br><br><small style="color:var(--muted)">從主畫面打開的心魔島，跟 Safari 的紀錄是分開的；用 LINE 登入就能讓兩邊的紀錄同步。</small>`
+      : '這個瀏覽器不支援網頁全螢幕。可以試試瀏覽器選單裡的「加入主畫面」或「安裝應用程式」，從主畫面打開就是全螢幕。';
+  $('fsHelp').hidden = false;
+}
+$('btnFS').onclick = (e) => { e.stopPropagation(); toggleFS(); };
+$('fsHelpOk').onclick = () => { $('fsHelp').hidden = true; };
+document.addEventListener('fullscreenchange', fsPaint); document.addEventListener('webkitfullscreenchange', fsPaint);
+fsPaint();
 
 /* ═════════════ LINE 登入：群島共用的帳號（account-worker/），紀錄跟著 LINE 帳號走 ═════════════
    不登入照樣能玩；登入後這支手機的紀錄（islands-xinmo）和雲端合併（規則在 islands/account-merge.js），換手機登入就取回。
@@ -1826,6 +2111,7 @@ function frame(nowMs) {
   for (let i = 0; i < FF; i++) update(FF > 1 ? 1 / 60 : rdt);
   bgmTick();
   if (G.state === 'title') { titleTick(nowMs / 1000); drawPreview(nowMs / 1000); }
+  if (G.state === 'spec') specTick(rdt);
   render(nowMs / 1000, rdt);
   hud();
 }
@@ -1838,7 +2124,7 @@ window.__xmDbg = () => ({ cam: cam.position.toArray().map(Math.round), CAM: { ..
 window.__xmCast = (k = 0) => { G.tb[k] = G.need[k]; castUlt(k); };
 window.__xmGive = () => { for (const id in WEP) if (P.weps.length < MAXW && !P.weps.some((w) => w.id === id)) addWep(id); for (const w of P.weps) w.lv = MAXL; refreshSlots(); };
 
-try { await Promise.race([document.fonts.load(`900 40px ${SERIF}`, '氣色酒財疑傲懶考劫'), new Promise((r) => setTimeout(r, 2500))]); } catch (e) { /* 字型載入失敗就用系統字 */ }
+try { await Promise.race([Promise.all([document.fonts.load(`900 40px ${SERIF}`, '氣色酒財疑傲懶考劫'), document.fonts.load(`900 80px ${BRUSH}`, '意守玄關默念口訣手抱合仝金光萬丈龍騰九霄星河歸元三寶壹貳參・')]), new Promise((r) => setTimeout(r, 2500))]); } catch (e) { /* 字型載入失敗就用系統字 */ }
 buildEnemyMeshes();
 resize(); placeJoy();
 $('pQian').classList.toggle('on', !SAVE.kun); $('pKun').classList.toggle('on', !!SAVE.kun);
