@@ -791,7 +791,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine">👣 已經有 <img id="hitsImg" alt="累計造訪人次" height="18" src="https://hits.sh/steven4dev.github.io/yiguandao-2027-course/islands.svg?style=flat-square&amp;label=%E4%BA%BA%E6%AC%A1&amp;color=d9a43a&amp;labelColor=3a3f5a" onerror="this.parentNode.hidden = true"> 來逛過群島</p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v261202.05</span>
+  <span class="ver">v261202.06</span>
   </div></div>
 </div>
 
@@ -6706,6 +6706,10 @@ const ST_LYRICS = [
   [186.42, 189.92, "我們一起回鄉"]
 ];   // 《回來佛堂 Way Back Home》歌詞：[開始秒, 結束秒, 這句]（來源：MV 的字幕檔 v20.srt；括號的是和聲）
 const ST_LYRIC_OFFSET = 0;   // 歌詞整體要提早（負）或延後（正）幾秒：MV 開頭有黑畫面、或覺得歌詞太快／太慢時調這裡
+const stFontText = ST_LYRICS.map((l) => l[2]).join('') + '回來佛堂 Way Back Home';
+let stFontP = null;
+const stLoadFont = () => { if (!stFontP) stFontP = (document.fonts && document.fonts.load ? document.fonts.load('400 40px "Truth Hand"', stFontText) : Promise.resolve()).catch(() => {}); return stFontP; };   // 歌詞用到的字塊一次下載，載好後電視牆下一次重畫就換成手寫字
+if (document.fonts && document.fonts.load) document.fonts.load('400 40px "Truth Hand"', '回來佛堂 Way Back Home').catch(() => {});   // 平常畫面的大標題只要這幾個字，開場就先載
 const stMV = { want: false, playing: false, yt: null, frame: false, time: null, timeAt: 0 };   // want：下一次開資訊卡時直接播；playing：MV 正在播（電視牆跟著熱鬧、背景音樂淡出讓路）；yt：YouTube 回報的播放狀態（1 播放中、2 暫停、0 播完，null＝還沒收到）
 const stFrameHtml = () => `<iframe src="https://www.youtube-nocookie.com/embed/${ST_VIDEO}?autoplay=1&rel=0&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}" title="回來佛堂 Way Back Home" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" onload="try{this.contentWindow.postMessage('{&quot;event&quot;:&quot;listening&quot;,&quot;id&quot;:1,&quot;channel&quot;:&quot;widget&quot;}','*')}catch(e){}" style="width:100%;aspect-ratio:16/9;border:0;border-radius:10px;display:block"></iframe>`;
 // 聽 YouTube 播放器回報的狀態：暫停或播完，背景音樂就回來；再按播放又淡出
@@ -6778,6 +6782,9 @@ addEventListener('message', (e) => {
     const sx = ((t * 120) % (W + 200)) - 100; const sg = c.createLinearGradient(sx - 60, 0, sx + 60, 0); sg.addColorStop(0, 'rgba(255,255,255,0)'); sg.addColorStop(0.5, 'rgba(255,255,255,.16)'); sg.addColorStop(1, 'rgba(255,255,255,0)');
     c.fillStyle = sg; c.fillRect(sx - 60, 0, 120, H);
     c.textAlign = 'center'; c.textBaseline = 'middle'; const F = '"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
+    // 歌詞用「Truth Hand」（改作自辰宇落雁體 2.0 細體，跟真心話冒險島的天燈同一套字）：筆畫很細，所以每個字再描一圈同色細邊，LED 上才看得清楚
+    const HF = '"Truth Hand","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
+    const ink = (txt, x, y, lw) => { c.lineJoin = 'round'; c.lineWidth = lw; c.strokeStyle = c.fillStyle; c.strokeText(txt, x, y); c.fillText(txt, x, y); };
     // 播放時間：YouTube 約每半秒回報一次，中間用時鐘補；沒有嵌入、播完了就是 null（回到平常畫面）
     let lt = null;
     if (stMV.frame && stMV.time != null && stMV.yt !== 0) lt = stMV.time + (stMV.yt === 2 ? 0 : Math.min(1.5, (performance.now() - stMV.timeAt) / 1000)) + ST_LYRIC_OFFSET;
@@ -6788,13 +6795,13 @@ addEventListener('message', (e) => {
       const shade = c.createLinearGradient(0, H * 0.18, 0, H); shade.addColorStop(0, 'rgba(8,6,20,0)'); shade.addColorStop(0.35, 'rgba(8,6,20,.62)'); shade.addColorStop(1, 'rgba(8,6,20,.78)'); c.fillStyle = shade; c.fillRect(0, H * 0.18, W, H * 0.82);
       const tokens = (txt) => txt.match(/[\u2E80-\u9FFF\uFF00-\uFFEF，。、！？～：；]|[A-Za-z0-9'.\-&]+|\s+/g) || [txt];
       const wrap = (txt, maxW) => { const out = []; let line = ''; for (const tk of tokens(txt)) { if (line && c.measureText(line + tk).width > maxW) { out.push(line.trim()); line = tk.trimStart(); } else line += tk; } out.push(line.trim()); return out; };
-      const fit = (txt, fs0, maxW) => { let fs = fs0; c.font = `700 ${fs}px ${F}`; while (fs > 14 && c.measureText(txt).width > maxW) { fs -= 2; c.font = `700 ${fs}px ${F}`; } return fs; };
-      c.shadowColor = 'rgba(255,170,90,.75)'; c.shadowBlur = 0; c.fillStyle = 'rgba(255,227,166,.8)'; c.font = `700 ${Math.round(H * 0.06)}px ${F}`; c.fillText('回來佛堂 Way Back Home' + (stMV.yt === 2 ? '　（暫停中）' : ''), W / 2, H * 0.075);
+      const fit = (txt, fs0, maxW) => { let fs = fs0; c.font = `400 ${fs}px ${HF}`; while (fs > 14 && c.measureText(txt).width > maxW) { fs -= 2; c.font = `400 ${fs}px ${HF}`; } return fs; };
+      c.shadowColor = 'rgba(255,170,90,.75)'; c.shadowBlur = 0; c.fillStyle = 'rgba(255,227,166,.85)'; c.font = `400 ${Math.round(H * 0.07)}px ${HF}`; ink('回來佛堂 Way Back Home' + (stMV.yt === 2 ? '　（暫停中）' : ''), W / 2, H * 0.075, 1.4);
       if (cur) {
         const back = /^[（(]/.test(cur[2]);                       // 括號裡的是和聲：小一點、金色
-        let fs = Math.round(H * (back ? 0.085 : 0.108)), lines; c.font = `900 ${fs}px ${F}`;
+        let fs = Math.round(H * (back ? 0.098 : 0.125)), lines; c.font = `400 ${fs}px ${HF}`;
         for (;;) {
-          c.font = `900 ${fs}px ${F}`; lines = wrap(cur[2], W * 0.88);
+          c.font = `400 ${fs}px ${HF}`; lines = wrap(cur[2], W * 0.88);
           if (lines.length === 2) {   // 兩行時對半分，優先在逗號斷開，不要剩單獨一個字
             const txt = cur[2], mid = txt.length / 2; let cut = -1;
             for (let i = 0; i < txt.length; i++) if (/[，、]/.test(txt[i]) && i > txt.length * 0.18 && i < txt.length * 0.82 && (cut < 0 || Math.abs(i - mid) < Math.abs(cut - mid))) cut = i;
@@ -6805,20 +6812,20 @@ addEventListener('message', (e) => {
         }
         const age = Math.min(1, Math.max(0, lt - cur[0]) / 0.25), lh = fs * 1.28, y0 = H * 0.56 - (lines.length - 1) * lh / 2;
         c.globalAlpha = 0.35 + 0.65 * age; c.shadowBlur = 22; c.fillStyle = back ? '#ffd37a' : '#ffffff';
-        lines.forEach((ln, i) => c.fillText(ln, W / 2, y0 + i * lh + (1 - age) * 10)); c.globalAlpha = 1; c.shadowBlur = 0;
+        lines.forEach((ln, i) => ink(ln, W / 2, y0 + i * lh + (1 - age) * 10, Math.max(2, fs * 0.05))); c.globalAlpha = 1; c.shadowBlur = 0;
         const prev = ST_LYRICS[k - 1], next = ST_LYRICS[k + 1];
-        c.fillStyle = 'rgba(255,255,255,.34)'; if (prev && lt - prev[1] < 6) { fs = fit(prev[2], Math.round(H * 0.052), W * 0.9); c.fillText(prev[2], W / 2, H * 0.27); }
-        c.fillStyle = 'rgba(255,255,255,.5)'; if (next && next[0] - lt < 6) { fs = fit(next[2], Math.round(H * 0.056), W * 0.9); c.fillText(next[2], W / 2, H * 0.84); }
+        c.fillStyle = 'rgba(255,255,255,.4)'; if (prev && lt - prev[1] < 6) { fs = fit(prev[2], Math.round(H * 0.07), W * 0.9); ink(prev[2], W / 2, H * 0.27, 1.2); }
+        c.fillStyle = 'rgba(255,255,255,.58)'; if (next && next[0] - lt < 6) { fs = fit(next[2], Math.round(H * 0.074), W * 0.9); ink(next[2], W / 2, H * 0.84, 1.2); }
       } else {
         // 前奏、間奏、尾奏：音符跳動，預告下一句
         const nx = ST_LYRICS.find((l) => l[0] > lt);
         c.shadowBlur = 20; c.fillStyle = '#ffe3a6'; c.font = `900 ${Math.round(H * 0.2)}px ${F}`; c.fillText(['♪', '♫', '♪', '♬'][Math.floor(t * 3) % 4], W / 2, H * 0.52 + Math.sin(t * 5) * 5); c.shadowBlur = 0;
-        if (nx && nx[0] - lt < 5) { const fs = fit(nx[2], Math.round(H * 0.056), W * 0.9); c.fillStyle = 'rgba(255,255,255,.5)'; c.fillText(nx[2], W / 2, H * 0.84); }
+        if (nx && nx[0] - lt < 5) { const fs = fit(nx[2], Math.round(H * 0.074), W * 0.9); c.fillStyle = 'rgba(255,255,255,.58)'; ink(nx[2], W / 2, H * 0.84, 1.2); }
       }
       const dur = ST_LYRICS[ST_LYRICS.length - 1][1] + 1; c.fillStyle = 'rgba(255,255,255,.16)'; c.fillRect(W * 0.06, H * 0.955, W * 0.88, 5); c.fillStyle = '#ffb347'; c.fillRect(W * 0.06, H * 0.955, W * 0.88 * Math.min(1, lt / dur), 5);
     } else {
-      c.fillStyle = 'rgba(255,255,255,.92)'; c.font = `900 ${Math.round(H * 0.25)}px ${F}`; c.shadowColor = 'rgba(255,170,90,.8)'; c.shadowBlur = 18;
-      c.fillText('回來佛堂', W / 2, H * 0.3);
+      c.fillStyle = 'rgba(255,255,255,.95)'; c.font = `400 ${Math.round(H * 0.28)}px ${HF}`; c.shadowColor = 'rgba(255,170,90,.8)'; c.shadowBlur = 18;
+      ink('回來佛堂', W / 2, H * 0.3, Math.round(H * 0.012));
       c.shadowBlur = 10; c.fillStyle = '#ffe3a6'; c.font = `700 ${Math.round(H * 0.11)}px ${F}`; c.fillText('Way Back Home', W / 2, H * 0.5);
       c.shadowBlur = 0; c.fillStyle = 'rgba(255,255,255,.8)'; c.font = `600 ${Math.round(H * 0.075)}px ${F}`;
       c.fillText(play ? '♪ NOW PLAYING ♪　全真社青原創 MV' : stMV.frame ? '全真社青原創 MV・再點一次重播' : '全真社青原創 MV・點我播放', W / 2, H * 0.63);
@@ -6968,6 +6975,7 @@ addEventListener('message', (e) => {
     if (t - chk < 0.5) return; chk = t;
     const body = document.getElementById('panelBody'), fr = body && body.querySelector('#stFrame iframe');
     if (fr && (panelMode === 'closed' || islandOf2(selected) !== 'stage')) { const box = document.getElementById('stFrame'); if (box) box.innerHTML = ''; }
+    if (islandOf2(selected) === 'stage') stLoadFont();   // 點進青春舞台島就先把歌詞的字載好
     const hasFr = !!document.querySelector('#stFrame iframe'); stMV.frame = hasFr; if (!hasFr) { stMV.yt = null; stMV.time = null; }
     stMV.playing = hasFr && stMV.yt !== 2 && stMV.yt !== 0;   // 還沒收到狀態前先當作播放中；暫停／播完才讓背景音樂回來
   });
