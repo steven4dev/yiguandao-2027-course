@@ -41,7 +41,7 @@ export const SYNC_RULES = {
   } },
   // 心魔島：最佳紀錄取比較好的（先比有沒有收圓、再比撐多久、再比淨化數）；玩過幾場、收圓次數、施展三寶次數、累計天幣取較大值
   // （兩邊各自累計，相加會重複算）；暱稱、乾坤、音效只留在手機，不上傳
-  'islands-xinmo': { ok: (o) => isObj(o) && o.v === 1, strip: ({ name, kun, muted, ...o }) => o, merge(a, b) {
+  'islands-xinmo': { ok: (o) => isObj(o) && o.v === 1, strip: ({ name, kun, g, muted, ...o }) => o, merge(a, b) {
     const r = { ...a, v: 1 }; for (const k of ['plays', 'wins', 'ults', 'coins']) r[k] = maxN(a[k], b[k]) || 0;
     const ok = (x) => isObj(x) && num(x.t) != null, key = (x) => [x.win ? 1 : 0, num(x.t) || 0, num(x.kills) || 0];
     const x = ok(a.best) ? a.best : null, y = ok(b.best) ? b.best : null;
