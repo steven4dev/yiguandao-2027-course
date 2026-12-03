@@ -417,6 +417,10 @@
   .tv-like { border: 1px solid #c9a24a; background: #fff; color: #7a4a10; font: inherit; font-size: 13px; font-weight: 700; padding: 5px 16px; min-height: 44px; border-radius: 999px; cursor: pointer; }
   .tv-like:hover { background: #ffe9a8; }
   .tv-like.on { background: #3f8a6a; border-color: #3f8a6a; color: #fff; cursor: default; }
+  .tv-readbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+  .tv-moretoggle { border: 1px solid var(--line); background: var(--chip, rgba(63, 44, 34, 0.06)); color: var(--ink); font: inherit; font-size: 13px; font-weight: 700; padding: 4px 14px; min-height: 40px; border-radius: 999px; cursor: pointer; }
+  .tv-moretoggle[aria-expanded] { flex: 1; text-align: left; }
+  .tv-more[hidden] { display: none; }
   .tv-pager { margin-top: 8px; }
   .tv-pager-card { min-width: 0; touch-action: pan-y; }
   .tv-pager-card .tv-card { margin-top: 0; }
@@ -477,6 +481,9 @@
   .ptop { position: relative; display: flex; align-items: center; gap: 8px; padding: 8px 8px 0 16px; min-height: 30px; }
   .pbtns { margin-left: auto; display: flex; gap: 6px; flex: none; }
   .pbtns .fold svg { transition: transform 0.2s; }
+  .pbtns .tallbtn { display: none; }
+  .pbtns .tallbtn[aria-pressed="true"] { background: var(--brick); color: var(--on-brick); }
+  .panel.folded .pbtns .tallbtn { display: none !important; }
   .panel.folded .pbtns .fold svg { transform: rotate(180deg); }
   .mini { display: none; flex: 1; min-width: 0; align-items: baseline; gap: 8px; border: 0; background: transparent; padding: 2px 0; text-align: left; border-radius: 8px; }
   .mini b { font-family: var(--font-display); font-size: 17px; letter-spacing: 0.04em; white-space: nowrap; }
@@ -566,6 +573,13 @@
     .panel { top: auto; left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); width: auto;
       bottom: calc(14px + env(safe-area-inset-bottom, 0px)); max-height: 46%; }
     .panel.folded { bottom: calc(var(--dock-h, 52px) + 24px + env(safe-area-inset-bottom, 0px)); }
+    .pbtns .tallbtn { display: inline-grid; }
+    .panel.tall { max-height: 82%; }
+    .panel.reading { max-height: calc(100% - 84px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }   /* 依內容撐高：短的心聲剛好、長的心聲自動長到接近滿版（不用按拉高） */
+    /* 讀心聲時，卡片上面的資訊（小標、副標）收起來，只留一行小標題，卡片直接往上頂 */
+    .panel.reading .pbody > header .eyebrow, .panel.reading .pbody > header .sub { display: none; }
+    .panel.reading .pbody > header h2 { font-size: 18px; }
+    .panel.reading .tv-card { font-size: 17px; line-height: 1.9; padding: 16px 18px; }   /* 拉高：給長篇心聲、長文字好讀，上面還留一小塊島可看 */
     /* 右邊那一排快捷按鈕有 9 顆（約 424px 高），比資訊卡的上緣還長：資訊卡的圖層放在按鈕列上面（資訊卡本來就能收合、關閉），
        展開時蓋住最下面的 🏅、🏠，右上角的收合、關閉鈕才按得到；目錄、搜尋、聲音設定仍然在資訊卡上面 */
     .panel { z-index: 4; }
@@ -797,7 +811,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine">👣 已經有 <img id="hitsImg" alt="累計造訪人次" height="18" src="https://hits.sh/steven4dev.github.io/yiguandao-2027-course/islands.svg?style=flat-square&amp;label=%E4%BA%BA%E6%AC%A1&amp;color=d9a43a&amp;labelColor=3a3f5a" onerror="this.parentNode.hidden = true"> 來逛過群島</p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v261203.2</span>
+  <span class="ver">v261203.6</span>
   </div></div>
 </div>
 
@@ -941,6 +955,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
     <button class="mini" id="panelMini" aria-label="展開資訊卡"><b id="miniTitle"></b><span id="miniInfo"></span></button>
     <div class="pbtns">
       <span class="ptour" id="panelTour" hidden><button class="icon sm" id="panelPrev" aria-label="前一座島" title="前一座島"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><span class="pos" id="panelPos"></span><button class="icon sm" id="panelNext" aria-label="下一座島" title="下一座島"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></span>
+      <button class="icon sm tallbtn" id="panelTall" aria-pressed="false" aria-label="拉高資訊卡" title="拉高／縮小"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4"/></svg></button>
       <button class="icon sm fold" id="panelFold" aria-expanded="true" aria-label="收合資訊卡" title="收合"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
       <button class="icon sm" id="panelClose" aria-label="關閉資訊卡" title="關閉"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
@@ -4351,6 +4366,7 @@ async function tvRelease(word, col, o = {}) {
   requestAnimationFrame(step);
 }
 // 點麥克風：「播出」一則大家的心聲（隨機挑一則，跟上一則不一樣）
+let tvMore = false;   // 閱讀心聲時，其他資訊（說明、詞雲、統計）預設收起來；按「其他資訊」才展開
 let tvType = 'all', tvTo = '', tvWord = '', tvPick = null, tvHitIdx = 0, tvDir = 0;   // tvDir：剛剛往哪個方向翻（-1 上一則、1 下一則），換卡片時用來決定滑入的方向
 // 目前篩選（真心話／大冒險、對象）後的心聲，新的在前；「點詞」的心聲是再依詞篩一次
 const tvFiltered = () => truthMsgs.filter((m) => (tvType === 'all' || m.type === tvType) && (!tvTo || m.to === tvTo));
@@ -8303,6 +8319,7 @@ document.getElementById('brandWelcome').addEventListener('click', (e) => {
    ========================================================= */
 const panel = document.getElementById('panel');
 let selected = 'temple';
+let panelTall = null;   // 手機：資訊卡拉高（true）／預設高度（false）／沒按過（null＝真心話冒險島自動拉高，其他島維持預設）
 let panelMode = 'closed';   // closed：不顯示｜open：展開｜mini：收成一行
 let dockOpen = false;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -8393,22 +8410,27 @@ function renderPanel() {
         + (extra ? `<div class="tv-extra">${extra}</div>` : '') + `</div>`;
     };
     const card = (m) => `<div class="tv-card"><span class="tvm">${m.type === 'dare' ? '🚀 大冒險' : m.type === 'truth' ? '🎤 真心話' : '💬 心聲'}${m.to ? `・對${esc(m.to.replace(/（.*?）/, ''))}` : ''}</span>${mark(m.text || m.kws.join('、')).replace(/\n/g, '<br>')}${m.act ? `<span class="tvd">🤝 我願意一起：${esc(m.act)}</span>` : ''}<small>—— ${m.mine ? '你・' : ''}一位${esc(m.age || '')}${m.age && !/歲/.test(m.age) ? ' 歲' : ''}的${({ 乾: '乾道', 坤: '坤道' })[m.gender] || (m.gender === '不重要' ? '夥伴（性別不重要）' : m.gender ? esc(m.gender) : '夥伴')}${m.date ? `・${+m.date.slice(5, 7)}/${+m.date.slice(8)}` : ''}</small>${tvLikeHtml(m)}</div>`;
+    const playH = tvPick != null ? `<div class="bars tv-play"><h3>🎤 麥克風播出一則心聲</h3>${tvPick ? pager('play', list, tvPickIdx(list), card(tvPick), '<button type="button" class="tv-rand" data-tvplay="1">🎲 隨機一則</button>') : '<p class="tip-small">麥克風還沒收到心聲，換你來當第一個 ✍️</p>'}</div>` : '';
+    const hitsH = tvWord && hits.length ? `<div class="bars tv-hits"><h3>說到「${esc(tvWord)}」的心聲（${hits.length} 則）</h3>${pager('hits', hits, Math.min(tvHitIdx, hits.length - 1), card(hits[Math.min(tvHitIdx, hits.length - 1)]), '')}</div>` : '';
+    const reading = !!tvPick || !!(tvWord && hits.length);   // 正在讀一則一則的心聲：其他資訊收起來，卡片和翻頁鈕占滿版面
+    const readBar = `<div class="tv-readbar"><button type="button" class="tv-moretoggle" data-tvmore="1" aria-expanded="${tvMore}">${tvMore ? '▾ 收起其他資訊' : '▸ 其他資訊（說明、詞雲、統計）'}</button><button type="button" class="tv-moretoggle" data-tvdone="1">✕ 看完了</button></div>`;
     title = '真心話冒險島'; info = n ? `${n} 則心聲・${words.length ? `最多人說「${words[0].w}」` : ''}` : '對全真、忠恕青年的未來說真心話';
     html = `<header><span class="eyebrow">忠恕島旁・匿名心聲${TV_DEMO ? '・示範資料' : ''}</span><h2>🎤 真心話冒險島</h2><p class="sub">${n ? `已經有 ${n} 則心聲寫上天燈升空` : '對全真、忠恕青年的未來，說一句真心話'}</p></header>
+      ${reading ? playH + hitsH + readBar + `<div class="tv-more"${tvMore ? '' : ' hidden'}>` : ''}
       <p class="note">島的正中間是一支巨大的復古麥克風（點它會播出一則大家的心聲），右邊的粉紅大聲公正在幫大家喊話（點大聲公或舞台前的人偶就能去寫）。寫完真心話，換人偶把你的天燈放飛。全真青年、忠恕青年大會師、道場、青年培育⋯⋯你心裡真正的想法是什麼？不管是心裡的感受，還是一個大膽的提議，都可以說出來。完全匿名，送出後幾分鐘，你說的話就會寫上天燈。天黑之後，天燈會從島上一盞盞升空——越多人說的詞，天燈越大。</p>
-      ${tvPick != null ? `<div class="bars tv-play"><h3>🎤 麥克風播出一則心聲</h3>${tvPick ? pager('play', list, tvPickIdx(list), card(tvPick), '<button type="button" class="tv-rand" data-tvplay="1">🎲 隨機一則</button>') : '<p class="tip-small">麥克風還沒收到心聲，換你來當第一個 ✍️</p>'}</div>` : ''}
+      ${reading ? '' : playH}
       <div class="bars"><h3>☁️ 心聲詞雲${list.length !== n ? `（${list.length} 則）` : ''}</h3>
         ${all.some((m) => m.type) ? `<div class="tv-filter" role="group" aria-label="篩選類型">${[['all', '全部'], ['truth', '🎤 真心話'], ['dare', '🚀 大冒險']].map(([k, t]) => `<button type="button" data-tvtype="${k}" aria-pressed="${tvType === k}">${t}</button>`).join('')}</div>` : ''}
         ${tos.length > 1 ? `<div class="tv-filter" role="group" aria-label="篩選對象"><button type="button" data-tvto="" aria-pressed="${!tvTo}">所有對象</button>${tos.map((t) => `<button type="button" data-tvto="${esc(t)}" aria-pressed="${tvTo === t}">${esc(t.replace(/（.*?）/, ''))}</button>`).join('')}</div>` : ''}
         <div class="tv-cloud">${cloud.length ? cloud.map((e) => `<button type="button" data-tvword="${esc(e.w)}" aria-pressed="${tvWord === e.w}" style="--c:${tvAgeColor(e.age)};font-size:${Math.round(13 + 22 * Math.sqrt(e.wt / max))}px" title="${e.n} 人說">${esc(e.w)}</button>`).join('') : `<span class="empty">${n ? '這個篩選還沒有心聲' : TV_SHEET_ID ? '第一批心聲送出後，就會在這裡長成一朵詞雲 ☁️' : '心聲收集中，大家送出後就會在這裡長成一朵詞雲 ☁️'}</span>`}</div>
         ${cloud.length ? `<div class="tv-legend">${TV_AGES.map(([a, c]) => `<span style="--c:${c}"><i></i>${a}</span>`).join('')}</div><p class="tip-small">字越大＝越多人說；顏色是說這個詞最多的年齡層。點一個詞，看大家完整的心聲。</p>` : ''}
       </div>
-      ${tvWord && hits.length ? `<div class="bars tv-hits"><h3>說到「${esc(tvWord)}」的心聲（${hits.length} 則）</h3>${pager('hits', hits, Math.min(tvHitIdx, hits.length - 1), card(hits[Math.min(tvHitIdx, hits.length - 1)]), '')}</div>` : ''}
+      ${reading ? '' : hitsH}
       ${n ? bars('誰在說真心話（年齡層）', countBy(list, (m) => { const i = tvAgeIdx(m.age); return i >= 0 ? TV_AGES[i][0] : '沒填'; }).sort((a, b) => ((i) => (i < 0 ? 99 : i))(TV_AGES.findIndex((x) => x[0] === a[0])) - ((i) => (i < 0 ? 99 : i))(TV_AGES.findIndex((x) => x[0] === b[0]))), list.length) + bars('想對誰說', countBy(list, (m) => (m.to || '沒填').replace(/（.*?）/, '')), list.length) : ''}
       <div class="cta"><p>你對全真、忠恕青年的未來有什麼想法？匿名寫下來，讓我們攜手把這些真心話變成下一步。</p><button type="button" class="cta-write cta-truth">🏮 我也要說真心話</button></div>
       ${n ? '<button class="back" data-tvplay="1">🎤 聽一則心聲</button>' : ''}
       <button class="back" data-go="newisle">→ 看隔壁的忠恕島</button>
-      <button class="back" data-go="temple">← 回到全真島</button>`;
+      <button class="back" data-go="temple">← 回到全真島</button>${reading ? '</div>' : ''}`;
   } else if (isl && isl.kind === 'hope') {
     title = '希望島'; info = wishes.length ? `${wishes.length} 張祈福卡` : '祈福樹與噴泉';
     html = `<header><span class="eyebrow">全真島旁・往秋遊島的路上</span><h2>🍎 希望島</h2><p class="sub">${wishes.length ? `祈福樹上已經掛了 ${wishes.length} 張祈福卡` : '一棵白色的祈福樹，掛滿紅蘋果'}</p></header>
@@ -8612,6 +8634,7 @@ function renderPanel() {
   document.querySelectorAll('#panelBody .photos img').forEach((im) => { if (im.complete && im.naturalWidth) im.classList.add('ok'); });
   document.getElementById('miniTitle').textContent = title;
   document.getElementById('miniInfo').textContent = info;
+  applyTall();
 }
 
 // 資訊卡和時光捲軸一次只展開一個
@@ -8621,6 +8644,15 @@ const brand = document.getElementById('brand');
 let brandPeek = false;   // 資訊卡開著時，使用者自己把品牌卡展開
 let brandFolded = false; // 沒開資訊卡時，使用者自己把品牌卡收起來（會記在這台裝置上）
 try { brandFolded = localStorage.getItem('islands-brand-folded') === '1'; } catch (e) {}
+function applyTall() {
+  const tall = panelTall != null ? panelTall : islandOf2(selected) === 'truth';
+  panel.classList.toggle('tall', tall);
+  // 正在讀一則一則的心聲：手機上資訊卡自動滿版（不用再按拉高），卡片字也放大
+  panel.classList.toggle('reading', islandOf2(selected) === 'truth' && (!!tvPick || !!(tvWord && tvHitsNow().length)));
+  const b = document.getElementById('panelTall');
+  b.setAttribute('aria-pressed', String(tall)); b.setAttribute('aria-label', tall ? '縮小資訊卡' : '拉高資訊卡'); b.title = tall ? '縮小' : '拉高';
+}
+document.getElementById('panelTall').onclick = () => { panelTall = !panel.classList.contains('tall'); setUI({}); };
 let searching = false;   // 搜尋模式：鏡頭停在瞭望氣球旁邊，其他面板縮小
 function setUI(next) {
   if (next.panel) panelMode = next.panel;
@@ -8640,6 +8672,7 @@ function setUI(next) {
   panel.hidden = panelMode === 'closed';
   labelsEl.classList.toggle('isle-open', panelMode !== 'closed');
   panel.classList.toggle('folded', panelMode === 'mini');
+  applyTall();
   const fold = document.getElementById('panelFold');
   fold.setAttribute('aria-expanded', String(panelMode === 'open'));
   fold.setAttribute('aria-label', panelMode === 'open' ? '收合資訊卡' : '展開資訊卡');
@@ -8770,8 +8803,11 @@ document.getElementById('panelBody').addEventListener('click', (e) => {
   // 真心話冒險島：篩選、點詞、聽一則心聲
   const nv = e.target.closest('[data-tvnav]'); if (nv) { const [k, d] = nv.dataset.tvnav.split(':'); tvNav(k, +d); return; }
   const lk = e.target.closest('[data-tvlike]'); if (lk) { tvLikeStart(lk.dataset.tvlike); return; }
+  const tm = e.target.closest('[data-tvmore],[data-tvdone]');
+  if (tm) { if (tm.dataset.tvdone) { tvPick = null; tvWord = ''; tvHitIdx = 0; tvMore = false; } else tvMore = !tvMore; lastView = ''; renderPanel(); if (tm.dataset.tvmore && tvMore) tvReveal('.tv-more'); return; }
   const tv = e.target.closest('[data-tvtype],[data-tvto],[data-tvword],[data-tvplay]');
   if (tv) {
+    if (tv.dataset.tvword != null || tv.dataset.tvplay) tvMore = false;   // 挑了一個詞／聽一則：回到閱讀，其他資訊收起來
     if (tv.dataset.tvplay) { tvPlay(); return; }
     if (tv.dataset.tvtype != null) tvType = tv.dataset.tvtype;
     if (tv.dataset.tvto != null) tvTo = tv.dataset.tvto;
