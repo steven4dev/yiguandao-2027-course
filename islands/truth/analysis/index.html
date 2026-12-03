@@ -199,6 +199,18 @@
   .hm td.l5 { background: var(--accent); color: var(--hm5); }
 
   /* 建議 */
+  .sum { border-left: 6px solid var(--accent); }
+  .sum h3 { font-family: var(--serif); font-size: 1.08rem; margin: 20px 0 10px; }
+  .sum-lead { font-size: 1.08rem; line-height: 1.85; }
+  .sum-lead b { color: var(--accent); }
+  .sum-steps { list-style: none; display: grid; gap: 10px; counter-reset: st; }
+  .sum-steps li { counter-increment: st; display: grid; grid-template-columns: 2.2em 1fr; gap: 10px; background: var(--bg-soft); border-radius: 12px; padding: 14px 16px; }
+  .sum-steps li::before { content: counter(st); width: 1.9em; height: 1.9em; border-radius: 50%; background: var(--accent); color: var(--on-color); font-weight: 900; display: grid; place-items: center; }
+  .sum-steps b { display: block; font-size: 1.03rem; }
+  .sum-steps span { color: var(--text-secondary); font-size: 0.96rem; }
+  .sum-quote { margin: 0 0 8px; padding: 10px 14px; border-radius: 10px; background: var(--gold-soft); color: var(--text-primary); font-size: 0.98rem; line-height: 1.8; }
+  .sum-quote small { display: block; color: var(--text-muted); font-size: 0.8rem; }
+  .sum-note { margin-top: 14px; color: var(--text-muted); font-size: 0.86rem; }
   .advice { display: grid; gap: 12px; }
   .advice li { list-style: none; background: var(--bg-soft); border-radius: 12px; padding: 14px 16px; display: grid; grid-template-columns: 2em 1fr; gap: 8px; }
   .advice .ico { font-size: 1.3rem; line-height: 1.4; }
@@ -315,11 +327,17 @@
     <button type="button" class="live" id="live" data-state="loading" title="點一下立即重新讀取">
       <span class="dot" aria-hidden="true">…</span><span id="liveText">正在連線最新資料…</span>
     </button>
-    <div class="ver">版本 <span id="ver">v261201.11</span></div>
+    <div class="ver">版本 <span id="ver">v261203.01</span></div>
   </div>
 </header>
 
 <main class="wrap">
+
+  <section class="card sum" id="summary" aria-label="給點傳師與助理的總結">
+    <h2>給點傳師與助理的總結<span class="auto text" aria-hidden="true">⚙ 自動產生文字</span></h2>
+    <p class="sub">依「全部」心聲整理（不受下面的篩選影響），一看就知道接下來可以怎麼做。</p>
+    <div id="sumBody"></div>
+  </section>
 
   <div class="legend" aria-label="標註說明">
     <div><span class="auto">⚙ 自動計算</span>數字、圖表、名單依表單即時計算</div>
@@ -813,6 +831,47 @@ function renderAdvice(rows) {
   $('advice').innerHTML = adv.slice(0, 7).map(([ico, t, s]) => `<li><span class="ico">${ico}</span><div><b>${esc(t)}</b><span>${s}</span></div></li>`).join('');
 }
 
+/* ---------- 最上面的總結：給點傳師與助理，白話、一看就知道下一步（固定規則，用全部心聲算，不受篩選影響） ---------- */
+const SUM_ACT = {
+  '幹部減壓與分工': ['先關心辛苦的幹部、幫他們分擔', '請助理盤點各組的活動有沒有重疊，能合辦、整合的就一起辦，分工講清楚；點傳師有機會也親自慰勞第一線的幹部。'],
+  '溝通與傾聽': ['安排一場面對面的傾聽', '辦一次輕鬆的座談或茶敘，由點傳師與助理先聽青年說，先不急著解釋或回應，讓大家知道「有人在聽」。'],
+  '傳承與陪伴': ['讓每一位新朋友都有人陪', '請助理盤點新朋友有沒有學長姐帶，邀請願意接棒的青年一起陪伴，把傳承從「交代」變成「陪著走」。'],
+  '活動與形式創新': ['挑一兩個好點子小試辦', '請助理從大家的點子裡挑最容易做的，先小規模試辦一次，再看回饋調整，不用一次到位。'],
+  '凝聚與歸屬': ['多創造認識與相聚的機會', '安排輕鬆的聚會或跨區交流（茶敘、共餐、一起服務），讓青年有「這裡像家」的感覺。'],
+  '感恩與肯定': ['把感謝傳出去', '挑幾則感謝的話轉達給被感謝的夥伴，讓默默付出的人知道有人看見。'],
+  '學習與成長': ['把大家想學的排進課程', '請助理整理大家提到想學的內容，排進接下來的班務或課程，讓成長有明確的下一步。'],
+};
+function renderSummary() {
+  const rows = ALL, n = rows.length, el = $('sumBody');
+  if (!el) return;
+  if (n < 10) { el.innerHTML = `<p class="sum-lead">${n ? `目前只收到 <b>${n}</b> 則心聲，` : '目前還沒有心聲，'}樣本太少，先不下結論。</p><h3>接下來建議這樣做</h3><ol class="sum-steps"><li><div><b>先邀請大家來說</b><span>請助理在班上、活動和群組裡，邀請青年匿名寫下真心話（不用報名、不用登入）。累積到 10 則以上，這裡就會出現具體的方向。</span></div></li></ol>`; return; }
+  const th = new Map(countBy(rows, (m) => m.themes)), thList = [...th.entries()];
+  const gr = countBy(rows, (m) => m.group).filter(([k]) => k !== '沒填' && k !== '其他'), g1 = gr[0];
+  const t0 = new Date(); t0.setHours(0, 0, 0, 0);
+  const wk = rows.filter((m) => m.time && m.time >= new Date(t0.getTime() - 6 * 86400000)).length;
+  const cadre = th.get('幹部減壓與分工') || 0, warm = (th.get('感恩與肯定') || 0) + (th.get('凝聚與歸屬') || 0);
+  let lead = `目前共收到 <b>${n}</b> 則心聲（近 7 天 ${wk} 則）。大家最在意「<b>${esc(thList[0][0])}</b>」（${pct(thList[0][1], n)}%）`;
+  if (g1) lead += `，最多人想對「<b>${esc(g1[0])}</b>」說（${pct(g1[1], n)}%）`;
+  lead += '。';
+  lead += warm / n >= 0.4 ? '整體氣氛偏溫暖、正向' : '整體以期待與建議居多';
+  lead += cadre >= 3 && cadre / n >= 0.15 ? `；另外有 ${cadre} 則提到幹部的負擔，建議優先關心。` : '。';
+  // 行動：先挑最多人談的兩個主題（幹部負擔占比高就優先）；再加上同感最多的一則、要回覆的對象、還沒說話的年齡層；最後一定有「讓大家知道有被聽見」
+  const order = thList.map(([k]) => k); if (cadre >= 3 && cadre / n >= 0.2) order.unshift(...order.splice(order.indexOf('幹部減壓與分工'), 1));
+  const steps = order.filter((k) => (th.get(k) || 0) >= 3 && SUM_ACT[k]).slice(0, 2).map((k) => [SUM_ACT[k][0], `${SUM_ACT[k][1]}（${th.get(k)} 則談到「${esc(k)}」）`]);
+  const likedTop = rows.filter((m) => m.likes >= 3).sort((a, b) => b.likes - a.likes)[0];
+  if (likedTop) steps.push(['先回應最有共鳴的那一則', `「${esc(likedTop.text.length > 60 ? likedTop.text.slice(0, 60) + '…' : likedTop.text)}」有 ${likedTop.likes} 人同感，建議開會時先聊這一則，也回覆給說的人和同感的人。`]);
+  if (g1 && g1[1] / n >= 0.25) steps.push([`把重點整理後轉達「${esc(g1[0])}」`, `最多人想對「${esc(g1[0])}」說（${g1[1]} 則）。請助理把這些話歸納成幾個重點，當面或在聚會裡轉達，並請對方回應。`]);
+  const bc = BANDS.map((b, i) => [i, rows.filter((m) => m.band === i).length]), zero = bc.filter(([, c]) => c === 0).map(([i]) => bandLabel(i));
+  if (n >= 20 && zero.length && zero.length <= 4) steps.push(['邀請還沒開口的年齡層', `${zero.join('、')}還沒有人說，請助理主動邀請這些年齡層的夥伴也來說說，讓看法更完整。`]);
+  const head = steps.slice(0, 3);
+  head.push(['讓大家知道「我們有聽到」', '在群組或聚會簡單回報：收到了多少心聲、我們聽到了什麼、接下來先做哪一件事。被聽見，大家下次才願意再說。']);
+  // 先聽聽這幾句：同感多、跟最多人談的主題有關、長度適中的原話
+  const seenT = new Set(), pick = rows.filter((m) => m.text.length >= 10 && !seenT.has(m.text) && seenT.add(m.text)).map((m) => [m, m.likes * 3 + (m.themes.includes(thList[0][0]) ? 2 : 0) + Math.min(m.text.length, 60) / 60]).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([m]) => m);
+  el.innerHTML = `<p class="sum-lead">${lead}</p><h3>接下來建議這樣做</h3><ol class="sum-steps">${head.map(([t, d]) => `<li><div><b>${t}</b><span>${d}</span></div></li>`).join('')}</ol>`
+    + (pick.length ? `<h3>先聽聽大家怎麼說</h3>${pick.map((m) => `<p class="sum-quote">「${esc(m.text.length > 90 ? m.text.slice(0, 90) + '…' : m.text)}」<small>— ${m.band >= 0 ? bandLabel(m.band) + '的夥伴' : '匿名夥伴'}${m.likes ? `・${m.likes} 人同感` : ''}</small></p>`).join('')}` : '')
+    + '<p class="sum-note">這份總結是依關鍵字與固定規則自動整理的，只代表「願意說的人」，僅供參考；細節與原文請往下看。</p>';
+}
+
 /* ---------- 每一則心聲 ---------- */
 let shown = 20;
 // 點的詞如果是概念（例如「減壓」），原文不一定有這兩個字（可能寫「好忙好累」），所以標出「觸發這個概念的那幾個字」；其他情況標原字；搜尋的字也標
@@ -881,7 +940,7 @@ function renderFilters() {
 /* ---------- 全部重畫 ---------- */
 function sync() {
   const rows = rowsNow();
-  renderFilters(); renderKpis(rows); renderLikes(rows); renderGender(rows); renderTarget(rows); renderAge(rows); renderTheme(rows); renderDaily(rows); renderWords(rows); renderHeat(rows); renderAdvice(rows); renderList(rows); renderNotes();
+  renderFilters(); renderKpis(rows); renderLikes(rows); renderGender(rows); renderTarget(rows); renderAge(rows); renderTheme(rows); renderDaily(rows); renderWords(rows); renderHeat(rows); renderAdvice(rows); renderSummary(); renderList(rows); renderNotes();
   // 上方的提示：還沒有人填答 > 篩選後樣本很少
   $('state').innerHTML = !ALL.length && lastOk ? '<div class="note-small">還沒有人填答，第一批心聲進來後這裡就會自動出現。想先看版面可以在網址後面加 <b>?demo</b>。</div>'
     : rows.length && rows.length < 5 && hasFilter() ? '<div class="note-small">目前篩選只有 ' + rows.length + ' 則，比例僅供參考。</div>' : '';
