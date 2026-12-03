@@ -61,4 +61,14 @@ ok(!('nick' in r.j.data['islands-touhu']) && !('mode' in r.j.data['islands-touhu
 r = await post('/api/sync', { t: tD, data: { 'islands-touhu': { v: 1, best: 18, plays: 7, ins: 12, ears: 9, throws: 50 } } });
 const th = r.j.data['islands-touhu']; ok(th.best === 21.5 && th.plays === 7 && th.ins === 20 && th.ears === 9 && th.throws === 50, '投壺島：另一支手機同步後，每一項取較大值（最高分 21.5、場次 7、入壺 20、貫耳 9、投矢 50）');
 ok((await post('/api/sync', { t: tD, data: { 'islands-touhu': { v: 2, best: 99 } } })).j.data['islands-touhu'].best === 21.5, '投壺島：格式看不懂的那一份丟掉，不蓋壞好的紀錄');
+// 心魔島：最佳紀錄取比較好的（收圓 > 撐得久 > 淨化多），場次、收圓、三寶、天幣取較大值；暱稱、乾坤、音效不上傳
+const tE = await sign({ u: 'userE-' + Date.now(), e: Date.now() + 3600e3 });
+r = await post('/api/sync', { t: tE, data: { 'islands-xinmo': { v: 1, best: { win: false, t: 420, kills: 3500, lv: 33 }, plays: 6, wins: 0, ults: 4, coins: 55, name: '阿傑', kun: true, muted: true } } });
+const xm1 = r.j.data['islands-xinmo']; ok(r.s === 200 && xm1.best.t === 420 && xm1.plays === 6, '心魔島：第一支手機的紀錄上傳成功');
+ok(!('name' in xm1) && !('kun' in xm1) && !('muted' in xm1), '心魔島：暱稱、乾坤、音效只留在手機');
+r = await post('/api/sync', { t: tE, data: { 'islands-xinmo': { v: 1, best: { win: true, t: 380, kills: 2000, lv: 25 }, plays: 2, wins: 1, ults: 9, coins: 10 } } });
+const xm2 = r.j.data['islands-xinmo']; ok(xm2.best.win === true && xm2.best.t === 380 && xm2.plays === 6 && xm2.wins === 1 && xm2.ults === 9 && xm2.coins === 55, '心魔島：另一支手機收圓過，最佳紀錄換成收圓那筆，其他取較大值');
+r = await post('/api/sync', { t: tE, data: { 'islands-xinmo': { v: 1, best: { win: false, t: 900, kills: 99999 }, plays: 1 } } });
+ok(r.j.data['islands-xinmo'].best.win === true, '心魔島：沒收圓的紀錄撐再久，也不會蓋掉收圓的紀錄');
+ok((await post('/api/sync', { t: tE, data: { 'islands-xinmo': { best: { win: true, t: 9999 } } } })).j.data['islands-xinmo'].best.t === 380, '心魔島：格式看不懂的那一份丟掉');
 console.log(`\n${pass} 通過，${fail} 失敗`); process.exit(fail ? 1 : 0);
