@@ -477,6 +477,9 @@
   .ptop { position: relative; display: flex; align-items: center; gap: 8px; padding: 8px 8px 0 16px; min-height: 30px; }
   .pbtns { margin-left: auto; display: flex; gap: 6px; flex: none; }
   .pbtns .fold svg { transition: transform 0.2s; }
+  .pbtns .tallbtn { display: none; }
+  .pbtns .tallbtn[aria-pressed="true"] { background: var(--brick); color: var(--on-brick); }
+  .panel.folded .pbtns .tallbtn { display: none !important; }
   .panel.folded .pbtns .fold svg { transform: rotate(180deg); }
   .mini { display: none; flex: 1; min-width: 0; align-items: baseline; gap: 8px; border: 0; background: transparent; padding: 2px 0; text-align: left; border-radius: 8px; }
   .mini b { font-family: var(--font-display); font-size: 17px; letter-spacing: 0.04em; white-space: nowrap; }
@@ -566,6 +569,8 @@
     .panel { top: auto; left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); width: auto;
       bottom: calc(14px + env(safe-area-inset-bottom, 0px)); max-height: 46%; }
     .panel.folded { bottom: calc(var(--dock-h, 52px) + 24px + env(safe-area-inset-bottom, 0px)); }
+    .pbtns .tallbtn { display: inline-grid; }
+    .panel.tall { max-height: 82%; }   /* 拉高：給長篇心聲、長文字好讀，上面還留一小塊島可看 */
     /* 右邊那一排快捷按鈕有 9 顆（約 424px 高），比資訊卡的上緣還長：資訊卡的圖層放在按鈕列上面（資訊卡本來就能收合、關閉），
        展開時蓋住最下面的 🏅、🏠，右上角的收合、關閉鈕才按得到；目錄、搜尋、聲音設定仍然在資訊卡上面 */
     .panel { z-index: 4; }
@@ -797,7 +802,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine">👣 已經有 <img id="hitsImg" alt="累計造訪人次" height="18" src="https://hits.sh/steven4dev.github.io/yiguandao-2027-course/islands.svg?style=flat-square&amp;label=%E4%BA%BA%E6%AC%A1&amp;color=d9a43a&amp;labelColor=3a3f5a" onerror="this.parentNode.hidden = true"> 來逛過群島</p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v261203.2</span>
+  <span class="ver">v261203.3</span>
   </div></div>
 </div>
 
@@ -941,6 +946,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
     <button class="mini" id="panelMini" aria-label="展開資訊卡"><b id="miniTitle"></b><span id="miniInfo"></span></button>
     <div class="pbtns">
       <span class="ptour" id="panelTour" hidden><button class="icon sm" id="panelPrev" aria-label="前一座島" title="前一座島"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><span class="pos" id="panelPos"></span><button class="icon sm" id="panelNext" aria-label="下一座島" title="下一座島"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></span>
+      <button class="icon sm tallbtn" id="panelTall" aria-pressed="false" aria-label="拉高資訊卡" title="拉高／縮小"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4"/></svg></button>
       <button class="icon sm fold" id="panelFold" aria-expanded="true" aria-label="收合資訊卡" title="收合"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
       <button class="icon sm" id="panelClose" aria-label="關閉資訊卡" title="關閉"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
@@ -8303,6 +8309,7 @@ document.getElementById('brandWelcome').addEventListener('click', (e) => {
    ========================================================= */
 const panel = document.getElementById('panel');
 let selected = 'temple';
+let panelTall = null;   // 手機：資訊卡拉高（true）／預設高度（false）／沒按過（null＝真心話冒險島自動拉高，其他島維持預設）
 let panelMode = 'closed';   // closed：不顯示｜open：展開｜mini：收成一行
 let dockOpen = false;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -8612,6 +8619,7 @@ function renderPanel() {
   document.querySelectorAll('#panelBody .photos img').forEach((im) => { if (im.complete && im.naturalWidth) im.classList.add('ok'); });
   document.getElementById('miniTitle').textContent = title;
   document.getElementById('miniInfo').textContent = info;
+  applyTall();
 }
 
 // 資訊卡和時光捲軸一次只展開一個
@@ -8621,6 +8629,13 @@ const brand = document.getElementById('brand');
 let brandPeek = false;   // 資訊卡開著時，使用者自己把品牌卡展開
 let brandFolded = false; // 沒開資訊卡時，使用者自己把品牌卡收起來（會記在這台裝置上）
 try { brandFolded = localStorage.getItem('islands-brand-folded') === '1'; } catch (e) {}
+function applyTall() {
+  const tall = panelTall != null ? panelTall : islandOf2(selected) === 'truth';
+  panel.classList.toggle('tall', tall);
+  const b = document.getElementById('panelTall');
+  b.setAttribute('aria-pressed', String(tall)); b.setAttribute('aria-label', tall ? '縮小資訊卡' : '拉高資訊卡'); b.title = tall ? '縮小' : '拉高';
+}
+document.getElementById('panelTall').onclick = () => { panelTall = !panel.classList.contains('tall'); setUI({}); };
 let searching = false;   // 搜尋模式：鏡頭停在瞭望氣球旁邊，其他面板縮小
 function setUI(next) {
   if (next.panel) panelMode = next.panel;
@@ -8640,6 +8655,7 @@ function setUI(next) {
   panel.hidden = panelMode === 'closed';
   labelsEl.classList.toggle('isle-open', panelMode !== 'closed');
   panel.classList.toggle('folded', panelMode === 'mini');
+  applyTall();
   const fold = document.getElementById('panelFold');
   fold.setAttribute('aria-expanded', String(panelMode === 'open'));
   fold.setAttribute('aria-label', panelMode === 'open' ? '收合資訊卡' : '展開資訊卡');
