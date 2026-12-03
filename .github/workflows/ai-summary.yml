@@ -1,0 +1,45 @@
+# 定期請 Claude 讀真心話冒險島的心聲，寫一份「給點傳師與助理們」的白話總結，存成 islands/truth/analysis/ai-summary.json。
+# 只有試算表內容有變化才會呼叫 AI（沒有變化就不花錢、也不產生提交）。
+# 需要在 GitHub 的 Settings → Secrets and variables → Actions 新增 ANTHROPIC_API_KEY；還沒設定時會自動略過，分析頁會改用固定規則的總結。
+name: AI 分析總結
+
+on:
+  schedule:
+    - cron: '17 */3 * * *'     # 每 3 小時
+  workflow_dispatch:           # 也可以到 Actions 頁面手動按「Run workflow」立刻更新
+    inputs:
+      force:
+        description: '即使內容沒變也重新產生'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ai-summary
+  cancel-in-progress: false
+
+jobs:
+  summary:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 安裝 SDK
+        run: npm install --no-save --no-package-lock @anthropic-ai/sdk zod
+      - name: 產生 AI 總結
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: node scripts/ai-summary.mjs ${{ inputs.force && '--force' || '' }}
+      - name: 提交
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add islands/truth/analysis/ai-summary.json
+          if git diff --cached --quiet; then echo "沒有變化"; exit 0; fi
+          git commit -m "AI 分析總結更新 $(TZ=Asia/Taipei date '+%F %H:%M')"
+          git pull --rebase -q origin "${GITHUB_REF_NAME}" || true
+          git push
