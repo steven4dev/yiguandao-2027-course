@@ -177,6 +177,8 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
 #over.win .mt{font-size:32px;color:#fff6d6;text-shadow:0 0 22px #ffcf5a,0 0 40px #ff9a2e}
 .build{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin:4px 0 12px}
 .ver{position:fixed;right:max(10px, env(safe-area-inset-right));bottom:max(4px,env(safe-area-inset-bottom));font-size:10px;color:rgba(247,236,216,.35);z-index:11;pointer-events:none}
+#btnAuto{position:fixed;z-index:11;left:calc(10px + env(safe-area-inset-left));top:50%;margin-top:-21px;opacity:.9}   /* 左側中間：不擠進右上角那排按鈕（會蓋到計時） */
+#btnAuto.on{background:rgba(24,120,92,.92);border-color:#5af0c0;box-shadow:0 0 14px rgba(90,240,192,.8)}
 
 /* ───── 切磋琢磨（相約練功坊） ───── */
 .field{width:100%;min-height:48px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--ink);font:700 17px var(--sans);padding:10px 14px;outline:none}
@@ -278,6 +280,7 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
   <button id="btnPause" class="ib" hidden aria-label="暫停">⏸</button>
   <button id="btnSound" class="ib" aria-label="聲音">🔊</button>
 </div>
+<button id="btnAuto" class="ib" hidden aria-label="自動打怪" title="自動打怪">🤖</button>
 <div id="ults" hidden>
   <button class="ub" data-k="0" style="--c:#ffcf5a;--d:#b86a00" aria-label="施展三寶・意守玄關"><div class="in"><b>意守玄關</b><small><i></i>0/8</small></div></button>
   <button class="ub" data-k="1" style="--c:#5af0c0;--d:#0a7a60" aria-label="施展三寶・默念口訣"><div class="in"><b>默念口訣</b><small><i></i>0/8</small></div></button>
@@ -337,6 +340,12 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
 </div></div>
 
 
+<div id="cheat" class="scr dim" hidden><div class="box">
+  <div class="mt" style="font-size:22px">🔑 輸入密碼</div><p class="ms">解鎖「🤖 自動打怪」</p>
+  <input class="field" id="cheatIn" type="password" inputmode="numeric" maxlength="8" placeholder="密碼" autocomplete="off">
+  <div class="mpmsg" id="cheatMsg"></div>
+  <div class="stack" style="margin-top:12px"><button class="btn" id="cheatOk">解鎖</button><button class="btn ghost" id="cheatNo">取消</button></div>
+</div></div>
 <div id="mp" class="scr dim" hidden><div class="box">
   <div id="mpEntry">
     <div class="mt">⚔️ 切磋琢磨</div>
@@ -393,7 +402,7 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
 <script src="../../game/qrcode.js"></script>
 <script type="module">
 'use strict';
-const VER = 'v261203.3';
+const VER = 'v261203.4';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
@@ -789,7 +798,7 @@ let MAX_E = 520, MAX_PART = 700;
 function newRun() {
   Object.assign(G, { state: 'play', t: T0, kills: 0, coins: 0, combo: 0, comboT: 0, maxCombo: 0, spawnAcc: 0, shake: 0, hurtT: 0, flash: 0, flashCol: '#fff',
     nextWave: 90, nextHorde: 210, nextElite: 60, boss1: false, boss2: false, boss: null, warned: false, won: false, winT: 0, dieT: 0,
-    pendingLv: 0, score: 0, mpDone: false, tb: [0, 0, 0], need: [NEED_BAO, NEED_BAO, NEED_BAO], baoTip: [0, 0, 0], ult: null, lvDelay: 0, slow: 1 });
+    pendingLv: 0, score: 0, mpDone: false, auto: false, cheated: false, tb: [0, 0, 0], need: [NEED_BAO, NEED_BAO, NEED_BAO], baoTip: [0, 0, 0], ult: null, lvDelay: 0, slow: 1 });
   Object.assign(P, { x: 0, y: 0, r: 14, hp: 100, maxHp: 100, inv: 0, fx: 1, fy: 0, mx: 0, my: 0, moving: false, anim: 0, lv: 1, xp: 0, next: xpNeed(1), weps: [], pas: [] });
   enemies = []; projs = []; fxs = []; parts = []; nums = []; gems = []; picks = []; ebul = [];
   addWep('xiao'); recalc();
@@ -1074,7 +1083,7 @@ function castUlt(k) {
   G.tb[k] = 0; G.need[k] = Math.min(20, G.need[k] + 3);   // 每放一次，那一寶下次要多集 3 顆（最多 20）
   G.ultN = G.ultN || [0, 0, 0]; G.ultN[k]++;
   if (G.mp) { mpGift(24); mpSend({ t: 'fx', k, x: Math.round(P.x), y: Math.round(P.y) }); }
-  if (!TESTING && !G.demo) { SAVE.ults = (SAVE.ults || 0) + 1; persist(); }   // 群島的「施展三寶」徽章看這個
+  if (!TESTING && !G.demo && !G.cheated) { SAVE.ults = (SAVE.ults || 0) + 1; persist(); }   // 群島的「施展三寶」徽章看這個
   G.ult = { k, t: 0, hit: new Set(), done: [], stars: [], pillars: [], dragon: null };
   P.inv = 99;
   if (G.demo) return;   // 標題畫面的展示：只要畫面效果，不出聲
@@ -1163,6 +1172,7 @@ function update(rdt) {
   if (keys.ArrowLeft || keys.KeyA) mx--; if (keys.ArrowRight || keys.KeyD) mx++; if (keys.ArrowUp || keys.KeyW) my--; if (keys.ArrowDown || keys.KeyS) my++;
   if (joy && joy.on) { mx += joy.dx; my += joy.dy; }
   if (BOT || G.demo) [mx, my] = botMove();
+  else if (G.auto && !mx && !my) [mx, my] = autoMove();   // 🤖 自動打怪：手一碰到搖桿／方向鍵就由玩家接手，放開後繼續自動
   const m = Math.hypot(mx, my);
   if (m > 0.08 && !G.dieT) { if (m > 1) { mx /= m; my /= m; } P.mx = mx; P.my = my; P.fx = mx / Math.hypot(mx, my); P.fy = my / Math.hypot(mx, my); P.moving = true; }
   else { P.mx = P.my = 0; P.moving = false; }
@@ -1240,7 +1250,7 @@ function update(rdt) {
   if (G.boss && G.boss.dead) G.boss = null;
   G.comboT -= rdt; if (G.comboT <= 0) G.combo = 0;
   G.shake *= Math.exp(-10 * rdt); G.flash = Math.max(0, G.flash - rdt * 1.6); G.hurtT = Math.max(0, G.hurtT - rdt);
-  if (BOT && !G.ult) castUlt();
+  if ((BOT || G.auto) && !G.ult) castUlt();
   if (G.demo) demoTick(rdt);
   if (G.pendingLv > 0 && !G.ult && !G.dieT) { G.lvDelay += rdt; if (G.lvDelay > 0.18) { G.lvDelay = 0; openLevelUp(); } }
 }
@@ -1564,6 +1574,7 @@ function openLevelUp() {
   }
   $('lvup').hidden = false;
   if (BOT) setTimeout(() => { const btn = box.querySelector('.evo') || box.children[(Math.random() * box.children.length) | 0]; btn && btn.click(); }, 10);
+  else if (G.auto) setTimeout(() => { if ($('lvup').hidden) return; const cs = [...box.children], btn = box.querySelector('.evo') || cs.find((c) => c.innerHTML.includes('🔗')) || cs[0]; btn && btn.click(); }, 450);   // 自動：進化 > 配對的被動 > 第一張
 }
 function openChest(n) {
   if (G.demo) { for (let i = 0; i < (n || 1); i++) apply(options(1, true)[0]); return; }
@@ -1578,6 +1589,7 @@ function openChest(n) {
   }
   $('chest').hidden = false;
   if (BOT) setTimeout(() => $('chestOk').click(), 10);
+  else if (G.auto) setTimeout(() => { if (!$('chest').hidden) $('chestOk').click(); }, 900);
 }
 $('chestOk').onclick = () => { $('chest').hidden = true; G.state = 'play'; last = performance.now(); };
 
@@ -1609,7 +1621,7 @@ function startGame(mp) {
   document.body.classList.toggle('mpOn', !!G.mp);
   if (G.mp) { const o = [[-80, -40], [80, -40], [-80, 60], [80, 60]][G.mp.slot] || [0, 0]; P.x = o[0]; P.y = o[1]; }   // 同修從起點附近出發，一開場就看得到彼此
   ['title', 'over', 'pause', 'lvup', 'chest', 'mp', 'mpWait', 'mpEnd'].forEach((id) => { $(id).hidden = true; });
-  $('hud').hidden = false; $('btnPause').hidden = !!G.mp; $('ults').hidden = false; $('mpBoard').hidden = !G.mp; hudCache = {};
+  $('hud').hidden = false; $('btnPause').hidden = !!G.mp; $('btnAuto').hidden = !AUTO.ok || !!G.mp; $('btnAuto').classList.remove('on'); $('ults').hidden = false; $('mpBoard').hidden = !G.mp; hudCache = {};
   CAM.x = P.x; CAM.z = P.y;
   if (G.mp) banner(G.mp.mode === 'timed' ? '五分鐘共修' : '堅持到底', G.mp.mode === 'timed' ? '比比看誰淨化得多・連擊每 100 贈一關' : '撐到最後的同修勝出・連擊每 100 贈一關', '');
   else banner('心魔來襲', '持守八德，撐過十分鐘', '');
@@ -1631,16 +1643,16 @@ function endGame(win) {
   if (G.mp) { mpLocalEnd(!!win); return; }   // 切磋琢磨：交給練功坊結算
   G.state = 'over'; BGM.on = true;   // 結算畫面回到靜心
   const t = Math.round(G.t), rec = { win, t, kills: G.kills, lv: P.lv };
-  const b = SAVE.best, better = !b || (win && !b.win) || (win === !!b.win && (t > b.t || (t === b.t && G.kills > b.kills)));
+  const b = SAVE.best, better = !G.cheated && (!b || (win && !b.win) || (win === !!b.win && (t > b.t || (t === b.t && G.kills > b.kills))));
   if (better) SAVE.best = rec;
-  SAVE.coins += G.coins; if (win && !TESTING) SAVE.wins++; persist();   // 群島的「首次收圓」徽章看 wins
+  if (!G.cheated) { SAVE.coins += G.coins; if (win && !TESTING) SAVE.wins++; } persist();   // 群島的「首次收圓」徽章看 wins；🤖 自動打怪的一局不計
   $('over').classList.toggle('win', win);
   $('overT').textContent = win ? '收圓・返本還原' : '原靈暫歇';
   $('overM').innerHTML = win ? '末劫已化，心魔盡淨。<br>原靈循著光，回到理天的家。' : '修道路上跌倒不要緊，<br>重新站起來，就是最好的功夫。';
-  $('overStats').innerHTML = [[mmss(Math.min(t, 5999)), '撐了多久'], [G.kills.toLocaleString(), '淨化心魔'], ['Lv ' + P.lv, '修為等級'], ['+' + G.coins, '天幣']].map(([v, l]) => `<div class="st"><b>${v}</b><span>${l}</span></div>`).join('');
+  $('overStats').innerHTML = [[mmss(Math.min(t, 5999)), '撐了多久'], [G.kills.toLocaleString(), '淨化心魔'], ['Lv ' + P.lv, '修為等級'], [G.cheated ? '—' : '+' + G.coins, '天幣']].map(([v, l]) => `<div class="st"><b>${v}</b><span>${l}</span></div>`).join('');
   $('overBuild').innerHTML = slotsHTML();
-  $('overRec').textContent = (better ? '🎉 新紀錄！' : `最佳紀錄：${SAVE.best.win ? '收圓 ' : ''}${mmss(SAVE.best.t)}・淨化 ${SAVE.best.kills}`) + `　累計天幣 ${SAVE.coins}`;
-  $('over').hidden = false; $('btnPause').hidden = true; $('ults').hidden = true;
+  $('overRec').textContent = G.cheated ? '🤖 自動打怪：這一局不計入紀錄、天幣與徽章' : (better ? '🎉 新紀錄！' : `最佳紀錄：${SAVE.best.win ? '收圓 ' : ''}${mmss(SAVE.best.t)}・淨化 ${SAVE.best.kills}`) + `　累計天幣 ${SAVE.coins}`;
+  $('over').hidden = false; $('btnPause').hidden = true; $('btnAuto').hidden = true; $('ults').hidden = true;
 }
 function showRec() { const b = SAVE.best; $('rec').textContent = b ? `最佳紀錄：${b.win ? '🏆 收圓・' : ''}${mmss(b.t)}・淨化 ${b.kills}　累計天幣 ${SAVE.coins}` : ''; }
 showRec();
@@ -1712,6 +1724,78 @@ function botMove() {
   if (best && bd < 400) { ax += ((best.x - P.x) / bd) * 1.5; ay += ((best.y - P.y) / bd) * 1.5; }
   ax += Math.cos(G.t * 0.4) * 0.6; ay += Math.sin(G.t * 0.4) * 0.6;
   return [ax, ay];
+}
+
+/* ═════════════ 🤖 自動打怪（金手指，要輸入密碼才解鎖）═════════════
+   連點右下角的版本號 5 下 → 輸入 9527 → 開局後右上角出現 🤖 鈕。
+   每一格把周圍分成 16 個方向打分：寶珠／錦囊方向加分、射程內有小怪加分；碰到小怪、彈幕、大怪（菁英、魔王）的方向扣分；
+   遇到大怪不正面衝，改成沿著它的切線繞圈（往周圍小怪比較少的那一側繞），保持在安全距離。血量低時扣分加重。
+   這一局不計入紀錄、天幣、徽章；練功坊（切磋）裡不能用。 */
+const AUTO = { ok: false, tap: 0, tapT: 0, side: 1, sideT: 0, hx: 0, hy: 0 };
+try { AUTO.ok = sessionStorage.getItem('xm-auto') === '1'; } catch (e) { /* 沒有 sessionStorage 就每次重輸 */ }
+const AUTO_DIRS = Array.from({ length: 16 }, (_, i) => [Math.cos((i * TAU) / 16), Math.sin((i * TAU) / 16)]);
+function autoMove() {
+  const near = [], bigs = [];
+  query(P.x, P.y, 460, (e) => { const o = { x: e.x, y: e.y, r: e.r, big: !!(e.boss || e.elite || e.r >= 30) }; near.push(o); if (o.big) bigs.push(o); });
+  const fear = P.hp / P.maxHp < 0.4 ? 1.8 : 1;   // 血量低：更怕
+  let bg = null, bgd = 1e9;
+  for (const b of bigs) { const d = Math.hypot(b.x - P.x, b.y - P.y) - b.r; if (d < bgd) { bgd = d; bg = b; } }
+  let rx = 0, ry = 0, orbit = bg && bgd < 260;
+  if (orbit) {
+    const dd = Math.hypot(P.x - bg.x, P.y - bg.y) || 1; rx = (P.x - bg.x) / dd; ry = (P.y - bg.y) / dd;
+    if (G.t >= AUTO.sideT) {   // 每 1.6 秒重選一次繞圈的方向：往周圍小怪少的那一側
+      AUTO.sideT = G.t + 1.6; const tx = -ry, ty = rx; let a = 0, c = 0;
+      for (const o of near) { if (o.big) continue; const da = Math.hypot(o.x - (P.x + tx * 150), o.y - (P.y + ty * 150)), dc = Math.hypot(o.x - (P.x - tx * 150), o.y - (P.y - ty * 150)); if (da < 170) a++; if (dc < 170) c++; }
+      AUTO.side = a <= c ? 1 : -1;
+    }
+  }
+  const L = 150, gl = gems.length > 120 ? gems.slice(0, 120) : gems;
+  let best = 0, bs = -1e9;
+  for (let i = 0; i < 16; i++) {
+    const [ux, uy] = AUTO_DIRS[i], px = P.x + ux * L, py = P.y + uy * L; let s = 0, atk = 0, crowd = 0;
+    for (const o of near) {
+      const d = Math.hypot(o.x - px, o.y - py) - o.r;
+      if (o.big) { if (d < 170) s -= 6 * fear * ((170 - d) / 170); }
+      else if (d < 46) s -= 2.2 * fear * ((46 - d) / 46); else if (d < 120) crowd += 0.1 * ((120 - d) / 120); else if (d < 250) atk += 0.03;
+    }
+    s += Math.min(0.8, atk) - Math.min(3, crowd) * fear;   // 射程內有怪是好事，但被一大群包住不好
+    let pk = 0;
+    for (const g of picks) { const c0 = Math.hypot(g.x - P.x, g.y - P.y); if (c0 < 460) pk += ((c0 - Math.hypot(g.x - px, g.y - py)) / L) * 2 * (1 - c0 / 460); }
+    for (const g of gl) { const c0 = Math.hypot(g.x - P.x, g.y - P.y); if (c0 < 380) pk += ((c0 - Math.hypot(g.x - px, g.y - py)) / L) * 0.5 * (1 - c0 / 380); }
+    s += Math.max(-1, Math.min(3.5, pk));
+    for (const b of ebul) { const d = Math.hypot(b.x - px, b.y - py); if (d < 80) s -= 3 * fear * ((80 - d) / 80); }
+    if (orbit) {
+      s += 2.4 * AUTO.side * (ux * -ry + uy * rx);   // 沿切線繞著大怪
+      s += Math.max(-1, Math.min(1, (120 - bgd) / 120)) * 1.4 * (ux * rx + uy * ry);   // 太近往外、太遠往內，維持在約 120 的距離
+    }
+    s += 0.5 * (ux * AUTO.hx + uy * AUTO.hy) + 0.3 * (ux * Math.cos(G.t * 0.3) + uy * Math.sin(G.t * 0.3));   // 慣性（不抖）＋緩緩漫遊
+    if (s > bs) { bs = s; best = i; }
+  }
+  [AUTO.hx, AUTO.hy] = AUTO_DIRS[best];
+  return [AUTO.hx, AUTO.hy];
+}
+function autoToggle() {
+  if (!AUTO.ok || G.mp || G.state !== 'play') return;
+  G.auto = !G.auto; if (G.auto) G.cheated = true;   // 開過一次，這局就不計紀錄
+  $('btnAuto').classList.toggle('on', G.auto); $('btnAuto').setAttribute('aria-pressed', G.auto);
+  if (G.auto) banner('🤖 自動打怪', '這一局不計入紀錄與徽章', ''); else banner('手動操作', '', '');
+}
+$('btnAuto').onclick = (e) => { e.stopPropagation(); autoToggle(); };
+$('btnAuto').addEventListener('pointerdown', (e) => e.stopPropagation());
+{   // 解鎖：在開始畫面連點版本號 5 下，輸入密碼
+  const open = () => { $('cheatIn').value = ''; $('cheatMsg').textContent = ''; $('cheat').hidden = false; setTimeout(() => $('cheatIn').focus(), 50); };
+  $('title').addEventListener('click', (e) => {   // 只認標題畫面右下角（版本號那一帶），不擋到遊戲裡的按鈕
+    if ($('title').hidden || AUTO.ok || e.clientX < innerWidth - 110 || e.clientY < innerHeight - 70) return;
+    const now = performance.now(); AUTO.tap = now - AUTO.tapT < 1200 ? AUTO.tap + 1 : 1; AUTO.tapT = now;
+    if (AUTO.tap >= 5) { AUTO.tap = 0; open(); }
+  });
+  const ok = () => {
+    if ($('cheatIn').value.trim() === '9527') { AUTO.ok = true; try { sessionStorage.setItem('xm-auto', '1'); } catch (e) {} $('cheat').hidden = true; flashHint('🔓 已解鎖：開局後右上角有 🤖 自動打怪'); }
+    else { $('cheatMsg').textContent = '密碼不對喔'; $('cheatIn').select(); }
+  };
+  $('cheatOk').onclick = ok; $('cheatNo').onclick = () => { $('cheat').hidden = true; };
+  $('cheatIn').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') ok(); });
+  function flashHint(t) { const d = document.createElement('div'); d.textContent = t; d.style.cssText = 'position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:60;padding:10px 16px;border-radius:14px;background:rgba(24,120,92,.95);color:#eafff6;font:900 15px var(--sans);box-shadow:0 6px 24px rgba(0,0,0,.5)'; document.body.appendChild(d); setTimeout(() => d.remove(), 2600); }
 }
 
 /* ═════════════ 切磋琢磨：相約練功坊（多人連線，伺服器在 xinmo-worker/） ═════════════
@@ -2139,7 +2223,7 @@ function makeSoloCard() {
   const { c, g, W2 } = cardBase(), win = !!G.won, t = Math.round(G.t);
   g.textAlign = 'center'; g.font = `900 100px ${SERIF}`; glowStroke(g, win ? '收圓・返本還原' : '原靈暫歇', W2 / 2, 700, 100, win ? '255,207,90' : '255,106,58');
   g.fillStyle = win ? '#fff6d6' : '#ffe9a8'; g.fillText(win ? '收圓・返本還原' : '原靈暫歇', W2 / 2, 700);
-  g.font = `500 30px ${SANS}`; g.fillStyle = '#d8c9e6'; g.fillText(`${SAVE.name ? SAVE.name + '・' : ''}${GEN_NAME[myGen()] ? GEN_NAME[myGen()] + '・' : ''}${new Date().toLocaleDateString('zh-TW')}`, W2 / 2, 778);
+  g.font = `500 30px ${SANS}`; g.fillStyle = '#d8c9e6'; g.fillText(`${SAVE.name ? SAVE.name + '・' : ''}${GEN_NAME[myGen()] ? GEN_NAME[myGen()] + '・' : ''}${new Date().toLocaleDateString('zh-TW')}${G.cheated ? '・🤖自動' : ''}`, W2 / 2, 778);
   [[mmss(Math.min(t, 5999)), '撐了多久'], [G.kills.toLocaleString(), '淨化心魔'], ['Lv ' + P.lv, '修為等級'], [G.maxCombo.toLocaleString(), '最高連擊']].forEach(([v, l], i) => {
     const x = 60 + (i % 2) * 490, y = 818 + Math.floor(i / 2) * 116;
     g.fillStyle = 'rgba(255,255,255,.07)'; g.beginPath(); g.roundRect(x, y, 470, 102, 22); g.fill();
@@ -2265,6 +2349,8 @@ function titleTick(t) { for (const e of enemies) { e.x = e.ox + Math.cos(t * 0.4
 window.__xm = () => ({ state: G.state, t: +G.t.toFixed(1), lv: P.lv, hp: Math.round(P.hp), kills: G.kills, e: enemies.length, tb: (G.tb || []).join('/'), casts: (G.ultN || []).join('/'), weps: P.weps && P.weps.map((w) => w.id + w.lv + (w.evo ? '*' : '')).join(','), fps: Math.round(1000 / ema), won: G.won, dpr: DPR });
 window.__xmDbg = () => ({ cam: cam.position.toArray().map(Math.round), CAM: { ...CAM }, gr: ground.position.toArray(), vr: curVR, P: [P.x, P.y] });
 window.__xmCast = (k = 0) => { G.tb[k] = G.need[k]; castUlt(k); };
+window.__xmDbg = () => ({ x: P.x, y: P.y, hp: P.hp, big: enemies.filter((e) => !e.dead && (e.boss || e.elite)).map((e) => ({ x: e.x, y: e.y, r: e.r, boss: e.boss })) });   // 測試用
+window.__xmAuto = () => { AUTO.ok = true; if (!G.auto) autoToggle(); };   // 測試用
 window.__xmClean = () => { G.clean = true; };   // 截預覽圖用：不畫傷害數字、連擊、生命條
 window.__xmEvoAll = () => { for (const w of P.weps) { w.lv = MAXL; w.evo = true; } refreshSlots(); };   // 測試／預覽圖用
 window.__xmGive = () => { for (const id in WEP) if (P.weps.length < MAXW && !P.weps.some((w) => w.id === id)) addWep(id); for (const w of P.weps) w.lv = MAXL; refreshSlots(); };
