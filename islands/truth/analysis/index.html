@@ -210,8 +210,6 @@
   .sum-steps span { color: var(--text-secondary); font-size: 0.96rem; }
   .sum-quote { margin: 0 0 8px; padding: 10px 14px; border-radius: 10px; background: var(--gold-soft); color: var(--text-primary); font-size: 0.98rem; line-height: 1.8; }
   .sum-quote small { display: block; color: var(--text-muted); font-size: 0.8rem; }
-  .sum-why { color: var(--text-muted); font-size: 0.84rem; }
-  .sum-watch { padding-left: 1.3em; display: grid; gap: 6px; color: var(--text-secondary); }
   .sum-note { margin-top: 14px; color: var(--text-muted); font-size: 0.86rem; }
   .advice { display: grid; gap: 12px; }
   .advice li { list-style: none; background: var(--bg-soft); border-radius: 12px; padding: 14px 16px; display: grid; grid-template-columns: 2em 1fr; gap: 8px; }
@@ -329,15 +327,15 @@
     <button type="button" class="live" id="live" data-state="loading" title="點一下立即重新讀取">
       <span class="dot" aria-hidden="true">…</span><span id="liveText">正在連線最新資料…</span>
     </button>
-    <div class="ver">版本 <span id="ver">v261203.02</span></div>
+    <div class="ver">版本 <span id="ver">v261203.01</span></div>
   </div>
 </header>
 
 <main class="wrap">
 
   <section class="card sum" id="summary" aria-label="給點傳師與助理的總結">
-    <h2 id="sumTitle">給點傳師與助理的總結<span class="auto text" aria-hidden="true">⚙ 自動產生文字</span></h2>
-    <p class="sub" id="sumSub">依「全部」心聲整理（不受下面的篩選影響），一看就知道接下來可以怎麼做。</p>
+    <h2>給點傳師與助理的總結<span class="auto text" aria-hidden="true">⚙ 自動產生文字</span></h2>
+    <p class="sub">依「全部」心聲整理（不受下面的篩選影響），一看就知道接下來可以怎麼做。</p>
     <div id="sumBody"></div>
   </section>
 
@@ -843,32 +841,9 @@ const SUM_ACT = {
   '感恩與肯定': ['把感謝傳出去', '挑幾則感謝的話轉達給被感謝的夥伴，讓默默付出的人知道有人看見。'],
   '學習與成長': ['把大家想學的排進課程', '請助理整理大家提到想學的內容，排進接下來的班務或課程，讓成長有明確的下一步。'],
 };
-// AI 總結：由 GitHub 排程請 Claude 讀全部心聲寫成 ai-summary.json（見 scripts/ai-summary.mjs）；讀得到就顯示 AI 版，讀不到（還沒設定金鑰、心聲太少）就用下面的固定規則版
-let AI = null;
-async function loadAi() {
-  try {
-    const r = await fetch('ai-summary.json?t=' + Math.floor(Date.now() / 600000), { cache: 'no-cache' });
-    if (!r.ok) return;
-    const j = await r.json();
-    if (j && Array.isArray(j.steps) && j.steps.length && j.headline) { AI = j; if (ALL.length) renderSummary(); }
-  } catch (e) { /* 沒有 AI 總結就用固定規則版 */ }
-}
-function renderSummaryAi(el) {
-  const t = AI.generatedAt ? new Date(AI.generatedAt) : null, when = t && !isNaN(t) ? `${t.getMonth() + 1}/${t.getDate()} ${pad(t.getHours())}:${pad(t.getMinutes())}` : '';
-  const newer = Math.max(0, ALL.length - (AI.n || 0));
-  $('sumTitle').innerHTML = 'AI 分析給點傳師與助理們的總結<span class="auto" aria-hidden="true">🤖 AI 產生</span>';
-  $('sumSub').textContent = '由 AI（Claude）讀完全部心聲後整理（不受下面的篩選影響），一看就知道接下來可以怎麼做。';
-  el.innerHTML = `<p class="sum-lead">${esc(AI.headline)}</p><h3>接下來建議這樣做</h3><ol class="sum-steps">${AI.steps.map((x) => `<li><div><b>${esc(x.title)}</b><span>${esc(x.how)}${x.why ? `<br><small class="sum-why">依據：${esc(x.why)}</small>` : ''}</span></div></li>`).join('')}</ol>`
-    + (AI.watch && AI.watch.length ? `<h3>需要多留意的地方</h3><ul class="sum-watch">${AI.watch.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>` : '')
-    + (AI.voices && AI.voices.length ? `<h3>先聽聽大家怎麼說</h3>${AI.voices.map((v) => `<p class="sum-quote">「${esc(v.replace(/[「」]/g, ''))}」</p>`).join('')}` : '')
-    + `<p class="sum-note">🤖 這份總結由 AI（Claude）依 ${AI.n} 則心聲整理${when ? `，${when} 更新` : ''}，約每 3 小時更新一次${newer ? `；之後新增的 ${newer} 則還沒納入` : ''}。AI 可能有疏漏，只代表「願意說的人」，僅供參考，請以下面的原文為準。</p>`;
-}
 function renderSummary() {
   const rows = ALL, n = rows.length, el = $('sumBody');
   if (!el) return;
-  if (AI && n >= 10) { renderSummaryAi(el); return; }
-  $('sumTitle').innerHTML = '給點傳師與助理的總結<span class="auto text" aria-hidden="true">⚙ 自動產生文字</span>';
-  $('sumSub').textContent = '依「全部」心聲整理（不受下面的篩選影響），一看就知道接下來可以怎麼做。';
   if (n < 10) { el.innerHTML = `<p class="sum-lead">${n ? `目前只收到 <b>${n}</b> 則心聲，` : '目前還沒有心聲，'}樣本太少，先不下結論。</p><h3>接下來建議這樣做</h3><ol class="sum-steps"><li><div><b>先邀請大家來說</b><span>請助理在班上、活動和群組裡，邀請青年匿名寫下真心話（不用報名、不用登入）。累積到 10 則以上，這裡就會出現具體的方向。</span></div></li></ol>`; return; }
   const th = new Map(countBy(rows, (m) => m.themes)), thList = [...th.entries()];
   const gr = countBy(rows, (m) => m.group).filter(([k]) => k !== '沒填' && k !== '其他'), g1 = gr[0];
@@ -1006,8 +981,7 @@ async function load() {
 }
 live.addEventListener('click', load);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
-if (!DEMO) setInterval(() => { if (!document.hidden) { load(); loadAi(); } }, REFRESH_MS);
-loadAi();
+if (!DEMO) setInterval(() => { if (!document.hidden) load(); }, REFRESH_MS);
 
 /* ---------- 主題切換（跟報名分析頁一樣：預設跟著系統，按過切換鈕以自己的選擇為準） ---------- */
 const themeBtn = $('themeBtn');
