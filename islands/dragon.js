@@ -36,26 +36,28 @@ export function makeDragon(THREE, { r = 1, N = 64, RAD = 18, glow = 1 } = {}) { 
   })();
   const bumpTex = scaleTex.clone(); bumpTex.colorSpace = THREE.NoColorSpace; bumpTex.needsUpdate = true;
 
-  const gold = metal('#e9b44c'), goldL = metal('#f6d27a', { roughness: 0.28 }), goldD = metal('#c98a2a', { roughness: 0.4 });
+  const gold = metal('#f5c445'), goldL = metal('#ffdf78', { roughness: 0.28 }), goldD = metal('#d9a030', { roughness: 0.4 });
   const prof = (s) => (s < 0.1 ? 0.78 + (s / 0.1) * 0.22 : 1 - Math.pow((s - 0.1) / 0.9, 1.25) * 0.88);   // 頸部稍細 → 前段最粗 → 收到尾巴
 
   // —— 身體：(N+1) 圈、每圈 RAD 個點（帶貼圖座標），每一格依龍脊重新排點 ——
-  const ROWS = 52, nv = (N + 1) * (RAD + 1), pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = [];
+  const ROWS = 34, nv = (N + 1) * (RAD + 1), pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = [];
   for (let i = 0; i <= N; i++) for (let j = 0; j <= RAD; j++) {
     const k = i * (RAD + 1) + j; uv[k * 2] = j / RAD; uv[k * 2 + 1] = (i / N) * ROWS;
     if (i < N && j < RAD) { const a = k, b = a + RAD + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
   }
   const bodyGeo = new THREE.BufferGeometry(); bodyGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); bodyGeo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); bodyGeo.setIndex(idx);
-  const body = new THREE.Mesh(bodyGeo, metal('#ffffff', { map: scaleTex, bumpMap: bumpTex, bumpScale: 3, color: '#f0c060' })); body.frustumCulled = false; group.add(body);
+  const body = new THREE.Mesh(bodyGeo, metal('#ffffff', { map: scaleTex, bumpMap: bumpTex, bumpScale: 3, color: '#ffd24a' })); body.frustumCulled = false; group.add(body);
 
   // —— 共用的「彎曲尖刺」：圓錐往後彎（底在原點、尖端朝 +y，往 −z 彎） ——
   const spikeGeo = (len, w, bend, seg = 6) => { const g = new THREE.ConeGeometry(w, len, seg, 6); g.translate(0, len / 2, 0); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i) / len; p.setZ(i, p.getZ(i) - bend * len * y * y); } g.computeVertexNormals(); return g; };
   const G_SPIKE = spikeGeo(1, 0.22, 0.55), G_BLADE = spikeGeo(1, 0.3, 0.35, 4), G_CLAW = spikeGeo(1, 0.16, 0.9);
+  const G_FLAME = (() => { const g = spikeGeo(1, 0.5, 0.95, 6); g.scale(1, 1, 0.22); g.computeVertexNormals(); return g; })();   // 火焰狀的鬃鰭：扁、往後大彎
   const mk = (geo, m, parent) => { const o = new THREE.Mesh(geo, m); parent.add(o); return o; };
 
   // —— 背上一根根尖刺、尾巴一扇尾鰭 ——
-  const NSP = 34, dorsal = Array.from({ length: NSP }, (_, k) => { const o = mk(G_BLADE, goldD, group); o.scale.set(0.55, 1, 0.3); return o; });
-  const tailFan = Array.from({ length: 7 }, () => { const o = mk(G_BLADE, goldL, group); return o; });
+  const NSP = 40, dorsal = Array.from({ length: NSP * 3 }, (_, k) => mk(G_FLAME, k % 3 === 1 ? goldD : k % 2 ? gold : goldL, group));   // 每個位置三片：左、中、右
+  const tailFan = Array.from({ length: 15 }, (_, k) => mk(G_FLAME, k % 2 ? gold : goldL, group));
+  const tailUnder = Array.from({ length: 10 }, (_, k) => mk(G_FLAME, goldD, group));   // 尾巴後段的下方也長火焰鰭
 
   // —— 頭（本地座標：+z 往前、+y 往上、+x 往右） ——
   const head = new THREE.Group(); group.add(head);
@@ -96,14 +98,20 @@ export function makeDragon(THREE, { r = 1, N = 64, RAD = 18, glow = 1 } = {}) { 
     head.userData.whiskers = (head.userData.whiskers || []).concat(wg);
   }
   for (let k = 0; k < 6; k++) { const t = add(G_SPIKE, goldD, (k - 2.5) * 0.12, -0.62, 0.75 - Math.abs(k - 2.5) * 0.08); t.scale.set(0.8, 1.1, 0.8); t.rotation.set(Math.PI * 0.75, 0, (k - 2.5) * 0.22); }   // 下巴鬍鬚尖刺
-  for (let k = 0; k < 8; k++) { const t = add(G_SPIKE, k % 2 ? gold : goldD, 0, 0.62 - k * 0.04, -0.4 - k * 0.24); t.scale.set(1.1, 1.5 - k * 0.08, 1.1); t.rotation.x = -1.6; }   // 頭頂往後披的鬃
+  // 一大圈往後炸開的火焰鬃：繞著頭的後半圈，一層層往後、往外飄（參考圖的龍頭被鬃毛包住）
+  for (let ring = 0; ring < 3; ring++) for (let k = 0; k < 14; k++) {
+    const a = -Math.PI * 0.95 + (k / 13) * Math.PI * 1.9, rr = 0.85 + ring * 0.12, t = add(G_FLAME, (k + ring) % 3 ? gold : goldD, Math.sin(a) * rr * 0.95, 0.15 + Math.cos(a) * rr * 0.8, -0.35 - ring * 0.35);
+    t.scale.set(1.1, 1.7 - ring * 0.25 + Math.sin(k * 1.7) * 0.25, 1.1);
+    t.quaternion.setFromUnitVectors(V(0, 1, 0), V(Math.sin(a) * 0.75, Math.cos(a) * 0.75, -0.65).normalize());
+  }
 
   // —— 四肢：粗壯的上臂＋前臂、肘部鬃刺、四根彎曲利爪 ——
   const legs = [[0.2, 1], [0.2, -1], [0.55, 1], [0.55, -1]].map(([s, sx]) => {
     const L = new THREE.Group(); group.add(L);
     const up = add(new THREE.CapsuleGeometry(0.36, 0.75, 4, 10), gold, sx * 0.45, -0.45, -0.15, L); up.rotation.set(0.55, 0, sx * -0.6);
     const fo = add(new THREE.CapsuleGeometry(0.27, 0.65, 4, 10), gold, sx * 0.75, -1.0, 0.15, L); fo.rotation.set(-0.7, 0, sx * -0.25);
-    for (let k = 0; k < 3; k++) { const t = add(G_SPIKE, goldD, sx * 0.62, -0.75, -0.25 - k * 0.12, L); t.scale.setScalar(0.6 - k * 0.12); t.rotation.set(-2.3, 0, sx * -0.4); }   // 肘部鬃刺
+    for (let k = 0; k < 6; k++) { const t = add(G_FLAME, k % 2 ? gold : goldD, sx * (0.6 + k * 0.03), -0.7 - k * 0.05, -0.2 - k * 0.08, L); t.scale.set(0.9, 1.1 - k * 0.08, 0.9); t.rotation.set(-2.2 + k * 0.08, 0, sx * (-0.3 - k * 0.12)); }
+    for (let k = 0; k < 0; k++) { const t = add(G_SPIKE, goldD, sx * 0.62, -0.75, -0.25 - k * 0.12, L); t.scale.setScalar(0.6 - k * 0.12); t.rotation.set(-2.3, 0, sx * -0.4); }   // 肘部鬃刺
     add(sph(0.24), gold, sx * 0.85, -1.38, 0.38, L);   // 手掌
     for (let k = -1.5; k <= 1.5; k++) { const c = add(G_CLAW, goldL, sx * 0.85 + k * 0.1, -1.42, 0.45, L); c.scale.setScalar(0.55); c.rotation.set(1.6, k * 0.35, 0); }
     return { L, s, sx };
@@ -119,6 +127,15 @@ export function makeDragon(THREE, { r = 1, N = 64, RAD = 18, glow = 1 } = {}) { 
     B.crossVectors(T, Nn).normalize();   // 身體的上方（背）
   };
   // 把一根尖刺放在龍脊 s 處：底貼在身體表面 side（+1 背、−1 腹）方向，往後（−T）彎
+  // 火焰鰭：放在龍脊 s 處、身體表面 a 方向（0＝背正上方、±＝往兩側），往後彎
+  const DIR = V(), XX = V();
+  const placeFlame = (o, spine, s, a, len) => {
+    const n = spine.length - 1, f = s * n; frame(spine, f); const rr = r * prof(s);
+    DIR.copy(B).multiplyScalar(Math.cos(a)).addScaledVector(Nn, Math.sin(a)).normalize();
+    at(spine, f, o.position).addScaledVector(DIR, rr * 0.8);
+    XX.crossVectors(DIR, T).normalize(); const Z = V().crossVectors(XX, DIR); m4.makeBasis(XX, DIR, Z); o.quaternion.setFromRotationMatrix(m4);
+    o.scale.set(len * 0.75, len, len * 0.75);
+  };
   const placeOn = (o, spine, s, side, len, tilt = 0) => {
     const n = spine.length - 1, f = s * n; frame(spine, f); const rr = r * prof(s);
     at(spine, f, o.position).addScaledVector(B, rr * 0.85 * side);
@@ -134,8 +151,12 @@ export function makeDragon(THREE, { r = 1, N = 64, RAD = 18, glow = 1 } = {}) { 
         pos[k] = p.x + Nn.x * c + B.x * sn; pos[k + 1] = p.y + Nn.y * c + B.y * sn; pos[k + 2] = p.z + Nn.z * c + B.z * sn; }
     }
     bodyGeo.attributes.position.needsUpdate = true; bodyGeo.computeVertexNormals(); bodyGeo.computeBoundingSphere();
-    dorsal.forEach((o, k) => { const s = 0.05 + (k / NSP) * 0.85; placeOn(o, spine, s, 1, r * (0.95 - s * 0.55) * (k % 2 ? 0.8 : 1.05), 0); });
-    tailFan.forEach((o, k) => { const s = 0.985, a = (k - 3) * 0.32; placeOn(o, spine, s, 1, r * (1.5 - Math.abs(k - 3) * 0.18), 0); o.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), a)).multiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), -1.1)); });
+    dorsal.forEach((o, k) => {   // 三片一組：中間往上、兩側往外張開；越往尾巴越小
+      const p = Math.floor(k / 3), side = (k % 3) - 1, s = 0.06 + (p / NSP) * 0.82, wob = 0.75 + 0.25 * Math.abs(Math.sin(p * 1.9));
+      placeFlame(o, spine, s, side * 0.8 + Math.sin(p * 2.3) * 0.12, r * (1.45 - s * 0.8) * wob * (side ? 0.9 : 1.05));
+    });
+    tailFan.forEach((o, k) => { const a = (k - 7) * 0.2; placeFlame(o, spine, 0.97 + Math.abs(k - 7) * 0.002, a, r * (2.3 - Math.abs(k - 7) * 0.16)); });   // 尾端羽毛般的火焰扇
+    tailUnder.forEach((o, k) => { const s = 0.72 + k * 0.026; placeFlame(o, spine, s, Math.PI + (k % 2 ? 0.5 : -0.5), r * (0.5 + k * 0.08)); });
     for (const { L, s } of legs) {   // 腳：貼在身體側下方，跟著身體轉
       const f = s * n; frame(spine, f); const rr = r * prof(s);
       at(spine, f, L.position).addScaledVector(B, -rr * 0.3);
