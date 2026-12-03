@@ -84,7 +84,7 @@ export class Room extends DurableObject {
   }
 
   pub(p) {
-    return { slot: p.slot, team: this.team(p), name: p.name, kun: p.kun, ready: p.ready, online: this.isConnected(p.pid), gone: !!p.gone,
+    return { slot: p.slot, team: this.team(p), name: p.name, kun: p.kun, g: p.g || (p.kun ? 'k' : 'q'), ready: p.ready, online: this.isConnected(p.pid), gone: !!p.gone,
       score: p.st.score, kills: p.st.kills, hp: p.st.hp, mhp: p.st.mhp, lv: p.st.lv, alive: p.st.alive, fin: p.st.fin, won: p.st.won, t: p.st.t };
   }
   snapshot(forPid) {
@@ -157,9 +157,9 @@ export class Room extends DurableObject {
         const used = this.list().map((q) => q.slot), slot = [0, 1, 2, 3].find((i) => !used.includes(i));
         if (slot === undefined) { this.sendWs(ws, { t: 'error', code: 'full' }); return; }
         const pid = crypto.randomUUID().replace(/-/g, '').slice(0, 20);
-        p = s.players[pid] = { pid, slot, name: cleanName(m.name), kun: !!m.kun, ready: false, gone: false, dc: 0, st: this.freshSt(), lastGift: 0 };
+        p = s.players[pid] = { pid, slot, name: cleanName(m.name), kun: !!m.kun, g: ['q', 'k', 'n'].includes(m.g) ? m.g : (m.kun ? 'k' : 'q'), ready: false, gone: false, dc: 0, st: this.freshSt(), lastGift: 0 };
         if (!s.host) s.host = pid;
-      } else { p.dc = 0; if (s.phase === 'lobby') p.gone = false; if (m.name) p.name = cleanName(m.name); if (typeof m.kun === 'boolean') p.kun = m.kun; }
+      } else { p.dc = 0; if (s.phase === 'lobby') p.gone = false; if (m.name) p.name = cleanName(m.name); if (['q', 'k', 'n'].includes(m.g)) p.g = m.g; if (typeof m.kun === 'boolean') p.kun = m.kun; }
       for (const w of this.sockets()) if (w !== ws && this.att(w).pid === p.pid) { try { w.close(1000, 'replaced'); } catch (e) {} }
       ws.serializeAttachment({ pid: p.pid });
       this.sendWs(ws, { t: 'welcome', pid: p.pid, slot: p.slot });
@@ -174,7 +174,7 @@ export class Room extends DurableObject {
       for (const q of this.list()) q.ready = false;
       await this.save(); this.broadcast(); return;
     }
-    if (m.t === 'profile') { if (m.name) me.name = cleanName(m.name); if (typeof m.kun === 'boolean') me.kun = m.kun; await this.save(); this.broadcast(); return; }
+    if (m.t === 'profile') { if (m.name) me.name = cleanName(m.name); if (typeof m.kun === 'boolean') me.kun = m.kun; if (['q', 'k', 'n'].includes(m.g)) me.g = m.g; await this.save(); this.broadcast(); return; }
     if (m.t === 'ready' && s.phase === 'lobby') { me.ready = !!m.ready; if (this.canStart()) this.startGame(); await this.save(); this.broadcast(); return; }
     if (m.t === 'leave') {
       if (s.phase === 'lobby') { delete s.players[me.pid]; if (s.host === me.pid) s.host = this.list()[0] ? this.list()[0].pid : null; }
