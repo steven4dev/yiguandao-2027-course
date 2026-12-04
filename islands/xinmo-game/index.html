@@ -406,7 +406,7 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
 <script src="../../game/qrcode.js"></script>
 <script type="module">
 'use strict';
-const VER = 'v261204.2';
+const VER = 'v261204.3';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
@@ -1104,7 +1104,7 @@ function castUlt(k) {
   if (!TESTING && !G.demo && !G.cheated) { SAVE.ults = (SAVE.ults || 0) + 1; persist(); }   // 群島的「施展三寶」徽章看這個
   G.ult = { k, t: 0, hit: new Set(), done: [], stars: [], pillars: [], dragon: null };
   P.inv = 99;
-  if (G.demo) return;   // 標題畫面的展示：只要畫面效果，不出聲
+  if (G.demo && !(A.ac && A.ac.state === 'running')) return;   // 標題畫面的展示：聲音還沒解鎖（沒點過畫面）就只有畫面效果；解鎖後連音效一起出
   audio(); duck(0.08, 0.4);
   // 共同前奏：低沉長音上揚、大太鼓、和弦漸強
   hiss({ dur: 1.2, vol: 0.25, lp: 200, lp2: 5000, lpT: 1.1, ft: 'bandpass', q: 2 });
@@ -1620,7 +1620,6 @@ function startDemo() {
   P.weps.forEach((w, i) => { w.lv = i < 2 ? 5 : 3; }); P.weps[1].evo = true;
   P.pas.push({ id: 'dujing', lv: 3 }, { id: 'chengxin', lv: 3 }); recalc(); P.x = 0; P.y = 0;
   for (let i = 0; i < 60; i++) spawnAround(pickType());
-  if (A.sfx) A.sfx.gain.value = 0;
   ['hud', 'ults', 'btnPause', 'mpBoard', 'specBar'].forEach((id) => { $(id).hidden = true; }); document.body.classList.remove('mpOn');
   CAM.x = P.x; CAM.z = P.y;
 }
@@ -1719,6 +1718,9 @@ function wake(e) {
   const done = () => { if (A.ac && A.ac.state === 'running') { wakeEvs().forEach((ev) => removeEventListener(ev, wake, true)); wakeArmed = false; syncSoundHint(); } };
   if (A.ac.state === 'running') done(); else A.ac.resume().then(done, () => {});
 }
+// 標題畫面第一次點任何地方：把聲音打開（靜心配樂＋展示畫面的音效），不用等按「出發」
+(() => { const first = () => { if (!A.ac && !SAVE.muted && G.demo && !$('title').hidden) { audio(); BGM.on = true; } if (A.ac) ['pointerup', 'touchend', 'click', 'keydown'].forEach((ev) => removeEventListener(ev, first, true)); };
+  ['pointerup', 'touchend', 'click', 'keydown'].forEach((ev) => addEventListener(ev, first, true)); })();
 function armWake() { if (wakeArmed) return; wakeArmed = true; wakeEvs().forEach((ev) => addEventListener(ev, wake, true)); syncSoundHint(); }
 function syncSoundHint() { const on = !!A.ac && !SAVE.muted && A.ac.state !== 'running' && !document.hidden; $('soundHint').hidden = !on; }
 function resumeAudio() {
