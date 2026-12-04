@@ -148,6 +148,9 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
 .pick button.on{background:var(--gold);color:#2a1300;border-color:var(--gold)}
 .how{font-size:12.5px;color:var(--muted);text-align:center;margin-top:10px;line-height:1.7}
 .rec{font-size:13px;color:#ffd9a8;text-align:center;margin-top:8px}
+/* 累計人次：跟群島左上角資訊面板同一招，Hits（hits.sh）計數小圖，每打開一次加 1；圖載不到就整行不顯示 */
+.hits{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:6px;font-size:12px;color:var(--muted)}.hits[hidden]{display:none}.hits img{height:16px;border-radius:4px}
+@media (max-height:700px){#title .hits{display:none}}
 .home{display:block;text-align:center;margin-top:12px;font-size:14px;color:var(--muted)}
 
 .mt{font:900 26px/1.2 var(--serif);text-align:center;color:var(--gold2);letter-spacing:3px;text-shadow:0 0 14px #ff9a2e}
@@ -307,6 +310,7 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
       <button class="btn ghost" id="btnMP" hidden>⚔️ 切磋琢磨・相約練功坊</button>
     </div>
     <div class="rec" id="rec"></div>
+    <p class="hits" id="hitsLine" hidden>👣 已經有 <img id="hitsImg" alt="累計人次" height="16"> 來玩過心魔島</p>
     <div class="acct" id="acctRow"></div>
     <div class="tLinks"><button id="btnHow">❓ 怎麼玩</button><a href="../#xinmo">← 回全真群島</a></div>
   </div>
@@ -402,12 +406,26 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
 <script src="../../game/qrcode.js"></script>
 <script type="module">
 'use strict';
-const VER = 'v261203.4';
+const VER = 'v261204.2';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
 const NORENDER = Q.has('norender'), BOT = Q.has('bot'), GOD = Q.has('god'), FF = Math.max(1, Math.min(30, +Q.get('ff') || 1)), T0 = +Q.get('t') || 0;
 const TESTING = BOT || GOD || T0 > 0;   // 測試用參數玩的不算徽章
+/* ───────── 造訪統計（跟全真群島同一套）：不用 Cookie、不追蹤個人 ─────────
+   ① 累計人次：Hits（hits.sh）計數小圖，每打開一次加 1，顯示在標題畫面。
+   ② GoatCounter（網站代號 quanzhen-islands，跟群島同一個後台）：瀏覽人次、不重複訪客，加上「出發、收圓、進練功坊、按登船報名」幾個動作。
+   只在正式網站計算：本機測試、測試參數（?bot ?god ?t=）、在別的網址開都不算；自己不想被算進去，用手機打開一次群島 islands/#toggle-goatcounter。 */
+const STATS = location.hostname === 'steven4dev.github.io' && !TESTING;
+const gcQ = [];
+function gc(path) { if (!STATS) return; const go = () => window.goatcounter.count({ path, title: path, event: true }); if (window.goatcounter && window.goatcounter.count) go(); else gcQ.push(go); }
+if (STATS) {
+  const sc = document.createElement('script'); sc.async = true; sc.src = 'https://gc.zgo.at/count.js'; sc.dataset.goatcounter = 'https://quanzhen-islands.goatcounter.com/count';
+  sc.onload = () => { const w = setInterval(() => { if (window.goatcounter && window.goatcounter.count) { clearInterval(w); gcQ.splice(0).forEach((f) => f()); } }, 300); };
+  document.head.appendChild(sc);
+  const im = $('hitsImg'); im.onload = () => { $('hitsLine').hidden = false; };
+  im.src = 'https://hits.sh/steven4dev.github.io/yiguandao-2027-course/islands/xinmo-game.svg?style=flat-square&label=%E4%BA%BA%E6%AC%A1&color=d9a43a&labelColor=3a3f5a&extraCount=100'   // extraCount=100：顯示的數字從 100 起跳（真實人次 + 100）;
+}
 const SANS = '"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
 const SERIF = '"Noto Serif TC","Songti TC",serif';
 const BRUSH = '"Yuji Boku", "Noto Serif TC", "Songti TC", serif';   // 三寶大招的書法字
@@ -1613,7 +1631,7 @@ function demoTick(rdt) {
   if (enemies.length < 120) for (let i = 0; i < 4; i++) spawnAround(pickType());
 }
 function startGame(mp) {
-  genReset();
+  genReset(); gc(mp && mp.mode ? '動作/心魔島/練功坊開局' : '動作/心魔島/出發');
   G.demo = false; audio(); BGM.on = true; if (A.sfx) A.sfx.gain.value = 0.75;
   newRun(); refreshSlots();
   G.mp = mp && mp.mode ? mp : null; G.mpDone = false; MP.stAt = 0; MP.lastBoard = '';
@@ -1640,6 +1658,7 @@ const UB = [...document.querySelectorAll('.ub')];
 UB.forEach((u, k) => { u.onclick = (e) => { e.stopPropagation(); castUlt(k); }; });
 
 function endGame(win) {
+  if (win && !G.cheated && !G.mp) gc('動作/心魔島/收圓');
   if (G.mp) { mpLocalEnd(!!win); return; }   // 切磋琢磨：交給練功坊結算
   G.state = 'over'; BGM.on = true;   // 結算畫面回到靜心
   const t = Math.round(G.t), rec = { win, t, kills: G.kills, lv: P.lv };
@@ -1780,6 +1799,7 @@ function autoToggle() {
   $('btnAuto').classList.toggle('on', G.auto); $('btnAuto').setAttribute('aria-pressed', G.auto);
   if (G.auto) banner('🤖 自動打怪', '這一局不計入紀錄與徽章', ''); else banner('手動操作', '', '');
 }
+document.querySelectorAll('.joinCta').forEach((a) => a.addEventListener('click', () => gc('動作/心魔島/按登船報名')));
 $('btnAuto').onclick = (e) => { e.stopPropagation(); autoToggle(); };
 $('btnAuto').addEventListener('pointerdown', (e) => e.stopPropagation());
 {   // 解鎖：在開始畫面連點版本號 5 下，輸入密碼
@@ -1816,7 +1836,7 @@ function mpShow(id) { for (const x of ['title', 'mp', 'mpWait', 'mpEnd', 'over']
 function mpMsg(t, which = 'mpMsg') { $(which).textContent = t || ''; }
 async function mpHealth() { try { const r = await fetch(MP_API + '/health', { cache: 'no-store' }); if ((await r.json()).ok) { $('btnMP').hidden = false; return true; } } catch (e) {} return false; }
 function mpOpenEntry(code = '') {
-  genReset();
+  genReset(); gc('動作/心魔島/打開練功坊');
   audio(); mpShow('mp'); $('mpEntry').hidden = false; $('mpRoom').hidden = true; mpMsg('');
   $('mpName').value = SAVE.name || lineName(); if (code) $('mpCodeIn').value = code;
 }
