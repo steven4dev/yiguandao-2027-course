@@ -1021,7 +1021,17 @@ const GHOST = (() => {
   for (let i = 0; i < pos.count; i++) { const y = pos.getY(i); if (y < 0.12) { const a = Math.atan2(pos.getZ(i), pos.getX(i)); pos.setY(i, y + Math.sin(a * 6) * 0.07); } }
   g.computeVertexNormals(); return g;
 })();
-const FACE = {}; for (const k in ET) { const d = ET[k], c = mk(128, 128), g = c.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = d.col; g.shadowBlur = 16; g.fillStyle = '#fff6d8'; for (const sx of [-1, 1]) { g.beginPath(); g.ellipse(64 + sx * 25, 34, 11, 6.5, sx * 0.4, 0, TAU); g.fill(); } g.font = `900 70px ${SERIF}`; g.lineWidth = 9; g.strokeStyle = '#12061c'; g.strokeText(d.ch, 64, 84); g.fillStyle = d.col; g.fillText(d.ch, 64, 84); FACE[k] = texOf(c); }
+const FACE = {}, NAMETX = {};
+for (const k in ET) {
+  const d = ET[k];
+  // 身上只畫眼睛與小嘴（軟萌表情）
+  { const c = mk(128, 128), g = c.getContext('2d'); for (const sx of [-1, 1]) { const x = 64 + sx * 24, y = 50; g.fillStyle = '#fffdf4'; g.beginPath(); g.ellipse(x, y, 13, 17, 0, 0, TAU); g.fill(); g.fillStyle = '#1a0c28'; g.beginPath(); g.ellipse(x + sx * -1, y + 2, 8, 11, 0, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x - 3, y - 4, 3.2, 0, TAU); g.fill(); }
+    g.strokeStyle = '#1a0c28'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); if (k === 'lan') { g.moveTo(54, 92); g.lineTo(74, 92); } else if (k === 'ao') { g.moveTo(50, 92); g.quadraticCurveTo(64, 84, 78, 92); } else { g.arc(64, 84, 10, 0.25, Math.PI - 0.25); } g.stroke(); FACE[k] = texOf(c); }
+  // 頭頂的漂浮名牌：一個大字，描邊＋發光
+  { const c = mk(128, 128), g = c.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `900 84px ${SERIF}`; g.lineJoin = 'round';
+    for (const [w, al] of [[22, 0.1], [15, 0.18], [9, 0.3]]) { g.lineWidth = w; g.strokeStyle = d.col + Math.round(al * 255).toString(16).padStart(2, '0'); g.strokeText(d.ch, 64, 70); }
+    g.lineWidth = 8; g.strokeStyle = '#1a0c28'; g.strokeText(d.ch, 64, 70); g.fillStyle = d.col; g.fillText(d.ch, 64, 70); NAMETX[k] = texOf(c); }
+}
 const CONE = new THREE.ConeGeometry(0.16, 0.5, 6);
 function spawnEnemy(type, x, z, small) {
   const d = ET[type], g = new THREE.Group(); g.position.set(x, 0, z); const R = d.r * (small ? 0.62 : 1);
@@ -1032,13 +1042,12 @@ function spawnEnemy(type, x, z, small) {
   if (type === 'qi') for (const s of [-1, 1]) { const h = add(g, CONE, acc, s * R * 0.5, R * 1.35, 0); h.rotation.z = -s * 0.4; h.scale.setScalar(R * 1.2); }
   if (type === 'ao') for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU, h = add(g, CONE, M_GOLD, Math.cos(a) * R * 0.45, R * 1.5, Math.sin(a) * R * 0.45); h.scale.setScalar(R * 0.9); }
   if (type === 'cai') { const c = add(g, new THREE.CylinderGeometry(0.4, 0.4, 0.08, 16), M_GOLD, 0, R * 1.55, 0); c.rotation.x = Math.PI / 2; }
-  if (type === 'yi') { const q = label('？', { size: 0.8, w: 120, color: '#cfe0ff' }); q.position.set(0, R * 1.9, 0); g.add(q); }
   if (type === 'se') for (const s of [-1, 1]) add(g, new THREE.SphereGeometry(0.2, 10, 8), acc, s * R * 0.85, R * 0.9, 0);
   if (type === 'jiu') { const c = add(g, new THREE.CylinderGeometry(0.28, 0.2, 0.4, 10), acc, R * 0.75, R * 1.25, 0); c.rotation.z = -0.5; }
-  if (type === 'lan') { const z2 = label('ㄗ', { size: 0.5, w: 100, color: '#cfe8da' }); z2.position.set(R * 0.7, R * 1.8, 0); g.add(z2); body.userData.lazy = true; }
+  const nm = new THREE.Sprite(new THREE.SpriteMaterial({ map: NAMETX[type], transparent: true, depthWrite: false, fog: false })); nm.scale.setScalar(R * 1.35 + 0.35); nm.position.set(0, R * 2.55, 0); nm.renderOrder = 6; g.add(nm);
   glow(d.col, R * 4.2, 0, R * 0.7, 0, g, 0.35); g.add(shadowBlob(R * 2.6)); scene.add(g);
   const hp = d.hp * (small ? 0.35 : 1);
-  const e = { type, d, g, body, mat, face, x, z, hp, maxHp: hp, vx: 0, vz: 0, st: 'chase', stT: 0, cd: rand(0.4, 1.2), dead: false, hitT: 0, ph: rnd() * 9, dash: [0, 0], stolen: 0, flee: false, r: R, kb: [0, 0], life: 0, small: !!small, split: !small, blinkT: rand(2.5, 4), puddleT: 0, heal: 0, fade: 0, face2: 0 };
+  const e = { type, d, g, body, mat, face, nm, nmY: R * 2.55, x, z, hp, maxHp: hp, vx: 0, vz: 0, st: 'chase', stT: 0, cd: rand(0.4, 1.2), dead: false, hitT: 0, ph: rnd() * 9, dash: [0, 0], stolen: 0, flee: false, r: R, kb: [0, 0], life: 0, small: !!small, split: !small, blinkT: rand(2.5, 4), puddleT: 0, heal: 0, fade: 0, face2: 0 };
   enemies.push(e); spark(x, 0.5, z, 0, 3, 0, 0.5, 0.8, d.col, 0); return e;
 }
 function killEnemy(e) {
@@ -1484,7 +1493,7 @@ function updateEnemies(dt, t) {
     e.x = Math.min(e.x, -6.6); const rd = Math.hypot(e.x, e.z); if (rd > IR - 2) { e.x *= (IR - 2) / rd; e.z *= (IR - 2) / rd; }
     for (const c of COLS) { if (!c.on) continue; const cx = e.x - c.x, cz = e.z - c.z, rr = c.r + e.r * 0.7, d2 = cx * cx + cz * cz; if (d2 < rr * rr) { const dd = Math.sqrt(d2) || 0.01; e.x = c.x + (cx / dd) * rr; e.z = c.z + (cz / dd) * rr; } }
     const bob = Math.sin(t * 4 + e.ph) * 0.12, wind = e.st === 'wind' ? 1 : 0, sq = wind ? 0.78 + Math.sin(e.stT * 40) * 0.04 : 1 + Math.sin(t * 4 + e.ph) * 0.05, R = e.r * 1.25, ysc = e.type === 'lan' ? 0.84 : 1;
-    e.g.position.set(e.x, 0.45 + bob + (e.st === 'dash' ? 0.1 : 0), e.z); e.g.rotation.y = Math.atan2(ux, uz); e.body.scale.set(R / sq, R * sq * ysc, R / sq);
+    e.g.position.set(e.x, 0.45 + bob + (e.st === 'dash' ? 0.1 : 0), e.z); e.nm.position.y = e.nmY + Math.sin(t * 3 + e.ph) * 0.12; e.g.rotation.y = Math.atan2(ux, uz); e.body.scale.set(R / sq, R * sq * ysc, R / sq);
     e.mat.emissive.set(e.d.col).multiplyScalar(e.hitT > 0 ? 3.2 : wind ? 1.1 : 0.35); if (e.hitT > 0) e.mat.color.set('#ffe8e8'); else e.mat.color.set(e.d.armor && !wind ? '#4a3626' : '#2a1630');
     if (wind && gate('r' + e.ph, 90)) ringFx(e.x, e.z, 0.4, e.lunge ? 2.2 : e.d.armor ? 3.4 : 1.6, '#ff5a4a', 0.25, 0.1, 0.8);
   }
