@@ -1476,7 +1476,7 @@ function update(dt, t) {
 }
 function blocked2(x, z) { for (const c of COLS) { if (Math.hypot(x - c.x, z - c.z) < c.r + 1) return true; } return false; }
 function explore(dt) {
-  G.saveT += dt; if (G.saveT > 30) { G.saveT = 0; saveGame(); }
+  G.saveT += dt; if (G.saveT > 10) { G.saveT = 0; saveGame(); }
   G.poiT = (G.poiT || 0) - dt; if (G.poiT <= 0 && !G.cine) { G.poiT = 0.4; WORLD.poi.forEach((p, i) => { const id = 'p' + i; if (!G.poi.includes(id) && Math.hypot(P.x - p.x, P.z - p.z) < 17) { G.poi.push(id); SFX.relay(); toast(`${p.ic} 發現：${p.n}`, 2.2); } }); }
   let near = -1; WORLD.relays.forEach((r, i) => { if (Math.hypot(P.x - r.x, P.z - r.z) < 4) near = i; });
   if (near >= 0 && G.relayAt !== near) { G.relayAt = near; relayTouch(WORLD.relays[near], near); } else if (near < 0 && G.relayAt >= 0) G.relayAt = -1;
@@ -1553,23 +1553,26 @@ function updateHud(force) {
 
 /* ═════════════ LINE 帳號、玄關石碑自動存檔、輿圖 ═════════════ */
 let acctApi = null;
-try { acctApi = await _pa; if (!acctApi) throw 0; acctApi.initAccount(); acctApi.onAccount((st) => { window.__acctState = st; acctPaint(); }); } catch (e) { acctApi = null; }
 const lineName = () => { try { const a = JSON.parse(localStorage.getItem('islands-account') || 'null'); return a && a.t ? String(a.nm || 'LINE 帳號').slice(0, 12) : ''; } catch (e) { return ''; } };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function acctPaint() {
   const el = $('resumeNote'), nm = lineName(); const lead = hasSave() ? `找到上次的修行：${REALM_NAME.call ? `第${['一', '二', '三'][(SAVE.realm || 1) - 1]}重` : ''}・毛病脾氣 ${SAVE.flaw ?? 80}・探索 ${Math.min(100, Math.round(((SAVE.bits || 0) / ISL_N) * 100))}%<br>` : '';
-  el.hidden = !(lead || acctApi); el.innerHTML = lead + (nm ? `☁️ 已綁定 LINE：<b>${esc(nm)}</b>　<button class="linkbtn" data-act="logout" type="button" style="color:#9ad8ff;text-decoration:underline">登出</button>` : acctApi ? `<button class="linkbtn" data-act="login" type="button" style="color:#9ad8ff;text-decoration:underline">👤 綁定 LINE，進度換手機也在（選用）</button>` : '');
+  const rs = hasSave() ? `<button class="linkbtn" data-act="reset" type="button" style="color:#c9b8d8;text-decoration:underline">重新開始</button>` : '';
+  const line = nm ? `☁️ 已綁定 LINE：<b>${esc(nm)}</b>　<button class="linkbtn" data-act="logout" type="button" style="color:#9ad8ff;text-decoration:underline">登出</button>` : acctApi ? `<button class="linkbtn" data-act="login" type="button" style="color:#9ad8ff;text-decoration:underline">👤 綁定 LINE，進度換手機也在（選用）</button>` : '';
+  el.hidden = !(lead || line || rs); el.innerHTML = lead + [line, rs].filter(Boolean).join('　・　');
   acctBtn();
 }
-$('resumeNote').addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (!b || !acctApi) return; b.dataset.act === 'login' ? acctApi.loginLine() : acctApi.logout(); });
+$('resumeNote').addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act; if (a === 'reset') { if (confirm('確定清除這支手機上的修行進度，重新開始？（已綁定 LINE 的雲端紀錄不會被刪除）')) resetGame(); return; } if (!acctApi) return; if (a === 'login') { saveGame(); acctApi.loginLine(); } else acctApi.logout(); });
 let bindShown = 0;
+try { acctApi = await _pa; if (!acctApi) throw 0; acctApi.initAccount(); acctApi.onAccount((st) => { window.__acctState = st; acctPaint(); }); } catch (e) { acctApi = null; }
 function relayTouch(r, i) {
   SFX.relay(); if (!r.on) { r.on = true; G.relays.push('r' + i); toast(`✨ 點亮「${r.name}」\n輿圖可從這裡一鍵傳送。`, 2.8); } else toast(`🏮 ${r.name}`, 1.4);
   ringFx(r.x, r.z, 0.6, 5, '#7fd3ff', 0.8); burst(r.x, 2, r.z, 24, '#9ad8ff', 5, 1, 0.4, 3, 1); P.hp = Math.min(P.maxHp, P.hp + 20); saveGame();
   if (acctApi && lineName()) { setTimeout(() => { acctApi.syncNow({ quiet: true }).then(() => { if (lineName()) toast('☁️ 進度已自動同步至 LINE 帳號', 2.8); }).catch(() => {}); }, 900); }
   else if (acctApi && bindShown++ % 3 === 0) { const n = $('saveNote'); n.innerHTML = '💾 進度已存在這支手機・<button type="button">綁定 LINE 跨裝置同步</button>'; n.classList.add('on'); n.querySelector('button').onclick = () => acctApi.loginLine(); setTimeout(() => n.classList.remove('on'), 5200); }
 }
-addEventListener('pagehide', () => { if (G.state === 'play') saveGame(); });
+const bgSave = () => { if (G.state === 'play' || G.state === 'pause' || G.state === 'ui') saveGame(); };
+addEventListener('pagehide', bgSave); document.addEventListener('visibilitychange', () => { if (document.hidden) bgSave(); });
 
 const MS = 2;
 const MAP_BASE = (() => {
