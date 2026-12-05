@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#120a1e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="64x64" href="icons/favicon-64.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="玄關錄">
+
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1089,11 +1095,11 @@ function startRest() { G.state = 'rest'; G.rest = 2.6; P.hp = 0; toast('原靈�
 function respawn() {
   let x = -6, z = 0; const rl = WORLD.relays.filter((r) => r.on); let best = null, bd = 1e9; for (const r of rl) { const d = Math.hypot(P.x - r.x, P.z - r.z); if (d < bd) { bd = d; best = r; } }
   if (best) { x = best.x + 3; z = best.z + 3; }
-  if (G.trial) { x = 23; z = 0; G.trial.wave = Math.max(0, G.trial.wave); G.trial.t = -1; G.trial.strikes.forEach((s) => scene.remove(s.m)); G.trial.strikes = []; }
+  if (G.trial) { x = 23; z = 0; const T = G.trial; T.strikes.forEach((s) => { scene.remove(s.m, s.f); if (s.bolt) scene.remove(...s.bolt); }); T.strikes = []; T.phase = 'gather'; T.t = 0; T.next = -1; T.retry = true; }
   P.x = x; P.z = z; P.vx = P.vz = 0; P.hp = P.maxHp; G.st = 100; P.inv = 1.5; P.slowT = P.charmT = P.stunT = 0;
-  if (!G.shield) { const lose = Math.floor(G.pan * 0.1); if (lose) { G.pan -= lose; popText(`-${lose} 盤纏`, P.x, 3.4, P.z, '#ffd36b', 0.8); } }
+  if (!G.shield && !G.trial) { const lose = Math.floor(G.pan * 0.1); if (lose) { G.pan -= lose; popText(`-${lose} 盤纏`, P.x, 3.4, P.z, '#ffd36b', 0.8); } }
   G.state = 'play'; enemies.forEach((e) => { scene.remove(e.g); }); enemies = [];
-  burst(P.x, 1, P.z, 24, '#ffe48a', 6, 0.9, 0.4, 3, 2); toast('再起身。慢慢來，不急。', 2);
+  burst(P.x, 1, P.z, 24, '#ffe48a', 6, 0.9, 0.4, 3, 2); toast(G.trial ? '再起身。這一道雷劫，重新來過。' : '再起身。慢慢來，不急。', 2.4);
 }
 
 /* 盤纏與三寶珠：從怪身上彈出來，靠近會被吸過去 */
@@ -1299,8 +1305,8 @@ function trialStrike(x, z, delay, dmg = 18) { const m = new THREE.Mesh(new THREE
 function updateTrial(dt) {
   const T = G.trial; if (!T) return; T.t += dt;
   MO.storm = lerp(MO.storm, 1, 1 - Math.exp(-dt * 1.5));
-  if (T.phase === 'gather') { if (T.t > 2.8) { T.phase = 'waves'; T.t = 0; T.wave = 0; T.next = 0; } return; }
-  if (T.phase === 'waves') {
+  if (T.phase === 'gather') { if (T.t > (T.retry ? 2.2 : 2.8)) { T.phase = 'waves'; T.t = 0; T.wave = T.retry ? T.wave : 0; T.retry = false; T.next = 0; } return; }
+  if (T.phase === 'waves' && G.state !== 'rest') {
     if (T.next >= 0 && T.t >= T.next) {
       const n = [4, 6, 8][T.wave]; for (let i = 0; i < n; i++) { const a = rnd() * TAU, r = rand(0, 7.5); trialStrike(clamp(P.x + Math.cos(a) * r, 10, 28), clamp(P.z + Math.sin(a) * r, -9, 9), 1.5 + i * 0.35); }
       if (T.wave >= 1) trialStrike(P.x + P.vx * 0.2, P.z + P.vz * 0.2, 2.2 + n * 0.1); if (T.wave >= 2) trialStrike(P.x, P.z, 3.4);
