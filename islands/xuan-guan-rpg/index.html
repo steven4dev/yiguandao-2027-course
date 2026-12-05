@@ -148,8 +148,8 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
 }
 #title .foot{font-size:11.5px;color:var(--muted);line-height:1.5;max-width:92vw;margin-bottom:2px}
 @media (orientation:portrait){
-  #title .tcol.b{width:100%;min-height:42dvh;flex-direction:row;flex-wrap:wrap;justify-content:center;align-content:flex-start;align-items:center;gap:6px 12px;padding:14px 14px calc(12px + var(--sb));background:linear-gradient(180deg,rgba(10,5,22,0),rgba(10,5,22,.7) 22%,rgba(10,5,22,.93))}
-  #title .tcol.b .how{width:100%;order:1;margin-top:8px!important;font-size:11.5px;margin:0 auto 2px;color:#e8dcc8;text-shadow:0 1px 4px #000}
+  #title .tcol.b{width:100%;min-height:42dvh;flex-direction:column;flex-wrap:nowrap;justify-content:flex-start;align-items:center;gap:8px;padding:14px 14px calc(12px + var(--sb));background:linear-gradient(180deg,rgba(10,5,22,0),rgba(10,5,22,.7) 22%,rgba(10,5,22,.93))}
+  #title .tcol.b .how{width:100%;order:1;margin-top:6px!important;font-size:11.5px;margin:0 auto 2px;color:#e8dcc8;text-shadow:0 1px 4px #000}
   #title .tcol.b .seg,#title .tcol.b .big{margin:0}
   #title .tcol.b #resumeNote,#title .tcol.b .foot{width:100%;text-align:center}
   #title .tcol.b #resumeNote{order:2}#title .tcol.b .foot{order:3}
@@ -567,19 +567,28 @@ function poseFigure(F, walk, ph, t) {
 }
 const FIG_S = 1.9;   // 人偶放大倍率（身高約 1.78 單位）
 function shadowBlob(size) { const s = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: TX.shadow, transparent: true, depthWrite: false, fog: false })); s.rotation.x = -Math.PI / 2; s.scale.setScalar(size); s.position.y = 0.04; return s; }
-function sword() {   // 孝光拂塵：木柄、金環、一束柔白的塵尾（名稱沿用 sword 只是為了不動其他程式）
+function sword() {   // 孝光拂塵：木柄朝前上方握著，塵尾靠重力自然下垂；塵尾碰到地面會收短，不會穿進地板（名稱沿用 sword 只是為了不動其他程式）
   const gp = new THREE.Group();
-  const handle = cyl(gp, 0.05, 0.62, lam('#8a5a36'), 0, -0.3, 0.25, 10); handle.rotation.x = Math.PI / 2;
-  for (const z of [0.0, 0.56]) { const r = cyl(gp, 0.075, 0.07, std('#ffcf5a', { metalness: 0.8, roughness: 0.3, emissive: '#3a2500' }), 0, -0.3, z, 12); r.rotation.x = Math.PI / 2; }
-  const knot = add(gp, new THREE.SphereGeometry(0.1, 12, 10), std('#ffcf5a', { metalness: 0.7, roughness: 0.35, emissive: '#3a2500' }), 0, -0.3, 0.62);
-  const strands = new THREE.Group(); strands.position.set(0, -0.3, 0.62); gp.add(strands);
+  const hs = new THREE.Group(); hs.rotation.x = -0.75; gp.add(hs);   // 柄：朝前上方約 43°
+  const handle = cyl(hs, 0.05, 0.7, lam('#8a5a36'), 0, 0, 0.3, 10); handle.rotation.x = Math.PI / 2;
+  for (const z of [-0.02, 0.62]) { const r = cyl(hs, 0.075, 0.07, std('#ffcf5a', { metalness: 0.8, roughness: 0.3, emissive: '#3a2500' }), 0, 0, z, 12); r.rotation.x = Math.PI / 2; }
+  add(hs, new THREE.SphereGeometry(0.1, 12, 10), std('#ffcf5a', { metalness: 0.7, roughness: 0.35, emissive: '#3a2500' }), 0, 0, 0.7);
+  const st = new THREE.Group(); st.position.set(0, 0.7 * Math.sin(0.75), 0.7 * Math.cos(0.75)); gp.add(st);   // 柄尖的位置（在 hs 的外面，所以不跟著柄傾斜）
   const mat = new THREE.MeshLambertMaterial({ color: '#fffaf0', emissive: '#6a6050' });
-  const geo = new THREE.ConeGeometry(0.085, 1.9, 5); geo.translate(0, -0.95, 0); geo.rotateX(-Math.PI / 2);   // 尖端朝 +z，底在原點
+  const geo = new THREE.ConeGeometry(0.085, 1.25, 5); geo.rotateX(Math.PI); geo.translate(0, -0.625, 0);   // 底在原點、尖端朝下
   const list = [];
-  for (let i = 0; i < 36; i++) { const s = new THREE.Mesh(geo, mat), a1 = (i / 36) * TAU * 2.3, spread = 0.1 + (i % 6) * 0.085; s.rotation.set(Math.sin(a1) * spread, Math.cos(a1) * spread, 0); s.scale.set(1, 1, 0.7 + (i % 4) * 0.13); strands.add(s); list.push([s, s.rotation.x, s.rotation.y, i]); }
-  glow('#fff4d0', 2.4, 0, -0.3, 1.3, gp, 0.3);
-  ANIM.push((t) => { const sway = Math.sin(t * 2.6) * 0.07 + Math.min(1, (typeof P !== 'undefined' ? P.spd : 0) / 7) * 0.16; for (const [s, rx, ry, i] of list) { s.rotation.x = rx + Math.sin(t * 3 + i) * 0.04 + sway * 0.6; s.rotation.y = ry + Math.cos(t * 2.4 + i * 0.7) * 0.04; } });
-  gp.rotation.x = 1.5; gp.scale.setScalar(0.55); return gp;
+  for (let i = 0; i < 36; i++) { const s = new THREE.Mesh(geo, mat), a1 = (i / 36) * TAU * 2.3, spread = 0.1 + (i % 6) * 0.07; s.rotation.set(Math.sin(a1) * spread, 0, Math.cos(a1) * spread); s.scale.set(1, 0.72 + (i % 4) * 0.1, 1); st.add(s); list.push([s, s.rotation.x, s.rotation.z, i]); }
+  const tip = new THREE.Object3D(); tip.position.set(0, -1.25, 0); st.add(tip);
+  glow('#fff4d0', 2.2, 0, 0.2, 0.9, gp, 0.28);
+  const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(); let sc = 1;
+  ANIM.push((t) => {
+    const mv = Math.min(1, (typeof P !== 'undefined' ? P.spd : 0) / 7), sway = Math.sin(t * 2.6) * 0.05 + mv * 0.25;
+    for (const [s, rx, rz, i] of list) { s.rotation.x = rx - sway * 0.6 + Math.sin(t * 3 + i) * 0.035; s.rotation.z = rz + Math.cos(t * 2.4 + i * 0.7) * 0.035; }
+    st.getWorldPosition(v1); tip.getWorldPosition(v2);   // 塵尾末端離地不到 0.12 就收短，離地夠高再慢慢放回來
+    if (v2.y < 0.12 && v1.y > 0.15) sc = Math.max(0.25, sc * ((v1.y - 0.12) / Math.max(0.001, v1.y - v2.y))); else if (v2.y >= 0.12) sc = Math.min(1, sc + 0.04);
+    st.scale.y = sc;
+  });
+  gp.scale.setScalar(0.55); return gp;
 }
 
 /* ═════════════ 主角 ═════════════ */
