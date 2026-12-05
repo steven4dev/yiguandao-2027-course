@@ -87,6 +87,7 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
 .ub.ready b,.ub.ready small{color:#2a1300}
 @keyframes ultglow{0%,100%{transform:scale(1)}50%{transform:scale(1.1);filter:drop-shadow(0 0 18px var(--c))}}
 
+#soundHint.low{top:max(19%, calc(112px + env(safe-area-inset-top)))!important}   /* 標題畫面：提示放在標題下面，不蓋到大字 */
 #soundHint{position:fixed;z-index:12;left:50%;transform:translateX(-50%);top:calc(50px + env(safe-area-inset-top));padding:7px 16px;border-radius:999px;background:rgba(12,6,22,.85);border:1px solid var(--gold);color:var(--gold2);font-weight:900;font-size:13.5px;box-shadow:0 4px 14px rgba(0,0,0,.5);animation:pulse 1.6s infinite}
 #banner{position:fixed;left:0;right:0;top:30%;z-index:6;text-align:center;pointer-events:none;opacity:0}
 #banner h2{margin:0;font:900 44px/1.1 var(--serif);letter-spacing:6px;color:var(--gold2);text-shadow:0 0 18px #ff9a2e,0 4px 0 #6a2a00}
@@ -406,7 +407,7 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
 <script src="../../game/qrcode.js"></script>
 <script type="module">
 'use strict';
-const VER = 'v261204.3';
+const VER = 'v261204.4';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
@@ -1718,11 +1719,8 @@ function wake(e) {
   const done = () => { if (A.ac && A.ac.state === 'running') { wakeEvs().forEach((ev) => removeEventListener(ev, wake, true)); wakeArmed = false; syncSoundHint(); } };
   if (A.ac.state === 'running') done(); else A.ac.resume().then(done, () => {});
 }
-// 標題畫面第一次點任何地方：把聲音打開（靜心配樂＋展示畫面的音效），不用等按「出發」
-(() => { const first = () => { if (!A.ac && !SAVE.muted && G.demo && !$('title').hidden) { audio(); BGM.on = true; } if (A.ac) ['pointerup', 'touchend', 'click', 'keydown'].forEach((ev) => removeEventListener(ev, first, true)); };
-  ['pointerup', 'touchend', 'click', 'keydown'].forEach((ev) => addEventListener(ev, first, true)); })();
 function armWake() { if (wakeArmed) return; wakeArmed = true; wakeEvs().forEach((ev) => addEventListener(ev, wake, true)); syncSoundHint(); }
-function syncSoundHint() { const on = !!A.ac && !SAVE.muted && A.ac.state !== 'running' && !document.hidden; $('soundHint').hidden = !on; }
+function syncSoundHint() { const on = !!A.ac && !SAVE.muted && A.ac.state !== 'running' && !document.hidden; $('soundHint').hidden = !on; $('soundHint').classList.toggle('low', !$('title').hidden); }
 function resumeAudio() {
   if (!A.ac || SAVE.muted || document.hidden) return;
   if (A.ac.state !== 'running') { armWake(); A.ac.resume().then(syncSoundHint, () => {}); }
@@ -2383,6 +2381,8 @@ resize(); placeJoy();
 paintGender();
 setHero(myGen()); buildPreview(myGen());
 startDemo();
+// 從群島點進來、或直接打開：先把聲音引擎準備好（瀏覽器通常還不讓出聲）→ 試著自動恢復；不行就顯示「點一下畫面就有聲音」，點任何地方就開始（靜心配樂＋展示畫面的音效）
+if (!SAVE.muted && !NORENDER) { audio(); BGM.on = true; try { A.ac.resume().then(syncSoundHint, () => {}); } catch (e) {} if (A.ac.state !== 'running') armWake(); }
 $('loading').hidden = true;
 // 切磋琢磨：練功坊伺服器連得上才顯示按鈕；帶坊號進來的直接到練功坊；?watch=1 是投影觀摩
 {
