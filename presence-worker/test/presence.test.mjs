@@ -72,4 +72,36 @@ const G3 = client(); await G3.ready; G3.ws.on('message', d => { const m = JSON.p
 G3.send({ t: 'hi', id: 'ghost-user-0009', name: '丁', gen: 'q' }); await G3.until(() => G3.g);
 ok(G3.g.gs.some(x => x.name === '信標丙') && G3.g.gs.some(x => x.name === '幽靈甲'), '之後進場的人兩位幽靈都看得到');
 [G2, G3].forEach(c => c.ws.close());
+
+console.log('⑦ 石碑留言與表情（需要 LINE 身分；本機用假的帳號伺服器）');
+const AK = process.env.ADMIN_KEY || 'testkey';
+const mk2 = async (id, name, tok) => { const c = client(); await c.ready; c.n = null; c.es = []; c.au = null; c.ws.on('message', d => { const m = JSON.parse(d); if (m.t === 'n') c.n = m; if (m.t === 'e') c.es.push(m); if (m.t === 'auth') c.au = m; }); c.send({ t: 'hi', id, name, gen: 'q' }); await sleep(150); if (tok) { c.send({ t: 'auth', tk: tok }); await c.until(() => c.au); } return c; };
+const note = async (c, text) => { c.n = null; c.send({ t: 'note', text }); await c.until(() => c.n); return c.n; };
+const U1 = await mk2('note-user-0001', '甲同修', 'tok-good-1'), U2 = await mk2('note-user-0002', '乙同修', 'tok-good-2'), V = await mk2('note-user-0003', '遊客', null);
+if (process.env.LOCAL_STUB) {
+  ok(U1.au && U1.au.ok === true, 'LINE 憑證有效 → 取得留言資格');
+  const bad = await mk2('note-user-0004', '假的', 'tok-bad'); ok(bad.au && bad.au.ok === false, '無效憑證沒有留言資格'); bad.ws.close();
+  ok((await note(V, '大家好')).err === 'auth', '沒綁定 LINE 不能留言');
+  ok((await note(U1, '今天心很靜')).err === undefined, '綁定的人能留言');
+  V.n = null; V.send({ t: 'notes' }); await V.until(() => V.n); ok(V.n.ns.some(x => x.text === '今天心很靜' && x.name === '甲同修'), '遊客可以看到留言');
+  ok(!JSON.stringify(V.n).includes('W'), '看不到留言者的內部代號');
+  for (const [t, why] of [['加賴 abc123', '加賴'], ['https://x.com', '網址'], ['0912345678', '電話'], ['你是白癡', '髒話'], ['他 媽 的', '拆字髒話'], ['這個教是邪教', '貶損詞'], ['一二三四五六七八九十一二三四五六七八九十一', '超過 20 字']])
+    ok((await note(U2, t)).err === (why === '超過 20 字' ? 'long' : 'bad'), `擋掉：${why}`);
+  ok((await note(U1, '今天心很靜')).err === 'dup', '同一句 10 分鐘內不能重複');
+  ok((await note(U1, '加油，你可以的')).err === undefined && (await note(U1, '慢慢來，不急')).err === undefined, '一天 3 則以內正常');
+  ok((await note(U1, '第四則')).err === 'rate', '第 4 則被頻率限制擋下');
+  const idA = (await note(U2, '歡迎新同修')).ns[0].id;
+  U1.send({ t: 'rep', id: idA }); await sleep(200); ok(U1.n.ns.some(x => x.id === idA && x.rep), '回報一次：還看得到，但標記已回報');
+  const U3 = await mk2('note-user-0005', '丙同修', 'tok-good-3'); U3.send({ t: 'rep', id: idA }); await sleep(300); V.n = null; V.send({ t: 'notes' }); await V.until(() => V.n);
+  ok(!V.n.ns.some(x => x.id === idA), '2 人回報後自動隱藏'); U3.ws.close();
+  const adm = await (await fetch(BASE + '/admin/notes?k=' + AK, { headers: { Origin: ORIGIN } })).json(); ok(adm.notes && adm.notes.length >= 4, `管理者看得到全部（${adm.notes && adm.notes.length} 則，含被隱藏的）`);
+  ok((await fetch(BASE + '/admin/notes?k=wrong')).status === 401, '金鑰不對進不了管理');
+  const d = await (await fetch(BASE + '/admin/del?k=' + AK + '&id=' + idA)).json(); ok(d.ok, '管理者可刪除留言');
+  const bn = client(); await bn.ready; bn.send({ t: 'hi', id: 'name-bad-00001', name: '你是白癡', gen: 'q' }); await sleep(150); bn.send({ t: 'p', x: 3, z: 3, r: 0, m: 0 }); V.send({ t: 'p', x: 0, z: 0, r: 0, m: 0 });
+  ok(await V.until(() => V.last && V.last.ps.some(q => q[3] === 3 && q[1] === '無名同修')), '髒話暱稱會被改成「無名同修」'); bn.ws.close();
+}
+U1.send({ t: 'emo', e: 3 }); ok(await U2.until(() => U2.es.length === 1) && U2.es[0].e === 3 && !JSON.stringify(U2.es[0]).includes('note-user-0001'), '表情轉給其他人，只帶雜湊代號');
+U1.send({ t: 'emo', e: 4 }); await sleep(200); ok(U2.es.length === 1, '2 秒內連發被擋');
+await sleep(2100); U1.send({ t: 'emo', e: 99 }); await sleep(200); ok(U2.es.length === 1, '編號超出範圍被擋');
+[U1, U2, V].forEach(c => c.ws.close());
 console.log(fail ? `\n❌ ${fail} 項失敗` : '\n✅ 全部通過'); process.exit(fail ? 1 : 0);
