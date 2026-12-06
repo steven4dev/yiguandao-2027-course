@@ -972,7 +972,7 @@ function newGame() {
 }
 newGame();
 let enemies = [], coins = [], fxs = [], pops = [], wisps = [], puddles = [], metes = [];
-let dragonD = null;
+let dragonD = null, dragonU = null;
 const keys = {}; const J = { x: 0, z: 0, id: -1, ox: 0, oy: 0 };
 let heroGen = GEN(SAVE.g || 'n');
 const REALM_NAME = () => G.finale ? '返本還原' : `${['一', '二', '三'][G.realm - 1]}重・${REALMS[G.realm - 1]}`;
@@ -1174,7 +1174,7 @@ function chargedAttack(lv) {   // lv 0.25~1
 }
 
 /* ═════════════ 三寶大招：前奏慢動作＋鏡頭推進＋太鼓 → 無敵爆發 → 書法大字 ═════════════ */
-const CINE_PRE = 0.95, CINE_LEN = [3.3, 3.4, 3.2];
+const CINE_PRE = 0.95, CINE_LEN = [3.3, 3.6, 3.2];
 const ULT_T = [{ ch: '壹', sub: '意守玄關', tag: '金光萬丈', col: '#ffd36b' }, { ch: '貳', sub: '默念口訣', tag: '龍騰九霄', col: '#5af0c0' }, { ch: '參', sub: '手抱合仝', tag: '星河歸元', col: '#c08aff' }];
 function startUlt(n) {
   if (G.state !== 'play' || G.cine || G.bt || G.trial || P.stunT > 0) return;
@@ -1182,9 +1182,9 @@ function startUlt(n) {
   G.orbs[n] -= NEED.orb; const [fx, fz] = dirOf(P.face);
   G.cine = { n, t: 0, ph: 0, x: P.x, z: P.z, fx, fz, pil: 0, met: 0, beat: 0, hitT: 0, final: false, conv: false, zoom: 1 };
   $('toast').classList.remove('on'); toastT = 0; P.inv = 99; P.vx = P.vz = 0; P.holding = false; P.charging = false; releaseAct(); musMode = 'boss'; SFX.ult(n); vibe([30, 40, 30]);
-  if (n === 1 && !dragonD) { dragonD = makeDragon(THREE, { r: 1.45, glow: 1.3 }); dragonD.sp = []; scene.add(dragonD.group); dragonD.setOpacity(0); }
+  if (n === 1 && !dragonU) { dragonU = makeDragon(THREE, { r: 36, N: 110, glow: 1.1 }); dragonU.sp = []; scene.add(dragonU.group); dragonU.setOpacity(0); }
 }
-function endCine() { G.cine = null; P.inv = 0.8; musMode = 'play0'; if (dragonD) dragonD.setOpacity(0); metes.forEach((m) => scene.remove(m.s)); metes = []; }
+function endCine() { G.cine = null; P.inv = 0.8; musMode = 'play0'; if (dragonU) dragonU.setOpacity(0); metes.forEach((m) => scene.remove(m.s)); metes = []; }
 function ultHurt(e, dmg, ex, ez, kb = 9, col = '#ffe48a') { const dx = e.x - ex, dz = e.z - ez, d = Math.hypot(dx, dz) || 1; hurtEnemy(e, dmg * dmgMul(), dx / d, dz / d, kb, 0.03, col); }
 function updateCine(dt) {
   const C = G.cine; if (!C) return; C.t += dt; const n = C.n, T = ULT_T[n];
@@ -1202,13 +1202,20 @@ function updateCine(dt) {
       for (const e of enemies.slice()) if (!e.dead && Math.hypot(e.x - px, e.z - pz) < 3.6) ultHurt(e, 46, px, pz, 8); }
     if (!C.final && b >= 2.45) { C.final = true; pillarFx(C.x, C.z, 7.5, 90, '#fff0b0', 1.5); pillarFx(C.x, C.z, 3.4, 110, '#ffffff', 1.1); ringFx(C.x, C.z, 1, 22, '#ffe48a', 1.0); ringFx(C.x, C.z, 1, 14, '#ffffff', 0.7); flash(1, 300); shake(1.2); vibe([60, 40, 100]); SFX.thunder(); burst(C.x, 1.5, C.z, 120, '#ffe48a', 16, 1.4, 0.6, 3, 2);
       for (const e of enemies.slice()) if (!e.dead && Math.hypot(e.x - C.x, e.z - C.z) < 17) ultHurt(e, 150, C.x, C.z, 15); }
-  } else if (n === 1) {   // 貳・龍騰九霄：dragon.js 的龍繞身盤旋、衝天、俯衝
-    C.zoom = lerp(0.6, 1.55, sm(b / 1.6)); MO.gold = Math.min(0.7, MO.gold + dt * 1.2); const D = dragonD, sp = D.sp, k = clamp(b / L, 0, 1), STEP = 0.3, R = 6.5 + Math.sin(k * Math.PI) * 5.5, a0 = b * 4.6, h0 = 1.2 + Math.sin(Math.min(1, k * 1.15) * Math.PI) * 13;
-    for (let i = 0; i <= 40; i++) { const a = a0 - i * 0.115, Ri = Math.max(R * 0.7, R - i * 0.05) * (k > 0.85 ? (1 - (k - 0.85) / 0.15) : 1), hh = h0 - i * 0.2 * (k < 0.5 ? 1 : -0.5) + Math.sin(a * 2) * 0.7; (sp[i] || (sp[i] = new THREE.Vector3())).set(C.x + Math.cos(a) * Ri, Math.max(0.8, hh), C.z + Math.sin(a) * Ri); }
-    D.update(sp.slice(0, 41)); D.setOpacity(Math.min(1, b * 3) * (k > 0.93 ? (1 - k) / 0.07 : 1));
-    if (gate('dg2', 28)) spark(sp[0].x, sp[0].y, sp[0].z, rand(-2, 2), rand(-1, 2), rand(-2, 2), 0.8, 0.6, '#5af0c0', 0);
-    if (C.hitT <= 0 && b > 0.3) { C.hitT = 0.4; const hx = sp[0].x, hz = sp[0].z; ringFx(hx, hz, 0.5, 5, '#5af0c0', 0.4, 0.1, 0.9); for (const e of enemies.slice()) if (!e.dead && Math.hypot(e.x - hx, e.z - hz) < 6.5) ultHurt(e, 34, hx, hz, 8, '#5af0c0'); }
-    if (!C.final && k >= 0.9) { C.final = true; ringFx(C.x, C.z, 1, 20, '#5af0c0', 0.9); ringFx(C.x, C.z, 1, 13, '#ffffff', 0.6); flash(0.9, 260); shake(1.1); SFX.thunder(); pillarFx(C.x, C.z, 4, 60, '#7fffe0', 1.2); burst(C.x, 1.5, C.z, 110, '#5af0c0', 15, 1.3, 0.6, 3, 2); for (const e of enemies.slice()) if (!e.dead && Math.hypot(e.x - C.x, e.z - C.z) < 16) ultHurt(e, 110, C.x, C.z, 14, '#5af0c0'); }
+  } else if (n === 1) {   // 貳・龍騰九霄：跟心魔島同一條龍、同樣的盤旋公式（長度、粗細、招式節奏都照搬，只依畫面大小等比縮放）
+    C.zoom = lerp(0.6, 1.3, sm(b / 1.6)); MO.gold = Math.min(0.7, MO.gold + dt * 1.2);
+    const D = dragonU, sp = D.sp, k = clamp(b / 2.8, 0, 1), fade = b > 3.2 ? Math.max(0, 1 - (b - 3.2) * 3) : 1;
+    // 畫面角落到中心的地面距離 → 對應心魔島的 VIEW_R（900）
+    let cr = 0; const v = new THREE.Vector3(); for (const [nx, ny] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { v.set(nx, ny, 0.5).unproject(cam).sub(cam.position); const t = -cam.position.y / (v.y || -1); if (t > 0) cr += Math.hypot(cam.position.x + v.x * t - C.x, cam.position.z + v.z * t - C.z); } cr = clamp(cr / 4, 14, 90);
+    const s = cr / 900; C.da = (C.da || 0) + dt * (4.6 - k * 1.6); const Rm = 90 + k * 430;
+    D.group.position.set(C.x, 0, C.z); D.group.scale.setScalar(s);
+    for (let i = 0; i <= 72; i++) { const a = C.da - i * 0.1, R = Math.max(90, Rm - i * 3.2); (sp[i] || (sp[i] = new THREE.Vector3())).set(Math.cos(a) * R, Math.max(14, 60 + k * 170 + Math.sin(a * 1.5) * 35 - i * 0.8), Math.sin(a) * R * 0.82); }
+    D.update(sp.slice(0, 73)); D.setOpacity(Math.min(1, b * 3) * fade);
+    if (gate('dg2', 28)) spark(C.x + sp[0].x * s, sp[0].y * s, C.z + sp[0].z * s, rand(-2, 2), rand(-1, 2), rand(-2, 2), 0.8, 0.6, '#ffcf5a', 0);
+    C.hit = C.hit || new Set();
+    for (let i = 0; i <= 72; i += 3) { const x = C.x + sp[i].x * s, z = C.z + sp[i].z * s, rr = Math.max(2.2, 46 * (1 - i / 90) * s * 2.2); for (const e of enemies.slice()) if (!e.dead && !C.hit.has(e) && Math.hypot(e.x - x, e.z - z) < rr) { C.hit.add(e); ultHurt(e, 34, x, z, 8, '#ffcf5a'); } }
+    if (b > 1.6 && !C.roar) { C.roar = true; shake(1.0); SFX.thunder(); }
+    if (!C.final && b >= 3.0) { C.final = true; ringFx(C.x, C.z, 1, 20, '#ffcf5a', 0.9); ringFx(C.x, C.z, 1, 13, '#ffffff', 0.6); flash(0.9, 260); shake(1.1); pillarFx(C.x, C.z, 4, 60, '#ffe9a8', 1.2); burst(C.x, 1.5, C.z, 110, '#ffcf5a', 15, 1.3, 0.6, 3, 2); for (const e of enemies.slice()) if (!e.dead && Math.hypot(e.x - C.x, e.z - C.z) < 16) ultHurt(e, 110, C.x, C.z, 14, '#ffcf5a'); }
   } else {   // 參・星河歸元：夜空轉深藍、70 顆流星墜落，最後星光匯聚爆開回復
     C.zoom = lerp(0.6, 1.2, sm(b / 1.4)); MO.night = Math.min(1, MO.night + dt * 1.8);
     while (C.met < 70 && b >= 0.12 + C.met * 0.03) { C.met++; const a = rnd() * TAU, r = rand(1.5, 15), tx = C.x + Math.cos(a) * r, tz = C.z + Math.sin(a) * r; const s = new THREE.Sprite(ORB_MAT[2]); s.scale.setScalar(1.6); scene.add(s); metes.push({ s, tx, tz, sx: tx + 9, sz: tz - 7, t: 0, dur: rand(0.4, 0.6) }); }
