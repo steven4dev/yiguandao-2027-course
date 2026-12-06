@@ -288,6 +288,8 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
   .cdsc{font-size:12px;line-height:1.45}
   #lvup .mt,#chest .mt{font-size:20px}#lvup .ms,#chest .ms{margin:2px 0 8px}#chestItems{margin:4px 0 10px}
 }
+#coins.pop{display:inline-block;animation:coinPop .45s ease-out}
+@keyframes coinPop{0%{transform:scale(1);color:#fff}35%{transform:scale(1.7);color:#ffd23f}100%{transform:scale(1)}}
 </style>
 </head>
 <body>
@@ -434,7 +436,7 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
 <script src="../../game/qrcode.js"></script>
 <script type="module">
 'use strict';
-const VER = 'v261204.28';
+const VER = 'v261204.29';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
@@ -1649,34 +1651,59 @@ function apply(o) {
   refreshSlots();
 }
 // 不需要選擇的卡（錦囊、只剩補給的升級）：不暫停、不跳方框，圖示出現在畫面中間，自動往左上角收
-const COLLECT = [];
+const COLLECT = [], ARR = [];
 function collectFx(o, delay = 0, off = 0, many = 1) {
-  let ic, name, sub = '';
-  if (o.k === 'heal') { ic = '🍱'; name = '素食便當'; sub = '+50 生命'; }
-  else if (o.k === 'coin') { ic = '💰'; name = '天幣'; sub = '+10'; }
+  let ic, name, sub = '', dest = 'tl', kind = '';
+  if (o.k === 'heal') { ic = '🍱'; name = '素食便當'; sub = '+50 生命'; dest = 'tr'; kind = 'heal'; burst(P.x, P.y, '#5af0c0', 14, 220, 4); nums.push({ x: P.x, y: P.y - 40, v: '+50', life: 1.1, heal: true }); }
+  else if (o.k === 'coin') { ic = '💰'; name = '天幣'; sub = '+10'; dest = 'tr'; kind = 'coin'; }
   else if (o.k === 'evo') { ic = WEP[o.id].ch; name = WEP[o.id].evoName; sub = '進化！'; }
   else if (o.k === 'wep') { const w = P.weps.find((x) => x.id === o.id); ic = WEP[o.id].ch; name = WEP[o.id].name; sub = w ? `Lv ${w.lv}` : 'NEW'; }
   else { const p = P.pas.find((x) => x.id === o.id); ic = PAS[o.id].ic; name = PAS[o.id].name; sub = p ? `Lv ${p.lv}` : 'NEW'; }
-  COLLECT.push({ ic, name, sub, delay, off, many, t0: -1, glyph: o.k === 'wep' || o.k === 'evo', evo: o.k === 'evo' });
+  COLLECT.push({ ic, name, sub, delay, off, many, dest, kind, t0: -1, glyph: o.k === 'wep' || o.k === 'evo', evo: o.k === 'evo' });
+}
+// 便當、天幣收到右上角（天幣欄位那裡）；武器、修持收到左上角（欄位那裡）
+function collectTarget(c) {
+  if (c.dest === 'tr') { const el = $('coins'), r = el && el.getBoundingClientRect(); if (r && r.width) return [r.left + r.width / 2, r.top + r.height / 2]; return [W - SAFE.r - 50, SAFE.t + 92]; }
+  return [SAFE.l + 52, SAFE.t + 128];
 }
 function drawCollect(now) {
   for (let i = COLLECT.length - 1; i >= 0; i--) {
     const c = COLLECT[i]; if (c.t0 < 0) c.t0 = now;
     const t = now - c.t0 - c.delay; if (t < 0) continue;
-    if (t > 1.15) { COLLECT.splice(i, 1); continue; }
-    const tx = SAFE.l + 52, ty = SAFE.t + 128;   // 左上角（欄位附近）
+    const FL = c.dest === 'tr' ? 0.55 : 0.65;   // 飛行時間
+    if (t > 0.5 + FL) {   // 到站：右上角的收成特效、欄位跳一下
+      COLLECT.splice(i, 1);
+      if (c.dest === 'tr') { const [ax, ay] = collectTarget(c); ARR.push({ x: ax, y: ay, t0: now, kind: c.kind, v: c.kind === 'coin' ? '+10' : '+50' }); const el = $('coins'); if (el) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } SFX.coin(); if (c.kind === 'heal') setTimeout(() => SFX.coin(), 90); }
+      continue;
+    }
+    const [tx, ty] = collectTarget(c);
     const cx = W / 2 + c.off * Math.min(74, W / 5.4), cy = H * 0.42 + (c.many >= 3 ? (Math.round(c.off * 2) % 2 ? 40 : -40) : 0), K = c.many >= 3 ? 0.62 : 1;
-    let x = cx, y = cy, sc, a;
+    const posAt = (tt) => { if (tt < 0.5) return [cx, cy, 1]; const k = Math.min(1, (tt - 0.5) / FL), e = k * k * (3 - 2 * k); return [cx + (tx - cx) * e, cy + (ty - cy) * e - (c.dest === 'tr' ? Math.sin(k * Math.PI) * 40 : 0), e]; };
+    let [x, y, e] = posAt(t), sc, a;
     if (t < 0.5) { const k = Math.min(1, t / 0.18); sc = (0.5 + k * 0.7) * (1 + Math.sin(Math.min(1, t / 0.5) * Math.PI) * 0.05); a = Math.min(1, t / 0.12); }
-    else { const k = Math.min(1, (t - 0.5) / 0.65), e = k * k * (3 - 2 * k); x = cx + (tx - cx) * e; y = cy + (ty - cy) * e; sc = 1.2 - e * 0.85; a = 1 - Math.max(0, (k - 0.75) / 0.25); }
+    else { sc = 1.2 - e * 0.85; a = c.dest === 'tr' ? 1 : 1 - Math.max(0, ((t - 0.5) / FL - 0.75) / 0.25); }
+    if (t >= 0.5 && c.kind) {   // 彗星尾巴：金色（天幣）、青綠（便當）
+      const col = c.kind === 'coin' ? '255,207,90' : '90,240,192';
+      for (let j = 7; j >= 1; j--) { const [px, py] = posAt(Math.max(0.5, t - j * 0.025)); ctx.globalAlpha = 0.5 * (1 - j / 8); ctx.fillStyle = `rgb(${col})`; ctx.beginPath(); ctx.arc(px + Math.sin(j * 7 + now * 9) * 5, py + Math.cos(j * 5) * 5, 7 * (1 - j / 9) * K, 0, TAU); ctx.fill(); }
+    }
     ctx.save(); ctx.translate(x, y); ctx.scale(sc * K, sc * K); ctx.globalAlpha = a; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-    ctx.shadowColor = c.evo ? '#ffe9a8' : 'rgba(255,207,90,.9)'; ctx.shadowBlur = 0;
     ctx.font = c.glyph ? `900 64px ${SERIF}` : '56px sans-serif'; ctx.lineWidth = 6; ctx.strokeStyle = '#1a0a10'; if (c.glyph) ctx.strokeText(c.ic, 0, 0);
     ctx.fillStyle = c.glyph ? '#ffe9a8' : '#fff'; ctx.fillText(c.ic, 0, 0);
-    ctx.font = `900 20px ${SANS}`; ctx.lineWidth = 4; ctx.strokeStyle = '#1a0a10'; ctx.strokeText(c.name, 0, 44); ctx.fillStyle = '#fff'; ctx.fillText(c.name, 0, 44);
-    ctx.font = `900 17px ${SANS}`; ctx.strokeText(c.sub, 0, 68); ctx.fillStyle = '#ffd23f'; ctx.fillText(c.sub, 0, 68);
+    if (t < 0.5 + FL * 0.35) {
+      ctx.font = `900 20px ${SANS}`; ctx.lineWidth = 4; ctx.strokeStyle = '#1a0a10'; ctx.strokeText(c.name, 0, 44); ctx.fillStyle = '#fff'; ctx.fillText(c.name, 0, 44);
+      ctx.font = `900 17px ${SANS}`; ctx.strokeText(c.sub, 0, 68); ctx.fillStyle = c.kind === 'heal' ? '#5af0c0' : '#ffd23f'; ctx.fillText(c.sub, 0, 68);
+    }
     ctx.restore();
   }
+  for (let i = ARR.length - 1; i >= 0; i--) {   // 到站：光環擴散、八道星芒、飄起的數字
+    const r = ARR[i], t = now - r.t0; if (t > 0.7) { ARR.splice(i, 1); continue; }
+    const k = t / 0.7, col = r.kind === 'coin' ? '255,207,90' : '90,240,192';
+    ctx.save(); ctx.translate(r.x, r.y); ctx.globalAlpha = 1 - k; ctx.strokeStyle = `rgb(${col})`; ctx.lineWidth = 3 * (1 - k) + 1; ctx.beginPath(); ctx.arc(0, 0, 8 + k * 34, 0, TAU); ctx.stroke();
+    ctx.lineWidth = 2; for (let j = 0; j < 8; j++) { const an = j * TAU / 8 + k * 0.6, r0 = 10 + k * 14, r1 = 18 + k * 36; ctx.beginPath(); ctx.moveTo(Math.cos(an) * r0, Math.sin(an) * r0); ctx.lineTo(Math.cos(an) * r1, Math.sin(an) * r1); ctx.stroke(); }
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `900 18px ${SANS}`; ctx.lineWidth = 4; ctx.strokeStyle = '#1a0a10'; ctx.strokeText(r.v, 0, 26 + k * 18); ctx.fillStyle = `rgb(${col})`; ctx.fillText(r.v, 0, 26 + k * 18);
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
 }
 function openLevelUp() {
   if (G.demo) { G.pendingLv--; apply(options(1)[0]); return; }
