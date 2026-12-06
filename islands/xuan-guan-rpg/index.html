@@ -2156,9 +2156,9 @@ $('mapX').onclick = closeMap;
 /* ═════════════ 同修在線（階段 1：即時同遊）═════════════
    用法：網址加 ?presence=1（正式伺服器部署後）或 ?presence=ws://localhost:8788/ws（本機測試）才會連線；
    沒連上就當單機玩，完全不影響遊戲。位置每 1/3 秒回報一次，其他同修用補間顯示。 */
-const PRES = (() => { const q = new URLSearchParams(location.search).get('presence') || '', DEF = '';   // 正式伺服器網址（部署後填入）
-  const url = /^wss?:\/\//.test(q) ? q : (q === '1' && DEF ? DEF : ''); return { url, on: !!url }; })();
-const PEER = { ws: null, map: new Map(), n: 0, tries: 0, nextTry: 0, sendT: 0, hb: 0, lx: null, lz: null, show: true, ready: false, seen: false, max: 12 };
+const PRES = (() => { const q = new URLSearchParams(location.search).get('presence') || '', DEF = 'wss://xuanguan-presence.yiguandao2027.workers.dev/ws';   // ?presence=0 關閉；?presence=ws://… 指定測試伺服器
+  const url = /^wss?:\/\//.test(q) ? q : (q === '0' ? '' : DEF); return { url, on: !!url, beacon: url.replace(/^ws/, 'http').replace(/\/ws$/, '/track') }; })();
+const PEER = { ws: null, map: new Map(), n: 0, tries: 0, nextTry: 0, sendT: 0, hb: 0, lx: null, lz: null, show: true, ready: false, seen: false, max: 12, rec: [], recT: 0, flushT: 0, ghosts: [], gmax: 5 };
 const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
 PEER.show = lsGet('xg-peers') !== '0';
 PEER.id = (() => { let v = lsGet('xg-pid'); if (!v || !/^[A-Za-z0-9_-]{8,40}$/.test(v)) { v = 'd' + Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => (b % 36).toString(36)).join(''); lsSet('xg-pid', v); } return v; })();
@@ -2170,7 +2170,7 @@ function peerOpen() {
   let ws; try { ws = new WebSocket(PRES.url); } catch (e) { PEER.nextTry = performance.now() + 30000; return; }
   PEER.ws = ws; PEER.ready = false;
   ws.onopen = () => { PEER.tries = 0; ws.send(JSON.stringify({ t: 'hi', id: PEER.id, name: peerName(), gen: HERO.gen || 'q' })); PEER.lx = null; };
-  ws.onmessage = (ev) => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } if (m.t === 'ok') { PEER.ready = true; PEER.n = m.n || 1; peerMenu(); } else if (m.t === 's') peerSnap(m); else if (m.t === 'err' && m.code === 'replaced') { PEER.noRetry = true; } };
+  ws.onmessage = (ev) => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } if (m.t === 'ok') { PEER.ready = true; PEER.n = m.n || 1; peerMenu(); } else if (m.t === 's') peerSnap(m); else if (m.t === 'g') ghostLoad(m.gs || []); else if (m.t === 'err' && m.code === 'replaced') { PEER.noRetry = true; } };
   ws.onclose = () => { if (PEER.ws === ws) PEER.ws = null; PEER.ready = false; PEER.n = 0; peerMenu(); const w = Math.min(30, 2 ** PEER.tries++) * 1000; PEER.nextTry = performance.now() + w; };
   ws.onerror = () => { try { ws.close(); } catch (e) {} };
 }
@@ -2195,12 +2195,62 @@ function peerMake(q) {
   g.scale.setScalar(0.01); scene.add(g);
   return { id: q.id, name: q.name, g, F, tag, x: q.x, z: q.z, r: q.r, tx: q.x, tz: q.z, tr: q.r, tm: q.m, ph: Math.random() * 6, sc: 0.01, gone: false, t0: performance.now() };
 }
+/* 幽靈：把最近離開的同修的足跡重播出來（半透明、標「N 分鐘前」） */
+const agoTxt = (m) => (m < 1 ? '剛剛' : m < 60 ? m + ' 分鐘前' : m < 1440 ? Math.round(m / 60) + ' 小時前' : '昨天');
+function peerFlush(beacon) {
+  const pts = PEER.rec; if (pts.length < 5) return; PEER.rec = [];
+  if (beacon) { try { navigator.sendBeacon(PRES.beacon, new Blob([JSON.stringify({ id: PEER.id, name: peerName(), gen: HERO.gen || 'q', pts })], { type: 'text/plain' })); } catch (e) {} }
+  else if (PEER.ws && PEER.ws.readyState === 1) PEER.ws.send(JSON.stringify({ t: 'trk', pts }));
+}
+function ghostClear() { for (const o of PEER.ghosts) scene.remove(o.g); PEER.ghosts = []; }
+function ghostLoad(gs) {
+  ghostClear();
+  for (const q of gs.filter((x) => x.pts && x.pts.length >= 5).slice(0, PEER.gmax)) {
+    const F = makeFigure(q.gen, { body: PEER_BODY[hashN(q.id) % PEER_BODY.length] }), g = new THREE.Group(), mats = new Set();
+    F.root.traverse((m) => { if (m.material) { (Array.isArray(m.material) ? m.material : [m.material]).forEach((x) => mats.add(x)); } });
+    mats.forEach((x) => { x.transparent = true; x.depthWrite = false; });
+    F.root.scale.setScalar(FIG_S); g.add(F.root); g.add(shadowBlob(2.2));
+    const tag = label(q.name + '・' + agoTxt(q.ago), { size: 0.42, w: 300, color: '#d6dcff' }); tag.position.set(0, 3.1, 0); tag.material.opacity = 0.7; g.add(tag);
+    g.visible = false; scene.add(g);
+    PEER.ghosts.push({ id: q.id, name: q.name, pts: q.pts, g, F, mats, tag, i: 0, wait: Math.random() * 6, sc: 0, ph: 0, x: q.pts[0][0], z: q.pts[0][1], r: q.pts[0][2] });
+  }
+}
+function updateGhosts(dt, t) {
+  for (const o of PEER.ghosts) {
+    const live = PEER.map.has(o.id) && !PEER.map.get(o.id).gone, n = o.pts.length;
+    let target = 0;
+    if (o.wait > 0) o.wait -= dt;
+    else {
+      o.i += dt; if (o.i >= n - 1) { o.i = 0; o.wait = 5 + Math.random() * 6; }
+      else target = 1;
+      const a = Math.floor(o.i), f = o.i - a, A = o.pts[a], B = o.pts[Math.min(n - 1, a + 1)];
+      const nx = A[0] + (B[0] - A[0]) * f, nz = A[1] + (B[1] - A[1]) * f, sp = dt > 0 ? Math.hypot(nx - o.x, nz - o.z) / dt : 0;
+      o.x = nx; o.z = nz; if (sp > 0.3) { let dr = Math.atan2(B[0] - A[0], B[1] - A[1]) - o.r; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); o.r += dr * (1 - Math.exp(-dt * 8)); }
+      o.walk = sp > 0.4; o.ph += o.walk ? dt * 8 : 0;
+    }
+    if (o.i < 1 && o.wait > 0) { o.x = o.pts[0][0]; o.z = o.pts[0][1]; }
+    const edge = o.i < 1.5 ? o.i / 1.5 : (n - 1 - o.i) < 1.5 ? Math.max(0, (n - 1 - o.i) / 1.5) : 1;   // 起點與終點各 1.5 秒淡入淡出
+    const want = (live || !PEER.show) ? 0 : target * Math.max(0, Math.min(1, edge));
+    o.sc += (want - o.sc) * (1 - Math.exp(-dt * 5));
+    o.g.visible = o.sc > 0.02; if (!o.g.visible) continue;
+    o.g.position.set(o.x, 0, o.z); o.g.rotation.y = o.r; poseFigure(o.F, o.walk, o.ph, t);
+    o.mats.forEach((m) => { m.opacity = 0.45 * o.sc; }); o.tag.material.opacity = 0.75 * o.sc;
+  }
+}
 function updatePeers(dt, t) {
   if (!PRES.on) return;
   const now = performance.now();
   // 連線管理：進了遊戲、畫面看得到、有開「顯示同修」才連
   const want = G.state !== 'title' && PEER.show && !document.hidden && !PEER.noRetry;
   if (want && !PEER.ws && now > PEER.nextTry) peerOpen(); else if (!want && PEER.ws) peerClose();
+  // 記錄自己的足跡（每秒一點，站著不動超過 3 秒就先不記），每 60 秒上傳一次
+  PEER.recT += dt; PEER.flushT += dt;
+  if (PEER.recT >= 1 && G.state !== 'title') {
+    PEER.recT = 0; const L = PEER.rec[PEER.rec.length - 1], mv = !L || Math.hypot(P.x - L[0], P.z - L[1]) > 0.15; PEER.still = mv ? 0 : (PEER.still || 0) + 1;
+    if (PEER.still <= 3 && PEER.rec.length < 150) PEER.rec.push([+P.x.toFixed(1), +P.z.toFixed(1), +P.face.toFixed(1)]);
+  }
+  if (PEER.flushT >= 60) { PEER.flushT = 0; peerFlush(false); }
+  updateGhosts(dt, t);
   // 回報自己的位置
   PEER.sendT -= dt; PEER.hb += dt;
   if (PEER.sendT <= 0 && PEER.ws && PEER.ready && PEER.ws.readyState === 1) {
@@ -2231,8 +2281,8 @@ if ($('btnPeers')) {
   $('btnNick').onclick = () => { const v = prompt('取一個暱稱（最多 8 個字）', peerName()); if (v == null) return; const n = v.replace(/[<>&"'`\\]/g, '').trim().slice(0, 8); if (!n) return; lsSet('xg-nick', n); peerMenu(); if (PEER.ws && PEER.ws.readyState === 1) PEER.ws.send(JSON.stringify({ t: 'hi', id: PEER.id, name: n, gen: HERO.gen || 'q' })); toast('暱稱已更新：' + n, 1.4); };
   peerMenu();
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden) peerClose(); else { PEER.nextTry = 0; PEER.tries = 0; } });
-addEventListener('pagehide', peerClose);
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (PRES.on) peerFlush(true); peerClose(); } else { PEER.nextTry = 0; PEER.tries = 0; } });
+addEventListener('pagehide', () => { if (PRES.on) peerFlush(true); peerClose(); });
 /* ═════════════ 回憶錄 ═════════════ */
 function snapshotDoll() {
   const r = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); r.setPixelRatio(1); r.setSize(420, 420, false); r.setClearColor(0x000000, 0); r.outputColorSpace = THREE.SRGBColorSpace;

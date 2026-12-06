@@ -1,11 +1,13 @@
 // 用 `npx wrangler dev --port 8788` 啟動後執行：node test/presence.test.mjs
 import WebSocket from 'ws';
-const BASE = process.env.BASE || 'http://localhost:8788', WS = BASE.replace(/^http/, 'ws'), ORIGIN = 'http://localhost:8765';
+const PROXY = process.env.HTTPS_PROXY || process.env.https_proxy || '';
+const agent = PROXY && !/localhost|127\.0\.0\.1/.test(process.env.BASE || 'localhost') ? new (await import('https-proxy-agent')).HttpsProxyAgent(PROXY) : undefined;
+const BASE = process.env.BASE || 'http://localhost:8788', WS = BASE.replace(/^http/, 'ws'), ORIGIN = process.env.ORIGIN || 'http://localhost:8765';
 let fail = 0; const ok = (c, msg) => { console.log((c ? '  ✅ ' : '  ❌ ') + msg); if (!c) fail++; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 function client(origin = ORIGIN) {
   const c = { snaps: [], last: null, errs: [], oks: [], closed: null };
-  c.ws = new WebSocket(`${WS}/ws`, { headers: { Origin: origin } });
+  c.ws = new WebSocket(`${WS}/ws`, { headers: { Origin: origin }, agent });
   c.ready = new Promise((res, rej) => { c.ws.on('open', res); c.ws.on('error', rej); c.ws.on('unexpected-response', (q, r) => rej(new Error('HTTP ' + r.statusCode))); });
   c.ws.on('message', d => { const m = JSON.parse(d); if (m.t === 's') { c.last = m; c.snaps.push(m); } if (m.t === 'err') c.errs.push(m.code); if (m.t === 'ok') c.oks.push(m); });
   c.ws.on('close', code => { c.closed = code; });
@@ -50,4 +52,24 @@ await sleep(300); ok(B.last.ps.filter(p => p[1] === '小明').length <= 1, '名�
 A2.send({ t: 'bye' }); ok(await B.until(() => B.last && !B.last.ps.some(p => p[1] === '小明')), '離開後從名單消失', 3000);
 B.ws.close(); await sleep(200);
 const cnt = await (await fetch(BASE + '/count', { headers: { Origin: ORIGIN } })).json(); ok(typeof cnt.n === 'number', `在線人數查詢：${cnt.n}`);
+
+console.log('⑥ 幽靈（足跡）');
+const track = n => Array.from({ length: n }, (_, i) => [i * 0.5, -10 + i * 0.2, 1.2]);
+const G1 = client(); await G1.ready; G1.msgs = []; G1.ws.on('message', d => { const m = JSON.parse(d); if (m.t === 'g') G1.g = m; });
+G1.send({ t: 'hi', id: 'ghost-user-0001', name: '幽靈甲', gen: 'k' }); await sleep(300);
+G1.send({ t: 'trk', pts: track(40) }); await sleep(300);
+G1.send({ t: 'trk', pts: track(10) }); await sleep(200);   // 15 秒內再傳：被限制
+G1.ws.close(); await sleep(300);
+const G2 = client(); await G2.ready; G2.ws.on('message', d => { const m = JSON.parse(d); if (m.t === 'g') G2.g = m; });
+G2.send({ t: 'hi', id: 'ghost-user-0002', name: '訪客乙', gen: 'q' }); ok(await G2.until(() => G2.g), '新進場的人會收到幽靈名單');
+const gh = G2.g && G2.g.gs.find(x => x.name === '幽靈甲');
+ok(gh && gh.pts.length === 40 && gh.ago === 0 && gh.gen === 'k', `幽靈甲的足跡 ${gh && gh.pts.length} 點、${gh && gh.ago} 分鐘前（15 秒內重複上傳被擋）`);
+ok(!JSON.stringify(G2.g).includes('ghost-user-0001'), '幽靈只給雜湊代號');
+G2.send({ t: 'trk', pts: [[1, 1, 0], [2, 2, 0]] }); await sleep(200);
+const r = await fetch(BASE + '/track', { method: 'POST', headers: { Origin: ORIGIN }, body: JSON.stringify({ id: 'beacon-user-0003', name: '信標丙', gen: 'n', pts: track(30) }) }); ok(r.status === 204, 'sendBeacon 路徑（POST /track）收下足跡');
+const rb = await fetch(BASE + '/track', { method: 'POST', headers: { Origin: 'https://evil.example' }, body: '{}' }); ok(rb.status === 403, '陌生來源不能上傳足跡');
+const G3 = client(); await G3.ready; G3.ws.on('message', d => { const m = JSON.parse(d); if (m.t === 'g') G3.g = m; });
+G3.send({ t: 'hi', id: 'ghost-user-0009', name: '丁', gen: 'q' }); await G3.until(() => G3.g);
+ok(G3.g.gs.some(x => x.name === '信標丙') && G3.g.gs.some(x => x.name === '幽靈甲'), '之後進場的人兩位幽靈都看得到');
+[G2, G3].forEach(c => c.ws.close());
 console.log(fail ? `\n❌ ${fail} 項失敗` : '\n✅ 全部通過'); process.exit(fail ? 1 : 0);
