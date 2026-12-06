@@ -434,7 +434,7 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
 <script src="../../game/qrcode.js"></script>
 <script type="module">
 'use strict';
-const VER = 'v261204.26';
+const VER = 'v261204.28';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
@@ -1513,6 +1513,7 @@ function overlay(now) {
     ctx.save(); ctx.translate(W / 2 + Math.cos(a) * t, H / 2 + Math.sin(a) * t); ctx.rotate(a); ctx.fillStyle = `rgba(255,40,70,${0.6 + Math.sin(now * 8) * 0.3})`; ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(-10, -13); ctx.lineTo(-10, 13); ctx.fill(); ctx.restore();
   }
   mpOverlay(now);
+  drawCollect(now);
   if (!BOT && !G.ult && !G.demo && G.state === 'play') {   // 搖桿：沒按的時候停在左下；按住時畫在手指按下的位置
     const on = joy && joy.on, ox = on ? joy.ox : JOY.x, oy = on ? joy.oy : JOY.y, kx = ox + (on ? joy.dx : 0) * JOY_R, ky = oy + (on ? joy.dy : 0) * JOY_R;
     ctx.fillStyle = `rgba(20,10,35,${on ? 0.4 : 0.28})`; ctx.beginPath(); ctx.arc(ox, oy, JOY_R, 0, TAU); ctx.fill();
@@ -1647,8 +1648,45 @@ function apply(o) {
   else { const p = P.pas.find((x) => x.id === o.id); if (p) p.lv++; else P.pas.push({ id: o.id, lv: 1 }); recalc(); }
   refreshSlots();
 }
+// 不需要選擇的卡（錦囊、只剩補給的升級）：不暫停、不跳方框，圖示出現在畫面中間，自動往左上角收
+const COLLECT = [];
+function collectFx(o, delay = 0, off = 0, many = 1) {
+  let ic, name, sub = '';
+  if (o.k === 'heal') { ic = '🍱'; name = '素食便當'; sub = '+50 生命'; }
+  else if (o.k === 'coin') { ic = '💰'; name = '天幣'; sub = '+10'; }
+  else if (o.k === 'evo') { ic = WEP[o.id].ch; name = WEP[o.id].evoName; sub = '進化！'; }
+  else if (o.k === 'wep') { const w = P.weps.find((x) => x.id === o.id); ic = WEP[o.id].ch; name = WEP[o.id].name; sub = w ? `Lv ${w.lv}` : 'NEW'; }
+  else { const p = P.pas.find((x) => x.id === o.id); ic = PAS[o.id].ic; name = PAS[o.id].name; sub = p ? `Lv ${p.lv}` : 'NEW'; }
+  COLLECT.push({ ic, name, sub, delay, off, many, t0: -1, glyph: o.k === 'wep' || o.k === 'evo', evo: o.k === 'evo' });
+}
+function drawCollect(now) {
+  for (let i = COLLECT.length - 1; i >= 0; i--) {
+    const c = COLLECT[i]; if (c.t0 < 0) c.t0 = now;
+    const t = now - c.t0 - c.delay; if (t < 0) continue;
+    if (t > 1.15) { COLLECT.splice(i, 1); continue; }
+    const tx = SAFE.l + 52, ty = SAFE.t + 128;   // 左上角（欄位附近）
+    const cx = W / 2 + c.off * Math.min(74, W / 5.4), cy = H * 0.42 + (c.many >= 3 ? (Math.round(c.off * 2) % 2 ? 40 : -40) : 0), K = c.many >= 3 ? 0.62 : 1;
+    let x = cx, y = cy, sc, a;
+    if (t < 0.5) { const k = Math.min(1, t / 0.18); sc = (0.5 + k * 0.7) * (1 + Math.sin(Math.min(1, t / 0.5) * Math.PI) * 0.05); a = Math.min(1, t / 0.12); }
+    else { const k = Math.min(1, (t - 0.5) / 0.65), e = k * k * (3 - 2 * k); x = cx + (tx - cx) * e; y = cy + (ty - cy) * e; sc = 1.2 - e * 0.85; a = 1 - Math.max(0, (k - 0.75) / 0.25); }
+    ctx.save(); ctx.translate(x, y); ctx.scale(sc * K, sc * K); ctx.globalAlpha = a; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    ctx.shadowColor = c.evo ? '#ffe9a8' : 'rgba(255,207,90,.9)'; ctx.shadowBlur = 0;
+    ctx.font = c.glyph ? `900 64px ${SERIF}` : '56px sans-serif'; ctx.lineWidth = 6; ctx.strokeStyle = '#1a0a10'; if (c.glyph) ctx.strokeText(c.ic, 0, 0);
+    ctx.fillStyle = c.glyph ? '#ffe9a8' : '#fff'; ctx.fillText(c.ic, 0, 0);
+    ctx.font = `900 20px ${SANS}`; ctx.lineWidth = 4; ctx.strokeStyle = '#1a0a10'; ctx.strokeText(c.name, 0, 44); ctx.fillStyle = '#fff'; ctx.fillText(c.name, 0, 44);
+    ctx.font = `900 17px ${SANS}`; ctx.strokeText(c.sub, 0, 68); ctx.fillStyle = '#ffd23f'; ctx.fillText(c.sub, 0, 68);
+    ctx.restore();
+  }
+}
 function openLevelUp() {
   if (G.demo) { G.pendingLv--; apply(options(1)[0]); return; }
+  {   // 抽出來全是補給（便當、天幣）＝沒有真正的選擇：自動收下，不暫停
+    const peek = options(P.lv % 5 === 0 ? 4 : 3);
+    if (peek.every((o) => o.k === 'heal' || o.k === 'coin') && !BOT) {
+      G.pendingLv--; const o = P.hp < P.maxHp * 0.7 ? { k: 'heal' } : { k: 'coin' };
+      apply(o); collectFx(o); SFX.lv(); fxs.push({ k: 'lvup', life: 0.7, max: 0.7 }); return;
+    }
+  }
   G.state = 'levelup'; G.pendingLv--; SFX.lv(); flash('#ffe9a8', 0.35);
   fxs.push({ k: 'lvup', life: 0.7, max: 0.7 });
   const opts = options(P.lv % 5 === 0 ? 4 : 3);
@@ -1667,17 +1705,8 @@ function openLevelUp() {
 function openChest(n) {
   if (G.demo) { for (let i = 0; i < (n || 1); i++) apply(options(1, true)[0]); return; }
   if (!n) { const r = Math.random(); n = r < 0.06 ? 5 : r < 0.3 ? 3 : 1; }
-  G.state = 'chest'; SFX.chest(); flash('#ffcf5a', 0.4);
-  $('chestSub').textContent = n === 5 ? '大吉！五項一次到手' : n === 3 ? '三項一次到手' : '一項';
-  const box = $('chestItems'); box.innerHTML = '';
-  for (let i = 0; i < n; i++) {
-    const o = options(1, true)[0]; apply(o);
-    const d = document.createElement('div'); d.className = 'cd' + (o.k === 'evo' ? ' evo' : ''); d.style.animationDelay = i * 0.18 + 's';
-    d.innerHTML = cardHTML(o).replace(/Lv (\d+) → (\d+)/, (m, a, b) => `Lv ${b}`); box.appendChild(d);
-  }
-  $('chest').hidden = false;
-  if (BOT) setTimeout(() => $('chestOk').click(), 10);
-  else if (G.auto) setTimeout(() => { if (!$('chest').hidden) $('chestOk').click(); }, 900);
+  SFX.chest(); flash('#ffcf5a', 0.4);   // 錦囊不用選：不暫停，直接收下
+  for (let i = 0; i < n; i++) { const o = options(1, true)[0]; apply(o); collectFx(o, i * 0.18, i - (n - 1) / 2, n); }   // 多項時左右排開，依序飛向左上角
 }
 $('chestOk').onclick = () => { $('chest').hidden = true; G.state = 'play'; last = performance.now(); };
 
@@ -2438,6 +2467,8 @@ function titleTick(t) { for (const e of enemies) { e.x = e.ox + Math.cos(t * 0.4
 window.__xm = () => ({ state: G.state, t: +G.t.toFixed(1), lv: P.lv, hp: Math.round(P.hp), kills: G.kills, e: enemies.length, tb: (G.tb || []).join('/'), casts: (G.ultN || []).join('/'), weps: P.weps && P.weps.map((w) => w.id + w.lv + (w.evo ? '*' : '')).join(','), fps: Math.round(1000 / ema), won: G.won, dpr: DPR });
 window.__xmDbg = () => ({ cam: cam.position.toArray().map(Math.round), CAM: { ...CAM }, gr: ground.position.toArray(), vr: curVR, P: [P.x, P.y] });
 window.__xmHp = (v) => { P.hp = v; };   // 測試用：設定生命
+window.__xmFull = () => { __xmGive(); for (const id in PAS) if (!P.pas.some((p) => p.id === id)) P.pas.push({ id, lv: MAXL }); for (const p of P.pas) p.lv = MAXL; for (const w of P.weps) w.evo = true; recalc(); refreshSlots(); };   // 測試用：八德八修持全滿
+window.__xmChest = (n) => openChest(n);
 window.__xmFill = () => { for (let i = 0; i < 3; i++) G.tb[i] = G.need[i]; };   // 測試用：三寶全部集滿
 window.__xmCast = (k = 0) => { G.tb[k] = G.need[k]; castUlt(k); };
 window.__xmDbg = () => ({ x: P.x, y: P.y, hp: P.hp, big: enemies.filter((e) => !e.dead && (e.boss || e.elite)).map((e) => ({ x: e.x, y: e.y, r: e.r, boss: e.boss })) });   // 測試用
