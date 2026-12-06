@@ -151,6 +151,8 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
 .seg button{position:relative;z-index:1;padding:7px 0;border-radius:999px;font-weight:700;font-size:14px;color:#e9dccb;transition:color .25s}
 .seg button.on{color:#2a1300}
 .seg .segPill{position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px) / 3);border-radius:999px;background:var(--gold);box-shadow:0 2px 8px rgba(0,0,0,.35);transition:transform .28s cubic-bezier(.3,1.2,.5,1)}
+.seg.s2{grid-template-columns:repeat(2,1fr);width:228px}.seg.s2 .segPill{width:calc((100% - 6px) / 2)}.seg.s2[data-sel="kid"] .segPill{transform:translateX(100%)}
+body.kid .evoFold{display:none}body.kid .cdsc{font-size:15px;line-height:1.45}body.kid .cn{font-size:18px}
 .seg[data-sel="n"] .segPill{transform:translateX(100%)}.seg[data-sel="k"] .segPill{transform:translateX(200%)}
 #title .tBot .rec,#title .tBot .acct{margin-top:6px}#title .acct .linkbtn{padding:2px 0}
 #title .tLinks{display:flex;gap:18px;justify-content:center;margin-top:6px;font-size:13px;color:var(--muted)}#title .tLinks button,#title .tLinks a{color:var(--muted);text-decoration:underline;text-underline-offset:3px;font-weight:700}
@@ -334,7 +336,8 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
     <div class="seg" id="genSeg" role="radiogroup" aria-label="選擇乾道、不分或坤道" data-sel="q">
       <i class="segPill"></i><button role="radio" data-g="q">乾道</button><button role="radio" data-g="n">不分</button><button role="radio" data-g="k">坤道</button>
     </div>
-    <p class="story">酒、色、財、氣化成心魔排山倒海湧來，<br>八德自動出手，集滿三寶施展大招！</p>
+    <div class="seg s2" id="kidSeg" role="radiogroup" aria-label="選擇大人版或兒童版" data-sel="adult"><i class="segPill"></i><button role="radio" data-m="adult">🧑 大人版</button><button role="radio" data-m="kid">🧒 兒童版</button></div>
+    <p class="story" id="story">酒、色、財、氣化成心魔排山倒海湧來，<br>八德自動出手，集滿三寶施展大招！</p>
     <div class="stack">
       <button class="btn" id="btnStart">⚔️ 出發</button>
       <button class="btn ghost" id="btnMP" hidden>⚔️ 切磋琢磨・相約練功坊</button>
@@ -347,8 +350,8 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
 </div>
 <div id="howBox" class="scr dim" hidden><div class="box">
   <div class="mt" style="font-size:22px">❓ 怎麼玩</div>
-  <p class="endmsg" style="text-align:left">回家的路上，酒、色、財、氣化成心魔，<br>排山倒海湧來。你只管移動，八德會自己出手；<br>集滿三寶，施展大招。撐過十分鐘，迎戰末劫大魔。</p>
-  <div class="how" style="text-align:left">⌨️ 電腦：WASD／方向鍵移動<br>📱 左下是搖桿，也可以在畫面任一處按住拖曳；右下是三寶按鈕<br>三寶分別收集：金光珠（淨化心魔掉落）、青玉珠（連擊）、紫晶珠（菁英與魔王掉落），集滿就能施展（電腦按 1、2、3）</div>
+  <p class="endmsg" id="howP" style="text-align:left">回家的路上，酒、色、財、氣化成心魔，<br>排山倒海湧來。你只管移動，八德會自己出手；<br>集滿三寶，施展大招。撐過十分鐘，迎戰末劫大魔。</p>
+  <div class="how" id="howD" style="text-align:left">⌨️ 電腦：WASD／方向鍵移動<br>📱 左下是搖桿，也可以在畫面任一處按住拖曳；右下是三寶按鈕<br>三寶分別收集：金光珠（淨化心魔掉落）、青玉珠（連擊）、紫晶珠（菁英與魔王掉落），集滿就能施展（電腦按 1、2、3）</div>
   <button class="btn" id="howOk" style="margin-top:12px">知道了</button>
 </div></div>
 
@@ -436,7 +439,7 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
 <script src="../../game/qrcode.js"></script>
 <script type="module">
 'use strict';
-const VER = 'v261204.32';
+const VER = 'v261204.33';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
@@ -469,8 +472,9 @@ const wrapA = (a) => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - 
 const SKEY = 'islands-xinmo';
 const GEN = (g) => (g === 'k' || g === 'q' || g === 'n' ? g : g === true ? 'k' : 'q');   // 乾道 q、坤道 k、不分 n（全白人偶）；舊存檔的 kun:true/false 也看得懂
 const GEN_NAME = { q: '乾道', k: '坤道', n: '' };
+const T = (a, k) => (SAVE.kid ? k : a);   // 兒童版／大人版文字切換
 const myGen = () => GEN(SAVE.g ?? (SAVE.kun ? 'k' : 'n'));   // 還沒選過：預設「不分」（白色人偶）
-const SAVE = (() => { const d = { v: 1, best: null, plays: 0, wins: 0, ults: 0, coins: 0, muted: false, kun: false }; try { return Object.assign(d, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) { return d; } })();
+const SAVE = (() => { const d = { v: 1, best: null, plays: 0, wins: 0, ults: 0, coins: 0, muted: false, kun: false, kid: false }; try { return Object.assign(d, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) { return d; } })();
 const persist = () => { try { localStorage.setItem(SKEY, JSON.stringify(SAVE)); } catch (e) { /* 私密瀏覽 */ } };
 
 /* ═════════════ 聲音：全部用 Web Audio 合成（太鼓、弦樂、銅管、合唱、殘響） ═════════════ */
@@ -808,24 +812,24 @@ function decor(now) {
 
 /* ═════════════ 八德（武器）與修持（被動） ═════════════ */
 const WEP = {
-  xiao: { ch: '孝', name: '孝光彈', desc: '百行孝為先。孝心化光，自動射向最近的心魔', evo: 'qingkou', evoName: '百善孝為先', evoDesc: '孝光化成滿天流星，自動追蹤' },
-  ti: { ch: '悌', name: '悌心環', desc: '兄友弟恭。光球繞身守護，碰到就淨化', evo: 'shanyuan', evoName: '四海之內皆兄弟', evoDesc: '八顆光球像潮汐一樣伸縮' },
-  zhong: { ch: '忠', name: '忠心箭', desc: '盡己之謂忠。朝前方射出，貫穿一切', evo: 'hengxin', evoName: '忠恕一貫', evoDesc: '吾道一以貫之——前後貫穿全場的金色光柱' },
-  xin: { ch: '信', name: '信諾光鏈', desc: '人無信不立。一道光鏈在心魔之間連鎖跳躍', evo: 'chengxin', evoName: '一諾千金', evoDesc: '兩道光鏈，各跳十四次' },
-  li: { ch: '禮', name: '禮敬波', desc: '禮之用，和為貴。向外擴散的震波，推開心魔', evo: 'dujing', evoName: '禮運大同', evoDesc: '天下為公，雙重巨型震波' },
-  yi: { ch: '義', name: '義氣斬', desc: '見義勇為。前方弧形斬擊，等級高了前後都斬', evo: 'jingjin', evoName: '義薄雲天', evoDesc: '三百六十度全方位斬擊' },
-  lian: { ch: '廉', name: '清廉氣場', desc: '清清白白。身邊淨化氣場，持續傷害並減速', evo: 'chanhui', evoName: '清廉如水', evoDesc: '超大氣場，並且持續回復生命' },
-  chi: { ch: '恥', name: '知恥鏡', desc: '知恥而後勇。迴旋鏡飛出去再飛回來', evo: 'yonggong', evoName: '知恥近乎勇', evoDesc: '六面明鏡同時向四方迴旋' },
+  xiao: { ch: '孝', name: '孝光彈', desc: '百行孝為先。孝心化光，自動射向最近的心魔', evo: 'qingkou', evoName: '百善孝為先', evoDesc: '孝光化成滿天流星，自動追蹤', kd: '發射光彈，打最近的壞蛋', ke: '光彈變流星雨，追著壞蛋跑' },
+  ti: { ch: '悌', name: '悌心環', desc: '兄友弟恭。光球繞身守護，碰到就淨化', evo: 'shanyuan', evoName: '四海之內皆兄弟', evoDesc: '八顆光球像潮汐一樣伸縮', kd: '光球轉圈圈，保護你', ke: '光球變大變多，一伸一縮' },
+  zhong: { ch: '忠', name: '忠心箭', desc: '盡己之謂忠。朝前方射出，貫穿一切', evo: 'hengxin', evoName: '忠恕一貫', evoDesc: '吾道一以貫之——前後貫穿全場的金色光柱', kd: '向前射光箭，打穿一整排壞蛋', ke: '前後都射出金色光柱' },
+  xin: { ch: '信', name: '信諾光鏈', desc: '人無信不立。一道光鏈在心魔之間連鎖跳躍', evo: 'chengxin', evoName: '一諾千金', evoDesc: '兩道光鏈，各跳十四次', kd: '光鏈在壞蛋之間跳來跳去', ke: '兩條光鏈，跳得更多次' },
+  li: { ch: '禮', name: '禮敬波', desc: '禮之用，和為貴。向外擴散的震波，推開心魔', evo: 'dujing', evoName: '禮運大同', evoDesc: '天下為公，雙重巨型震波', kd: '向四周放光波，把壞蛋推開', ke: '兩個超大光波' },
+  yi: { ch: '義', name: '義氣斬', desc: '見義勇為。前方弧形斬擊，等級高了前後都斬', evo: 'jingjin', evoName: '義薄雲天', evoDesc: '三百六十度全方位斬擊', kd: '往前揮光刃，打中一大片', ke: '光刃轉一圈，四面八方都打到' },
+  lian: { ch: '廉', name: '清廉氣場', desc: '清清白白。身邊淨化氣場，持續傷害並減速', evo: 'chanhui', evoName: '清廉如水', evoDesc: '超大氣場，並且持續回復生命', kd: '身邊有光圈，壞蛋會變慢', ke: '超大光圈，還會幫你補血' },
+  chi: { ch: '恥', name: '知恥鏡', desc: '知恥而後勇。迴旋鏡飛出去再飛回來', evo: 'yonggong', evoName: '知恥近乎勇', evoDesc: '六面明鏡同時向四方迴旋', kd: '鏡子飛出去，再飛回來', ke: '六面鏡子一起飛' },
 };
 const PAS = {
-  qingkou: { ic: '🥬', name: '清口', desc: '每秒回復 0.35 生命' },
-  chanhui: { ic: '🙇', name: '懺悔', desc: '生命上限 +20%' },
-  chengxin: { ic: '🔥', name: '誠心', desc: '所有傷害 +12%' },
-  hengxin: { ic: '⏳', name: '恆心', desc: '冷卻時間 −8%' },
-  jingjin: { ic: '👣', name: '精進', desc: '移動速度 +8%' },
-  shanyuan: { ic: '🤝', name: '廣結善緣', desc: '拾取範圍 +35%' },
-  yonggong: { ic: '✍️', name: '用功', desc: '功德（經驗）+12%' },
-  dujing: { ic: '📜', name: '讀經', desc: '攻擊範圍 +10%' },
+  qingkou: { ic: '🥬', name: '清口', desc: '每秒回復 0.35 生命', kd: '慢慢補血' },
+  chanhui: { ic: '🙇', name: '懺悔', desc: '生命上限 +20%', kd: '血量變多' },
+  chengxin: { ic: '🔥', name: '誠心', desc: '所有傷害 +12%', kd: '打得更痛' },
+  hengxin: { ic: '⏳', name: '恆心', desc: '冷卻時間 −8%', kd: '出招更快' },
+  jingjin: { ic: '👣', name: '精進', desc: '移動速度 +8%', kd: '跑得更快' },
+  shanyuan: { ic: '🤝', name: '廣結善緣', desc: '拾取範圍 +35%', kd: '更遠就能撿到寶' },
+  yonggong: { ic: '✍️', name: '用功', desc: '功德（經驗）+12%', kd: '更快升級' },
+  dujing: { ic: '📜', name: '讀經', desc: '攻擊範圍 +10%', kd: '攻擊範圍變大' },
 };
 const MAXW = 8, MAXP = 8, MAXL = 5;   // 八德、八種修持都能收齊
 const ULT = [
@@ -929,7 +933,7 @@ function spawning(dt) {
   if (G.t >= G.nextWave && G.t < RUN - 20) {   // 心魔圍城：一整圈同時湧上來
     G.nextWave += 60; const n = Math.round(40 + G.t / 6), t = pickType();
     for (let i = 0; i < n; i++) { const [x, y] = edgePos((i / n) * TAU, 1.06); if (enemies.length < 900) makeEnemy(Math.random() < 0.7 ? t : pickType(), x, y); }
-    banner('心魔圍城', '八方湧來，穩住心！', 'red'); SFX.warn(); shake(6); musEvent('build');
+    banner(T('心魔圍城', '壞蛋來了'), T('八方湧來，穩住心！', '大家一起加油！'), 'red'); SFX.warn(); shake(6); musEvent('build');
   }
   if (G.t >= G.nextHorde && G.t < RUN - 30) {   // 群魔過境：一大群色魔直直衝過畫面
     G.nextHorde += 210; const a = rand(0, TAU), [bx, by] = edgePos(a, 1.15), vx = -Math.cos(a), vy = -Math.sin(a), px = -vy, py = vx, n = 70 + Math.round(G.t / 8);
@@ -940,9 +944,9 @@ function spawning(dt) {
     banner('群魔過境', '色魔成群，閃開或硬闖！', 'red'); SFX.warn(); musEvent('build');
   }
   if (G.t >= G.nextElite) { G.nextElite += 48; const n = G.t > 300 ? 2 : 1; for (let i = 0; i < n; i++) spawnAround(pickType(), { elite: true }); }
-  if (!G.boss1 && G.t >= 300) { G.boss1 = true; G.boss = spawnAround('kao'); banner('魔考當前', '考驗來了，信心別動搖', 'red'); SFX.warn(); shake(10); }
-  if (!G.warned && G.t >= RUN - 30) { G.warned = true; banner('末劫將至', '天色變了……', 'red'); SFX.warn(); }
-  if (!G.boss2 && G.t >= RUN) { G.boss2 = true; G.boss = spawnAround('jie'); banner('末劫降臨', '持守到最後一刻！', 'red'); SFX.warn(); shake(16); }
+  if (!G.boss1 && G.t >= 300) { G.boss1 = true; G.boss = spawnAround('kao'); banner(T('魔考當前', '大魔王來了'), T('考驗來了，信心別動搖', '我們一起打倒他！'), 'red'); SFX.warn(); shake(10); }
+  if (!G.warned && G.t >= RUN - 30) { G.warned = true; banner(T('末劫將至', '最後的魔王要來了'), '天色變了……', 'red'); SFX.warn(); }
+  if (!G.boss2 && G.t >= RUN) { G.boss2 = true; G.boss = spawnAround('jie'); banner(T('末劫降臨', '最後大魔王出現'), T('持守到最後一刻！', '撐到最後，我們一定行！'), 'red'); SFX.warn(); shake(16); }
 }
 
 /* ───────── 傷害、淨化、掉落 ───────── */
@@ -991,9 +995,9 @@ function addXP(v) {
 function gainBao(k) {
   if (G.tb[k] >= G.need[k]) { G.coins++; SFX.coin(); return; }   // 已經集滿：多撿的換成天幣
   G.tb[k]++; burst(P.x, P.y, BAO_COL[k], 12, 180, 4); SFX.coin();
-  if (G.tb[k] >= G.need[k] && [0, 1, 2].every((i) => G.tb[i] >= G.need[i]) && (G.fuseN | 0) < 3) { banner('三寶圓滿', '點右下角金色「萬法歸一」，三寶齊發', ''); SFX.ready(); }
-  else if (G.tb[k] >= G.need[k]) { banner(`${ULT[k].t}・圓滿`, `點下方按鈕施展「${ULT[k].name}」`, ''); SFX.ready(); }
-  else if (!G.baoTip[k]) { G.baoTip[k] = 1; banner(BAO_NAME[k], `集滿 ${G.need[k]} 顆，施展三寶「${ULT[k].t}」`, ''); }
+  if (G.tb[k] >= G.need[k] && [0, 1, 2].every((i) => G.tb[i] >= G.need[i]) && (G.fuseN | 0) < 3) { banner('三寶圓滿', T('點右下角金色「萬法歸一」，三寶齊發', '點右下角彩色按鈕！'), ''); SFX.ready(); }
+  else if (G.tb[k] >= G.need[k]) { banner(T(`${ULT[k].t}・圓滿`, '集滿了！'), T(`點下方按鈕施展「${ULT[k].name}」`, '點下面亮亮的按鈕！'), ''); SFX.ready(); }
+  else if (!G.baoTip[k]) { G.baoTip[k] = 1; banner(BAO_NAME[k], T(`集滿 ${G.need[k]} 顆，施展三寶「${ULT[k].t}」`, `集滿 ${G.need[k]} 顆就能放大招`), ''); }
 }
 function heal(v) { P.hp = Math.min(P.maxHp, P.hp + v); }
 function shake(v) { G.shake = Math.max(G.shake, v); }
@@ -1620,6 +1624,14 @@ function options(n, chest = false) {
   return out;
 }
 function cardHTML(o) {
+  if (SAVE.kid) {   // 兒童版：圖示＋名字＋一句話；不放長提示
+    if (o.k === 'heal') return `<div class="ci p">🍱</div><div><div class="cn">便當</div><div class="cdsc">吃了補血！</div></div>`;
+    if (o.k === 'coin') return `<div class="ci p">💰</div><div><div class="cn">天幣 +10</div><div class="cdsc">收進口袋</div></div>`;
+    if (o.k === 'evo') { const d = WEP[o.id]; return `<div class="ci">${d.ch}</div><div><div class="cn">${d.evoName}<span class="tag">🌟 變身</span></div><div class="cdsc">${d.ke}</div></div>`; }
+    if (o.k === 'wep') { const d = WEP[o.id], w = P.weps.find((x) => x.id === o.id); return `<div class="ci">${d.ch}</div><div><div class="cn">${d.name}${w ? `<span class="tag">升級 Lv${w.lv + 1}</span>` : '<span class="tag new">新！</span>'}</div><div class="cdsc">${d.kd}</div></div>`; }
+    const d = PAS[o.id], p = P.pas.find((x) => x.id === o.id), pw = pairWep(o.id);
+    return `<div class="ci p">${d.ic}</div><div><div class="cn">${d.name}${p ? `<span class="tag">升級 Lv${p.lv + 1}</span>` : '<span class="tag new">新！</span>'}${pw ? `<span class="tag pair">🔗 ${WEP[pw.id].ch}的好搭檔</span>` : ''}</div><div class="cdsc">${d.kd}</div></div>`;
+  }
   if (o.k === 'heal') return `<div class="ci p">🍱</div><div><div class="cn">素食便當</div><div class="cdsc">回復 50 生命</div></div>`;
   if (o.k === 'coin') return `<div class="ci p">💰</div><div><div class="cn">天幣 +10</div><div class="cdsc">資產帶不走，天幣留下</div></div>`;
   if (o.k === 'evo') { const d = WEP[o.id]; return `<div class="ci">${d.ch}</div><div><div class="cn">${d.evoName}<span class="tag">進化</span></div><div class="cdsc">${d.evoDesc}</div></div>`; }
@@ -1723,7 +1735,7 @@ function openLevelUp() {
   fxs.push({ k: 'lvup', life: 0.7, max: 0.7 });
   const opts = options(P.lv % 5 === 0 ? 4 : 3);
   $('lvEvo').innerHTML = evoGuideHTML();
-  $('lvSub').textContent = `Lv ${P.lv}・選一項${opts.some((o) => o.k === 'evo') ? '（出現進化！）' : ''}`;
+  $('lvSub').textContent = SAVE.kid ? `Lv ${P.lv}・點一張卡${opts.some((o) => o.k === 'evo') ? '（🌟有變身！）' : ''}` : `Lv ${P.lv}・選一項${opts.some((o) => o.k === 'evo') ? '（出現進化！）' : ''}`;
   const box = $('cards'); box.innerHTML = '';
   for (const o of opts) {
     const b = document.createElement('button'); b.className = 'cd' + (o.k === 'evo' ? ' evo' : ''); b.innerHTML = cardHTML(o);
@@ -1772,7 +1784,7 @@ function startGame(mp) {
   $('hud').hidden = false; $('btnPause').hidden = !!G.mp; $('btnAuto').hidden = !AUTO.ok || !!G.mp; $('btnAuto').classList.remove('on'); $('ults').hidden = false; $('mpBoard').hidden = !G.mp; hudCache = {};
   CAM.x = P.x; CAM.z = P.y;
   if (G.mp) banner(G.mp.mode === 'timed' ? '五分鐘共修' : '堅持到底', G.mp.mode === 'timed' ? '比比看誰淨化得多・連擊每 100 贈一關' : '撐到最後的同修勝出・連擊每 100 贈一關', '');
-  else banner('心魔來襲', '持守八德，撐過十分鐘', '');
+  else banner(T('心魔來襲', '壞蛋來了'), T('持守八德，撐過十分鐘', '八德會幫你，一起撐十分鐘'), '');
   SAVE.plays++; persist();
 }
 function pauseGame() { if (G.state !== 'play' || G.mp || G.demo) return;   // 切磋中不能暫停（同修還在打）
@@ -1808,6 +1820,19 @@ showRec();
 function setSoundIcon() { $('btnSound').textContent = SAVE.muted ? '🔇' : '🔊'; }
 setSoundIcon();
 $('btnSound').onclick = (e) => { e.stopPropagation(); SAVE.muted = !SAVE.muted; persist(); setSoundIcon(); audio(); if (A.out) A.out.gain.value = SAVE.muted ? 0 : 0.85; syncSoundHint(); };
+const KID_STORY = '壞蛋們衝過來啦！<br>八德會自己出招，我們一起集滿三寶、放大招！';
+const KID_HOW_P = '壞蛋衝過來啦！你只要用手指移動，<br>八德會自己出招幫你打壞蛋。<br>集滿三寶，就能放大招！撐過十分鐘，一起打倒大魔王！';
+const KID_HOW_D = '📱 左下角是搖桿，手指按住拖一拖就能走<br>🌟 升級時點一張卡，亮亮的「變身」卡最強！<br>🔘 右下角的按鈕亮起來，就點它放大招';
+let ADULT_HTML = null;
+function paintKid() {
+  const kid = !!SAVE.kid; document.body.classList.toggle('kid', kid);
+  document.querySelectorAll('#kidSeg button').forEach((b) => { const on = (b.dataset.m === 'kid') === kid; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+  $('kidSeg').dataset.sel = kid ? 'kid' : 'adult';
+  if (!ADULT_HTML) ADULT_HTML = { s: $('story').innerHTML, p: $('howP').innerHTML, d: $('howD').innerHTML };
+  $('story').innerHTML = kid ? KID_STORY : ADULT_HTML.s; $('howP').innerHTML = kid ? KID_HOW_P : ADULT_HTML.p; $('howD').innerHTML = kid ? KID_HOW_D : ADULT_HTML.d;
+}
+document.querySelectorAll('#kidSeg button').forEach((b) => { b.onclick = () => { SAVE.kid = b.dataset.m === 'kid'; persist(); paintKid(); }; });
+paintKid();
 let genShow = null;   // 開始畫面自動輪換時正在展示的乾坤（只展示、不存檔）
 const genPicked = () => SAVE.g != null || !!SAVE.kun;   // 玩家自己選過就不再自動輪換
 function paintGender() { const g = genShow ?? myGen(); document.querySelectorAll('#genSeg button').forEach((b) => { const on = b.dataset.g === g; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); $('genSeg').dataset.sel = g; }
