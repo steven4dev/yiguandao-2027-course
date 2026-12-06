@@ -58,6 +58,7 @@
 | 2026-11 | 真心話冒險島（新島上岸，匿名說真心話；白天版，天燈畫在天空上） | `2026-11-真心話冒險島.png`＝`islands/truth/og-truth.png`（設計稿 `poster-truth.html`、島嶼截圖 `art-truth.png`），宣傳連結 `islands/truth/`，點進去直接飛到真心話冒險島 |
 | 2026-11 | 心聲分析頁（幹部專用；版面照 `signup/og-signup.png`：橘色膠囊＋襯線體標題＋綠色小膠囊＋兩行說明，右邊白色卡片放示意圖表，底下綠色色帶） | `2026-11-心聲分析.png`＝`islands/truth/analysis/og-analysis.png`（設計稿 `poster-analysis.html`），連結 `islands/truth/analysis/` |
 | 2026-11 | 徽章牆（你解鎖了幾枚？，不比較的正能量問法；LINE 登入・保存紀錄） | `2026-11-徽章牆.png`＝`islands/badges/og-badges.png`（設計稿 `poster-badges.html`），宣傳連結 `islands/badges/`，點進去直接打開徽章牆 |
+| 2026-12 | 投壺島（正式開放；白天版，島嶼全景＋四張小卡：入壺 2 分、越快越加分、找朋友對戰、電腦投影觀戰） | `2026-12-投壺島.png`＝`islands/touhu/og-touhu.png`＝`islands/touhu-game/og-touhu.png`（設計稿 `poster-touhu.html`、島嶼截圖 `art-touhu.png`），宣傳連結 `islands/touhu/`，點進去直接飛到投壺島；文案見 `line-touhu.md` |
 
 ## LINE 貼文文案的規則（作者指定，每次都照做）
 - **單行最多 12 個中文字**，盡量不要被 LINE 自動斷行；表情符號算約 2 字。

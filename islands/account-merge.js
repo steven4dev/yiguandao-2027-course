@@ -50,6 +50,18 @@ export const SYNC_RULES = {
     if (r.best) r.best = { win: !!r.best.win, t: num(r.best.t) || 0, kills: num(r.best.kills) || 0, lv: num(r.best.lv) || 0 };
     return r;
   } },
+  // 全真群島・玄關錄《聖凡兼修傳》（xuan-guan-rpg）：進度取比較遠的那份當底，數字取大（毛病脾氣取小）、
+  // 解鎖的洞天／石碑／景點取聯集、輿圖迷霧逐位元疊合；乾坤、音效、所在座標只留在手機上
+  'islands-xuanguan': { ok: (o) => isObj(o) && o.v === 1, strip: ({ g, muted, x, z, ...o }) => o, merge(a, b) {
+    const sc = (o) => (num(o.realm) || 1) * 1000 + (80 - (num(o.flaw) ?? 80)) * 10 + (num(o.bits) || 0) / 20 + (num(o.fin) ? 5000 : 0);
+    const A = sc(a) >= sc(b) ? a : b, B = A === a ? b : a, r = { ...A, v: 1 };
+    for (const k of ['realm', 'pan', 'tian', 'sword', 'kills', 'panTotal', 'tianTotal', 'joyPeak', 'playT', 'served', 'bits', 'fin']) { const m = maxN(a[k], b[k]); if (m != null) r[k] = m; }
+    const lo = Math.min(...[a.flaw, b.flaw].map(num).filter((v) => v != null)); if (Number.isFinite(lo)) r.flaw = lo;
+    for (const k of ['bag', 'bow', 'trialDone']) r[k] = !!(a[k] || b[k]);
+    for (const k of ['dongs', 'relays', 'poi']) r[k] = unionArr(a[k], b[k], 60);
+    if (typeof a.fog === 'string' && typeof b.fog === 'string' && a.fog.length === b.fog.length && a.fog.length < 4000) { try { const x = atob(a.fog), y = atob(b.fog); let s = ''; for (let i = 0; i < x.length; i++) s += String.fromCharCode(x.charCodeAt(i) | y.charCodeAt(i)); r.fog = btoa(s); } catch (e) { r.fog = A.fog; } } else r.fog = A.fog || B.fog;
+    return r;
+  } },
   // 自己寫過的瓶中信、祈福卡（本來就是公開貼出去的內容）：用時間戳記去重，留最近 20 封
   'islands-mybottles': { ok: (o) => Array.isArray(o), merge(a, b) {
     const by = new Map(); for (const x of [...a, ...b]) if (isObj(x) && num(x.ts) != null && !by.has(x.ts)) by.set(x.ts, x);
