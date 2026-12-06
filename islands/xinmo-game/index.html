@@ -414,7 +414,7 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
 <script src="../../game/qrcode.js"></script>
 <script type="module">
 'use strict';
-const VER = 'v261204.9';
+const VER = 'v261204.10';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
@@ -1554,6 +1554,11 @@ function options(n, chest = false) {
   if (P.pas.length < MAXP) for (const id in PAS) if (!hasPas(id)) { const w = pairWep(id); pool.push({ k: 'pas', id, wt: w ? (chest ? 80 : 18) : 6 }); }   // 身上武器的配對修持：機率 3 倍；錦囊幾乎一定先補
   const out = [];
   while (out.length < n && pool.length) { let s = 0; for (const o of pool) s += o.wt; let r = Math.random() * s, i = 0; for (; i < pool.length; i++) { r -= pool[i].wt; if (r <= 0) break; } out.push(pool.splice(Math.min(i, pool.length - 1), 1)[0]); }
+  // 八德還沒收齊：每次升級的牌裡至少保證一張「新的武器」，不然後期一直被升級牌擠掉（保底，進化牌不動）
+  if (n >= 3 && P.weps.length < MAXW && !out.some((o) => o.k === 'wep' && !P.weps.some((w) => w.id === o.id))) {
+    const fresh = Object.keys(WEP).filter((id) => !P.weps.some((w) => w.id === id)), idx = out.map((o, i) => (o.k === 'evo' ? -1 : i)).filter((i) => i >= 0);
+    if (fresh.length && idx.length) { const pickId = fresh.find((id) => hasPas(WEP[id].evo)) || fresh[(Math.random() * fresh.length) | 0]; out[idx[idx.length - 1]] = { k: 'wep', id: pickId, wt: 1 }; }
+  }
   if (out.length < n) out.push({ k: 'heal' }); if (out.length < n) out.push({ k: 'coin' });
   return out;
 }
