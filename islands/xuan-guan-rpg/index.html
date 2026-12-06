@@ -273,6 +273,21 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
 #talkBtns .quiet{color:var(--muted);background:none}
 @media (hover:none){#talkBtns .n{display:none}}
 @media (orientation:landscape){#talkBtns{flex-direction:row;flex-wrap:wrap}#talkBtns button{flex:1 1 0;width:auto;min-height:40px;justify-content:center}#talk .say{min-height:2.6em}#talk .panel{width:min(560px,80vw);padding:10px 14px}}
+/* ── 選單：LINE／暫停／音效收在 ☰，地圖留在快捷 ── */
+#top{position:absolute}
+#menu{position:absolute;right:0;top:42px;z-index:7;width:min(220px,64vw);padding:6px;display:flex;flex-direction:column;gap:4px;pointer-events:auto}
+#menu .mi{display:flex;align-items:center;gap:10px;min-height:42px;padding:0 12px;border-radius:12px;font:700 var(--fs-m) var(--sans);text-align:left;background:rgba(255,255,255,.06);color:var(--ink)}
+#menu .mi:active{background:rgba(255,255,255,.16)}
+#menu .mi i{font-style:normal;font-size:18px;width:24px;text-align:center;flex:none}
+#menu .mi.on span{color:var(--jade)}
+#btnMenu.open{background:rgba(255,255,255,.14)}
+/* ── 膠囊高度統一 32、☰ 不再包膠囊 ── */
+#row1{height:32px;min-height:32px;padding:0 6px 0 14px;border-radius:16px}
+.mb{height:32px;border-radius:16px}
+#goal{min-height:32px;padding:0 14px;border-radius:16px}
+.ib{width:30px;height:30px}
+#btnMenu,#btnMenu:active,#btnMenu.open{background:none;border-radius:0;font-size:22px}
+#btnMenu.open{color:var(--gold2)}
 </style>
 <script src="../stats.js" data-hits="xuan-guan-rpg" data-label="玄關錄" data-into="#title .tcol.b" async></script>
 </head>
@@ -285,10 +300,15 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
   <div id="top">
     <div id="row1" class="card">
       <b id="realmN">一重・初叩</b>
-      <span class="cnt"><i class="coin g"></i><b id="pan">0</b></span>
-      <span class="cnt"><i class="coin t">天</i><b id="tian">0</b></span>
-      <span class="cnt hot" id="flawC"><span class="ic">🔥</span><b id="flaw">80</b></span>
-      <span id="pad2"><button class="ib" id="btnAcct">👤</button><button class="ib" id="btnMap">🗺️</button><button class="ib" id="btnPause">⏸</button><button class="ib" id="btnSnd">🔊</button></span>
+      <span class="cnt"><i class="coin g"></i><em class="lb">盤纏</em><b id="pan">0</b></span>
+      <span class="cnt"><i class="coin t">天</i><em class="lb">天幣</em><b id="tian">0</b></span>
+      <span class="cnt hot" id="flawC"><span class="ic">🔥</span><em class="lb">脾氣</em><b id="flaw">80</b></span>
+      <span id="pad2"><button class="ib" id="btnMap" title="地圖">🗺️</button><button class="ib" id="btnMenu" title="選單">☰</button></span>
+    </div>
+    <div id="menu" class="card" hidden>
+      <button class="mi" id="btnAcct"><i>👤</i><span>綁定 LINE</span></button>
+      <button class="mi" id="btnPause"><i>⏸</i><span>暫停</span></button>
+      <button class="mi" id="btnSnd"><i>🔊</i><span>音效　開</span></button>
     </div>
     <div id="row2">
       <div class="mb card"><span>❤️</span><em class="lb">血量</em><div class="bar"><i id="hpI"></i></div></div>
@@ -1875,7 +1895,7 @@ function needDao() { SFX.no(); toast('還沒求道\n先到北方的全真道院�
 /* 指路箭頭：還沒求道時，指向全真道院 */
 function updateNav(dt) {
   const el = $('nav'), A = WORLD.academy; if (!A) return;
-  const dx = A.door.x - P.x, dz = A.door.z - P.z, d = Math.hypot(dx, dz), show = G.state === 'play' && !G.dao && d > 12 && !G.cine && !G.trial && !G.bt;
+  const dx = A.door.x - P.x, dz = A.door.z - P.z, d = Math.hypot(dx, dz), show = G.state === 'play' && $('menu').hidden && !G.dao && d > 12 && !G.cine && !G.trial && !G.bt;
   G.navT = Math.max(0, (G.navT || 0) - dt); el.classList.toggle('on', show);
   if (show) { el.style.setProperty('--r', Math.atan2(dx, -dz) + 'rad'); $('navT').textContent = `全真道院 ${Math.round(d)} 步`; el.classList.toggle('hot', G.navT > 0); }
 }
@@ -2127,7 +2147,7 @@ function openMap() {
   drawMap();
 }
 function closeMap() { $('map').hidden = true; if (G.state === 'ui') G.state = 'play'; }
-function acctBtn() { const b = $('btnAcct'); if (!b) return; const nm = lineName(); b.classList.toggle('on', !!nm); b.textContent = nm ? '☁️' : '👤'; b.title = nm ? `已綁定 LINE：${nm}` : '綁定 LINE'; }
+function acctBtn() { const b = $('btnAcct'); if (!b) return; const nm = lineName(); b.classList.toggle('on', !!nm); b.innerHTML = nm ? `<i>☁️</i><span>LINE 已綁定</span>` : `<i>👤</i><span>綁定 LINE</span>`; b.title = nm ? `已綁定 LINE：${nm}` : '綁定 LINE'; }
 $('btnAcct').onclick = () => { if (!acctApi) { toast('帳號功能暫時無法使用', 1.8); return; } const nm = lineName(); if (nm) { toast(`☁️ 已綁定 LINE：${nm}\n進度會在點亮石碑時自動同步`, 3); acctApi.syncNow({ quiet: true }).catch(() => {}); } else { saveGame(); acctApi.loginLine(); } };
 $('btnMap').onclick = () => { if (G.state === 'play') openMap(); else if (G.state === 'ui' && !$('map').hidden) closeMap(); };
 $('mapX').onclick = closeMap;
@@ -2258,9 +2278,13 @@ $('btnGo').onclick = startGame;
 document.querySelectorAll('#gen button').forEach((b) => { if (b.dataset.g === heroGen) { document.querySelectorAll('#gen button').forEach((x) => x.classList.remove('on')); b.classList.add('on'); } b.onclick = () => { heroGen = b.dataset.g; document.querySelectorAll('#gen button').forEach((x) => x.classList.toggle('on', x === b)); buildHero(heroGen); titleAct('spin'); if (G.carry) HERO.carry.visible = true; }; });
 let prevState = 'play';
 function togglePause() { if (G.state === 'play') { G.state = 'pause'; $('pause').hidden = false; saveGame(); } else if (G.state === 'pause') { G.state = 'play'; $('pause').hidden = true; } }
+const menuEl = $('menu'), menuBtn = $('btnMenu'), closeMenu = () => { menuEl.hidden = true; menuBtn.classList.remove('open'); };
+menuBtn.onclick = (e) => { e.stopPropagation(); menuEl.hidden = !menuEl.hidden; menuBtn.classList.toggle('open', !menuEl.hidden); };
+menuEl.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && b.id !== 'btnSnd') closeMenu(); });
+document.addEventListener('pointerdown', (e) => { if (!menuEl.hidden && !menuEl.contains(e.target) && e.target !== menuBtn) closeMenu(); });
 $('btnPause').onclick = togglePause; $('pResume').onclick = togglePause;
 $('pReset').onclick = () => { if (confirm('確定清除這支手機上的修行進度，重新開始？（已綁定 LINE 的雲端紀錄不會被刪除）')) resetGame(); };
-function syncSnd() { $('btnSnd').textContent = SAVE.muted ? '🔇' : '🔊'; if (A.out) A.out.gain.value = SAVE.muted ? 0 : 0.85; }
+function syncSnd() { $('btnSnd').innerHTML = SAVE.muted ? '<i>🔇</i><span>音效　關</span>' : '<i>🔊</i><span>音效　開</span>'; if (A.out) A.out.gain.value = SAVE.muted ? 0 : 0.85; }
 $('btnSnd').onclick = () => { SAVE.muted = !SAVE.muted; saveNow(); audio(); syncSnd(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden && G.state === 'play' && !G.cine) togglePause(); });
 addEventListener('pointerdown', () => { if (A.ac) audio(); }, { passive: true });
