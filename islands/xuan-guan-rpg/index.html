@@ -673,9 +673,9 @@ function buildHero(gen) {
 }
 
 /* ═════════════ 樹、石、植栽（InstancedMesh，一次畫完） ═════════════ */
-const PATHS = [[[-12, 2], [-10, -14], [-12, -30], [-14, -40]], [[-12, 2], [-4, 1], [0, 0], [8, 0], [16, 0], [28, -2], [40, 0]], [[-12, 2], [-20, -6], [-22, -12]], [[-12, 2], [-20, 8], [-24, 12]], [[16, 0], [20, 10], [23, 19], [28, 24], [31, 31]], [[23, 19], [34, 14]], [[23, 19], [38, 22], [46, 24]], [[16, 0], [22, -12], [28, -21]],
+const PATHS = [[[-12, 2], [-10, -14], [-16, -23], [-22, -27]], [[-12, 2], [-4, 1], [0, 0], [8, 0], [16, 0], [28, -2], [40, 0]], [[-12, 2], [-20, -6], [-22, -12]], [[-12, 2], [-20, 8], [-24, 12]], [[16, 0], [20, 10], [23, 19], [28, 24], [31, 31]], [[23, 19], [34, 14]], [[23, 19], [38, 22], [46, 24]], [[16, 0], [22, -12], [28, -21]],
   [[-12, 2], [-30, 2], [-56, -4], [-84, 0]], [[-24, 12], [-40, 34], [-58, 52]], [[-22, -14], [-40, -40], [-62, -58]], [[40, 0], [58, 12], [72, 40]], [[28, -21], [50, -48], [64, -68]], [[46, 24], [60, 62], [66, 78]]];
-const NOBUILD = [[-14, -47, 17], [0, 0, 8], [-12, 2, 9], [-22, -14, 6], [-24, 14, 6], [16, 0, 12], [46, 0, 15], [23, 20, 6], [33, 12, 4], [30, 32, 4], [47, 24, 4], [36, -30, 17], [8, -9, 4], [10, 10, 4], [-12, -12, 4], [28, -12, 4], [-10, -22, 4], [50, -14, 4], [-58, 28, 5], [-62, -6, 5], [66, 40, 5], [70, 50, 16], [-86, 0, 10], [-48, 42, 11], [60, -62, 13]];
+const NOBUILD = [[-22, -44, 24], [-22, -58, 20], [0, 0, 8], [-12, 2, 9], [-22, -14, 6], [-24, 14, 6], [16, 0, 12], [46, 0, 15], [23, 20, 6], [33, 12, 4], [30, 32, 4], [47, 24, 4], [36, -30, 17], [8, -9, 4], [10, 10, 4], [-12, -12, 4], [28, -12, 4], [-10, -22, 4], [50, -14, 4], [-58, 28, 5], [-62, -6, 5], [66, 40, 5], [70, 50, 16], [-86, 0, 10], [-48, 42, 11], [60, -62, 13]];
 function blocked(x, z, pad = 0) {
   for (const [bx, bz, r] of NOBUILD) if (Math.hypot(x - bx, z - bz) < r + pad) return true;
   for (const p of PATHS) for (let i = 0; i < p.length - 1; i++) { const [ax, az] = p[i], [bx, bz] = p[i + 1], dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1); if (Math.hypot(x - (ax + dx * t), z - (az + dz * t)) < 2.8 + pad) return true; }
@@ -860,37 +860,6 @@ function makeDongTian(cx, cz, name = '定靜洞天', gapDeg = 135, lampOff = [[-
   return { cx, cz, R, lamps, chest, entry, mist, name, lit: 0, done: false, opened: false, wisps: [] };
 }
 
-function makeAcademy(x, z) {   // 全真道院：三層本體＋頂樓大殿（參考群島中央的全真島），正門朝南
-  const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
-  const W = 26, D = 11, H = 10.5, WALL = '#a9473b', frontMat = (door) => { const c = mk(1040, 420), q = c.getContext('2d'); q.fillStyle = WALL; q.fillRect(0, 0, 1040, 420); q.globalAlpha = 0.07; for (let n = 0; n < 500; n++) { q.fillStyle = n % 2 ? '#000' : '#fff'; q.fillRect(Math.random() * 1040, Math.random() * 420, 4, 2); } q.globalAlpha = 1;
-    for (let f = 0; f < 3; f++) { q.fillStyle = '#8e3a30'; q.fillRect(0, f * 140 + 134, 1040, 6); for (let i = 0; i < 9; i++) { const wx = 60 + i * 107, wy = f * 140 + 36; if (door && f === 2 && i === 4) continue; q.fillStyle = '#f4efe6'; q.fillRect(wx - 4, wy - 4, 70, 78); q.fillStyle = '#3d4c55'; q.fillRect(wx, wy, 62, 70); q.fillStyle = 'rgba(255,255,255,.18)'; q.fillRect(wx + 4, wy + 4, 20, 30); } }
-    if (door) { q.fillStyle = '#f4efe6'; q.fillRect(436, 286, 168, 134); q.fillStyle = '#6b2418'; q.fillRect(446, 296, 148, 124); q.fillStyle = '#e8b53a'; q.fillRect(518, 296, 4, 124); q.fillRect(446, 296, 148, 4); }
-    return lam('#ffffff', { map: texOf(c) }); };
-  const side = lam(WALL), roofTop = lam('#8e3a30'), front = frontMat(true), back = frontMat(false);
-  box(g, W + 2.4, 0.5, D + 2.4, lam('#ece2cc'), 0, 0.25, 0);
-  const body = new THREE.Mesh(new THREE.BoxGeometry(W, H, D), [side, side, roofTop, roofTop, front, back]); body.position.y = 0.5 + H / 2; g.add(body);
-  for (const y of [4.0, 7.5]) box(g, W + 0.7, 0.22, D + 0.7, lam('#f4efe6'), 0, y, 0);
-  box(g, W + 0.9, 0.35, D + 0.9, lam('#f4efe6'), 0, 0.5 + H, 0);
-  const hw = W * 0.46, hd = D * 0.78, hy = 0.5 + H + 0.2;   // 頂樓大殿
-  box(g, hw, 4.2, hd, lam('#b9503f'), 0, hy + 2.1, 0);
-  for (let i = -2; i <= 2; i++) { box(g, 1.0, 2.2, 0.1, lam('#3d4c55'), i * (hw / 5.4), hy + 2.2, hd / 2 + 0.06); box(g, 1.15, 2.35, 0.06, lam('#f4efe6'), i * (hw / 5.4), hy + 2.2, hd / 2 + 0.03); }
-  const rg = new THREE.ConeGeometry(1, 1, 4); rg.rotateY(Math.PI / 4); const roof = new THREE.Mesh(rg, lam('#d9774a', { flatShading: true })); roof.scale.set(hw / 0.7071 * 0.62, 3.6, hd / 0.7071 * 0.62); roof.position.y = hy + 4.2 + 1.8; g.add(roof);
-  const rim = new THREE.Mesh(new THREE.BoxGeometry(hw + 1.6, 0.35, hd + 1.6), lam('#b65a36')); rim.position.y = hy + 4.3; g.add(rim);
-  add(g, new THREE.SphereGeometry(0.42, 12, 10), M_GOLD, 0, hy + 4.2 + 3.7, 0); cyl(g, 0.07, 0.8, M_GOLD, 0, hy + 4.2 + 3.45, 0, 6);
-  // 正門門廊：兩根紅柱、橘瓦雨庇、匾額
-  const pz = D / 2 + 2.3; for (const sx of [-1, 1]) { cyl(g, 0.34, 4.4, lam('#c8352b'), sx * 3.4, 2.7, pz, 10); cyl(g, 0.5, 0.3, lam('#f4efe6'), sx * 3.4, 0.65, pz, 10); }
-  const can = box(g, 9.6, 0.4, 4.6, lam('#d9774a'), 0, 5.1, D / 2 + 1.9); can.rotation.x = 0.1; box(g, 9.8, 0.18, 4.8, lam('#b65a36'), 0, 4.88, D / 2 + 1.9);
-  signboard(g, '全真道院', 0, 6.4, D / 2 + 4.4, 1.5);
-  for (let k = 0; k < 4; k++) box(g, 9 + k * 1.4, 0.14, 1.1, lam('#ece2cc'), 0, 0.57 - k * 0.1 + 0.0, D / 2 + 3.2 + k * 0.9);
-  // 燈球：門前兩側
-  const globe = std('#f2a93b', { emissive: '#e8851a', emissiveIntensity: 0.9 });
-  for (const sx of [-1, 1]) for (const zz of [D / 2 + 7.5, D / 2 + 13]) { cyl(g, 0.1, 2.6, M_WOOD, sx * 6.2, 1.3, zz, 6); add(g, new THREE.SphereGeometry(0.38, 10, 8), globe, sx * 6.2, 2.9, zz); glow('#ffb347', 3, sx * 6.2, 2.9, zz, g, 0.5); }
-  const beam = add(g, new THREE.CylinderGeometry(2.6, 2.6, 30, 24, 1, true), addMat(TX.pillar, '#ffe48a', { opacity: 0.28, side: THREE.DoubleSide }), 0, hy + 4.2 + 16, 0);
-  glow('#ffd36b', 14, 0, 7, D / 2 + 3, g, 0.35);
-  ANIM.push((t) => { beam.material.opacity = 0.2 + Math.sin(t * 1.3) * 0.07; });
-  for (let i = -3; i <= 3; i++) col(x + i * 4.2, z, 5.9);
-  return { x, z, g, door: { x, z: z + D / 2 + 4.2 } };
-}
 function makeLanternLine(a, b, n = 7, sag = 0.9, y = 3.3) {   // 一串紅燈籠
   for (let i = 0; i <= n; i++) { const t = i / n, x = lerp(a[0], b[0], t), z = lerp(a[1], b[1], t), yy = y - Math.sin(t * Math.PI) * sag; lantern(scene, x, yy, z, 0.26, i % 2 ? '#ff4a2a' : '#ffb23a', '#ff9a5a'); }
 }
@@ -933,8 +902,8 @@ function buildWorld() {
   for (const v of WORLD.veg) { makeStall(v.x, v.z, v.x < 0 ? 0.3 : -0.3, '#3a9a5a', '#f6f0d8', '#9be04a'); signboard(scene, '素食攤', v.x, 4.3, v.z, 0.6); col(v.x, v.z, 2.2); }
   for (const [a, b] of [[[-14, -1], [-14, 8]], [[-30, -14], [-30, 6]], [[-18, -18], [-30, -18]], [[-12, 22], [-30, 22]]]) { makePost(a[0], a[1]); makePost(b[0], b[1]); makeLanternLine(a, b, 6, 0.8, 3.5); }
   WORLD.platform = makePlatform(16, 0);
-  WORLD.academy = makeAcademy(-14, -47);
-  for (const [px, pz] of [[-9, -12], [-13, -20], [-12, -28], [-12, -36]]) { makePost(px - 3.2, pz); makePost(px + 3.2, pz); makeLanternLine([px - 3.2, pz], [px + 3.2, pz], 5, 0.8, 3.5); }
+  WORLD.academy = makeAcademy(-22, -56);
+  for (const [px, pz] of [[-9, -12], [-13, -19], [-18, -24]]) { makePost(px - 3.2, pz); makePost(px + 3.2, pz); makeLanternLine([px - 3.2, pz], [px + 3.2, pz], 5, 0.8, 3.5); }
   WORLD.hall = makeHall(46, 0);
   WORLD.tea = { x: 23, z: 20 }; makeTeaTable(23, 20);
   WORLD.dongs = [makeDongTian(36, -30, '定靜洞天'), makeDongTian(70, 50, '守一洞天', 200, [[-5.2, 4.2], [5.8, 3.6], [0.4, -6.4]])];
@@ -944,7 +913,7 @@ function buildWorld() {
   WORLD.sage.pers = 'sage'; WORLD.sage.who = '前賢';
   WORLD.comps.forEach((c, i) => { c.pers = ['ming', 'hui', 'shou'][i]; c.who = c.name; c.comp = true; });
   const keeper = (x, z, gen, body, name, pers, face) => { const c = makeCompanion(x, z, gen, body, name, Math.atan2(face[0] - x, face[1] - z)); c.bub.visible = false; c.pers = pers; c.who = name; return c; };
-  const master = (dx, gen, body) => keeper(-14 + dx, -47 + 5.5 + 5.6, gen, body, '點傳師', 'master', [-14 + dx, -30]);
+  const master = (dx, gen, body) => keeper(-22 + dx, -42.2, gen, body, '點傳師', 'master', [-22 + dx, -20]);
   WORLD.npcs = [master(-6, 'k', '#8fb4e8'), master(6, 'q', '#b9bcc8'), keeper(-20.2, 11.2, 'q', '#d9a679', '鐵匠・老周', 'forge', [-24, 14]), keeper(-19.2, -11.4, 'n', '#f0c27a', '掌櫃・阿發', 'work', [-22, -14]), keeper(-8.6, -9.6, 'k', '#bfe6a8', '素食攤・蓮姨', 'veg', [-12, -12]), keeper(31.2, -9.4, 'q', '#a8d6c0', '素食攤・阿傑', 'veg', [28, -12])];
   for (const [x, z] of [[4, -8], [4, 8], [12, -5], [12, 5], [30, -4], [30, 4]]) stoneLamp(x, z);
   for (const [x, z] of [[-6, -6], [-6, 6], [-16, -10], [-16, 12]]) { const p = makePost(x, z, 3.4); lantern(p, 0, 3.7, 0, 0.34, '#ff5a3a', '#ff9a5a'); }
@@ -953,9 +922,234 @@ function buildWorld() {
   // 紅塵荒野的開荒碑與遠方景點
   WORLD.frontier = { x: -86, z: 0 }; { const g = new THREE.Group(); g.position.set(-86, 0, 0); scene.add(g); for (const sz of [-1, 1]) { cyl(g, 0.6, 7, M_REDD, 0, 3.5, sz * 4, 10); box(g, 1.4, 0.8, 1.4, M_STONED, 0, 0.4, sz * 4); } box(g, 1, 0.8, 10, M_RED, 0, 7.2, 0); roof(g, 3, 12, 1.5, M_ROOF, 0, 7.6, 0); const l = label('海外開荒', { size: 0.9, w: 320 }); l.position.set(-0.6, 7.2, 0); g.add(l); WORLD.frontier.film = glow('#7fffd8', 9, 0, 3.4, 0, g, 0.12); col(-86, -4, 1); col(-86, 4, 1); }
   WORLD.poi = [
-    { n: '界門', x: 0, z: 0, ic: '⛩️' }, { n: '全真道院', x: -14, z: -42, ic: '🏯' }, { n: '鐵匠鋪', x: -24, z: 14, ic: '⚒️' }, { n: '打工攤', x: -22, z: -14, ic: '📦' }, { n: '渡劫台', x: 16, z: 0, ic: '☯️' }, { n: '同修道場', x: 46, z: 0, ic: '🏮' }, { n: '奉茶席', x: 23, z: 20, ic: '🍵' },
+    { n: '界門', x: 0, z: 0, ic: '⛩️' }, { n: '全真道院', x: -22, z: -45, ic: '🏯' }, { n: '鐵匠鋪', x: -24, z: 14, ic: '⚒️' }, { n: '打工攤', x: -22, z: -14, ic: '📦' }, { n: '渡劫台', x: 16, z: 0, ic: '☯️' }, { n: '同修道場', x: 46, z: 0, ic: '🏮' }, { n: '奉茶席', x: 23, z: 20, ic: '🍵' },
     { n: '定靜洞天', x: 36, z: -30, ic: '🌀', dong: 0 }, { n: '守一洞天', x: 70, z: 50, ic: '🌀', dong: 1 }, { n: '素食攤', x: -12, z: -12, ic: '🥬' }, { n: '素食攤', x: 28, z: -12, ic: '🥬' }, { n: '海外開荒', x: -86, z: 0, ic: '🧭' },
   ];
+}
+
+/* ═════════════ 全真道院：直接搬群島中央全真島的建築（立面、欄杆、歇山屋頂、對稱白樓梯、大門），整體放大到遊戲比例 ═════════════ */
+function makeAcademy(x0, z0) {
+  const SC = 2.0, FRONT_Z = 18 * Math.cos(Math.PI / 6);
+  const C = { wall: '#a9473b', wallDark: '#8e3a30', slab: '#f4efe6', railGreen: '#3f8a6a', tile: '#d9774a', tileDark: '#b65a36', ridge: '#c4603a', gourd: '#9b4a2c', glass: '#3d4c55', frame: '#f4efe6', pave: '#ece2cc', hedge: '#6fa35a', globe: '#f2a93b' };
+  const canvasTex = (w, h, draw, repeat = false) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
+  const mesh = (geo, mat, x = 0, y = 0, z = 0, parent = scene) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); parent.add(m); return m; };
+  const scaleUV = (geo, su, sv = 1) => { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * su, uv.getY(i) * sv); return geo; };
+  const whiteMat = lam(C.slab), hedgeMat = lam(C.hedge), glowM = (c) => new THREE.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: 0.9 });
+  const T = new THREE.Group(); T.position.set(x0, 0, z0); T.scale.setScalar(SC); scene.add(T);
+function facade(widthU, floors, { round = false, door = false, floorH = 1 } = {}) {
+  const PX = 56, W = Math.round(widthU * PX), H = Math.round(floors * floorH * PX), wins = [];
+  for (let f = 0; f < floors; f++) {
+    const top = (floors - f - 1) * floorH * PX, step = 1.3, n = Math.max(1, Math.floor((widthU - 0.6) / step));
+    const start = (widthU - n * step) / 2 + (step - 0.9) / 2;
+    for (let i = 0; i < n; i++) {
+      const x = (start + i * step) * PX, isEdge = i === 0 || i === n - 1;
+      if (door && f === 0 && Math.abs(x / PX + 0.45 - widthU / 2) < 1.4) continue;
+      const pair = Math.min(i, n - 1 - i);   // 左右對稱的同一對窗戶
+      if (round && isEdge && f > 0) wins.push({ kind: 'round', f, pair, cx: x + 0.45 * PX, cy: top + floorH * PX * 0.45, r: 0.28 * PX });
+      else wins.push({ kind: 'rect', f, pair, x, y: top + floorH * PX * 0.2, w: 0.9 * PX, h: floorH * PX * 0.52 });
+    }
+  }
+  if (door) wins.push({ kind: 'door', x: (widthU / 2 - 1.2) * PX, y: (floors - 1) * floorH * PX + floorH * PX * 0.18, w: 2.4 * PX, h: floorH * PX * 0.82 });
+  const map = canvasTex(W, H, (g) => {
+    g.fillStyle = C.wall; g.fillRect(0, 0, W, H);
+    g.globalAlpha = 0.08;
+    for (let i = 0; i < 700; i++) { g.fillStyle = i % 2 ? '#000' : '#fff'; g.fillRect(Math.random() * W, Math.random() * H, 3, 2); }
+    g.globalAlpha = 1;
+    for (let f = 0; f < floors; f++) { g.fillStyle = C.wallDark; g.fillRect(0, (floors - f) * floorH * PX - 5, W, 5); }
+    for (const w of wins) {
+      if (w.kind === 'round') {
+        g.fillStyle = C.frame; g.beginPath(); g.arc(w.cx, w.cy, w.r + 5, 0, 7); g.fill();
+        g.fillStyle = C.glass; g.beginPath(); g.arc(w.cx, w.cy, w.r, 0, 7); g.fill();
+        g.strokeStyle = C.frame; g.lineWidth = 3; g.beginPath();
+        g.moveTo(w.cx - w.r, w.cy); g.lineTo(w.cx + w.r, w.cy); g.moveTo(w.cx, w.cy - w.r); g.lineTo(w.cx, w.cy + w.r); g.stroke();
+      } else {
+        g.fillStyle = C.frame; g.fillRect(w.x - 4, w.y - 4, w.w + 8, w.h + 8);
+        g.fillStyle = w.kind === 'door' ? '#2c2622' : C.glass; g.fillRect(w.x, w.y, w.w, w.h);
+        g.strokeStyle = C.frame; g.lineWidth = 3;
+        const cols = w.kind === 'door' ? 4 : 3;
+        for (let c = 1; c < cols; c++) { g.beginPath(); g.moveTo(w.x + (w.w * c) / cols, w.y); g.lineTo(w.x + (w.w * c) / cols, w.y + w.h); g.stroke(); }
+        g.beginPath(); g.moveTo(w.x, w.y + w.h * 0.35); g.lineTo(w.x + w.w, w.y + w.h * 0.35); g.stroke();
+      }
+    }
+  });
+  const emissiveMap = canvasTex(W, H, (g) => {
+    g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+    for (const w of wins) {
+      // 有幾對窗戶沒開燈比較自然；左右成對地暗，立面才會對稱
+      if (w.kind !== 'door' && (w.f * 5 + w.pair * 3 + Math.round(widthU)) % 6 === 0) continue;
+      g.fillStyle = w.kind === 'door' ? '#ffd38a' : '#ffc874';
+      if (w.kind === 'round') { g.beginPath(); g.arc(w.cx, w.cy, w.r, 0, 7); g.fill(); } else g.fillRect(w.x, w.y, w.w, w.h);
+    }
+  });
+  const m = new THREE.MeshLambertMaterial({ map, emissiveMap, emissive: '#ffffff', emissiveIntensity: 0 });
+  m.emissiveIntensity = 0.45;
+  return m;
+}
+const balusterTex = canvasTex(64, 64, (g) => {
+  g.fillStyle = C.slab; g.fillRect(0, 0, 64, 64);
+  g.fillStyle = C.railGreen;
+  for (const x of [10, 38]) { g.beginPath(); g.ellipse(x + 8, 32, 8, 26, 0, 0, 7); g.fill(); }
+}, true);
+const railPanelMat = new THREE.MeshLambertMaterial({ map: balusterTex });
+function railSide(x1, z1, x2, z2, y, parent, h = 0.36) {
+  const len = Math.hypot(x2 - x1, z2 - z1), g = new THREE.Group();
+  g.position.set((x1 + x2) / 2, y, (z1 + z2) / 2);
+  g.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
+  mesh(new THREE.BoxGeometry(len + 0.08, 0.07, 0.12), whiteMat, 0, h, 0, g);
+  mesh(scaleUV(new THREE.BoxGeometry(len, h - 0.07, 0.05), len / 0.55), railPanelMat, 0, (h - 0.07) / 2, 0, g);
+  parent.add(g);
+}
+function railRect(cx, cz, w, d, y, parent, frontGap = 0) {
+  const x0 = cx - w / 2, x1 = cx + w / 2, z0 = cz - d / 2, z1 = cz + d / 2;
+  railSide(x0, z0, x1, z0, y, parent); railSide(x1, z0, x1, z1, y, parent);
+  railSide(x0, z0, x0, z1, y, parent);
+  // frontGap：前面留一個缺口給樓梯
+  if (frontGap) { railSide(x0, z1, cx - frontGap / 2, z1, y, parent); railSide(cx + frontGap / 2, z1, x1, z1, y, parent); }
+  else railSide(x0, z1, x1, z1, y, parent);
+}
+// 斜的欄杆（樓梯用）：沿著 x 方向從 (x1, y1) 爬到 (x2, y2)
+function railSlope(x1, y1, x2, y2, z, parent, h = 0.36) {
+  const len = Math.hypot(x2 - x1, y2 - y1), g = new THREE.Group();
+  g.position.set((x1 + x2) / 2, (y1 + y2) / 2, z);
+  g.rotation.z = Math.atan2(y2 - y1, x2 - x1);
+  mesh(new THREE.BoxGeometry(len + 0.08, 0.07, 0.12), whiteMat, 0, h, 0, g);
+  mesh(scaleUV(new THREE.BoxGeometry(len, h - 0.07, 0.05), len / 0.55), railPanelMat, 0, (h - 0.07) / 2, 0, g);
+  parent.add(g);
+}
+
+const tileTex = canvasTex(64, 64, (g) => {
+  g.fillStyle = C.tile; g.fillRect(0, 0, 64, 64);
+  g.fillStyle = C.tileDark; g.fillRect(0, 0, 10, 64);
+  g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(30, 0, 6, 64);
+}, true);
+const tileMat = new THREE.MeshLambertMaterial({ map: tileTex, side: THREE.DoubleSide });
+function curvedRoof(w, d, h, ridgeHalf, lift) {
+  const M = 10, R = 8, per = 4 * M, pos = [], uv = [], idx = [];
+  for (let r = 0; r <= R; r++) {
+    const t = r / R, hx = w / 2 + (ridgeHalf - w / 2) * t, hz = (d / 2) * (1 - t), y = h * Math.pow(t, 1.7);
+    const corners = [[-hx, hz], [hx, hz], [hx, -hz], [-hx, -hz]];
+    for (let k = 0; k <= per; k++) {
+      const kk = k % per, s = Math.floor(kk / M), u = (kk % M) / M, a = corners[s], b = corners[(s + 1) % 4];
+      const lt = lift * Math.pow(1 - t, 2) * Math.pow(Math.abs(2 * u - 1), 4);
+      pos.push(a[0] + (b[0] - a[0]) * u, y + lt, a[1] + (b[1] - a[1]) * u);
+      uv.push((k / per) * ((2 * (w + d)) / 0.45), t * 3);
+    }
+  }
+  const row = per + 1;
+  for (let r = 0; r < R; r++) for (let k = 0; k < per; k++) { const a = r * row + k, b = a + 1, c = a + row, e = c + 1; idx.push(a, b, c, b, e, c); }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return geo;
+}
+const ridgeMat = lam(C.ridge), gourdMat = lam(C.gourd);
+function gourd(x, y, z, s, parent) {
+  mesh(new THREE.SphereGeometry(0.16 * s, 12, 10), gourdMat, x, y + 0.14 * s, z, parent);
+  mesh(new THREE.SphereGeometry(0.11 * s, 12, 10), gourdMat, x, y + 0.38 * s, z, parent);
+  mesh(new THREE.ConeGeometry(0.04 * s, 0.18 * s, 8), gourdMat, x, y + 0.55 * s, z, parent);
+}
+function roof(w, d, h, ridgeHalf, lift, x, y, z, parent, mat = tileMat) {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  mesh(curvedRoof(w, d, h, ridgeHalf, lift), mat, 0, 0, 0, g);
+  for (const [sx, sz] of [[-1, 1], [1, 1], [1, -1], [-1, -1]]) {
+    const tip = mesh(new THREE.ConeGeometry(0.06, 0.45, 6), ridgeMat, (sx * w) / 2 * 1.01, lift + 0.12, (sz * d) / 2 * 1.01, g);
+    tip.rotation.set(sz * 0.7, 0, -sx * 0.7);
+  }
+  if (ridgeHalf > 0) {
+    mesh(new THREE.BoxGeometry(ridgeHalf * 2 + 0.3, 0.18, 0.18), ridgeMat, 0, h + 0.05, 0, g);
+    for (const sx of [-1, 1]) {
+      const curl = mesh(new THREE.TorusGeometry(0.24, 0.07, 6, 12, Math.PI * 1.3), ridgeMat, sx * (ridgeHalf + 0.1), h + 0.32, 0, g);
+      curl.rotation.y = sx > 0 ? Math.PI : 0;
+    }
+    gourd(0, h + 0.12, 0, 1.6, g);
+  } else gourd(0, h - 0.05, 0, 1, g);
+  parent.add(g);
+  return g;
+}
+
+  (function buildTemple() {
+  const paveMat = lam(C.pave);
+  mesh(new THREE.BoxGeometry(17, 0.06, 5), paveMat, 0, 0.03, 5.6, T, false);
+  mesh(new THREE.BoxGeometry(6, 0.06, FRONT_Z - 8), paveMat, 0, 0.03, (FRONT_Z + 8) / 2, T, false);
+
+  const BW = 14, BD = 7, BZ = -1, FLOORS = 3, FH = 1.35, TOP = FLOORS * FH;
+  const frontMat = facade(BW, FLOORS, { round: true, door: true, floorH: FH });
+  const backMat = facade(BW, FLOORS, { floorH: FH }), sideMat = facade(BD, FLOORS, { floorH: FH });
+  mesh(new THREE.BoxGeometry(BW, TOP, BD), [sideMat, sideMat, whiteMat, lam(C.wall), frontMat, backMat], 0, TOP / 2, BZ, T);
+  for (let f = 1; f <= FLOORS; f++) {
+    const out = f === FLOORS ? 0.5 : 0.7, w = BW + out * 2, d = BD + out * 2;
+    mesh(new THREE.BoxGeometry(w, 0.14, d), whiteMat, 0, f * FH - 0.07, BZ, T);
+    railRect(0, BZ, w - 0.1, d - 0.1, f * FH, T, f === 1 ? 2.8 : 0);
+  }
+  // 第四層：頂樓大殿（一整層樓高）＋歇山屋頂
+  const HW = 8.4, HD = 4.4, HH = FH, HZ = BZ - 0.3;
+  const hallMat = facade(HW, 1, { floorH: HH }), hallSide = facade(HD, 1, { floorH: HH });
+  mesh(new THREE.BoxGeometry(HW, HH, HD), [hallSide, hallSide, lam(C.wall), lam(C.wall), hallMat, hallMat], 0, TOP + HH / 2, HZ, T);
+  roof(HW + 1.4, HD + 1.4, 1.7, 2.7, 0.35, 0, TOP + HH, HZ, T);
+  for (const sx of [-1, 1]) {
+    const px = sx * (BW / 2 - 1.1), pz = BZ + BD / 2 - 1.0;
+    for (const [ox, oz] of [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]])
+      mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.0, 8), lam(C.wall), px + ox, TOP + 0.5, pz + oz, T);
+    roof(1.7, 1.7, 0.95, 0, 0.2, px, TOP + 1.0, pz, T);
+  }
+  mesh(new THREE.BoxGeometry(1.4, 1.7, 1.4), whiteMat, BW / 2 - 1.6, TOP + 0.85, BZ - BD / 2 + 1.0, T);
+  // 正門前左右對稱的白色樓梯：從地面兩側往中間爬，接到二樓外挑平台；一樓大門在平台底下
+  const edgeZ = BZ + BD / 2 + 0.7, SW = 0.95, stairZ = edgeZ + SW / 2, STEPS = 9, X_IN = 1.4, X_OUT = 5.6;
+  const run = (X_OUT - X_IN) / STEPS;
+  mesh(new THREE.BoxGeometry(X_IN * 2, 0.14, SW), whiteMat, 0, FH - 0.07, stairZ, T);
+  for (const sx of [-1, 1]) {
+    mesh(new THREE.BoxGeometry(0.16, FH - 0.14, 0.16), whiteMat, sx * (X_IN - 0.1), (FH - 0.14) / 2, edgeZ + SW - 0.1, T);
+    for (let i = 1; i <= STEPS; i++) {
+      const h = (FH * i) / STEPS, x = sx * (X_OUT - (i - 0.5) * run);
+      mesh(new THREE.BoxGeometry(run + 0.01, h, SW), whiteMat, x, h / 2, stairZ, T);
+    }
+    railSlope(sx * X_OUT, 0.15, sx * X_IN, FH, edgeZ + SW - 0.04, T);
+  }
+  railSide(-X_IN, edgeZ + SW - 0.04, X_IN, edgeZ + SW - 0.04, FH, T);
+
+  const treeZ = BZ + BD / 2 + 2.6;
+  for (const sx of [-1, 1]) {
+    mesh(new THREE.BoxGeometry(5.5, 0.5, 0.7), hedgeMat, sx * 5.6, 0.25, 8.4, T);
+    mesh(new THREE.BoxGeometry(0.7, 0.5, 4.2), hedgeMat, sx * 8.4, 0.25, 10.6, T);
+  }
+  // 大樓和前面的樓梯
+  const globeMat = glowM(C.globe);
+  for (const x of [-3.6, 3.6]) {
+    mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.8, 8), lam('#55585c'), x, 0.9, 7.6, T);
+    mesh(new THREE.SphereGeometry(0.18, 12, 10), globeMat, x, 1.9, 7.6, T);
+  }
+  // 大門：紅柱＋橘色燈球，左側直書「全真道院」
+  const pillarMat = lam(C.wall);
+  const sign = canvasTex(64, 256, (g) => {
+    g.fillStyle = C.wall; g.fillRect(0, 0, 64, 256);
+    g.fillStyle = '#e6c46b'; g.font = 'bold 44px "Noto Serif TC", "PingFang TC", serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    [...'全真道院'].forEach((ch, i) => g.fillText(ch, 32, 34 + i * 50));
+  });
+  const gateZ = FRONT_Z - 1.0;
+  [[-2.9, 2.1, true], [2.9, 2.1, false], [-4.6, 1.4, false], [4.6, 1.4, false]].forEach(([x, h, text]) => {
+    const mats = Array(6).fill(pillarMat);
+    if (text) mats[4] = new THREE.MeshLambertMaterial({ map: sign });
+    mesh(new THREE.BoxGeometry(0.55, h, 0.55), mats, x, h / 2, gateZ, T);
+    mesh(new THREE.BoxGeometry(0.66, 0.1, 0.66), pillarMat, x, h + 0.05, gateZ, T);
+    mesh(new THREE.SphereGeometry(h > 1.5 ? 0.32 : 0.22, 16, 12), globeMat, x, h + 0.1 + (h > 1.5 ? 0.3 : 0.2), gateZ, T);
+  });
+  const fenceMat = lam('#9aa0a6');
+  for (const sx of [-1, 1]) { mesh(new THREE.BoxGeometry(1.3, 0.7, 0.06), fenceMat, sx * 3.75, 0.35, gateZ, T); }
+  })();
+
+  mesh(new THREE.BoxGeometry(40, 0.04, 40), lam('#cdbf9f'), 0, 0.01, 4, T).visible = false;
+  const beam = mesh(new THREE.CylinderGeometry(1.6, 1.6, 20, 24, 1, true), addMat(TX.pillar, '#ffe48a', { opacity: 0.28, side: THREE.DoubleSide }), 0, 13 + 10, -1, T);
+  ANIM.push((t) => { beam.material.opacity = 0.2 + Math.sin(t * 1.3) * 0.07; });
+  glow('#ffd36b', 5, 0, 2.2, 5.5, T, 0.35);
+  for (const gx of [-3.6, 3.6]) glow('#ffb347', 1.8, gx, 1.9, 7.6, T, 0.55);
+  for (let i = -3; i <= 3; i++) col(x0 + i * 4.6, z0 + 3, 5.2);
+  for (const px of [-2.9, 2.9, -4.6, 4.6]) col(x0 + px * SC, z0 + (FRONT_Z - 1.0) * SC, 1.0);
+  for (const sx of [-1, 1]) col(x0 + sx * 3.75 * SC, z0 + (FRONT_Z - 1.0) * SC, 1.4);
+  return { x: x0, z: z0, g: T, door: { x: x0, z: z0 + 11 } };
 }
 
 /* ═════════════ 聲音（Web Audio 合成；配樂沿用心魔島的互動配樂引擎） ═════════════ */
@@ -1726,7 +1920,7 @@ function update(dt, t) {
   if (G.trial) updateTrial(dt); if (G.bt) updateBT(dt);
   updateWisps(dt, t);
   // 互動提示
-  const act = findAct(); const cue = $('cue');
+  const act = G.state === 'play' ? findAct() : null; const cue = $('cue');
   updateCue(act, t);
   if (holdAct) { if (!act || act.id !== holdAct.id) releaseAct(); else { holdT += dt; $('hold').classList.add('on'); $('hold').firstElementChild.style.width = Math.min(100, (holdT / holdAct.hold) * 100) + '%'; if (holdT >= holdAct.hold) { const a = holdAct; releaseAct(); a.run(); } } }
   WORLD.platform.ready = G.bt ? true : (G.trialDone ? canFinale() : canTrial());
