@@ -98,6 +98,16 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
 @media (orientation:landscape){#toast{top:30%}}
 #prompt{position:absolute;left:50%;bottom:calc(21vh + var(--sb));transform:translateX(-50%);font:900 13px var(--sans);padding:5px 14px;border-radius:999px;background:rgba(20,10,34,.85);border:1px solid var(--gold);color:var(--gold2);opacity:0;transition:opacity .2s;white-space:nowrap}
 #prompt.on{opacity:1}
+#cue{position:absolute;left:0;top:0;z-index:6;display:flex;align-items:center;gap:7px;padding:7px 14px 7px 10px;border-radius:999px;background:linear-gradient(180deg,rgba(255,236,170,.97),rgba(246,196,92,.97));border:2px solid #fff6d0;color:#3a2410;font:900 17px/1 var(--sans);box-shadow:0 6px 18px rgba(0,0,0,.45),0 0 18px rgba(255,205,90,.55);opacity:0;pointer-events:none;white-space:nowrap;transition:opacity .18s;-webkit-user-select:none;user-select:none}
+#cue.on{opacity:1;pointer-events:auto}
+#cue::after{content:"";position:absolute;left:50%;bottom:-9px;width:14px;height:14px;background:#f6c45c;border-right:2px solid #fff6d0;border-bottom:2px solid #fff6d0;transform:translateX(-50%) rotate(45deg)}
+#cue i{font-style:normal;font-size:21px}#cue b{font-size:17px;letter-spacing:1px}
+#cue small{font:700 11px var(--sans);background:rgba(58,36,16,.14);padding:3px 7px;border-radius:999px;letter-spacing:1px}
+#cue .kp{font:900 12px var(--sans);background:#3a2410;color:#ffe9a8;padding:3px 7px;border-radius:6px}
+#cue.dis{background:rgba(40,28,60,.88);border-color:rgba(255,255,255,.35);color:#cfc3e6;box-shadow:0 4px 12px rgba(0,0,0,.4)}#cue.dis::after{background:rgba(40,28,60,.88);border-color:rgba(255,255,255,.35)}
+#cue:active{filter:brightness(1.08)}
+@media (hover:hover){#cue small{display:none}}@media (hover:none){#cue .kp{display:none}}
+
 #hold{position:absolute;left:50%;bottom:calc(21vh - 16px + var(--sb));transform:translateX(-50%);width:140px;height:8px;border-radius:5px;background:rgba(255,255,255,.18);overflow:hidden;opacity:0}
 #hold i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffb23a,#ffe27a)}
 #hold.on{opacity:1}
@@ -241,6 +251,7 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
   </div>
   <div id="toast"></div>
   <div id="prompt"></div>
+  <button id="cue" type="button"><i id="cueI"></i><b id="cueT"></b><small id="cueK"></small><span class="kp k-p">E</span></button>
   <div id="hold"><i></i></div>
   <div id="saveNote"></div>
 </div>
@@ -1233,28 +1244,29 @@ function drawOv() {
 }
 
 /* ═════════════ 互動（打工、素食、打造、奉茶、點燈、石碑、渡劫、開荒……） ═════════════ */
+const AT = (o, y) => [o.x, o.z, y];
 const nearD = (o, r) => Math.hypot(P.x - o.x, P.z - o.z) < r;
 const rndOrb = () => Math.floor(rnd() * 3);
 function findAct() {
   if (G.state !== 'play' || G.bt || G.trial || G.cine) return null;
   const W_ = WORLD;
-  if (nearD(W_.sage, 3.2)) return { id: 'sage', label: '交談', run: openTalk };
-  for (const r of W_.relays) if (nearD(r, 3.8)) return { id: 'relay', label: '玄關輿圖', run: () => openMap() };
-  if (nearD(W_.work, 4.4)) return G.workCd > 0 ? { id: 'work', label: '歇口氣', dis: true } : { id: 'work', label: '打工', hold: 2.4, run: doWork };
-  if (nearD(W_.forge, 5)) return { id: 'forge', label: '打造', run: () => openShop(0) };
-  for (const v of W_.veg) if (nearD(v, 4)) return { id: 'veg', label: '素食', run: () => eatVeg(v) };
-  if (nearD(W_.tea, 3.4) && !G.carry) return { id: 'tea', label: '取茶', run: () => { G.carry = true; HERO.carry.visible = true; SFX.ok(); toast('取了熱茶，送給同修', 2); } };
-  if (G.carry) for (const c of W_.comps) if (!c.served && nearD(c, 3)) return { id: 'serve', label: '奉茶', run: () => serve(c) };
+  if (nearD(W_.sage, 3.2)) return { at: AT(W_.sage, 4.1), id: 'sage', label: '交談', run: openTalk };
+  for (const r of W_.relays) if (nearD(r, 3.8)) return { at: AT(r, 3.4), id: 'relay', label: '玄關輿圖', run: () => openMap() };
+  if (nearD(W_.work, 4.4)) return G.workCd > 0 ? { at: AT(W_.work, 3.2), id: 'work', label: '歇口氣', dis: true } : { at: AT(W_.work, 3.2), id: 'work', label: '打工', hold: 2.4, run: doWork };
+  if (nearD(W_.forge, 5)) return { at: AT(W_.forge, 3.6), id: 'forge', label: '打造', run: () => openShop(0) };
+  for (const v of W_.veg) if (nearD(v, 4)) return { at: AT(v, 2.8), id: 'veg', label: '素食', run: () => eatVeg(v) };
+  if (nearD(W_.tea, 3.4) && !G.carry) return { at: AT(W_.tea, 3.0), id: 'tea', label: '取茶', run: () => { G.carry = true; HERO.carry.visible = true; SFX.ok(); toast('取了熱茶，送給同修', 2); } };
+  if (G.carry) for (const c of W_.comps) if (!c.served && nearD(c, 3)) return { at: AT(c, 4.6), id: 'serve', label: '奉茶', run: () => serve(c) };
   for (const D of W_.dongs) {
-    for (const l of D.lamps) if (!l.lit && nearD(l, 2.4)) return { id: 'lamp', label: '點燈', run: () => lightLamp(l, D) };
-    if (D.done && !D.opened && nearD({ x: D.cx, z: D.cz }, 3)) return { id: 'chest', label: '開啟', run: () => openChest(D) };
+    for (const l of D.lamps) if (!l.lit && nearD(l, 2.4)) return { at: AT(l, 2.8), id: 'lamp', label: '點燈', run: () => lightLamp(l, D) };
+    if (D.done && !D.opened && nearD({ x: D.cx, z: D.cz }, 3)) return { at: [D.cx, D.cz, 2.6], id: 'chest', label: '開啟', run: () => openChest(D) };
   }
   if (nearD(W_.platform, 6.2)) {
-    if (G.finale) return { id: 'plat', label: '已返本還原', dis: true };
-    if (G.trialDone) return canFinale() ? { id: 'plat', label: '返本還原', run: startFinale } : { id: 'plat', label: '返本還原', run: finaleHint };
-    return canTrial() ? { id: 'plat', label: '渡劫', run: startTrial } : { id: 'plat', label: '渡劫台', run: platformHint };
+    if (G.finale) return { at: AT(W_.platform, 4.2), id: 'plat', label: '已返本還原', dis: true };
+    if (G.trialDone) return canFinale() ? { at: AT(W_.platform, 4.2), id: 'plat', label: '返本還原', run: startFinale } : { at: AT(W_.platform, 4.2), id: 'plat', label: '返本還原', run: finaleHint };
+    return canTrial() ? { at: AT(W_.platform, 4.2), id: 'plat', label: '渡劫', run: startTrial } : { at: AT(W_.platform, 4.2), id: 'plat', label: '渡劫台', run: platformHint };
   }
-  if (nearD(W_.frontier, 7)) return G.frontier ? { id: 'fr', label: '開荒已啟', dis: true } : { id: 'fr', label: '海外開荒', run: frontierRun };
+  if (nearD(W_.frontier, 7)) return G.frontier ? { at: AT(W_.frontier, 4.2), id: 'fr', label: '開荒已啟', dis: true } : { at: AT(W_.frontier, 4.2), id: 'fr', label: '海外開荒', run: frontierRun };
   return null;
 }
 const canTrial = () => G.flaw <= NEED.flawBreak && G.tian >= NEED.tian && !G.trialDone;
@@ -1404,7 +1416,7 @@ cv.addEventListener('pointermove', (e) => { if (e.pointerId !== J.id) return; le
 const endJ = (e) => { if (e.pointerId !== J.id) return; J.id = -1; J.x = J.z = 0; jb.hidden = true; };
 cv.addEventListener('pointerup', endJ); cv.addEventListener('pointercancel', endJ);
 function bindBtn(el, down, up) { el.addEventListener('pointerdown', (e) => { e.preventDefault(); el.classList.add('dn'); el.setPointerCapture?.(e.pointerId); audio(); down(); }); const u = () => { el.classList.remove('dn'); up && up(); }; el.addEventListener('pointerup', u); el.addEventListener('pointercancel', u); el.addEventListener('lostpointercapture', u); }
-bindBtn($('bAtk'), atkDown, atkUp); bindBtn($('bDash'), doDash); bindBtn($('bAct'), pressAct, releaseAct);
+bindBtn($('bAtk'), atkDown, atkUp); bindBtn($('bDash'), doDash); bindBtn($('bAct'), pressAct, releaseAct); bindBtn($('cue'), pressAct, releaseAct);
 bindBtn($('bU1'), () => startUlt(0)); bindBtn($('bU2'), () => startUlt(1)); bindBtn($('bU3'), () => startUlt(2));
 function atkDown() { if (P.holding || G.cine) return; P.holding = true; P.hold = 0; P.charging = false; doAttack(); }
 function atkUp() { if (!P.holding) return; P.holding = false; if (P.charging && P.hold > 0.7 && G.state === 'play' && !G.bt && !G.cine && P.stunT <= 0) chargedAttack(clamp((P.hold - 0.5) / 0.9, 0.25, 1)); P.charging = false; P.hold = 0; }
@@ -1473,8 +1485,9 @@ function update(dt, t) {
   if (G.trial) updateTrial(dt); if (G.bt) updateBT(dt);
   updateWisps(dt, t);
   // 互動提示
-  const act = findAct(); const bA = $('bAct'), pr = $('prompt');
-  if (act && !act.dis) { bA.classList.add('on'); $('actT').textContent = act.label; pr.textContent = `${act.hold ? '按住' : '點'}「互」：${act.label}`; pr.classList.add('on'); } else if (act && act.dis) { bA.classList.remove('on'); $('actT').textContent = act.label; pr.textContent = act.label; pr.classList.add('on'); } else { bA.classList.remove('on'); $('actT').textContent = '動'; pr.classList.remove('on'); }
+  const act = findAct(); const bA = $('bAct'), cue = $('cue');
+  if (act && !act.dis) { bA.classList.add('on'); $('actT').textContent = act.label; } else if (act) { bA.classList.remove('on'); $('actT').textContent = act.label; } else { bA.classList.remove('on'); $('actT').textContent = '動'; }
+  updateCue(act, t);
   if (holdAct) { if (!act || act.id !== holdAct.id) releaseAct(); else { holdT += dt; $('hold').classList.add('on'); $('hold').firstElementChild.style.width = Math.min(100, (holdT / holdAct.hold) * 100) + '%'; if (holdT >= holdAct.hold) { const a = holdAct; releaseAct(); a.run(); } } }
   WORLD.platform.ready = G.bt ? true : (G.trialDone ? canFinale() : canTrial());
   WORLD.frontier.film.material.opacity = G.flaw <= NEED.flawFrontier ? 0.4 + Math.sin(t * 2) * 0.1 : 0.05;
@@ -1482,6 +1495,18 @@ function update(dt, t) {
   WORLD.sage.ex.position.y = 4.2 + Math.sin(t * 3) * 0.15; WORLD.sage.ex.visible = !G.talked;
   WORLD.sage.g.rotation.y = lerp(WORLD.sage.g.rotation.y, Math.atan2(P.x - WORLD.sage.x, P.z - WORLD.sage.z), 0.04);
   goalUpdate(); updateHud();
+}
+const CUE_IC = { sage: '💬', relay: '🗺️', work: '⚒️', forge: '🔨', veg: '🥬', tea: '🍵', serve: '🍵', lamp: '🏮', chest: '🎁', plat: '⚡', fr: '🧭' };
+const _cv = new THREE.Vector3(); let cueId = '';
+function updateCue(act, t) {   // 互動提示：氣泡直接浮在 NPC／物件頭上，顯示動詞，點氣泡也能互動
+  const cue = $('cue');
+  if (!act || G.state !== 'play') { cue.classList.remove('on'); cueId = ''; return; }
+  const key = act.id + act.label; if (key !== cueId) { cueId = key; $('cueI').textContent = CUE_IC[act.id] || '✨'; $('cueT').textContent = act.label; $('cueK').textContent = act.dis ? '' : (act.hold ? '按住' : '點一下'); }
+  cue.classList.toggle('dis', !!act.dis);
+  const [ax, az, ay] = act.at || [P.x, P.z, 3.4]; _cv.set(ax, ay + Math.sin(t * 3) * 0.12, az).project(cam);
+  if (_cv.z > 1) { cue.classList.remove('on'); return; }
+  const pad = 70, sx = Math.min(W - pad, Math.max(pad, (_cv.x * 0.5 + 0.5) * W)), sy = Math.min(H - 150, Math.max(90, (-_cv.y * 0.5 + 0.5) * H));
+  cue.style.transform = `translate(${sx}px,${sy}px) translate(-50%,-100%)`; cue.classList.add('on');
 }
 function blocked2(x, z) { for (const c of COLS) { if (Math.hypot(x - c.x, z - c.z) < c.r + 1) return true; } return false; }
 function explore(dt) {
