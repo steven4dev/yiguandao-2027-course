@@ -275,7 +275,7 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
 @media (orientation:landscape){#talkBtns{flex-direction:row;flex-wrap:wrap}#talkBtns button{flex:1 1 0;width:auto;min-height:40px;justify-content:center}#talk .say{min-height:2.6em}#talk .panel{width:min(560px,80vw);padding:10px 14px}}
 /* ── 選單：LINE／暫停／音效收在 ☰，地圖留在快捷 ── */
 #top{position:absolute}
-#menu{position:absolute;right:0;top:42px;z-index:7;width:min(220px,64vw);padding:6px;display:flex;flex-direction:column;gap:4px;pointer-events:auto}
+#menu{position:absolute;right:0;top:42px;z-index:7;width:min(300px,90vw);padding:6px;display:flex;flex-direction:column;gap:4px;pointer-events:auto}
 #menu .mi{display:flex;align-items:center;gap:10px;min-height:42px;padding:0 12px;border-radius:12px;font:700 var(--fs-m) var(--sans);text-align:left;background:rgba(255,255,255,.06);color:var(--ink)}
 #menu .mi:active{background:rgba(255,255,255,.16)}
 #menu .mi i{font-style:normal;font-size:18px;width:24px;text-align:center;flex:none}
@@ -295,6 +295,30 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
 #btnMenu.open{color:var(--gold2)}
 @media (max-width:420px){#row1{gap:6px;padding-left:12px}#row1 .cnt,#row1 .cnt .ic{font-size:14px}#row1 .lb{font-size:11px}#pad2{gap:0}}
 @media (max-width:370px){#row1 .lb{display:none}}
+/* ── 表情列（在 ☰ 選單裡）與留言碑 ── */
+#emoRow{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:2px 0 4px}
+#emoRow button{height:40px;border-radius:12px;font-size:22px;background:rgba(255,255,255,.06)}
+#emoRow button:active{background:rgba(255,255,255,.2);transform:scale(.94)}
+#note.scr.modal{align-items:flex-end;padding-bottom:calc(14px + var(--sb));background:linear-gradient(0deg,rgba(10,4,20,.82),rgba(10,4,20,.05) 62%)}
+#note .panel{width:min(440px,94vw);padding:14px 16px 12px;border-radius:var(--r);border-color:rgba(255,207,90,.5)}
+#note .who{display:inline-block;font:900 var(--fs-s)/1 var(--serif);color:#2a1700;background:linear-gradient(180deg,#ffe9a8,#ffc83a);padding:5px 12px;border-radius:999px;letter-spacing:2px;margin-bottom:8px}
+#noteList{display:flex;flex-direction:column;gap:6px;min-height:60px;max-height:34vh;overflow:auto;margin-bottom:8px}
+#noteList .ni{display:flex;align-items:flex-start;gap:8px;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.06);font:700 var(--fs-m)/1.4 var(--serif)}
+#noteList .ni .tx{flex:1;min-width:0;word-break:break-all}
+#noteList .ni b{color:var(--gold2);font-weight:900;margin-right:6px}
+#noteList .ni small{display:block;color:var(--muted);font:600 11px var(--sans);margin-top:2px}
+#noteList .ni button{flex:none;font:600 11px var(--sans);color:var(--muted);padding:4px 8px;border-radius:999px;border:1px solid var(--line)}
+#noteList .empty{color:var(--muted);font:600 var(--fs-m) var(--sans);padding:10px;text-align:center}
+#noteForm{display:flex;gap:8px}
+#noteIn{flex:1;min-width:0;height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:var(--ink);font:700 16px var(--sans)}
+#noteGo{flex:none;height:44px;padding:0 18px;border-radius:999px;font:900 var(--fs-m) var(--sans);color:#2a1700;background:linear-gradient(180deg,#fff0b8,#ffc83a)}
+#noteMsg{min-height:20px;margin:6px 4px 4px;font:600 var(--fs-s) var(--sans);color:var(--muted)}
+#noteMsg.err{color:#ff9a8a}
+#note .ghost{width:100%}
+/* 選單文字不換行、過長自動縮小字級；暱稱完整顯示 */
+#menu .mi span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#menu .mi{min-height:44px}
+@media (max-width:380px){#menu .mi{font-size:13px;padding:0 10px;gap:8px}}
 </style>
 <script src="../stats.js" data-hits="xuan-guan-rpg" data-label="玄關錄" data-into="#title .tcol.b" async></script>
 </head>
@@ -317,6 +341,7 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
       <button class="mi" id="btnPause"><i>⏸</i><span>暫停</span></button>
       <button class="mi" id="btnPeers" hidden><i>👥</i><span>顯示同修</span></button>
       <button class="mi" id="btnNick" hidden><i>✏️</i><span>我的暱稱</span></button>
+      <div id="emoRow" hidden></div>
       <button class="mi" id="btnSnd"><i>🔊</i><span>音效　開</span></button>
     </div>
     <div id="row2">
@@ -379,6 +404,15 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
     <div class="who" id="talkWho">前賢</div>
     <div class="say" id="talkSay"></div>
     <div id="talkBtns"></div>
+  </div>
+</div>
+<div class="scr modal" id="note" hidden>
+  <div class="card panel">
+    <div class="who">同修留言碑</div>
+    <div id="noteList"></div>
+    <div id="noteForm"><input id="noteIn" maxlength="20" placeholder="刻一句話（20 字內）" enterkeyhint="send" autocomplete="off"><button id="noteGo" type="button">刻上</button></div>
+    <div id="noteMsg"></div>
+    <button class="ghost" id="noteX" type="button">關閉</button>
   </div>
 </div>
 <div class="scr modal" id="pause" hidden>
@@ -957,6 +991,16 @@ function makeRelay(x, z, name) {   // 玄關石碑：駐足即同步進度，也
   ANIM.push((tt) => { ring.rotation.z = tt * 0.5; gl.material.opacity = (o.on ? 0.85 : 0.4) + Math.sin(tt * 2.4) * 0.12; ring.material.opacity = o.on ? 0.8 : 0.4; });
   col(x, z, 1.5); return o;
 }
+/* 同修留言碑：碑面會顯示最新幾則留言（內容由 p4_peer.js 畫上去） */
+function makeNoteStone(x, z) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = -0.25; scene.add(g);
+  box(g, 3.4, 0.5, 2.0, M_STONED, 0, 0.25, 0); box(g, 2.8, 4.2, 0.7, M_STONE, 0, 2.6, 0); box(g, 3.1, 0.3, 0.95, M_GOLD, 0, 4.85, 0);
+  const cv = mk(512, 640), tex = texOf(cv), face = new THREE.Mesh(new THREE.PlaneGeometry(2.55, 3.19), new THREE.MeshBasicMaterial({ map: tex, transparent: true, fog: false })); face.position.set(0, 2.6, 0.37); g.add(face);
+  const t = label('同修留言碑', { size: 0.62, w: 340 }); t.position.set(0, 5.7, 0); g.add(t);
+  const gl = glow('#ffd77a', 6, 0, 2.6, 0.6, g, 0.35); const o = { x, z, g, cv, tex, kind: 'note' };
+  ANIM.push((tt) => { gl.material.opacity = 0.3 + Math.sin(tt * 1.8) * 0.08; });
+  col(x, z, 1.7); return o;
+}
 const WORLD = {};
 function buildWorld() {
   buildPlants(); makeWall();
@@ -969,6 +1013,7 @@ function buildWorld() {
   for (const [a, b] of [[[-14, -1], [-14, 8]], [[-30, -14], [-30, 6]], [[-18, -18], [-30, -18]], [[-12, 22], [-30, 22]]]) { makePost(a[0], a[1]); makePost(b[0], b[1]); makeLanternLine(a, b, 6, 0.8, 3.5); }
   WORLD.platform = makePlatform(16, 0);
   WORLD.academy = makeAcademy(0, -56);
+  WORLD.note = makeNoteStone(8, -33);
   for (const [px, pz] of [[-9, -12], [-8, -18], [-3, -23]]) { makePost(px - 3.2, pz); makePost(px + 3.2, pz); makeLanternLine([px - 3.2, pz], [px + 3.2, pz], 5, 0.8, 3.5); }
   WORLD.hall = makeHall(46, 0);
   WORLD.tea = { x: 23, z: 20 }; makeTeaTable(23, 20);
@@ -1579,6 +1624,7 @@ function findAct() {
   if (nearD(W_.sage, 3.2)) return { at: AT(W_.sage, 4.1), id: 'sage', label: '交談', run: openTalk };
   if (!G.dao && W_.academy && Math.hypot(W_.academy.door.x - P.x, W_.academy.door.z - P.z) < 3.6 && !W_.npcs.some((n) => nearD(n, 2.4))) return { at: [W_.academy.door.x, W_.academy.door.z, 5.2], id: 'dao', label: '求道', run: startDao };
   for (const n of W_.npcs) if (nearD(n, 2.4)) return { at: [n.x, n.z, 4.4], id: 'chat', label: '聊聊', run: () => openChat(n) };
+  if (PRES.on && W_.note && nearD(W_.note, 3.6)) return { at: AT(W_.note, 6.4), id: 'note', label: '留言碑', run: openNote };
   for (const r of W_.relays) if (nearD(r, 3.8)) return { at: AT(r, 3.4), id: 'relay', label: '玄關輿圖', run: () => openMap() };
   if (nearD(W_.work, 4.4)) return G.workCd > 0 ? { at: AT(W_.work, 3.2), id: 'work', label: '歇口氣', dis: true } : { at: AT(W_.work, 3.2), id: 'work', label: '打工', hold: 2.4, run: doWork };
   if (nearD(W_.forge, 5)) return { at: AT(W_.forge, 3.6), id: 'forge', label: '打造', run: () => openShop(0) };
@@ -1927,6 +1973,7 @@ function doDash() {
   for (let i = 0; i < 8; i++) spark(P.x - P.dashDir[0] * i * 0.2, 1 + rand(-0.4, 0.5), P.z - P.dashDir[1] * i * 0.2, rand(-0.5, 0.5), rand(0, 1), rand(-0.5, 0.5), 0.4, 0.5, '#ffe9a8', 0);
 }
 addEventListener('keydown', (e) => {
+  if (e.target && e.target.tagName === 'INPUT') return;
   if (e.repeat) return; keys[e.code] = true; audio();
   if (G.state === 'title') { if (e.code === 'Enter' || e.code === 'Space') startGame(); return; }
   if (G.state === 'ui' && talk && /^Digit[1-3]$/.test(e.code)) { const bb = $('talkBtns').querySelectorAll('button')[+e.code.slice(5) - 1]; if (bb) bb.click(); return; }
@@ -1998,7 +2045,7 @@ function update(dt, t) {
   WORLD.sage.g.rotation.y = lerp(WORLD.sage.g.rotation.y, Math.atan2(P.x - WORLD.sage.x, P.z - WORLD.sage.z), 0.04);
   goalUpdate(); updateHud(); updateNav(dt);
 }
-const CUE_IC = { sage: '💬', chat: '💬', dao: '🏯', relay: '🗺️', work: '⚒️', forge: '🔨', veg: '🥬', tea: '🍵', serve: '🍵', lamp: '🏮', chest: '🎁', plat: '⚡', fr: '🧭' };
+const CUE_IC = { note: '📜', sage: '💬', chat: '💬', dao: '🏯', relay: '🗺️', work: '⚒️', forge: '🔨', veg: '🥬', tea: '🍵', serve: '🍵', lamp: '🏮', chest: '🎁', plat: '⚡', fr: '🧭' };
 const _cv = new THREE.Vector3(); let cueId = '';
 function updateCue(act, t) {   // 互動提示：氣泡直接浮在 NPC／物件頭上，顯示動詞，點氣泡也能互動
   const cue = $('cue');
@@ -2177,8 +2224,8 @@ function peerOpen() {
   let ws; try { ws = new WebSocket(PRES.url); } catch (e) { PEER.nextTry = performance.now() + 30000; return; }
   PEER.ws = ws; PEER.ready = false;
   ws.onopen = () => { PEER.tries = 0; ws.send(JSON.stringify({ t: 'hi', id: PEER.id, name: peerName(), gen: HERO.gen || 'q' })); PEER.lx = null; };
-  ws.onmessage = (ev) => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } if (m.t === 'ok') { PEER.ready = true; PEER.n = m.n || 1; peerMenu(); } else if (m.t === 's') peerSnap(m); else if (m.t === 'g') ghostLoad(m.gs || []); else if (m.t === 'err' && m.code === 'replaced') { PEER.noRetry = true; } };
-  ws.onclose = () => { if (PEER.ws === ws) PEER.ws = null; PEER.ready = false; PEER.n = 0; peerMenu(); const w = Math.min(30, 2 ** PEER.tries++) * 1000; PEER.nextTry = performance.now() + w; };
+  ws.onmessage = (ev) => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } if (m.t === 'ok') { PEER.ready = true; PEER.n = m.n || 1; peerMenu(); peerAuth(); PEER.noteAt = 0; } else if (m.t === 's') peerSnap(m); else if (m.t === 'g') ghostLoad(m.gs || []); else if (m.t === 'e') peerEmo(m.id, m.e); else if (m.t === 'auth') { PEER.lineOk = !!m.ok; noteSync(); } else if (m.t === 'n') noteGot(m); else if (m.t === 'err' && m.code === 'replaced') { PEER.noRetry = true; } };
+  ws.onclose = () => { if (PEER.ws === ws) PEER.ws = null; PEER.ready = false; PEER.lineOk = false; PEER.n = 0; peerMenu(); const w = Math.min(30, 2 ** PEER.tries++) * 1000; PEER.nextTry = performance.now() + w; };
   ws.onerror = () => { try { ws.close(); } catch (e) {} };
 }
 function peerClose() { const ws = PEER.ws; if (!ws) return; try { if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'bye' })); ws.close(); } catch (e) {} PEER.ws = null; PEER.ready = false; PEER.noRetry = false; }
@@ -2244,6 +2291,68 @@ function updateGhosts(dt, t) {
     o.mats.forEach((m) => { m.opacity = 0.45 * o.sc; }); o.tag.material.opacity = 0.75 * o.sc;
   }
 }
+/* ═════ 表情（☰ 選單裡 8 個）═════ */
+const EMO = ['👋', '🙏', '👍', '😊', '💪', '🍵', '❤️', '🤝'], EMO_TXT = ['嗨', '辛苦了', '讚', '開心', '加油', '請喝茶', '謝謝', '一起走'];
+function emoShow(owner, e) {
+  if (owner.emo) { owner.g.remove(owner.emo.sp); }
+  const sp = emojiSprite(EMO[e], 1.3); sp.position.set(0, 4.1, 0); owner.g.add(sp); owner.emo = { sp, t: 2.4 };
+}
+function peerEmo(id, e) { const o = PEER.map.get(id); if (o && !o.gone && e >= 0 && e < EMO.length) emoShow(o, e); }
+function emoTick(o, dt) { const m = o.emo; if (!m) return; m.t -= dt; m.sp.position.y = 4.1 + (2.4 - m.t) * 0.25; m.sp.material.opacity = Math.max(0, Math.min(1, m.t / 0.6)); if (m.t <= 0) { o.g.remove(m.sp); o.emo = null; } }
+function emoRowBuild() {
+  const row = $('emoRow'); if (!row || !PRES.on) return; row.hidden = false; row.innerHTML = '';
+  EMO.forEach((ic, i) => { const b = document.createElement('button'); b.textContent = ic; b.title = EMO_TXT[i]; b.onclick = () => {
+    if (!(PEER.ws && PEER.ready)) { toast('還沒連上同修，稍後再試', 1.4); return; }
+    PEER.ws.send(JSON.stringify({ t: 'emo', e: i })); HERO.g = HERO.g || HERO.root; emoShow({ g: HERO.root, get emo() { return HERO.emo; }, set emo(v) { HERO.emo = v; } }, i); }; row.appendChild(b); });
+}
+/* ═════ 同修留言碑：要綁定 LINE 才能留言；留言內容在伺服器檢查，20 字內 ═════ */
+const NOTE_ERR = { auth: '要先綁定 LINE 才能留言', empty: '還沒寫內容', long: '最多 20 個字', bad: '這句話不能刻，換個說法吧', rate: '今天已經刻了 3 則，明天再來', dup: '剛剛已經刻過這句了' };
+const lineToken = () => { try { const a = JSON.parse(localStorage.getItem('islands-account') || 'null'); return a && a.t ? a.t : ''; } catch (e) { return ''; } };
+function peerAuth() { const tk = lineToken(); if (tk && PEER.ws && PEER.ws.readyState === 1) PEER.ws.send(JSON.stringify({ t: 'auth', tk })); }
+function noteGot(m) {
+  PEER.notes = m.ns || [];
+  if (m.err) noteSay(NOTE_ERR[m.err] || '刻不上去', true); else if (m.reported) noteSay('已回報，謝謝你幫忙守護這裡'); else if (PEER.noteSent) { noteSay('已刻上石碑'); $('noteIn').value = ''; }
+  PEER.noteSent = false; noteStone(); noteList();
+}
+function noteSay(t, err) { const e = $('noteMsg'); e.textContent = t; e.classList.toggle('err', !!err); }
+function noteStone() {
+  const W = WORLD.note; if (!W) return; const c = W.cv, g = c.getContext('2d'), L = PEER.notes || [];
+  g.clearRect(0, 0, c.width, c.height); g.fillStyle = 'rgba(30,22,16,.62)'; g.beginPath(); g.roundRect(14, 14, c.width - 28, c.height - 28, 26); g.fill();
+  g.textAlign = 'center'; g.fillStyle = '#ffd77a'; g.font = `900 40px ${SERIF}`; g.fillText('同修留言', c.width / 2, 78);
+  g.strokeStyle = 'rgba(255,215,122,.5)'; g.lineWidth = 2; g.beginPath(); g.moveTo(70, 100); g.lineTo(c.width - 70, 100); g.stroke();
+  g.textAlign = 'left'; g.fillStyle = '#fff6d8'; g.font = `700 33px ${SERIF}`;
+  if (!L.length) { g.textAlign = 'center'; g.fillStyle = 'rgba(255,246,216,.6)'; g.fillText('還沒有人留言', c.width / 2, 300); g.fillText('來刻第一句吧', c.width / 2, 350); }
+  L.slice(0, 5).forEach((n, i) => { const y = 160 + i * 98; g.fillStyle = '#fff6d8'; g.font = `700 33px ${SERIF}`; g.fillText(n.text, 44, y); g.fillStyle = 'rgba(255,215,122,.8)'; g.font = `600 24px ${SANS}`; g.fillText('— ' + n.name, 44, y + 36); });
+  W.tex.needsUpdate = true;
+}
+function noteList() {
+  const box = $('noteList'); if (!box) return; box.innerHTML = '';
+  if (!(PEER.notes || []).length) { const d = document.createElement('div'); d.className = 'empty'; d.textContent = '還沒有人留言，來刻第一句吧'; box.appendChild(d); return; }
+  for (const n of PEER.notes) {
+    const row = document.createElement('div'); row.className = 'ni'; const tx = document.createElement('div'); tx.className = 'tx';
+    const b = document.createElement('b'); b.textContent = n.name; tx.appendChild(b); tx.appendChild(document.createTextNode(n.text));
+    const s = document.createElement('small'); s.textContent = agoTxt(n.ago); tx.appendChild(s); row.appendChild(tx);
+    if (!n.mine && PEER.lineOk) { const r = document.createElement('button'); r.textContent = n.rep ? '已回報' : '回報'; r.disabled = !!n.rep; r.onclick = () => { PEER.ws.send(JSON.stringify({ t: 'rep', id: n.id })); }; row.appendChild(r); }
+    box.appendChild(row);
+  }
+}
+function noteSync() {
+  const f = $('noteForm'); if (!f) return;
+  if (PEER.lineOk) { f.innerHTML = '<input id="noteIn" maxlength="20" placeholder="刻一句話（20 字內）" enterkeyhint="send" autocomplete="off"><button id="noteGo" type="button">刻上</button>'; $('noteGo').onclick = noteSend; $('noteIn').onkeydown = (e) => { if (e.key === 'Enter') noteSend(); }; }
+  else { f.innerHTML = ''; const b = document.createElement('button'); b.id = 'noteGo'; b.type = 'button'; b.style.cssText = 'flex:1'; b.textContent = lineToken() ? '連線中…' : '綁定 LINE 才能留言'; b.onclick = () => { if (lineToken() || !acctApi) return; saveGame(); acctApi.loginLine(); }; f.appendChild(b); }
+}
+function noteSend() {
+  const v = ($('noteIn').value || '').trim(); if (!v) { noteSay('還沒寫內容', true); return; }
+  if (!(PEER.ws && PEER.ready)) { noteSay('還沒連上同修，稍後再試', true); return; }
+  PEER.noteSent = true; PEER.ws.send(JSON.stringify({ t: 'note', text: v }));
+}
+function openNote() {
+  if (G.state !== 'play') return; G.state = 'ui'; $('note').hidden = false; noteSay(''); noteSync(); noteList();
+  if (PEER.ws && PEER.ready) PEER.ws.send(JSON.stringify({ t: 'notes' }));
+  else noteSay('目前連不上同修伺服器', true);
+}
+function closeNote() { $('note').hidden = true; if (G.state === 'ui') G.state = 'play'; }
+if ($('noteX')) { $('noteX').onclick = closeNote; $('note').addEventListener('pointerdown', (e) => { if (e.target === $('note')) closeNote(); }); }
 function updatePeers(dt, t) {
   if (!PRES.on) return;
   const now = performance.now();
@@ -2264,9 +2373,12 @@ function updatePeers(dt, t) {
     PEER.sendT = 0.33; const moved = PEER.lx == null ? 99 : Math.hypot(P.x - PEER.lx, P.z - PEER.lz);
     if (moved > 0.05 || PEER.hb > 2) { PEER.ws.send(JSON.stringify({ t: 'p', x: +P.x.toFixed(1), z: +P.z.toFixed(1), r: +P.face.toFixed(2), m: P.spd > 0.8 ? 1 : 0, j: moved > 9 ? 1 : 0 })); PEER.lx = P.x; PEER.lz = P.z; PEER.hb = 0; }
   }
+  // 靠近留言碑時定期更新碑面；表情泡泡
+  if (WORLD.note && PEER.ws && PEER.ready && Math.hypot(P.x - WORLD.note.x, P.z - WORLD.note.z) < 20) { PEER.noteAt -= dt; if (PEER.noteAt <= 0) { PEER.noteAt = 30; PEER.ws.send(JSON.stringify({ t: 'notes' })); } }
+  emoTick({ g: HERO.root, get emo() { return HERO.emo; }, set emo(v) { HERO.emo = v; } }, dt);
   // 逾時沒收到更新的人（斷線）淡出
   for (const [id, o] of PEER.map) {
-    if (now - o.t0 > 4000) o.gone = true;
+    if (now - o.t0 > 4000) o.gone = true; emoTick(o, dt);
     const k = 1 - Math.exp(-dt * 7), px = o.x, pz = o.z;
     o.x += (o.tx - o.x) * k; o.z += (o.tz - o.z) * k;
     let dr = o.tr - o.r; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); o.r += dr * (1 - Math.exp(-dt * 8));
@@ -2280,13 +2392,13 @@ function updatePeers(dt, t) {
 function peerMenu() {
   const a = $('btnPeers'), b = $('btnNick'); if (!a || !b) return; a.hidden = b.hidden = !PRES.on; if (!PRES.on) return;
   a.classList.toggle('on', PEER.show);
-  a.innerHTML = `<i>👥</i><span>顯示同修　${PEER.show ? '開' : '關'}${PEER.show && PEER.ready ? `（${PEER.n} 人）` : ''}</span>`;
-  b.innerHTML = `<i>✏️</i><span>我的暱稱：${esc(peerName())}</span>`;
+  a.innerHTML = `<i>👥</i><span>顯示同修　${PEER.show ? '開' : '關'}${PEER.show && PEER.ready ? `・${PEER.n} 人在線` : ''}</span>`;
+  b.innerHTML = `<i>✏️</i><span>暱稱　${esc(peerName())}</span>`;
 }
 if ($('btnPeers')) {
   $('btnPeers').onclick = () => { PEER.show = !PEER.show; lsSet('xg-peers', PEER.show ? '1' : '0'); PEER.noRetry = false; peerMenu(); toast(PEER.show ? '同修顯示：開' : '同修顯示：關（已離線）', 1.4); };
   $('btnNick').onclick = () => { const v = prompt('取一個暱稱（最多 8 個字）', peerName()); if (v == null) return; const n = v.replace(/[<>&"'`\\]/g, '').trim().slice(0, 8); if (!n) return; lsSet('xg-nick', n); peerMenu(); if (PEER.ws && PEER.ws.readyState === 1) PEER.ws.send(JSON.stringify({ t: 'hi', id: PEER.id, name: n, gen: HERO.gen || 'q' })); toast('暱稱已更新：' + n, 1.4); };
-  peerMenu();
+  peerMenu(); emoRowBuild();
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (PRES.on) peerFlush(true); peerClose(); } else { PEER.nextTry = 0; PEER.tries = 0; } });
 addEventListener('pagehide', () => { if (PRES.on) peerFlush(true); peerClose(); });

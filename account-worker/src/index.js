@@ -95,6 +95,15 @@ async function pairApi(req, env, path) {
   return json(req, env, { t: await sign(env.SESSION_KEY, { u, e: Date.now() + SESSION_DAYS * 864e5 }), nm });
 }
 
+// 查身分（給同修伺服器用）：憑證有效就回一個「留言專用」的匿名代號（再雜湊一次，和帳號編號對不起來）；不回任何個資
+async function whoami(req, env) {
+  if (req.method !== 'POST') return json(req, env, { error: 'method' }, 405);
+  const o = req.headers.get('Origin'); if (o && !origins(env).includes(o)) return json(req, env, { error: 'origin' }, 403);
+  let body; try { const raw = await req.text(); if (raw.length > 4096) throw 0; body = JSON.parse(raw); } catch (e) { return json(req, env, { error: 'bad_json' }, 400); }
+  const s = await unsign(env.SESSION_KEY, body && body.t); if (!s || !s.u) return json(req, env, { error: 'auth' }, 401);
+  return json(req, env, { who: b64u((await crypto.subtle.sign('HMAC', await hmacKey(env.UID_KEY), enc.encode('msg:' + s.u))).slice(0, 12)) });
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url), p = url.pathname;
@@ -102,6 +111,7 @@ export default {
     if (p === '/auth/line/callback') return callback(req, env, url);
     if (p === '/api/sync') return api(req, env, 'sync');
     if (p === '/api/delete') return api(req, env, 'delete');
+    if (p === '/api/whoami') return whoami(req, env);
     if (p === '/api/pair/create') return pairApi(req, env, 'create');
     if (p === '/api/pair/redeem') return pairApi(req, env, 'redeem');
     if (p === '/health') return json(req, env, { ok: true, line: !!env.LINE_CHANNEL_SECRET, keys: !!(env.SESSION_KEY && env.UID_KEY) });

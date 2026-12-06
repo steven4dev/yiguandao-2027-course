@@ -26,3 +26,10 @@ node test/presence.test.mjs     # 另開一個終端機
 - 玩家每秒記一點足跡 `[x,z,r]`（站著超過 3 秒先不記），每 60 秒走 WebSocket `trk` 上傳；離開或切到背景時用 `sendBeacon` POST `/track` 補傳。
 - 伺服器每位同修只留最近一段（最多 150 點，3 分鐘內接續），24 小時內、最多 8 位；每 15 秒最多收一次。
 - 新進場收到 `g {gs:[{id,name,gen,ago,pts}]}`，遊戲端重播成半透明人偶並標「N 分鐘前」；同一人若已即時在線，幽靈自動淡出。
+
+## 表情與石碑留言
+- 表情 `emo {e:0～7}`：👋嗨／🙏辛苦了／👍讚／😊開心／💪加油／🍵請喝茶／❤️謝謝／🤝一起走；每 2 秒一次，只轉給其他人。
+- 石碑留言：`auth {tk}` 用 LINE 登入憑證換資格（伺服器向帳號伺服器 `/api/whoami` 查證，只拿到雜湊後的匿名代號）→ `note {text}`（≤20 字、每日 3 則、同句 10 分鐘內不可重複）／`rep {id}`（2 位不同的人回報即隱藏）／`notes`。沒綁定 LINE 只能看。
+- 內容篩選在伺服器（`BAD_RE`）：網址、聯絡方式、長數字、廣告、髒話、貶損詞；暱稱也套用。保留 24 小時、最多 60 則、碑面顯示最新 5 則。
+- 管理：`GET /admin/notes?k=<ADMIN_KEY>` 看全部（含被隱藏的）、`GET /admin/del?k=…&id=…` 刪除。ADMIN_KEY 用 `npx wrangler secret put ADMIN_KEY` 設定。
+- 本機測試要假的帳號伺服器：`node test/stub-account.mjs`，再 `npx wrangler dev --port 8788 --var ACCOUNT_API:http://localhost:8799 --var ADMIN_KEY:testkey`，執行 `LOCAL_STUB=1 node test/presence.test.mjs`。
