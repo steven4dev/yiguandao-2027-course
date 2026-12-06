@@ -32,6 +32,12 @@ HTTP：`POST /api/create` 建房 → `{code}`；body 帶 `{"host":true}`（電�
 - 觀戰者另收 `tstep {team,n,s,slot,ok,part}`、`tdone {team,n,ok,k,stage,fam,pts}`；玩家的 `path` 可帶 `keys`（這一揮的符印）。結算 `result.mode === 'team'`，帶 `teams` 與 4 位玩家的貢獻。
 - 玩家離開或斷線超過寬限：隊友還在就 `solo`，整隊沒人就 `forfeit`／`disconnect` 判輸。
 
+## 單人投影房（cast）
+- `POST /api/create` body `{"cast":true}` → `{code, ck}`：`ck` 是送出者金鑰（只有那支手機知道）。投影房不收玩家（`join` 回 `cast_room`）；`/api/room/<房號>` 的 `cast` 為 true。
+- 送出者（手機）：`join {cast:true, ck}`（金鑰不對回 `bad_key`，同時只留一個送出者），之後送 `cast {k, ...}`，`k` 只接受 `start／mon／path／res／hud／end`，欄位逐一清洗（字串長度、數值範圍、座標 ±150、符印最多 4 個），不在白名單的事件丟掉，每秒最多轉發 25 則。
+- 觀看者：照舊 `join {watch:true}`，state 帶 `cast:true`（沒有玩家）；收到轉發的 `cast` 事件，後來才加入的會先補收最後的 `start／hud／mon／end`；送出者離線時收到 `cast {k:'off'}`、上線時 `cast {k:'on'}`。送出者另收 `viewers {n}`（目前幾位在看）。
+- 事件：`mon {name, fam, stage, lv, gold, boss, hp, maxHp, wave, n, keys[]}`、`path {paths[], ok[], why[], keys[]}`、`res {ok, pts, combo, name, why, cname}`、`hud {score, lives, maxLives, combo, hits, tries, diff, wave, who}`、`end {kind, score, hits, acc, maxCombo, diff, who, caught[{name, lv, isNew, gold}]}`。
+
 ## 本機測試（不需要 Cloudflare 帳號）
 ```bash
 cd mp-worker
