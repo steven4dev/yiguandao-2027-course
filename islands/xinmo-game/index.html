@@ -436,7 +436,7 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
 <script src="../../game/qrcode.js"></script>
 <script type="module">
 'use strict';
-const VER = 'v261204.29';
+const VER = 'v261204.30';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
@@ -2338,15 +2338,31 @@ function cardQR(g, text, x, y, size) {
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) g.fillRect(x + (c + 1) * m, y + (r + 1) * m, Math.ceil(m), Math.ceil(m));
   } catch (e) {}
 }
-// 底圖：上半部是遊戲結束當下的 3D 畫面（WebGL 畫完同一刻拷貝下來），往下漸層成深紫
-function cardBase() {
-  const W2 = 1080, H2 = 1350, c = mk(W2, H2), g = c.getContext('2d');
+// 成績卡有直式（1080×1350）和橫式（1620×1080）兩種：玩家橫著玩就產橫式，直著玩就產直式
+const cardLand = () => W > H;
+// 底圖：直式＝上半部是遊戲結束當下的 3D 畫面、往下漸層成深紫；橫式＝左邊是 3D 畫面、往右漸層，右邊放成績
+function cardBase(land = cardLand()) {
+  const W2 = land ? 1620 : 1080, H2 = land ? 1080 : 1350, c = mk(W2, H2), g = c.getContext('2d');
   g.fillStyle = '#120a1e'; g.fillRect(0, 0, W2, H2);
+  const SW = land ? 1040 : W2, SH = land ? H2 : 880;   // 3D 畫面佔的區塊
   try {
     render(performance.now() / 1000, 0);
-    const sw = cv.width, sh = cv.height, want = W2 / 880, src = sw / sh > want ? [(sw - sh * want) / 2, 0, sh * want, sh] : [0, (sh - sw / want) / 2, sw, sw / want];
-    g.drawImage(cv, ...src, 0, 0, W2, 880);
+    const sw = cv.width, sh = cv.height, want = SW / SH, src = sw / sh > want ? [(sw - sh * want) / 2, 0, sh * want, sh] : [0, (sh - sw / want) / 2, sw, sw / want];
+    g.drawImage(cv, ...src, 0, 0, SW, SH);
   } catch (e) {}
+  if (land) {
+    const gr = g.createLinearGradient(SW - 340, 0, SW + 20, 0); gr.addColorStop(0, 'rgba(18,10,30,0)'); gr.addColorStop(1, 'rgba(18,10,30,1)'); g.fillStyle = gr; g.fillRect(SW - 340, 0, 361, H2);
+    const top = g.createLinearGradient(0, 0, 0, 230); top.addColorStop(0, 'rgba(18,10,30,.85)'); top.addColorStop(1, 'rgba(18,10,30,0)'); g.fillStyle = top; g.fillRect(0, 0, SW, 230);
+    g.textAlign = 'left'; g.textBaseline = 'middle';
+    g.font = `700 32px ${SANS}`; g.fillStyle = '#ffd9a8'; g.fillText('全真群島・心魔島', 56, 62);
+    g.font = `900 58px ${SERIF}`; glowStroke(g, '持守八德・淨化心魔', 56, 126, 58, '255,138,46'); g.fillStyle = '#ffe9a8'; g.fillText('持守八德・淨化心魔', 56, 126);
+    // 右下：邀請＋QR code
+    g.fillStyle = 'rgba(255,255,255,.06)'; g.beginPath(); g.roundRect(1060, 860, 520, 190, 24); g.fill();
+    g.textAlign = 'left'; g.font = `900 36px ${SERIF}`; g.fillStyle = '#fff6e6'; g.fillText('一起來淨化心魔 →', 1090, 920);
+    g.font = `500 22px ${SANS}`; g.fillStyle = '#b9a8c9'; g.fillText('掃 QR code，或到全真群島', 1090, 972); g.fillText('找「心魔島」', 1090, 1006);
+    cardQR(g, extUrl(GAME_URL), 1580 - 30 - 150, 880, 150);
+    return { c, g, W2, H2, land, RX: 1060, RW: 520 };
+  }
   const gr = g.createLinearGradient(0, 420, 0, 880); gr.addColorStop(0, 'rgba(18,10,30,0)'); gr.addColorStop(0.75, 'rgba(18,10,30,.92)'); gr.addColorStop(1, 'rgba(18,10,30,1)'); g.fillStyle = gr; g.fillRect(0, 0, W2, 881);
   const top = g.createLinearGradient(0, 0, 0, 220); top.addColorStop(0, 'rgba(18,10,30,.85)'); top.addColorStop(1, 'rgba(18,10,30,0)'); g.fillStyle = top; g.fillRect(0, 0, W2, 220);
   g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -2357,42 +2373,76 @@ function cardBase() {
   g.textAlign = 'left'; g.font = `900 40px ${SERIF}`; g.fillStyle = '#fff6e6'; g.fillText('一起來淨化心魔 →', 84, 1205);
   g.font = `500 26px ${SANS}`; g.fillStyle = '#b9a8c9'; g.fillText('掃 QR code，或到全真群島找「心魔島」', 84, 1258);
   cardQR(g, extUrl(GAME_URL), W2 - 96 - 140 - 12, 1160, 140);
-  return { c, g, W2 };
+  return { c, g, W2, H2, land };
 }
-function cardChip(g, x, y, text, gold) {
-  g.font = `900 44px ${SERIF}`; const w = 72;
-  g.fillStyle = gold ? '#ffcf5a' : 'rgba(255,255,255,.08)'; g.strokeStyle = 'rgba(255,207,90,.7)'; g.lineWidth = 3; g.beginPath(); g.roundRect(x, y, w, w, 18); g.fill(); g.stroke();
+function cardChip(g, x, y, text, gold, w = 72) {
+  g.font = `900 ${Math.round(w * 0.61)}px ${SERIF}`;
+  g.fillStyle = gold ? '#ffcf5a' : 'rgba(255,255,255,.08)'; g.strokeStyle = 'rgba(255,207,90,.7)'; g.lineWidth = 3; g.beginPath(); g.roundRect(x, y, w, w, w / 4); g.fill(); g.stroke();
   g.fillStyle = gold ? '#2a1300' : '#ffcf5a'; g.textAlign = 'center'; g.fillText(text, x + w / 2, y + w / 2 + 2); return w;
 }
-function makeSoloCard() {
-  const { c, g, W2 } = cardBase(), win = !!G.won, t = Math.round(G.t);
-  g.textAlign = 'center'; g.font = `900 100px ${SERIF}`; glowStroke(g, win ? '收圓・返本還原' : '原靈暫歇', W2 / 2, 700, 100, win ? '255,207,90' : '255,106,58');
-  g.fillStyle = win ? '#fff6d6' : '#ffe9a8'; g.fillText(win ? '收圓・返本還原' : '原靈暫歇', W2 / 2, 700);
-  g.font = `500 30px ${SANS}`; g.fillStyle = '#d8c9e6'; g.fillText(`${SAVE.name ? SAVE.name + '・' : ''}${GEN_NAME[myGen()] ? GEN_NAME[myGen()] + '・' : ''}${new Date().toLocaleDateString('zh-TW')}${G.cheated ? '・🤖自動' : ''}`, W2 / 2, 778);
-  [[mmss(Math.min(t, 5999)), '撐了多久'], [G.kills.toLocaleString(), '淨化心魔'], ['Lv ' + P.lv, '修為等級'], [G.maxCombo.toLocaleString(), '最高連擊']].forEach(([v, l], i) => {
-    const x = 60 + (i % 2) * 490, y = 818 + Math.floor(i / 2) * 116;
-    g.fillStyle = 'rgba(255,255,255,.07)'; g.beginPath(); g.roundRect(x, y, 470, 102, 22); g.fill();
-    g.textAlign = 'left'; g.font = `900 52px ${SERIF}`; g.fillStyle = '#ffe9a8'; g.fillText(v, x + 32, y + 52);
-    g.textAlign = 'right'; g.font = `700 28px ${SANS}`; g.fillStyle = '#b9a8c9'; g.fillText(l, x + 440, y + 54);
-  });
-  let x = 60; const cy = 1062; for (const w of P.weps) x += cardChip(g, x, cy, WEP[w.id].ch, w.evo) + 12;
-  g.textAlign = 'left'; g.font = `44px ${SANS}`; for (const p of P.pas) { g.fillText(PAS[p.id].ic, x + 4, cy + 40); x += 58; }
-  const un = G.ultN || [0, 0, 0]; if (un.some((n) => n)) { g.textAlign = 'right'; g.font = `700 26px ${SANS}`; g.fillStyle = '#ffd9a8'; g.fillText(`三寶施展 ${un.reduce((a, b) => a + b, 0)} 次`, W2 - 60, cy + 36); }
+function makeSoloCard(land = cardLand()) {
+  const { c, g, W2, land: L, RX, RW } = cardBase(land), win = !!G.won, t = Math.round(G.t);
+  const who = `${SAVE.name ? SAVE.name + '・' : ''}${GEN_NAME[myGen()] ? GEN_NAME[myGen()] + '・' : ''}${new Date().toLocaleDateString('zh-TW')}${G.cheated ? '・🤖自動' : ''}`;
+  const stats = [[mmss(Math.min(t, 5999)), '撐了多久'], [G.kills.toLocaleString(), '淨化心魔'], ['Lv ' + P.lv, '修為等級'], [G.maxCombo.toLocaleString(), '最高連擊']];
+  const un = G.ultN || [0, 0, 0], ultN = un.reduce((a, b) => a + b, 0), title = win ? '收圓・返本還原' : '原靈暫歇';
+  if (L) {   // 橫式：右欄由上到下——結語、日期、四格成績、八德八修持、三寶次數
+    const cx = RX + RW / 2;
+    g.textAlign = 'center'; g.font = `900 78px ${SERIF}`; glowStroke(g, title, cx, 130, 78, win ? '255,207,90' : '255,106,58'); g.fillStyle = win ? '#fff6d6' : '#ffe9a8'; g.fillText(title, cx, 130);
+    g.font = `500 26px ${SANS}`; g.fillStyle = '#d8c9e6'; g.fillText(who, cx, 200);
+    stats.forEach(([v, l], i) => {
+      const x = RX + (i % 2) * 264, y = 250 + Math.floor(i / 2) * 118;
+      g.fillStyle = 'rgba(255,255,255,.07)'; g.beginPath(); g.roundRect(x, y, 256, 104, 20); g.fill();
+      g.textAlign = 'left'; g.font = `900 44px ${SERIF}`; g.fillStyle = '#ffe9a8'; g.fillText(v, x + 22, y + 44);
+      g.font = `700 24px ${SANS}`; g.fillStyle = '#b9a8c9'; g.fillText(l, x + 22, y + 82);
+    });
+    let x = RX; for (const w of P.weps) x += cardChip(g, x, 500, WEP[w.id].ch, w.evo, 56) + 8;
+    x = RX; g.textAlign = 'left'; g.font = `38px ${SANS}`; g.fillStyle = '#fff'; for (const p of P.pas) { g.fillText(PAS[p.id].ic, x + 4, 590); x += 64; }
+    if (ultN) { g.textAlign = 'left'; g.font = `700 26px ${SANS}`; g.fillStyle = '#ffd9a8'; g.fillText(`三寶施展 ${ultN} 次`, RX, 664); }
+  } else {
+    g.textAlign = 'center'; g.font = `900 100px ${SERIF}`; glowStroke(g, title, W2 / 2, 700, 100, win ? '255,207,90' : '255,106,58');
+    g.fillStyle = win ? '#fff6d6' : '#ffe9a8'; g.fillText(title, W2 / 2, 700);
+    g.font = `500 30px ${SANS}`; g.fillStyle = '#d8c9e6'; g.fillText(who, W2 / 2, 778);
+    stats.forEach(([v, l], i) => {
+      const x = 60 + (i % 2) * 490, y = 818 + Math.floor(i / 2) * 116;
+      g.fillStyle = 'rgba(255,255,255,.07)'; g.beginPath(); g.roundRect(x, y, 470, 102, 22); g.fill();
+      g.textAlign = 'left'; g.font = `900 52px ${SERIF}`; g.fillStyle = '#ffe9a8'; g.fillText(v, x + 32, y + 52);
+      g.textAlign = 'right'; g.font = `700 28px ${SANS}`; g.fillStyle = '#b9a8c9'; g.fillText(l, x + 440, y + 54);
+    });
+    let x = 60; const cy = 1062; for (const w of P.weps) x += cardChip(g, x, cy, WEP[w.id].ch, w.evo) + 12;
+    g.textAlign = 'left'; g.font = `44px ${SANS}`; for (const p of P.pas) { g.fillText(PAS[p.id].ic, x + 4, cy + 40); x += 58; }
+    if (ultN) { g.textAlign = 'right'; g.font = `700 26px ${SANS}`; g.fillStyle = '#ffd9a8'; g.fillText(`三寶施展 ${ultN} 次`, W2 - 60, cy + 36); }
+  }
   return { c, text: `我在〈心魔島〉${win ? '收圓了！' : `撐了 ${mmss(Math.min(t, 5999))}`}淨化 ${G.kills.toLocaleString()} 隻心魔，你能撐多久？` };
 }
-function makeMpCard() {
-  const { c, g, W2 } = cardBase(), st = MP.st, r = st && st.result; if (!r) return null;
-  g.textAlign = 'center'; g.font = `900 96px ${SERIF}`; glowStroke(g, '📜 精進榜', W2 / 2, 690, 96, '255,138,46'); g.fillStyle = '#ffe9a8'; g.fillText('📜 精進榜', W2 / 2, 690);
-  g.font = `700 32px ${SANS}`; g.fillStyle = '#d8c9e6'; g.fillText(`切磋琢磨・${MP_MODE[r.mode][0].slice(2)}${r.pair ? '・兩兩相扶' : ''}・如切如磋，如琢如磨`, W2 / 2, 770);
-  r.rank.slice(0, 4).forEach((p, i) => {
-    const y = 820 + i * 78, me = p.slot === st.you, first = r.pair ? r.teams[0].members.includes(p.slot) : i === 0;
-    g.fillStyle = first ? 'rgba(255,207,90,.22)' : 'rgba(255,255,255,.06)'; g.beginPath(); g.roundRect(60, y, W2 - 120, 66, 18); g.fill();
-    if (me) { g.strokeStyle = '#ffcf5a'; g.lineWidth = 3; g.stroke(); }
-    g.textAlign = 'left'; g.font = `900 40px ${SERIF}`; g.fillStyle = '#ffe9a8'; g.fillText(String(i + 1), 88, y + 35);
-    g.font = `900 34px ${SANS}`; g.fillStyle = r.pair ? TEAM_COL[p.team] : '#fff6e6'; g.fillText(p.name + (me ? '（我）' : ''), 140, y + 35);
-    g.textAlign = 'right'; g.font = `900 38px ${SERIF}`; g.fillStyle = '#ffe9a8'; g.fillText(p.score.toLocaleString(), W2 - 90, y + 35);
-    g.font = `900 28px ${SERIF}`; g.fillStyle = '#ffcf5a'; g.fillText(p.title, W2 - 330, y + 35);
-  });
+function makeMpCard(land = cardLand()) {
+  const { c, g, W2, land: L, RX, RW } = cardBase(land), st = MP.st, r = st && st.result; if (!r) return null;
+  const sub = `切磋琢磨・${MP_MODE[r.mode][0].slice(2)}${r.pair ? '・兩兩相扶' : ''}・如切如磋，如琢如磨`;
+  if (L) {
+    const cx = RX + RW / 2;
+    g.textAlign = 'center'; g.font = `900 74px ${SERIF}`; glowStroke(g, '📜 精進榜', cx, 110, 74, '255,138,46'); g.fillStyle = '#ffe9a8'; g.fillText('📜 精進榜', cx, 110);
+    g.font = `700 22px ${SANS}`; g.fillStyle = '#d8c9e6'; g.fillText(sub.length > 22 ? `切磋琢磨・${MP_MODE[r.mode][0].slice(2)}${r.pair ? '・兩兩相扶' : ''}` : sub, cx, 176);
+    r.rank.slice(0, 4).forEach((p, i) => {
+      const y = 220 + i * 150, me = p.slot === st.you, first = r.pair ? r.teams[0].members.includes(p.slot) : i === 0;
+      g.fillStyle = first ? 'rgba(255,207,90,.22)' : 'rgba(255,255,255,.06)'; g.beginPath(); g.roundRect(RX, y, RW, 134, 20); g.fill();
+      if (me) { g.strokeStyle = '#ffcf5a'; g.lineWidth = 3; g.stroke(); }
+      g.textAlign = 'left'; g.font = `900 44px ${SERIF}`; g.fillStyle = '#ffe9a8'; g.fillText(String(i + 1), RX + 24, y + 44);
+      g.font = `900 32px ${SANS}`; g.fillStyle = r.pair ? TEAM_COL[p.team] : '#fff6e6'; g.fillText(p.name + (me ? '（我）' : ''), RX + 80, y + 44);
+      g.font = `900 26px ${SERIF}`; g.fillStyle = '#ffcf5a'; g.fillText(p.title, RX + 80, y + 96);
+      g.textAlign = 'right'; g.font = `900 40px ${SERIF}`; g.fillStyle = '#ffe9a8'; g.fillText(p.score.toLocaleString(), RX + RW - 24, y + 70);
+    });
+  } else {
+    g.textAlign = 'center'; g.font = `900 96px ${SERIF}`; glowStroke(g, '📜 精進榜', W2 / 2, 690, 96, '255,138,46'); g.fillStyle = '#ffe9a8'; g.fillText('📜 精進榜', W2 / 2, 690);
+    g.font = `700 32px ${SANS}`; g.fillStyle = '#d8c9e6'; g.fillText(sub, W2 / 2, 770);
+    r.rank.slice(0, 4).forEach((p, i) => {
+      const y = 820 + i * 78, me = p.slot === st.you, first = r.pair ? r.teams[0].members.includes(p.slot) : i === 0;
+      g.fillStyle = first ? 'rgba(255,207,90,.22)' : 'rgba(255,255,255,.06)'; g.beginPath(); g.roundRect(60, y, W2 - 120, 66, 18); g.fill();
+      if (me) { g.strokeStyle = '#ffcf5a'; g.lineWidth = 3; g.stroke(); }
+      g.textAlign = 'left'; g.font = `900 40px ${SERIF}`; g.fillStyle = '#ffe9a8'; g.fillText(String(i + 1), 88, y + 35);
+      g.font = `900 34px ${SANS}`; g.fillStyle = r.pair ? TEAM_COL[p.team] : '#fff6e6'; g.fillText(p.name + (me ? '（我）' : ''), 140, y + 35);
+      g.textAlign = 'right'; g.font = `900 38px ${SERIF}`; g.fillStyle = '#ffe9a8'; g.fillText(p.score.toLocaleString(), W2 - 90, y + 35);
+      g.font = `900 28px ${SERIF}`; g.fillStyle = '#ffcf5a'; g.fillText(p.title, W2 - 330, y + 35);
+    });
+  }
   const mine = r.rank.find((p) => p.slot === st.you);
   return { c, text: `我們在〈心魔島〉練功坊切磋琢磨${mine ? `，我得了「${mine.title}」` : ''}！一起來淨化心魔吧` };
 }
@@ -2496,6 +2546,7 @@ window.__xmDbg = () => ({ cam: cam.position.toArray().map(Math.round), CAM: { ..
 window.__xmHp = (v) => { P.hp = v; };   // 測試用：設定生命
 window.__xmFull = () => { __xmGive(); for (const id in PAS) if (!P.pas.some((p) => p.id === id)) P.pas.push({ id, lv: MAXL }); for (const p of P.pas) p.lv = MAXL; for (const w of P.weps) w.evo = true; recalc(); refreshSlots(); };   // 測試用：八德八修持全滿
 window.__xmChest = (n) => openChest(n);
+window.__xmCard = (land) => makeSoloCard(land).c.toDataURL('image/png');   // 測試用
 window.__xmFill = () => { for (let i = 0; i < 3; i++) G.tb[i] = G.need[i]; };   // 測試用：三寶全部集滿
 window.__xmCast = (k = 0) => { G.tb[k] = G.need[k]; castUlt(k); };
 window.__xmDbg = () => ({ x: P.x, y: P.y, hp: P.hp, big: enemies.filter((e) => !e.dead && (e.boss || e.elite)).map((e) => ({ x: e.x, y: e.y, r: e.r, boss: e.boss })) });   // 測試用
