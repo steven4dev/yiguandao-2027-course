@@ -417,6 +417,10 @@
   .tv-like { border: 1px solid #c9a24a; background: #fff; color: #7a4a10; font: inherit; font-size: 13px; font-weight: 700; padding: 5px 16px; min-height: 44px; border-radius: 999px; cursor: pointer; }
   .tv-like:hover { background: #ffe9a8; }
   .tv-like.on { background: #3f8a6a; border-color: #3f8a6a; color: #fff; cursor: default; }
+  .tv-readbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+  .tv-moretoggle { border: 1px solid var(--line); background: var(--chip, rgba(63, 44, 34, 0.06)); color: var(--ink); font: inherit; font-size: 13px; font-weight: 700; padding: 4px 14px; min-height: 40px; border-radius: 999px; cursor: pointer; }
+  .tv-moretoggle[aria-expanded] { flex: 1; text-align: left; }
+  .tv-more[hidden] { display: none; }
   .tv-pager { margin-top: 8px; }
   .tv-pager-card { min-width: 0; touch-action: pan-y; }
   .tv-pager-card .tv-card { margin-top: 0; }
@@ -477,6 +481,9 @@
   .ptop { position: relative; display: flex; align-items: center; gap: 8px; padding: 8px 8px 0 16px; min-height: 30px; }
   .pbtns { margin-left: auto; display: flex; gap: 6px; flex: none; }
   .pbtns .fold svg { transition: transform 0.2s; }
+  .pbtns .tallbtn { display: none; }
+  .pbtns .tallbtn[aria-pressed="true"] { background: var(--brick); color: var(--on-brick); }
+  .panel.folded .pbtns .tallbtn { display: none !important; }
   .panel.folded .pbtns .fold svg { transform: rotate(180deg); }
   .mini { display: none; flex: 1; min-width: 0; align-items: baseline; gap: 8px; border: 0; background: transparent; padding: 2px 0; text-align: left; border-radius: 8px; }
   .mini b { font-family: var(--font-display); font-size: 17px; letter-spacing: 0.04em; white-space: nowrap; }
@@ -566,6 +573,13 @@
     .panel { top: auto; left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); width: auto;
       bottom: calc(14px + env(safe-area-inset-bottom, 0px)); max-height: 46%; }
     .panel.folded { bottom: calc(var(--dock-h, 52px) + 24px + env(safe-area-inset-bottom, 0px)); }
+    .pbtns .tallbtn { display: inline-grid; }
+    .panel.tall { max-height: 82%; }
+    .panel.reading { max-height: calc(100% - 84px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }   /* 依內容撐高：短的心聲剛好、長的心聲自動長到接近滿版（不用按拉高） */
+    /* 讀心聲時，卡片上面的資訊（小標、副標）收起來，只留一行小標題，卡片直接往上頂 */
+    .panel.reading .pbody > header .eyebrow, .panel.reading .pbody > header .sub { display: none; }
+    .panel.reading .pbody > header h2 { font-size: 18px; }
+    .panel.reading .tv-card { font-size: 17px; line-height: 1.9; padding: 16px 18px; }   /* 拉高：給長篇心聲、長文字好讀，上面還留一小塊島可看 */
     /* 右邊那一排快捷按鈕有 9 顆（約 424px 高），比資訊卡的上緣還長：資訊卡的圖層放在按鈕列上面（資訊卡本來就能收合、關閉），
        展開時蓋住最下面的 🏅、🏠，右上角的收合、關閉鈕才按得到；目錄、搜尋、聲音設定仍然在資訊卡上面 */
     .panel { z-index: 4; }
@@ -797,7 +811,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine">👣 已經有 <img id="hitsImg" alt="累計造訪人次" height="18" src="https://hits.sh/steven4dev.github.io/yiguandao-2027-course/islands.svg?style=flat-square&amp;label=%E4%BA%BA%E6%AC%A1&amp;color=d9a43a&amp;labelColor=3a3f5a" onerror="this.parentNode.hidden = true"> 來逛過群島</p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v261203.2</span>
+  <span class="ver">v261206.4</span>
   </div></div>
 </div>
 
@@ -941,6 +955,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
     <button class="mini" id="panelMini" aria-label="展開資訊卡"><b id="miniTitle"></b><span id="miniInfo"></span></button>
     <div class="pbtns">
       <span class="ptour" id="panelTour" hidden><button class="icon sm" id="panelPrev" aria-label="前一座島" title="前一座島"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><span class="pos" id="panelPos"></span><button class="icon sm" id="panelNext" aria-label="下一座島" title="下一座島"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></span>
+      <button class="icon sm tallbtn" id="panelTall" aria-pressed="false" aria-label="拉高資訊卡" title="拉高／縮小"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4"/></svg></button>
       <button class="icon sm fold" id="panelFold" aria-expanded="true" aria-label="收合資訊卡" title="收合"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
       <button class="icon sm" id="panelClose" aria-label="關閉資訊卡" title="關閉"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
@@ -4351,6 +4366,7 @@ async function tvRelease(word, col, o = {}) {
   requestAnimationFrame(step);
 }
 // 點麥克風：「播出」一則大家的心聲（隨機挑一則，跟上一則不一樣）
+let tvMore = false;   // 閱讀心聲時，其他資訊（說明、詞雲、統計）預設收起來；按「其他資訊」才展開
 let tvType = 'all', tvTo = '', tvWord = '', tvPick = null, tvHitIdx = 0, tvDir = 0;   // tvDir：剛剛往哪個方向翻（-1 上一則、1 下一則），換卡片時用來決定滑入的方向
 // 目前篩選（真心話／大冒險、對象）後的心聲，新的在前；「點詞」的心聲是再依詞篩一次
 const tvFiltered = () => truthMsgs.filter((m) => (tvType === 'all' || m.type === tvType) && (!tvTo || m.to === tvTo));
@@ -7188,6 +7204,88 @@ const xmIsl = makeIsland('xinmo', XM_R, Math.sin(XM_ANG) * 118, Math.cos(XM_ANG)
   });
 }
 
+/* ---------- 玄關錄島（全真群島：玄關錄《聖凡兼修傳》）：外海（方位 45°、離中心 120，投壺島和清淨菩提島中間，遊戲島排在一起）----------
+   位置：2026/12/06 新增。離最近的島（投壺島）空隙約 28，離高鐵橋中線 140 以外，預設鏡頭看過去不會被橋擋到。
+   島上：後方一座紅柱橘瓦的玄關牌樓（門內暖光呼吸）、前面小原靈（群島的人偶）站在石階上迎客、頭頂一朵小劫雲，不時落一道雷（雷劫）；
+        兩側路燈、松樹和銀杏，右前一塊「玄關錄」立牌，幾點金光繞著島飄。
+   互動：資訊卡 →「進入玄關錄」→ islands/xuan-guan-rpg/（3D 俯視動作 RPG：凡塵打工打怪、聖業奉茶解洞天、渡劫修行）。 */
+const XG_ANG = (45 * Math.PI) / 180, XG_R = 13;
+const xgIsl = makeIsland('xuanguan', XG_R, Math.sin(XG_ANG) * 120, Math.cos(XG_ANG) * 120, 'xuanguan');
+{
+  const g = xgIsl.group;
+  const mark = new THREE.Group(); mark.rotation.y = faceCam(xgIsl.x, xgIsl.z); g.add(mark);   // 本地 +z 朝向預設鏡頭
+  const AN = new THREE.Group(); AN.userData.noMerge = true; mark.add(AN);   // 會動的東西放這組，不被合併
+  const red = lam('#c2302a'), redD = lam('#8e2420'), tile = lam('#ee8a3e'), tileD = lam('#d4702c'), slab = lam('#e9dfca'), slabD = lam('#cdbf9f'), wood = lam('#6d3f22');
+  const goldM = new THREE.MeshStandardMaterial({ color: '#f2c14e', roughness: 0.4, metalness: 0.35, emissive: '#7a5410', emissiveIntensity: 0.4 });
+  // —— 地面：米色石板廣場＋通往牌樓的石板路 ——
+  mesh(new THREE.CylinderGeometry(XG_R - 1.4, XG_R - 1.4, 0.06, 6), slab, 0, 0.03, 0, g, false).rotation.y = Math.PI / 6;
+  for (let i = -2; i <= 2; i++) mesh(new THREE.BoxGeometry(0.06, 0.07, 18), slabD, i * 2.2, 0.06, 0, mark, false);
+  mesh(new THREE.BoxGeometry(5.2, 0.09, 6.4), lam('#d9cdb2'), 0, 0.06, 6.4, mark, false);
+  // —— 玄關牌樓：兩根紅柱、橫樑、金牌匾、橘瓦兩坡屋頂 ——
+  const gate = new THREE.Group(); gate.position.set(0, 0, -3.2); mark.add(gate);
+  for (const sx of [-1, 1]) {
+    mesh(new THREE.BoxGeometry(0.8, 6.2, 0.8), red, sx * 4.0, 3.1, 0, gate);
+    mesh(new THREE.BoxGeometry(1.25, 0.4, 1.25), lam('#e9dfca'), sx * 4.0, 0.2, 0, gate);
+    mesh(new THREE.BoxGeometry(0.95, 0.3, 0.95), goldM, sx * 4.0, 6.3, 0, gate, false);
+  }
+  mesh(new THREE.BoxGeometry(9.4, 0.7, 0.8), redD, 0, 5.55, 0, gate);
+  mesh(new THREE.BoxGeometry(8.2, 0.34, 0.5), red, 0, 4.1, 0, gate);
+  const plaqueT = canvasTex(256, 112, (c) => { c.fillStyle = '#3a1a14'; c.fillRect(0, 0, 256, 112); c.strokeStyle = '#f2c14e'; c.lineWidth = 7; c.strokeRect(6, 6, 244, 100); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#ffd36b'; c.font = '900 70px "Noto Serif TC", "Songti TC", serif'; c.fillText('玄關', 128, 58); });
+  mesh(new THREE.BoxGeometry(2.8, 1.2, 0.12), [wood, wood, wood, wood, new THREE.MeshLambertMaterial({ map: plaqueT, emissive: '#2a1400' }), wood], 0, 4.75, 0.5, gate, false);
+  const roof = new THREE.Group(); roof.position.set(0, 6.0, 0); gate.add(roof);
+  for (const s of [-1, 1]) { mesh(new THREE.BoxGeometry(11.2, 0.28, 2.9), tile, 0, 0.7, s * 1.25, roof).rotation.x = s * 0.34; mesh(new THREE.BoxGeometry(11.24, 0.1, 2.94), tileD, 0, 0.52, s * 1.26, roof, false).rotation.x = s * 0.34; }
+  mesh(new THREE.BoxGeometry(11.6, 0.5, 0.8), goldM, 0, 1.5, 0, roof, false);
+  for (const s of [-1, 1]) { const t = mesh(new THREE.ConeGeometry(0.34, 1.3, 4), goldM, s * 5.9, 1.75, 0, roof, false); t.rotation.set(0, Math.PI / 4, s * -0.95); }
+  // 門內暖光（呼吸）
+  const portalM = new THREE.MeshBasicMaterial({ color: '#ffd98a', transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  mesh(new THREE.PlaneGeometry(7.2, 5.6), portalM, 0, 2.8, 0, gate, false);
+  // 兩盞紅燈籠（會輕輕擺）
+  const lanterns = [-1, 1].map((sx) => { const L = new THREE.Group(); L.position.set(sx * 2.3, 4.0, 0.7); AN.add(L); gate.updateMatrix(); L.position.add(gate.position);
+    mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.9, 5), lam('#333'), 0, 0.45, 0, L, false);
+    mesh(new THREE.SphereGeometry(0.6, 12, 10), new THREE.MeshStandardMaterial({ color: '#e04a2e', emissive: '#c02010', emissiveIntensity: 0.7, roughness: 0.6 }), 0, -0.3, 0, L, false).scale.y = 1.15;
+    mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.12, 8), goldM, 0, 0.12, 0, L, false); return L; });
+  // —— 小原靈：站在石階上迎客 ——
+  mesh(new THREE.CylinderGeometry(1.7, 1.95, 0.5, 10), lam('#cdbf9f'), 0, 0.25, 4.2, mark);
+  const hero = figure(lam('#f6f3ff'), '', false); hero.scale.setScalar(1.7); hero.position.set(0, 0.5, 4.2); AN.add(hero);
+  // —— 路燈 ——
+  for (const [x, z] of [[-5.6, 6.8], [5.6, 6.8], [-6.4, -0.5], [6.4, -0.5]]) {
+    mesh(new THREE.CylinderGeometry(0.1, 0.13, 2.6, 6), wood, x, 1.3, z, mark);
+    mesh(new THREE.SphereGeometry(0.38, 10, 8), new THREE.MeshStandardMaterial({ color: '#ffb347', emissive: '#ff9a20', emissiveIntensity: 0.9 }), x, 2.8, z, mark, false);
+  }
+  // —— 樹：松樹與銀杏 ——
+  for (const [x, z, h] of [[-8.0, -3.0, 3.6], [-8.6, 2.6, 3.2], [8.2, -3.4, 3.8], [-5.0, -6.6, 3.2]]) pine(x, z, h, mark);
+  for (const [x, z, c] of [[8.2, 3.2, '#f3c43c'], [6.6, -6.2, '#e9a93a'], [-8.4, 6.2, '#ffd24c']]) {
+    mesh(new THREE.CylinderGeometry(0.16, 0.22, 1.5, 6), wood, x, 0.75, z, mark);
+    mesh(new THREE.IcosahedronGeometry(1.25, 0), lam(c), x, 2.1, z, mark); mesh(new THREE.IcosahedronGeometry(0.85, 0), lam(c), x + 0.5, 3.0, z + 0.2, mark);
+  }
+  // —— 立牌（右前） ——
+  { const S = new THREE.Group(); S.position.set(8.6, 0, 5.4); S.rotation.y = -0.5; mark.add(S);
+    const tx = canvasTex(512, 200, (c) => { c.fillStyle = '#3a1a14'; c.fillRect(0, 0, 512, 200); c.strokeStyle = '#f2c14e'; c.lineWidth = 8; c.strokeRect(8, 8, 496, 184); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#ffd36b'; c.font = '900 76px "Noto Serif TC", "Songti TC", serif'; c.fillText('玄關錄', 256, 86); c.font = 'bold 34px "Noto Sans TC", "PingFang TC", sans-serif'; c.fillStyle = '#f3e3c1'; c.fillText('聖凡兼修傳', 256, 152); });
+    for (const x of [-1.5, 1.5]) mesh(new THREE.CylinderGeometry(0.08, 0.1, 2.2, 8), wood, x, 1.1, 0, S);
+    mesh(new THREE.BoxGeometry(3.6, 1.4, 0.1), [wood, wood, wood, wood, new THREE.MeshLambertMaterial({ map: tx, emissive: '#1a1000' }), wood], 0, 1.55, 0, S); }
+  // —— 劫雲＋天雷：頭頂一朵小雲，每隔幾秒落一道雷，落在廣場左前（雷劫） ——
+  const cloud = new THREE.Group(); cloud.position.set(-3.5, 12.5, 2.0); AN.add(cloud);
+  for (const [x, y, z, r] of [[0, 0, 0, 1.9], [1.8, -0.2, 0.3, 1.5], [-1.8, -0.2, -0.2, 1.4], [0.6, 0.5, -0.8, 1.3]]) mesh(new THREE.IcosahedronGeometry(r, 1), new THREE.MeshLambertMaterial({ color: '#59577a', emissive: '#1a1830' }), x, y, z, cloud, false).scale.y = 0.62;
+  const boltM = new THREE.MeshBasicMaterial({ color: '#dfe9ff', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+  const bolt = mesh(new THREE.BoxGeometry(0.34, 12.2, 0.34), boltM, -3.5, 6.2, 2.0, AN, false);
+  const strikeM = new THREE.MeshBasicMaterial({ color: '#cfe0ff', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+  const strike = mesh(new THREE.RingGeometry(0.6, 1.5, 28), strikeM, -3.5, 0.12, 2.0, AN, false); strike.rotation.x = -Math.PI / 2;
+  // —— 金光：繞著島飄 ——
+  const wispM = new THREE.MeshBasicMaterial({ color: '#fff0b0' });
+  const wisps = Array.from({ length: 7 }, (_, i) => ({ m: mesh(new THREE.OctahedronGeometry(0.2, 0), wispM, 0, 2, 0, AN, false), ph: (i / 7) * Math.PI * 2, r: 8.5 + (i % 3) * 0.7 }));
+  // —— 動起來 ——
+  animators.push((t) => {
+    if (!g.visible) return;
+    portalM.opacity = 0.3 + Math.sin(t * 1.8) * 0.1;
+    lanterns.forEach((L, i) => { L.rotation.z = Math.sin(t * 1.4 + i * 1.7) * 0.07; });
+    hero.position.y = 0.5 + Math.sin(t * 2) * 0.05; hero.rotation.y = Math.sin(t * 0.5) * 0.4;
+    cloud.position.x = -3.5 + Math.sin(t * 0.3) * 0.5;
+    const ph = (t % 7), hit = ph < 0.45 ? (Math.sin(ph * 38) > -0.3 ? 1 - ph / 0.45 : 0.25) : 0;
+    boltM.opacity = hit * 0.95; strikeM.opacity = hit * 0.9; strike.scale.setScalar(1 + (ph < 0.6 ? ph * 1.6 : 1));
+    for (const w of wisps) { const a = w.ph + t * 0.28; w.m.position.set(Math.sin(a) * w.r, 2.4 + Math.sin(t * 1.6 + w.ph * 3) * 0.8, Math.cos(a) * w.r); w.m.rotation.y = t * 2; }
+  });
+}
+
 /* ---------- 清淨菩提島：吹散無明 ----------
    流程（狀態機）：idle → perm（請開啟麥克風）→ calib（先聽 0.8 秒環境音當底噪）→ blow（吹氣累積 progress 0～100）→ cleared（雲開見日）→ 回到 idle
    吹氣偵測只用 Web Audio 的 AnalyserNode 即時算音量和頻譜，不錄音、不上傳，聲音也不會接到喇叭。
@@ -8123,6 +8221,7 @@ addTag(ckIsl, ckOpen ? '廚神養成島 🎮' : '🚧 廚神養成島・施工�
 addTag(thIsl, thOpen ? '投壺島 🎮' : '🚧 投壺島・施工中', 'main', 8);
 addTag(stIsl, stOpen ? '🎤 青春舞台島・主題曲 MV' : '🚧 青春舞台島・施工中', 'main', 10);
 addTag(xmIsl, '心魔島 🎮', 'main', 10);
+addTag(xgIsl, '玄關錄 🎮', 'main', 10);
 // 登島是重要入口：渡口島的標籤排在全真島和課程島之後、其他小標籤之前
 tags.splice(1 + COURSES.length, 0, tags.pop());
 // 瞭望氣球的小標籤跟著氣球飄，點了就是搜尋
@@ -8303,6 +8402,7 @@ document.getElementById('brandWelcome').addEventListener('click', (e) => {
    ========================================================= */
 const panel = document.getElementById('panel');
 let selected = 'temple';
+let panelTall = null;   // 手機：資訊卡拉高（true）／預設高度（false）／沒按過（null＝真心話冒險島自動拉高，其他島維持預設）
 let panelMode = 'closed';   // closed：不顯示｜open：展開｜mini：收成一行
 let dockOpen = false;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -8393,22 +8493,27 @@ function renderPanel() {
         + (extra ? `<div class="tv-extra">${extra}</div>` : '') + `</div>`;
     };
     const card = (m) => `<div class="tv-card"><span class="tvm">${m.type === 'dare' ? '🚀 大冒險' : m.type === 'truth' ? '🎤 真心話' : '💬 心聲'}${m.to ? `・對${esc(m.to.replace(/（.*?）/, ''))}` : ''}</span>${mark(m.text || m.kws.join('、')).replace(/\n/g, '<br>')}${m.act ? `<span class="tvd">🤝 我願意一起：${esc(m.act)}</span>` : ''}<small>—— ${m.mine ? '你・' : ''}一位${esc(m.age || '')}${m.age && !/歲/.test(m.age) ? ' 歲' : ''}的${({ 乾: '乾道', 坤: '坤道' })[m.gender] || (m.gender === '不重要' ? '夥伴（性別不重要）' : m.gender ? esc(m.gender) : '夥伴')}${m.date ? `・${+m.date.slice(5, 7)}/${+m.date.slice(8)}` : ''}</small>${tvLikeHtml(m)}</div>`;
+    const playH = tvPick != null ? `<div class="bars tv-play"><h3>🎤 麥克風播出一則心聲</h3>${tvPick ? pager('play', list, tvPickIdx(list), card(tvPick), '<button type="button" class="tv-rand" data-tvplay="1">🎲 隨機一則</button>') : '<p class="tip-small">麥克風還沒收到心聲，換你來當第一個 ✍️</p>'}</div>` : '';
+    const hitsH = tvWord && hits.length ? `<div class="bars tv-hits"><h3>說到「${esc(tvWord)}」的心聲（${hits.length} 則）</h3>${pager('hits', hits, Math.min(tvHitIdx, hits.length - 1), card(hits[Math.min(tvHitIdx, hits.length - 1)]), '')}</div>` : '';
+    const reading = !!tvPick || !!(tvWord && hits.length);   // 正在讀一則一則的心聲：其他資訊收起來，卡片和翻頁鈕占滿版面
+    const readBar = `<div class="tv-readbar"><button type="button" class="tv-moretoggle" data-tvmore="1" aria-expanded="${tvMore}">${tvMore ? '▾ 收起其他資訊' : '▸ 其他資訊（說明、詞雲、統計）'}</button><button type="button" class="tv-moretoggle" data-tvdone="1">✕ 看完了</button></div>`;
     title = '真心話冒險島'; info = n ? `${n} 則心聲・${words.length ? `最多人說「${words[0].w}」` : ''}` : '對全真、忠恕青年的未來說真心話';
     html = `<header><span class="eyebrow">忠恕島旁・匿名心聲${TV_DEMO ? '・示範資料' : ''}</span><h2>🎤 真心話冒險島</h2><p class="sub">${n ? `已經有 ${n} 則心聲寫上天燈升空` : '對全真、忠恕青年的未來，說一句真心話'}</p></header>
+      ${reading ? playH + hitsH + readBar + `<div class="tv-more"${tvMore ? '' : ' hidden'}>` : ''}
       <p class="note">島的正中間是一支巨大的復古麥克風（點它會播出一則大家的心聲），右邊的粉紅大聲公正在幫大家喊話（點大聲公或舞台前的人偶就能去寫）。寫完真心話，換人偶把你的天燈放飛。全真青年、忠恕青年大會師、道場、青年培育⋯⋯你心裡真正的想法是什麼？不管是心裡的感受，還是一個大膽的提議，都可以說出來。完全匿名，送出後幾分鐘，你說的話就會寫上天燈。天黑之後，天燈會從島上一盞盞升空——越多人說的詞，天燈越大。</p>
-      ${tvPick != null ? `<div class="bars tv-play"><h3>🎤 麥克風播出一則心聲</h3>${tvPick ? pager('play', list, tvPickIdx(list), card(tvPick), '<button type="button" class="tv-rand" data-tvplay="1">🎲 隨機一則</button>') : '<p class="tip-small">麥克風還沒收到心聲，換你來當第一個 ✍️</p>'}</div>` : ''}
+      ${reading ? '' : playH}
       <div class="bars"><h3>☁️ 心聲詞雲${list.length !== n ? `（${list.length} 則）` : ''}</h3>
         ${all.some((m) => m.type) ? `<div class="tv-filter" role="group" aria-label="篩選類型">${[['all', '全部'], ['truth', '🎤 真心話'], ['dare', '🚀 大冒險']].map(([k, t]) => `<button type="button" data-tvtype="${k}" aria-pressed="${tvType === k}">${t}</button>`).join('')}</div>` : ''}
         ${tos.length > 1 ? `<div class="tv-filter" role="group" aria-label="篩選對象"><button type="button" data-tvto="" aria-pressed="${!tvTo}">所有對象</button>${tos.map((t) => `<button type="button" data-tvto="${esc(t)}" aria-pressed="${tvTo === t}">${esc(t.replace(/（.*?）/, ''))}</button>`).join('')}</div>` : ''}
         <div class="tv-cloud">${cloud.length ? cloud.map((e) => `<button type="button" data-tvword="${esc(e.w)}" aria-pressed="${tvWord === e.w}" style="--c:${tvAgeColor(e.age)};font-size:${Math.round(13 + 22 * Math.sqrt(e.wt / max))}px" title="${e.n} 人說">${esc(e.w)}</button>`).join('') : `<span class="empty">${n ? '這個篩選還沒有心聲' : TV_SHEET_ID ? '第一批心聲送出後，就會在這裡長成一朵詞雲 ☁️' : '心聲收集中，大家送出後就會在這裡長成一朵詞雲 ☁️'}</span>`}</div>
         ${cloud.length ? `<div class="tv-legend">${TV_AGES.map(([a, c]) => `<span style="--c:${c}"><i></i>${a}</span>`).join('')}</div><p class="tip-small">字越大＝越多人說；顏色是說這個詞最多的年齡層。點一個詞，看大家完整的心聲。</p>` : ''}
       </div>
-      ${tvWord && hits.length ? `<div class="bars tv-hits"><h3>說到「${esc(tvWord)}」的心聲（${hits.length} 則）</h3>${pager('hits', hits, Math.min(tvHitIdx, hits.length - 1), card(hits[Math.min(tvHitIdx, hits.length - 1)]), '')}</div>` : ''}
+      ${reading ? '' : hitsH}
       ${n ? bars('誰在說真心話（年齡層）', countBy(list, (m) => { const i = tvAgeIdx(m.age); return i >= 0 ? TV_AGES[i][0] : '沒填'; }).sort((a, b) => ((i) => (i < 0 ? 99 : i))(TV_AGES.findIndex((x) => x[0] === a[0])) - ((i) => (i < 0 ? 99 : i))(TV_AGES.findIndex((x) => x[0] === b[0]))), list.length) + bars('想對誰說', countBy(list, (m) => (m.to || '沒填').replace(/（.*?）/, '')), list.length) : ''}
       <div class="cta"><p>你對全真、忠恕青年的未來有什麼想法？匿名寫下來，讓我們攜手把這些真心話變成下一步。</p><button type="button" class="cta-write cta-truth">🏮 我也要說真心話</button></div>
       ${n ? '<button class="back" data-tvplay="1">🎤 聽一則心聲</button>' : ''}
       <button class="back" data-go="newisle">→ 看隔壁的忠恕島</button>
-      <button class="back" data-go="temple">← 回到全真島</button>`;
+      <button class="back" data-go="temple">← 回到全真島</button>${reading ? '</div>' : ''}`;
   } else if (isl && isl.kind === 'hope') {
     title = '希望島'; info = wishes.length ? `${wishes.length} 張祈福卡` : '祈福樹與噴泉';
     html = `<header><span class="eyebrow">全真島旁・往秋遊島的路上</span><h2>🍎 希望島</h2><p class="sub">${wishes.length ? `祈福樹上已經掛了 ${wishes.length} 張祈福卡` : '一棵白色的祈福樹，掛滿紅蘋果'}</p></header>
@@ -8480,6 +8585,13 @@ function renderPanel() {
     html = `<header><span class="eyebrow">外海・遊戲</span><h2>⚔️ 心魔島</h2><p class="sub">持守八德・淨化心魔——酒色財氣化成心魔排山倒海湧來，你只管移動，八德會自己出手</p></header>
       <div class="cta"><p>${rec ? '你的紀錄：' + rec + '。<br>' : ''}手指在畫面上拖曳就能移動；孝悌忠信禮義廉恥八種武器自動攻擊，滿級再配上清口、恆心這些修持就會進化。集滿三寶施展大招，撐過十分鐘迎戰末劫大魔，打倒就收圓。也可以⚔️ 相約同修到練功坊切磋琢磨（2～4 人連線）。</p><a href="xinmo-game/" id="xmGo">🎮 進入心魔島</a></div>
       <p class="note">島中央是三層石砌祭壇，小原靈站在頂上發著金光，一條金龍在頭頂盤旋；外圈立著八座石碑，刻著孝、悌、忠、信、禮、義、廉、恥；氣、色、酒、財、疑、傲、懶七隻心魔繞著島飄。</p>
+      <button class="back" data-go="temple">← 回到全真島</button>`;
+  } else if (isl && isl.kind === 'xuanguan') {
+    let rec = ''; try { const o = JSON.parse(localStorage.getItem('islands-xuanguan') || 'null'); if (o && o.realm) rec = `${o.fin ? '返本還原' : `第${['一', '二', '三'][(o.realm || 1) - 1]}重`}・毛病脾氣 ${o.flaw ?? 80}・探索 ${Math.min(100, Math.round(((o.bits || 0) / 1800) * 100))}%`; } catch (e) {}
+    title = '玄關錄'; info = rec || '聖凡兼修・借假修真';
+    html = `<header><span class="eyebrow">外海・遊戲</span><h2>⛩️ 玄關錄</h2><p class="sub">聖凡兼修傳——凡塵打工打怪、改毛病去脾氣，聖業奉茶解洞天、服務同修</p></header>
+      <div class="cta"><p>${rec ? '上次的修行：' + rec + '。<br>' : ''}手機左邊拖曳移動、右邊出招，電腦用 WASD 加空白鍵。賺盤纏、降脾氣，點亮玄關石碑就會自動存檔；脾氣降到 50 以下可以叩渡劫台，過三道天雷突破境界。綁定 LINE 後，進度換手機也在。</p><a href="xuan-guan-rpg/" id="xgGo">🎮 進入玄關錄</a></div>
+      <p class="note">島後方是紅柱橘瓦的玄關牌樓，小原靈站在石階上迎客；頭頂一朵小劫雲，不時落下一道雷。無凡不養聖，無聖凡不順。</p>
       <button class="back" data-go="temple">← 回到全真島</button>`;
   } else if (isl && isl.kind === 'stage' && !stOpen) {
     title = '青春舞台島'; info = '施工中・敬請期待';
@@ -8612,6 +8724,7 @@ function renderPanel() {
   document.querySelectorAll('#panelBody .photos img').forEach((im) => { if (im.complete && im.naturalWidth) im.classList.add('ok'); });
   document.getElementById('miniTitle').textContent = title;
   document.getElementById('miniInfo').textContent = info;
+  applyTall();
 }
 
 // 資訊卡和時光捲軸一次只展開一個
@@ -8621,6 +8734,15 @@ const brand = document.getElementById('brand');
 let brandPeek = false;   // 資訊卡開著時，使用者自己把品牌卡展開
 let brandFolded = false; // 沒開資訊卡時，使用者自己把品牌卡收起來（會記在這台裝置上）
 try { brandFolded = localStorage.getItem('islands-brand-folded') === '1'; } catch (e) {}
+function applyTall() {
+  const tall = panelTall != null ? panelTall : islandOf2(selected) === 'truth';
+  panel.classList.toggle('tall', tall);
+  // 正在讀一則一則的心聲：手機上資訊卡自動滿版（不用再按拉高），卡片字也放大
+  panel.classList.toggle('reading', islandOf2(selected) === 'truth' && (!!tvPick || !!(tvWord && tvHitsNow().length)));
+  const b = document.getElementById('panelTall');
+  b.setAttribute('aria-pressed', String(tall)); b.setAttribute('aria-label', tall ? '縮小資訊卡' : '拉高資訊卡'); b.title = tall ? '縮小' : '拉高';
+}
+document.getElementById('panelTall').onclick = () => { panelTall = !panel.classList.contains('tall'); setUI({}); };
 let searching = false;   // 搜尋模式：鏡頭停在瞭望氣球旁邊，其他面板縮小
 function setUI(next) {
   if (next.panel) panelMode = next.panel;
@@ -8640,6 +8762,7 @@ function setUI(next) {
   panel.hidden = panelMode === 'closed';
   labelsEl.classList.toggle('isle-open', panelMode !== 'closed');
   panel.classList.toggle('folded', panelMode === 'mini');
+  applyTall();
   const fold = document.getElementById('panelFold');
   fold.setAttribute('aria-expanded', String(panelMode === 'open'));
   fold.setAttribute('aria-label', panelMode === 'open' ? '收合資訊卡' : '展開資訊卡');
@@ -8770,8 +8893,11 @@ document.getElementById('panelBody').addEventListener('click', (e) => {
   // 真心話冒險島：篩選、點詞、聽一則心聲
   const nv = e.target.closest('[data-tvnav]'); if (nv) { const [k, d] = nv.dataset.tvnav.split(':'); tvNav(k, +d); return; }
   const lk = e.target.closest('[data-tvlike]'); if (lk) { tvLikeStart(lk.dataset.tvlike); return; }
+  const tm = e.target.closest('[data-tvmore],[data-tvdone]');
+  if (tm) { if (tm.dataset.tvdone) { tvPick = null; tvWord = ''; tvHitIdx = 0; tvMore = false; } else tvMore = !tvMore; lastView = ''; renderPanel(); if (tm.dataset.tvmore && tvMore) tvReveal('.tv-more'); return; }
   const tv = e.target.closest('[data-tvtype],[data-tvto],[data-tvword],[data-tvplay]');
   if (tv) {
+    if (tv.dataset.tvword != null || tv.dataset.tvplay) tvMore = false;   // 挑了一個詞／聽一則：回到閱讀，其他資訊收起來
     if (tv.dataset.tvplay) { tvPlay(); return; }
     if (tv.dataset.tvtype != null) tvType = tv.dataset.tvtype;
     if (tv.dataset.tvto != null) tvTo = tv.dataset.tvto;
@@ -8919,10 +9045,10 @@ const MAP_NAMES = {
   temple: ['全真島', '⛩️'], c1: ['好玩島', '1'], c2: ['好賺島', '2'], c3: ['春遊島', '3'], c4: ['好愛島', '4'], c5: ['法會島', '5'], c6: ['重啟島', '6'], c7: ['秋遊島', '7'], c8: ['走走島', '8'], c9: ['歡樂島', '9'],
   g1: ['班務', ''], g2: ['人事', ''], g3: ['迎賓', ''], g4: ['學術', ''], g5: ['輔導', ''], g6: ['總務', ''], g7: ['影音', ''], g8: ['活動', ''],
   dock: ['渡口', '🛶'], p2: ['氣球', '🎈'], p4: ['靈數', '🔮'], p6: ['翻轉', '🎲'], p8: ['料理', '🥗'], hope: ['希望', '🍎'], yoga: ['瑜伽', '🧘'], bottle: ['漂流瓶', '🍾'],
-  newisle: ['忠恕島', '🚧'], zhongyi: ['中一島', '🏮'], truth: ['真心話冒險', '🎤'], stage: ['青春舞台', '🎸'], jishi: ['濟世靈山', '⛰️'], puti: ['清淨菩提', '🪷'], fuchen: ['拂塵淨心', '🪶'], chef: ['廚神', '🍳'], touhu: ['投壺島', '🏺'], xinmo: ['心魔島', '⚔️'],
+  newisle: ['忠恕島', '🚧'], zhongyi: ['中一島', '🏮'], truth: ['真心話冒險', '🎤'], stage: ['青春舞台', '🎸'], jishi: ['濟世靈山', '⛰️'], puti: ['清淨菩提', '🪷'], fuchen: ['拂塵淨心', '🪶'], chef: ['廚神', '🍳'], touhu: ['投壺島', '🏺'], xinmo: ['心魔島', '⚔️'], xuanguan: ['玄關錄', '⛩️'],
 };
 const mapIsWip = (k) => k === 'newisle' || (k === 'stage' && !stOpen) || (k === 'touhu' && !thOpen) || (k === 'chef' && !ckOpen) || (k === 'fuchen' && !fcOpen) || (k === 'puti' && !ptOpen) || (k === 'jishi' && !jsOpen);
-const MAP_GAMES = new Set(['c5', 'c9', 'fuchen', 'puti', 'jishi', 'chef', 'touhu', 'xinmo']);
+const MAP_GAMES = new Set(['c5', 'c9', 'fuchen', 'puti', 'jishi', 'chef', 'touhu', 'xinmo', 'xuanguan']);
 const MAP_W = 900, MAP_H = 940;
 function treasureMapSvg(phi, here) {
   const S = 2.35, CX = 450, CY = 470, hits = [];
@@ -9078,6 +9204,7 @@ const PLACES = [
   stOpen ? { key: 'stage', icon: '🎤', title: '青春舞台島', sub: '戶外演唱舞台・播放主題曲 MV《回來佛堂 Way Back Home》', words: ['青春舞台島', '青春舞台', '青春', '回來佛堂', '佛堂', '主題曲', 'MV', 'mv', '舞台', '演唱', '演唱會', '樂團', '電視牆', 'LED', '主唱', 'Way Back Home', '社青班'] }
     : { key: 'stage', icon: '🚧', title: '青春舞台島', sub: '施工中・敬請期待', words: ['青春舞台島', '青春舞台', '青春', '回來佛堂', '舞台', '施工', '建置中'] },
   { key: 'xinmo', icon: '⚔️', title: '心魔島', sub: '八德自動出手、收集三寶放大招，撐過十分鐘迎戰末劫', words: ['心魔島', '心魔潮', '心魔', '八德', '孝悌忠信', '禮義廉恥', '三寶', '金龍', '末劫', '收圓', '酒色財氣', '打怪', '割草', '倖存者', '3D'] },
+  { key: 'xuanguan', icon: '⛩️', title: '玄關錄', sub: '聖凡兼修傳・凡塵打工打怪、聖業奉茶解洞天，過三道天雷突破境界', words: ['玄關錄', '玄關', '聖凡兼修傳', '聖凡兼修', '全真群島', '借假修真', '渡劫', '天雷', '雷劫', '洞天', '盤纏', '天幣', '毛病', '脾氣', '返本還原', '拂塵', '動作', 'RPG', '3D'] },
   { key: 'newisle', icon: '🚧', title: '忠恕島', sub: '忠恕道院・施工中', words: ['忠恕島', '忠恕道院', '忠恕', '大殿', '施工', '建置中'] },
   { key: 'zhongyi', icon: '🏮', title: '中一島', sub: '中一堂・全真青年凝聚晚會 11/28', words: ['中一島', '中一堂', '中一', '忠恕道場', '凝聚晚會', '晚會', '烤肉', '烤盤', '住宿', '青年'] },
   { key: 'truth', icon: '🎤', title: '真心話冒險島', sub: '匿名寫下對全真、忠恕青年未來的建議・心聲詞雲', words: ['真心話冒險島', '真心話', '大冒險', '冒險', '建議', '心聲', '詞雲', '文字雲', '麥克風', '大聲公', '全真青年', '忠恕青年', '大會師', '青年'] },
