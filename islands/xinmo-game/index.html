@@ -434,7 +434,7 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
 <script src="../../game/qrcode.js"></script>
 <script type="module">
 'use strict';
-const VER = 'v261204.15';
+const VER = 'v261204.16';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
@@ -1222,7 +1222,8 @@ const JOY_R = 56, JOY = { x: 0, y: 0 };   // 搖桿預設位置（左下，避�
 const SAFE = { l: 0, r: 0, t: 0, b: 0 };
 function placeJoy() { const cs = getComputedStyle($('safe')); SAFE.l = parseFloat(cs.paddingLeft) || 0; SAFE.r = parseFloat(cs.paddingRight) || 0; SAFE.t = parseFloat(cs.paddingTop) || 0; SAFE.b = parseFloat(cs.paddingBottom) || 0; JOY.x = SAFE.l + 30 + JOY_R; JOY.y = H - SAFE.b - 30 - JOY_R; }
 function update(rdt) {
-  if (G.state !== 'play') {   // 選牌卡／開寶箱時自己的時間停住，但要持續回報位置，不然同修那邊 4 秒後就看不到你、雷達也消失
+  if (G.state !== 'play') {
+    joy = null;   // 選牌卡／開寶箱／暫停時手指離開的事件常常收不到，搖桿會卡在原位；離開遊玩狀態就一律放開   // 選牌卡／開寶箱時自己的時間停住，但要持續回報位置，不然同修那邊 4 秒後就看不到你、雷達也消失
     if (G.mp && !G.mpDone && (G.state === 'levelup' || G.state === 'chest')) { P.moving = false; MP.stAt -= rdt; if (MP.stAt <= 0) { MP.stAt = 0.5; mpSend({ t: 'st', ...mpStat() }); } mpSendPos(rdt); }
     return;
   }
@@ -1769,7 +1770,7 @@ addEventListener('keyup', (e) => { keys[e.code] = false; });
 cv.addEventListener('pointerdown', (e) => { if (G.state !== 'play' || (joy && joy.on)) return; const home = Math.hypot(e.clientX - JOY.x, e.clientY - JOY.y) < JOY_R * 1.7; joy = { on: true, id: e.pointerId, ox: home ? JOY.x : e.clientX, oy: home ? JOY.y : e.clientY, dx: 0, dy: 0 }; if (home) { const dx = (e.clientX - JOY.x) / JOY_R, dy = (e.clientY - JOY.y) / JOY_R, m = Math.max(1, Math.hypot(dx, dy)); joy.dx = dx / m; joy.dy = dy / m; } try { cv.setPointerCapture(e.pointerId); } catch (er) { /* 舊瀏覽器 */ } });
 cv.addEventListener('pointermove', (e) => { if (!joy || !joy.on || e.pointerId !== joy.id) return; let dx = (e.clientX - joy.ox) / JOY_R, dy = (e.clientY - joy.oy) / JOY_R; const m = Math.hypot(dx, dy); if (m > 1) { joy.ox += (dx / m) * (m - 1) * JOY_R; joy.oy += (dy / m) * (m - 1) * JOY_R; dx /= m; dy /= m; } joy.dx = dx; joy.dy = dy; });
 const joyEnd = (e) => { if (joy && e.pointerId === joy.id) joy = null; };
-cv.addEventListener('pointerup', joyEnd); cv.addEventListener('pointercancel', joyEnd);
+cv.addEventListener('pointerup', joyEnd); cv.addEventListener('pointercancel', joyEnd); cv.addEventListener('lostpointercapture', joyEnd);
 /* 聲音在背景切回來後恢復（跟全真群島同一套）：
    切到別的 App／分頁就暫停；切回來先試著自動恢復；iPhone 不讓自動恢復時，點一下畫面就恢復（畫面上方提示「點一下畫面就有聲音」）。
    手機要在手指「放開」時才算真的點了（按下時解鎖不了），所以觸控只聽 pointerup／touchend／click；滑鼠和鍵盤按下就算。真的開始播放才拆掉 */
