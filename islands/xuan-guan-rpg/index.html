@@ -599,6 +599,7 @@ function poseFigure(F, walk, ph, t) {
   const sw = Math.sin(ph);
   F.legs[0].rotation.x = walk ? sw * 0.7 : 0; F.legs[1].rotation.x = walk ? -sw * 0.7 : 0;
   F.arms[0].rotation.x = walk ? -sw * 0.8 : Math.sin(t * 2) * 0.08; F.arms[1].rotation.x = walk ? sw * 0.8 : -Math.sin(t * 2) * 0.08;
+  if (F.hold) { F.arms[0].rotation.x = -0.85 + Math.sin(t * 3) * 0.03; F.arms[0].rotation.z = -0.75; }
   F.g.position.y = walk ? Math.abs(Math.cos(ph)) * 0.05 : (Math.sin(t * 3) + 1) * 0.012;
   F.g.rotation.x = walk ? 0.08 : 0; F.g.rotation.z = walk ? sw * 0.05 : 0;
 }
@@ -650,7 +651,11 @@ function buildHero(gen) {
     const r2 = add(HERO.halo, new THREE.TorusGeometry(0.8, 0.02, 6, 36), new THREE.MeshBasicMaterial({ color: '#fff4c8', transparent: true, opacity: 0.7 })); r2.rotation.x = Math.PI / 2 - 0.35;
     glow('#ffd36b', 2.2, 0, 0, 0, HERO.halo, 0.6); }
   root.add(HERO.halo);
-  HERO.carry = emojiSprite('🍵', 0.9); HERO.carry.position.set(0, 2.9, 0); HERO.carry.visible = false; root.add(HERO.carry);
+  { const cup = new THREE.Group(), m = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.5 });
+    add(cup, new THREE.CylinderGeometry(0.12, 0.085, 0.14, 14), m('#3f9a7a'), 0, 0.07, 0); add(cup, new THREE.CylinderGeometry(0.10, 0.10, 0.02, 14), m('#c9702c'), 0, 0.125, 0);
+    add(cup, new THREE.CylinderGeometry(0.17, 0.17, 0.02, 16), m('#8a5a32'), 0, -0.005, 0);
+    const st = emojiSprite('♨️', 0.38); st.position.set(0, 0.36, 0); cup.add(st);
+    cup.position.set(0, -0.36, 0.05); cup.rotation.x = 0.85; cup.scale.setScalar(1.5); F.arms[0].add(cup); HERO.carry = cup; cup.visible = !!G.carry; F.hold = !!G.carry; }
   scene.add(root);
 }
 
@@ -1261,7 +1266,7 @@ function findAct() {
   if (nearD(W_.work, 4.4)) return G.workCd > 0 ? { at: AT(W_.work, 3.2), id: 'work', label: '歇口氣', dis: true } : { at: AT(W_.work, 3.2), id: 'work', label: '打工', hold: 2.4, run: doWork };
   if (nearD(W_.forge, 5)) return { at: AT(W_.forge, 3.6), id: 'forge', label: '打造', run: () => openShop(0) };
   for (const v of W_.veg) if (nearD(v, 4)) return { at: AT(v, 2.8), id: 'veg', label: '素食', run: () => eatVeg(v) };
-  if (nearD(W_.tea, 3.4) && !G.carry) return { at: AT(W_.tea, 3.0), id: 'tea', label: '取茶', run: () => { G.carry = true; HERO.carry.visible = true; SFX.ok(); toast('取了熱茶，送給同修', 2); } };
+  if (nearD(W_.tea, 3.4) && !G.carry) return { at: AT(W_.tea, 3.0), id: 'tea', label: '取茶', run: () => { G.carry = true; HERO.carry.visible = true; HERO.F.hold = true; SFX.ok(); toast('取了熱茶，送給同修', 2); } };
   if (G.carry) for (const c of W_.comps) if (!c.served && nearD(c, 3)) return { at: AT(c, 4.6), id: 'serve', label: '奉茶', run: () => serve(c) };
   for (const c of W_.comps) if (nearD(c, 2.8)) return { at: [c.x, c.z, 4.6], id: 'chat', label: '聊聊', run: () => openChat(c) };
   for (const D of W_.dongs) {
@@ -1287,7 +1292,7 @@ function eatVeg(v) {
   G.pan -= 5; G.st = 100; P.hp = Math.min(P.maxHp, P.hp + 35); SFX.ok(); popText('體力回滿', P.x, 3.2, P.z, '#9ad8ff', 0.9); burst(P.x, 1, P.z, 16, '#9be04a', 5, 0.7, 0.4, 2, 3); toast('一碗素食，體力回滿', 2);
 }
 function serve(c) {
-  c.served = true; G.carry = false; HERO.carry.visible = false; G.served++; G.tian += 6; G.tianTotal += 6; G.joy = Math.min(100, G.joy + 10); SFX.tian(); sheng(); cutFlaw(3, c.x, c.z);
+  c.served = true; G.carry = false; HERO.carry.visible = false; HERO.F.hold = false; G.served++; G.tian += 6; G.tianTotal += 6; G.joy = Math.min(100, G.joy + 10); SFX.tian(); sheng(); cutFlaw(3, c.x, c.z);
   gainOrb(rndOrb()); gainOrb(rndOrb());
   c.bub.material.map = emojiSprite('❤️').material.map; c.bub.userData.t = 3; popText('+6 天幣', c.x, 4.3, c.z, '#9ad8ff', 0.9); popText('法喜 +10', c.x, 3.7, c.z, '#8affd8', 0.8);
   burst(c.x, 2, c.z, 24, '#ff9ab8', 5, 1, 0.4, 3, 1); ringFx(c.x, c.z, 0.5, 3.5, '#ffb8d0', 0.6); toast(`${c.name}：「謝謝，攜手同行！」`, 2.4);
