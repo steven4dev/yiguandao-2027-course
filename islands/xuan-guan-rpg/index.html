@@ -127,8 +127,6 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
 .btn.dn{transform:scale(.93);border-color:var(--gold)}
 #bAtk{width:84px;height:84px;right:14px;bottom:26px;font-size:26px;background:radial-gradient(circle at 35% 30%,rgba(255,235,170,.55),rgba(255,160,40,.25) 62%),rgba(60,28,10,.84);border-color:#ffd36b}
 #bDash{width:54px;height:54px;right:123px;bottom:17px;font-size:16px}
-#bAct{width:58px;height:58px;right:27px;bottom:141px;font-size:15px;opacity:.38;border-color:rgba(255,236,190,.3)}
-#bAct.on{opacity:1;border-color:var(--jade);background:radial-gradient(circle at 35% 30%,rgba(160,255,225,.5),rgba(40,160,130,.3) 62%),rgba(8,40,36,.86);animation:pls 1.2s infinite}
 @keyframes pls{50%{box-shadow:0 0 0 8px rgba(79,214,184,.25),0 4px 14px rgba(0,0,0,.5)}}
 .ult{--p:0;--c:#ffd36b;width:66px;height:66px;border-radius:50%;opacity:.92;gap:0;border:0;background:conic-gradient(var(--c) calc(var(--p)*1%),rgba(255,255,255,.16) 0);box-shadow:0 4px 14px rgba(0,0,0,.5)}
 .ult::before{content:"";position:absolute;inset:5px;border-radius:50%;background:radial-gradient(circle at 35% 28%,rgba(255,255,255,.16),rgba(255,255,255,0) 60%),rgba(30,18,52,.92)}
@@ -209,6 +207,7 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
 .item.done button{background:#2e6a4a;color:#cfffe8}
 #talk .panel{width:min(420px,92vw);border-color:rgba(255,207,90,.5)}
 #talk .who{font:900 13px var(--serif);color:var(--jade);letter-spacing:2px;margin-bottom:4px}
+#tbub{position:fixed;z-index:11;transform:translate(-50%,-100%) scale(.8);opacity:0;pointer-events:none;background:#fff8e6;color:#3b2a14;font:700 14px/1.3 var(--serif,serif);padding:7px 13px;border-radius:14px;box-shadow:0 4px 14px #0006;white-space:nowrap;transition:opacity .25s,transform .25s}#tbub:after{content:'';position:absolute;left:50%;bottom:-6px;margin-left:-6px;border:6px solid transparent;border-bottom:0;border-top-color:#fff8e6}#tbub.on{opacity:1;transform:translate(-50%,-100%) scale(1)}
 #talkBtns{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:8px}#talkBtns .ghost{flex:0 1 auto}
 #talk .say{font:700 clamp(14px,4vw,15.5px)/1.65 var(--serif);min-height:5em;white-space:pre-line}
 #pause .panel{text-align:center;width:min(340px,90vw)}
@@ -263,12 +262,12 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
     <button class="btn ult" id="bU1" data-k="0"><b>壹</b><i>意守玄關</i><em>0/8</em><span class="key">1</span></button>
     <button class="btn ult" id="bU2" data-k="1"><b>貳</b><i>默念口訣</i><em>0/8</em><span class="key">2</span></button>
     <button class="btn ult" id="bU3" data-k="2"><b>參</b><i>手抱合仝</i><em>0/8</em><span class="key">3</span></button>
-    <button class="btn" id="bAct">互<small id="actT">動</small></button>
     <button class="btn" id="bDash">衝<span class="key">Shift</span></button>
     <button class="btn" id="bAtk">攻<small>長按蓄力</small><span class="key">Space</span></button>
   </div>
 </div>
 
+<div id="tbub"></div>
 <div class="scr" id="title">
   <div class="tcol a">
     <div class="quote">人生如戲，戲如人生。<br>玩要認真，不要入戲太深。</div>
@@ -1554,7 +1553,7 @@ cv.addEventListener('pointermove', (e) => { if (e.pointerId !== J.id) return; le
 const endJ = (e) => { if (e.pointerId !== J.id) return; J.id = -1; J.x = J.z = 0; jb.hidden = true; };
 cv.addEventListener('pointerup', endJ); cv.addEventListener('pointercancel', endJ);
 function bindBtn(el, down, up) { el.addEventListener('pointerdown', (e) => { e.preventDefault(); el.classList.add('dn'); el.setPointerCapture?.(e.pointerId); audio(); down(); }); const u = () => { el.classList.remove('dn'); up && up(); }; el.addEventListener('pointerup', u); el.addEventListener('pointercancel', u); el.addEventListener('lostpointercapture', u); }
-bindBtn($('bAtk'), atkDown, atkUp); bindBtn($('bDash'), doDash); bindBtn($('bAct'), pressAct, releaseAct); bindBtn($('cue'), pressAct, releaseAct);
+bindBtn($('bAtk'), atkDown, atkUp); bindBtn($('bDash'), doDash); bindBtn($('cue'), pressAct, releaseAct);
 bindBtn($('bU1'), () => startUlt(0)); bindBtn($('bU2'), () => startUlt(1)); bindBtn($('bU3'), () => startUlt(2));
 function atkDown() { if (P.holding || G.cine) return; P.holding = true; P.hold = 0; P.charging = false; doAttack(); }
 function atkUp() { if (!P.holding) return; P.holding = false; if (P.charging && P.hold > 0.7 && G.state === 'play' && !G.bt && !G.cine && P.stunT <= 0) chargedAttack(clamp((P.hold - 0.5) / 0.9, 0.25, 1)); P.charging = false; P.hold = 0; }
@@ -1623,8 +1622,7 @@ function update(dt, t) {
   if (G.trial) updateTrial(dt); if (G.bt) updateBT(dt);
   updateWisps(dt, t);
   // 互動提示
-  const act = findAct(); const bA = $('bAct'), cue = $('cue');
-  if (act && !act.dis) { bA.classList.add('on'); $('actT').textContent = act.label; } else if (act) { bA.classList.remove('on'); $('actT').textContent = act.label; } else { bA.classList.remove('on'); $('actT').textContent = '動'; }
+  const act = findAct(); const cue = $('cue');
   updateCue(act, t);
   if (holdAct) { if (!act || act.id !== holdAct.id) releaseAct(); else { holdT += dt; $('hold').classList.add('on'); $('hold').firstElementChild.style.width = Math.min(100, (holdT / holdAct.hold) * 100) + '%'; if (holdT >= holdAct.hold) { const a = holdAct; releaseAct(); a.run(); } } }
   WORLD.platform.ready = G.bt ? true : (G.trialDone ? canFinale() : canTrial());
@@ -1832,6 +1830,26 @@ $('btnMore').onclick = () => { $('end').hidden = true; G.state = 'play'; G.bt = 
 /* ═════════════ 畫面更新（主角、鏡頭、發光燈火） ═════════════ */
 let last = performance.now(), simT = 0, fpsAcc = 0, fpsN = 0, fpsDone = false;
 const camTarget = { x: -12, z: 2 };
+/* ═════════════ 標題畫面：主角會自己演（不再呆站） ═════════════ */
+const TD = { i: -1, k: 0, gap: 1.2, act: null, say: 0, order: [] };
+const TACTS = {
+  wave: { d: 2.6, s: ['嗨～準備好了嗎？', '同修好呀！', '來啦來啦～'], f(F, k, t) { F.arms[0].rotation.z = -2.7; F.arms[0].rotation.x = Math.sin(t * 11) * 0.45; F.g.rotation.z = Math.sin(t * 3) * 0.05; } },
+  swing: { d: 1.7, s: ['拂塵，熱個身！', '呼——看我這招！'], f(F, k, t) { const q = sm(clamp(k * 1.3, 0, 1)); F.arms[1].rotation.x = lerp(-2.7, 0.9, q); F.arms[1].rotation.z = 1.2; F.g.rotation.y = (0.5 - q) * 0.9; if (k > 0.35 && k < 0.42 && gate('tsw', 400)) { for (let n = 0; n < 8; n++) { const a = rnd() * TAU; spark(P.x + Math.sin(P.face) * 1.5, 1.1, P.z + Math.cos(P.face) * 1.5, Math.cos(a) * 4, 2 + rnd() * 3, Math.sin(a) * 4, 0.5, 0.35, '#ffd36b', 0, 0); } } } },
+  spin: { d: 1.5, s: ['轉一圈～', '換個角度看看！'], f(F, k) { F.g.rotation.y = sm(k) * TAU; F.g.position.y += Math.sin(k * Math.PI) * 0.25; } },
+  hop: { d: 1.5, s: ['蹦！', '今天精神很好！'], f(F, k) { F.g.position.y += Math.abs(Math.sin(k * Math.PI * 2)) * 0.5; F.arms[0].rotation.z = -1.9; F.arms[1].rotation.z = 1.9; } },
+  stretch: { d: 2.6, s: ['先伸個懶腰……', '啊～舒服。'], f(F, k, t) { const q = Math.sin(clamp(k, 0, 1) * Math.PI); F.arms[0].rotation.z = -0.9 - 1.9 * q; F.arms[1].rotation.z = 0.9 + 1.9 * q; F.arms[0].rotation.x = F.arms[1].rotation.x = -0.4 * q; F.g.rotation.x = -0.22 * q; } },
+  look: { d: 3.2, s: ['這座島，今天也很熱鬧。', '燈籠又亮了呢。', '那邊有人在奉茶欸？'], f(F, k) { F.g.rotation.y = Math.sin(k * Math.PI * 2) * 0.7; F.arms[0].rotation.z = -1.4; F.arms[0].rotation.x = -1.1; } },
+  poke: { d: 1.3, s: ['哎呀，癢～', '喂，要出發了喔！', '點我幹嘛，點「出發」啦。', '再點我要生氣囉……才怪。'], f(F, k) { F.g.position.y += Math.abs(Math.sin(k * Math.PI * 3)) * 0.35 * (1 - k); F.g.rotation.z = Math.sin(k * 30) * 0.12 * (1 - k); } },
+};
+function titleAct(name) { const a = TACTS[name]; TD.act = name; TD.k = 0; TD.say = 0; const b = $('tbub'); b.textContent = a.s[(rnd() * a.s.length) | 0]; b.classList.add('on'); }
+function titleDir(F, dt, t) {
+  if (!TD.act) { TD.gap -= dt; if (TD.gap <= 0) { if (!TD.order.length) TD.order = Object.keys(TACTS).filter((n) => n !== 'poke').sort(() => rnd() - 0.5); titleAct(TD.order.pop()); } return; }
+  const a = TACTS[TD.act]; TD.k += dt / a.d; if (TD.k > 0.88) $('tbub').classList.remove('on');
+  if (TD.k >= 1) { TD.act = null; TD.gap = 1.6 + rnd() * 1.4; F.g.rotation.set(0, 0, 0); return; }
+  a.f(F, TD.k, t);
+}
+function titleBub() { const b = $('tbub'); if (!b.classList.contains('on')) return; const v = new THREE.Vector3(P.x, 3.3, P.z).project(cam); b.style.left = ((v.x + 1) / 2 * innerWidth) + 'px'; b.style.top = ((1 - v.y) / 2 * innerHeight) + 'px'; }
+$('title').addEventListener('pointerdown', (e) => { if (G.state === 'title' && !e.target.closest('button,a,#gen')) titleAct('poke'); });
 function heroVisual(dt, t) {
   const F = HERO.F, R = HERO.root; if (!F) return;
   R.position.set(P.x, 0, P.z); R.rotation.y = P.face;
@@ -1846,6 +1864,7 @@ function heroVisual(dt, t) {
   if (P.dashT > 0) { F.g.rotation.x = 0.5; }
   if (G.state === 'rest') { F.g.scale.y = lerp(F.g.scale.y, 0.6, 0.1); F.g.position.y = -0.1; } else F.g.scale.y = lerp(F.g.scale.y, 0.66, 0.2);
   F.g.scale.x = F.g.scale.z = 0.66;
+  if (G.state === 'title') { titleDir(F, dt, t); titleBub(); } else if (TD.act) { TD.act = null; $('tbub').classList.remove('on'); }
   // 被無敵時閃爍
   R.visible = !(P.inv > 0 && P.inv < 0.9 && Math.floor(t * 20) % 2 === 0 && !G.bt);
   // 護盾
@@ -1860,7 +1879,7 @@ function camUpdate(dt, t) {
   CAM.zoom = lerp(CAM.zoom, G.cine ? G.cine.zoom : G.bt ? 0.8 : G.trial ? 1.12 : 1, 1 - Math.exp(-dt * (G.cine ? 5 : 2)));
   const d = CAM.dist * CAM.zoom, p = CAM.pitch + (G.bt ? 0.12 : 0);
   CAM.shake = Math.max(0, CAM.shake - dt * 2.2); const sx = (Math.random() - 0.5) * CAM.shake * 0.9, sy = (Math.random() - 0.5) * CAM.shake * 0.9;
-  if (G.state === 'title') { const a = Math.PI * 0.97 + Math.sin(t * 0.25) * 0.2; P.face = a; const wide = cam.aspect > 1.2; cam.position.set(P.x + Math.sin(a) * (wide ? 9.5 : 11), wide ? 2.6 : 2.4, P.z + Math.cos(a) * (wide ? 9.5 : 11)); cam.lookAt(P.x, wide ? 1.0 : 0.55, P.z); return; }
+  if (G.state === 'title') { const a = Math.PI * 0.97 + Math.sin(t * 0.25) * 0.2; P.face = a; const wide = cam.aspect > 1.2, bz = Math.sin(t * 0.4) * 0.5; cam.position.set(P.x + Math.sin(a) * (wide ? 9.5 : 11 + bz), wide ? 2.6 : 2.4, P.z + Math.cos(a) * (wide ? 9.5 : 11)); cam.lookAt(P.x, wide ? 1.0 : 0.55, P.z); return; }
   cam.position.set(CAM.x + sx, Math.sin(p) * d + sy, CAM.z + Math.cos(p) * d); cam.lookAt(CAM.x + sx, 0.8, CAM.z - 0.8);
 }
 function worldAnim(t, dt) {
@@ -1898,7 +1917,7 @@ function startGame() {
 }
 let BGM_ON = false;
 $('btnGo').onclick = startGame;
-document.querySelectorAll('#gen button').forEach((b) => { if (b.dataset.g === heroGen) { document.querySelectorAll('#gen button').forEach((x) => x.classList.remove('on')); b.classList.add('on'); } b.onclick = () => { heroGen = b.dataset.g; document.querySelectorAll('#gen button').forEach((x) => x.classList.toggle('on', x === b)); buildHero(heroGen); if (G.carry) HERO.carry.visible = true; }; });
+document.querySelectorAll('#gen button').forEach((b) => { if (b.dataset.g === heroGen) { document.querySelectorAll('#gen button').forEach((x) => x.classList.remove('on')); b.classList.add('on'); } b.onclick = () => { heroGen = b.dataset.g; document.querySelectorAll('#gen button').forEach((x) => x.classList.toggle('on', x === b)); buildHero(heroGen); titleAct('spin'); if (G.carry) HERO.carry.visible = true; }; });
 let prevState = 'play';
 function togglePause() { if (G.state === 'play') { G.state = 'pause'; $('pause').hidden = false; saveGame(); } else if (G.state === 'pause') { G.state = 'play'; $('pause').hidden = true; } }
 $('btnPause').onclick = togglePause; $('pResume').onclick = togglePause;
