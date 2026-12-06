@@ -138,4 +138,22 @@ console.log('電腦主持');
   const watcher = await new C(code, 'w').connect({ watch: true }); watcher.send({ t: 'set', pace: 'sync' }); await sleep(150); ok(A.st.pace === 'turn', '一般觀戰者不能改選項');
   host.close(); A.close(); B.close(); watcher.close();
 }
+// ---------- 8. 單人投影 ----------
+console.log('單人投影');
+{
+  const r = await fetch(BASE + '/api/create', { method: 'POST', headers: { Origin: ORIGIN }, body: JSON.stringify({ solo: true }) }), { code, hk } = await r.json(); ok(!!code && !!hk, '單人投影房拿到房號與投影金鑰');
+  const info = await (await fetch(`${BASE}/api/room/${code}`, { headers: { Origin: ORIGIN } })).json(); ok(info.solo === true, '/info 標明這是單人投影房');
+  const cast = await new C(code, 'me').connect({ watch: true, hk }); ok(cast.got('welcome')[0].ctl === true && cast.got('welcome')[0].solo === true, '持金鑰的連線是投影者');
+  const w1 = await new C(code, 'w1').connect({ watch: true }); ok(w1.got('welcome')[0].solo === true && !w1.got('welcome')[0].ctl, '觀戰者收到 solo 標記');
+  const p = await new C(code, 'P').connect().catch(() => null); await sleep(150); ok(!p || !p.pid, '單人投影房不收玩家');
+  const rep = [0, -1000, 0, ...Array.from({ length: 40 }, (_, i) => [i, 100 + i, 200 - i, 0, 12]).flat()];
+  cast.send({ t: 'solo', st: { name: '小明', round: 1, n: 2, score: 123, ins: 2, ears: 1, hist: [[['in', 2, 3], ['ear', 3, 2]], []], end: false, mode: 'touch' }, ev: { r: 1, n: 1, kind: 'ear', pts: 3, b: 2, rep } });
+  await until(() => w1.got('solo').filter((m) => m.ev).length === 1, 3000, '觀戰者沒收到');
+  const m1 = w1.got('solo').filter((m) => m.ev)[0]; ok(m1.st.name === '小明' && m1.st.score === 123 && m1.ev.kind === 'ear' && m1.ev.rep.length === rep.length, '進度與重播資料原樣轉給觀戰者');
+  w1.send({ t: 'solo', st: { name: '駭客', score: 9999 } }); await sleep(150); ok(cast.got('solo').length === 0, '觀戰者不能冒充投影者');
+  const w2 = await new C(code, 'w2').connect({ watch: true }); await until(() => w2.got('solo').length >= 1, 3000); ok(w2.got('solo')[0].late === true && w2.got('solo')[0].st.score === 123 && !w2.got('solo')[0].ev, '晚到的觀戰者拿到目前進度（不含重播）');
+  cast.send({ t: 'solo', st: { name: '<b>小明</b>', round: 99, n: 9, score: -5, hist: 'x', end: true, title: '矢直如心' } }); await sleep(250);
+  const last = w1.got('solo').at(-1); ok(last.st.round === 2 && last.st.n === 4 && last.st.score === 0 && !/[<>]/.test(last.st.name) && last.st.end === true && last.st.title === '矢直如心', '欄位會被限制範圍並清掉怪字元');
+  cast.close(); w1.close(); w2.close();
+}
 console.log(`\n${pass} 通過，${fail} 失敗`); process.exit(fail ? 1 : 0);
