@@ -209,6 +209,7 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
 .item.done button{background:#2e6a4a;color:#cfffe8}
 #talk .panel{width:min(420px,92vw);border-color:rgba(255,207,90,.5)}
 #talk .who{font:900 13px var(--serif);color:var(--jade);letter-spacing:2px;margin-bottom:4px}
+#talkBtns{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:8px}#talkBtns .ghost{flex:0 1 auto}
 #talk .say{font:700 clamp(14px,4vw,15.5px)/1.65 var(--serif);min-height:5em;white-space:pre-line}
 #pause .panel{text-align:center;width:min(340px,90vw)}
 #map .wrap{display:flex;gap:14px;align-items:center;justify-content:center;flex-direction:column}
@@ -299,7 +300,7 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
   <div class="card panel">
     <div class="who" id="talkWho">前賢</div>
     <div class="say" id="talkSay"></div>
-    <div style="text-align:right;margin-top:6px"><button class="ghost" id="talkNext">好</button></div>
+    <div id="talkBtns"></div>
   </div>
 </div>
 <div class="scr modal" id="pause" hidden>
@@ -888,6 +889,10 @@ function buildWorld() {
   WORLD.dong = WORLD.dongs[0];
   WORLD.sage = makeSage(8, -9);
   WORLD.comps = [makeCompanion(33, 12, 'q', '#bfe6d0', '同修・明德', 2.4), makeCompanion(30, 32, 'k', '#ffe3b8', '同修・慧心', 3.3), makeCompanion(47, 24, 'n', '#d6d0ff', '同修・守一', 2.9)];
+  WORLD.sage.pers = 'sage'; WORLD.sage.who = '前賢';
+  WORLD.comps.forEach((c, i) => { c.pers = ['ming', 'hui', 'shou'][i]; c.who = c.name; c.comp = true; });
+  const keeper = (x, z, gen, body, name, pers, face) => { const c = makeCompanion(x, z, gen, body, name, Math.atan2(face[0] - x, face[1] - z)); c.bub.visible = false; c.pers = pers; c.who = name; return c; };
+  WORLD.npcs = [keeper(-20.2, 11.2, 'q', '#d9a679', '鐵匠・老周', 'forge', [-24, 14]), keeper(-19.2, -11.4, 'n', '#f0c27a', '掌櫃・阿發', 'work', [-22, -14]), keeper(-8.6, -9.6, 'k', '#bfe6a8', '素食攤・蓮姨', 'veg', [-12, -12]), keeper(31.2, -9.4, 'q', '#a8d6c0', '素食攤・阿傑', 'veg', [28, -12])];
   for (const [x, z] of [[4, -8], [4, 8], [12, -5], [12, 5], [30, -4], [30, 4]]) stoneLamp(x, z);
   for (const [x, z] of [[-6, -6], [-6, 6], [-16, -10], [-16, 12]]) { const p = makePost(x, z, 3.4); lantern(p, 0, 3.7, 0, 0.34, '#ff5a3a', '#ff9a5a'); }
   // 玄關石碑（同步＋傳送）
@@ -1251,12 +1256,14 @@ function findAct() {
   if (G.state !== 'play' || G.bt || G.trial || G.cine) return null;
   const W_ = WORLD;
   if (nearD(W_.sage, 3.2)) return { at: AT(W_.sage, 4.1), id: 'sage', label: '交談', run: openTalk };
+  for (const n of W_.npcs) if (nearD(n, 2.4)) return { at: [n.x, n.z, 4.4], id: 'chat', label: '聊聊', run: () => openChat(n) };
   for (const r of W_.relays) if (nearD(r, 3.8)) return { at: AT(r, 3.4), id: 'relay', label: '玄關輿圖', run: () => openMap() };
   if (nearD(W_.work, 4.4)) return G.workCd > 0 ? { at: AT(W_.work, 3.2), id: 'work', label: '歇口氣', dis: true } : { at: AT(W_.work, 3.2), id: 'work', label: '打工', hold: 2.4, run: doWork };
   if (nearD(W_.forge, 5)) return { at: AT(W_.forge, 3.6), id: 'forge', label: '打造', run: () => openShop(0) };
   for (const v of W_.veg) if (nearD(v, 4)) return { at: AT(v, 2.8), id: 'veg', label: '素食', run: () => eatVeg(v) };
   if (nearD(W_.tea, 3.4) && !G.carry) return { at: AT(W_.tea, 3.0), id: 'tea', label: '取茶', run: () => { G.carry = true; HERO.carry.visible = true; SFX.ok(); toast('取了熱茶，送給同修', 2); } };
   if (G.carry) for (const c of W_.comps) if (!c.served && nearD(c, 3)) return { at: AT(c, 4.6), id: 'serve', label: '奉茶', run: () => serve(c) };
+  for (const c of W_.comps) if (nearD(c, 2.8)) return { at: [c.x, c.z, 4.6], id: 'chat', label: '聊聊', run: () => openChat(c) };
   for (const D of W_.dongs) {
     for (const l of D.lamps) if (!l.lit && nearD(l, 2.4)) return { at: AT(l, 2.8), id: 'lamp', label: '點燈', run: () => lightLamp(l, D) };
     if (D.done && !D.opened && nearD({ x: D.cx, z: D.cz }, 3)) return { at: [D.cx, D.cz, 2.6], id: 'chest', label: '開啟', run: () => openChest(D) };
@@ -1378,7 +1385,7 @@ const SAGE_LINES = [
   ['同修，你來了。\n人生如戲，戲如人生——\n玩要認真，不要入戲太深。', '這座島有兩個世界：\n西邊是凡塵，賺的是「盤纏」；\n東邊是聖業，賺的是「天幣」與法喜。', '你身上有 80 分「毛病脾氣」——\n打怪、奉茶、點洞天燈，一分一分把它降下來。\n降到 50 以下，渡劫台才肯開門。', '無凡不養聖：盤纏備行囊、吃素食，養足體力。\n無聖凡不順：法喜過六十，順遂護盾護著你。\n攜手同行，不急。'],
 ];
 let talk = null;
-function openTalk() { let lines; if (!G.talked) { lines = SAGE_LINES[0]; G.talked = true; } else lines = [hintLine()]; talk = { lines, i: 0 }; $('talk').hidden = false; $('talkWho').textContent = '前賢'; showTalk(); G.state = 'ui'; }
+function openTalk() { openChat(WORLD.sage); }
 function hintLine() {
   if (!G.bag) return '先到鐵匠鋪備好「開荒行囊」，\n界門才會為你敞開。盤纏，凡塵的怪與工都有。';
   if (G.flaw > 50) return `毛病脾氣還有 ${Math.ceil(G.flaw)} 分。\n凡塵打怪、聖業奉茶與洞天，都在幫你降下來。`;
@@ -1387,8 +1394,6 @@ function hintLine() {
   if (G.flaw > 0 || G.joy < NEED.joyFull) return '一點一點來：脾氣歸零、法喜圓滿，\n回渡劫台，就是「返本還原」。';
   return '時候到了，去渡劫台吧。';
 }
-function showTalk() { $('talkSay').textContent = talk.lines[talk.i]; $('talkNext').textContent = talk.i < talk.lines.length - 1 ? '繼續' : '好'; }
-$('talkNext').onclick = () => { if (!talk) return; talk.i++; if (talk.i >= talk.lines.length) { talk = null; $('talk').hidden = true; G.state = 'play'; } else showTalk(); SFX.ok(); };
 let shopTab = 0;
 function openShop(t = 0) { G.state = 'ui'; $('shop').hidden = false; shopTab = t; renderShop(); }
 function renderShop() {
@@ -1407,6 +1412,134 @@ function renderShop() {
 }
 document.querySelectorAll('#shop .tabs button').forEach((b) => (b.onclick = () => { shopTab = +b.dataset.t; renderShop(); SFX.ok(); }));
 $('shopX').onclick = () => { $('shop').hidden = true; G.state = 'play'; };
+
+/* ═════════════ NPC 對話 ═════════════
+   點 NPC → 打招呼 → 玩家選：
+     「有什麼要提醒我的？」＝跟進度有關的提示（依目前進度挑，同一件事有好幾種說法）
+     「聊聊天」＝純閒聊（每個人有自己的話庫，輪流抽、不重複）
+     「先走了」＝道別
+   第一次跟某位 NPC 閒聊，法喜 +2（聊天也是修行，不重複給）。 */
+const NPC_BAG = {};
+function bagPick(key, arr) { if (!arr.length) return ''; const k = key + ':' + arr.length; let b = NPC_BAG[k]; if (!b || !b.length) { b = NPC_BAG[k] = arr.map((_, i) => i).sort(() => rnd() - 0.5); const last = NPC_BAG[k + 'L']; if (b.length > 1 && b[b.length - 1] === last) b.unshift(b.pop()); } const i = b.pop(); NPC_BAG[k + 'L'] = i; return arr[i]; }
+const fl = () => Math.ceil(G.flaw);
+function hintKey() {
+  if (G.finale) return 'done';
+  if (!G.bag) return 'bag';
+  if (G.flaw > NEED.flawBreak && !G.trialDone) return 'flaw';
+  if (!G.trialDone) return G.tian < NEED.tian ? 'tian' : 'trial';
+  if (G.flaw > NEED.flawFrontier) return 'frontier';
+  if (G.flaw > 0 || G.joy < NEED.joyFull) return 'finale';
+  return 'ready';
+}
+/* 共用的提醒：同一件事準備多種說法 */
+const SH = {
+  bag: ['想去遠一點的地方，得先到鐵匠鋪備好「開荒行囊」。盤纏不夠的話，打工和打怪都能賺。', '界門還關著呢。行囊備好它才會開，鐵匠鋪那邊在等你。', '出遠門總要帶點盤纏吧？先去鐵匠鋪把行囊辦了，再往東走。', '凡塵這邊的怪和工，都會給你盤纏。湊夠了去鐵匠鋪換行囊，界門就會為你敞開。'],
+  flaw: [() => `你的毛病脾氣還有 ${fl()} 分。打怪能降，奉茶、點洞天的燈也能降，挑順手的來。`, () => `脾氣還在 ${fl()} 左右，不急，一點一點磨。凡塵打怪、聖業奉茶，兩邊輪著做最順。`, () => `${fl()} 分的脾氣，要降到 50 以下才能叩渡劫台。打怪、奉茶、點燈，都算數。`, '降脾氣不只靠打怪喔，替同修奉一杯茶，降得更多，還會有法喜。'],
+  tian: ['渡劫要 30 天幣，你還差一些。天幣是聖業賺的，奉茶、解洞天都有。', '脾氣夠低了，現在缺的是天幣。去東邊同修那兒奉茶，或進洞天點燈。', '天幣還沒湊齊呢。那不是打怪能賺的，往聖業那邊走走。', () => `天幣 ${G.tian}/${NEED.tian}，快了。洞天裡的燈全點亮，還有一只寶箱等你。`],
+  trial: ['渡劫台就在前面，準備好就去叩門。三道雷，看準紅圈再閃。', '條件都齊了！渡劫時盯著地上的紅圈，雷落下前走出去就好。', '時候到了。雷是跟著你的位置落的，別站著不動。', '要去渡劫的話，先吃點東西把體力補滿，會從容很多。'],
+  frontier: ['突破了，真好。毛病脾氣再降到 20 以下，「海外開荒」那塊碑就會亮。', () => `現在脾氣 ${fl()} 分，降到 20 以下，遠方的開荒碑就會亮起來。`, '下一站是海外開荒，不過得先把脾氣再磨細一點。'],
+  finale: [() => `脾氣還有 ${fl()}、法喜 ${Math.round(G.joy)}。兩邊都到位，回渡劫台就是「返本還原」。`, '差一點點了。脾氣歸零、法喜圓滿，最後一步在渡劫台。', '快到了，別心急。多替同修奉幾杯茶，法喜自然滿。'],
+  ready: ['都備齊了，去渡劫台吧，這一趟是收尾。', '時候到了，回渡劫台看看。', '你已經準備好了，去吧。'],
+  done: ['都走完了呢。剩下的路，就慢慢逛吧，這座島你比我還熟了。', '返本還原了，真好。之後想做什麼，就做什麼。', '回來就好。往後的日子，輕鬆些。'],
+};
+/* 提示的「臨場提醒」：看現在身上的狀況，有就優先講（沒有回傳 null） */
+const TIPS = {
+  st: () => G.st < 40 ? ['體力看起來快見底了，找個素食攤吃一碗，補回來再打。', '你喘得有點急，先吃點東西吧，素食攤就在附近。', '體力不夠的話，衝刺和蓄力都會吃力。先吃飽再說。'] : null,
+  hp: () => P.hp < P.maxHp * 0.45 ? ['你臉色不太好，血量偏低，先避開怪群，吃碗素食回點血。', '傷得不輕呢。素食全餐能回六十點血，別硬撐。'] : null,
+  shield: () => (!G.shield && G.joy >= 40 && G.joy < 60) ? ['法喜再多一點點，到 60 就會有「順遂護體」，之後打怪少受傷、降脾氣加倍。'] : null,
+  gear: () => (G.bag && G.sword < 3 && G.pan >= 40) ? ['盤纏夠了的話，去鐵匠鋪把拂塵精煉一下，力道多三成。'] : null,
+  tea: () => (G.carry ? ['你手上有茶呢，趁熱奉給同修吧，涼了就不好意思了。'] : null),
+  orb: () => (G.orbs.some((o) => o >= NEED.orb) ? ['有一顆寶珠集滿了呢，按上面的招式鈕，施展三寶吧。'] : null),
+};
+/* 每個人的口吻：打招呼、道別、閒聊、專屬提醒 */
+const PERS = {
+  sage: {
+    who: '前賢',
+    greet: ['來啦。今天想問路，還是想閒話？', '同修，坐一下也無妨。', '哦，是你。氣色比上回好些。', '你來得正好，我剛泡好一壺茶。'],
+    bye: ['慢走，路上看著腳下。', '去吧，我就在這兒。', '有事再來，反正我也沒地方去。'],
+    chat: ['我年輕的時候急著登頂，後來才發現，樓梯是一階一階蓋的。', '脾氣這東西，像灶上的火。壓著不理，它會悶；順著風，它會旺。學會調火，比學會滅火有用。', '這根金杖不是用來打人的，是用來撐著不倒的。上了年紀才懂，扶得住自己的人，比走得快的人穩。', '有人問我，在道場這麼多年，最大的收穫是什麼？我想了想：學會了好好吃飯。', '凡塵那邊吵歸吵，但每個攤子的老闆，都是替人撐一口飯。別小看。', '洞天裡的燈，是一盞一盞點的。人生也是，沒有一次點完的事。', '我常跟後輩說：做功課要認真，笑要比認真更早到。', '昨天有隻怪跟我說：「你們修行的人好像都很閒。」我說：「閒不是沒事，是不慌。」', '你看那些石碑，亮了就一直亮著。人也一樣，被點亮過的地方，不會變回原樣。', '年輕人，吃飽沒？這不是客套，我是認真的。'],
+    hint: { bag: ['先去鐵匠鋪吧。老周的手藝可靠，行囊辦好，界門自然開。'], flaw: [() => `脾氣還有 ${fl()} 分，也別嫌多。我當年是八十分起跳，還不是一步一步走過來。`], trial: ['渡劫那天，我也腿軟過。腿軟沒關係，往前走就是。'], done: ['我說過吧，一直都在家，只是繞了一圈。'] },
+  },
+  forge: {
+    who: '鐵匠・老周',
+    greet: ['來啦！剛好有鐵熱著。', '小心燙，別碰那邊。', '要打東西，還是找人聊？都行。', '嘿，拂塵還順手嗎？'],
+    bye: ['慢走，裝備有問題隨時回來。', '火候我顧著，你放心去。', '去吧，別讓它生鏽。'],
+    chat: ['拂塵看起來軟綿綿，其實是我打過最難的一件。力道要剛好，軟中帶韌，打不好就只是一把雞毛撣子。', '有人叫我敲重一點，我說：用力不等於有效。鐵要燒到對的紅，才聽話。', '做這行久了，聽聲音就知道鐵好不好。你的腳步聲，今天挺穩的。', '我的鐵砧比我年紀還大，它不抱怨，我也不好意思抱怨。', '每件兵器打好那天，我都對它說一句：這輩子別傷人，多護人。', '火太旺，鐵會脆；火太弱，鐵不成形。人跟鐵一樣，需要的是穩定的熱。', '年輕人問我怎麼練出這個手勁？我說：先從每天好好吃三餐開始。', '你知道嗎？最難打的不是劍，是耐心。'],
+    hint: { bag: ['行囊要三十盤纏，我這兒不議價——但可以給你一句：多打幾隻怪，比算價錢快。'], flaw: ['拂塵精煉一下，打怪的力道更順，脾氣也降得快些。'], tian: ['天幣我這兒不收，那是聖業的事。我只收盤纏，哈哈。'] },
+  },
+  work: {
+    who: '掌櫃・阿發',
+    greet: ['來打工？還是來歇腳？', '哎，生面孔變熟面孔了！', '今天貨不少，歡迎你幫忙。', '來得巧，剛好缺人手。'],
+    bye: ['慢走，有空再來搬兩箱。', '路上小心，工錢我替你記著。', '去吧，累了就回來歇腳。'],
+    chat: ['搬貨記得用腰以上的力氣，腰以下留給明天。', '工錢多少是其次，搬到笑出來才是賺到。', '打工攤有個規矩：不貪多、不賴帳、不抱怨。其實是我自己給自己立的。', '我年輕時什麼工都做過，最累的不是搬箱子，是假裝自己不累。', '有人問我：每天搬一樣的東西，不膩嗎？我說：箱子一樣，今天的我不一樣。', '你肩膀放鬆點，箱子沒有要跟你吵架。', '老實說，我最愛看人領到工錢那一秒的表情。', '休息也是工作的一部分，這句話是我從腰痠學來的。'],
+    hint: { bag: ['行囊要三十盤纏，我這兒按住打工兩秒就有一份，慢慢攢。'], flaw: ['脾氣別硬壓，來搬幾箱，流點汗它自己就散了。'] },
+  },
+  veg: {
+    who: '素食攤',
+    greet: ['來，先喝口湯暖暖。', '歡迎光臨，今天的菜很新鮮。', '看你有點餓喔？', '坐，不急，菜馬上好。'],
+    bye: ['慢走，下次再來吃。', '吃飽再上路喔。', '去吧，碗我來收。'],
+    chat: ['吃飽了才有力氣改脾氣，這是我們攤的招牌理論。', '高麗菜炒得好，靠的是火大、心靜、手快，缺一不可。', '客人說這攤沒有肉，怎麼吃得飽？我說：吃完你就知道。', '今天的青江菜特別甜，是早上被太陽親過的。', '有人邊吃邊嘆氣，我就多給一勺湯。人嘆氣的時候，胃多半是空的。', '我家的規矩：吃飯的時候不講道理，先講好吃。', '看到你體力低，我會偷偷把碗盛滿一點。這是秘密。', '菜要洗三遍，心事要放下三回。我兩樣都在練。'],
+    hint: { flaw: ['吃得好心情就好，法喜到 60 還會有順遂護體，脾氣降得更快。'], trial: ['去渡劫前先來吃一碗，體力滿了，閃雷才有力氣。'] },
+  },
+  ming: {
+    who: '同修・明德',
+    greet: ['你來了，今天順利嗎？', '嗨，剛好想找人說說話。', '同修好，這邊有位子。'],
+    bye: ['好，路上小心。', '改天再聊，我會在這。', '去吧，我繼續等我的茶。'],
+    chat: ['我今天的功課是不搶著說話，已經忍三分鐘了。', '聽說有人一口氣打了一百隻脾氣，回家還是跟家人吵——哈哈，是我。', '奉茶的時候，我最喜歡看對方愣一下，然後笑出來。', '前賢說過，穩不是慢，是知道自己在往哪走。', '我試過一整天不說「但是」，結果發現自己原來這麼愛反駁。', '遇到不順眼的人，我就想：他現在的脾氣，大概也有八十分吧。', '做事要勤，說話要慢，吃飯要香，睡覺要熟。我只做到最後兩個。', '你看那邊的燈，風一吹就晃，可它不會熄。'],
+    hint: {},
+  },
+  hui: {
+    who: '同修・慧心',
+    greet: ['哇，你來了。', '我剛剛在想你會不會經過這裡。', '嗨，今天心情怎麼樣？'],
+    bye: ['好喔，慢慢走。', '下次也來找我，我會想出新點子。', '掰掰，記得吃飯。'],
+    chat: ['我覺得笑是會傳染的，所以我每天都先笑。', '這杯茶我等了好久……不是抱怨，是在觀察你的腳步有沒有急。', '他們說我腦袋裡全是點子，但最大的點子是：先吃飽。', '走路慢一點，風景會多一倍。', '我有三個願望：不遲到、不亂發脾氣、不再把鑰匙放進冰箱。', '被人誇的時候，我都先說「謝謝」，再偷偷開心。這樣最不彆扭。', '有時候我覺得，真正的功課是對自己說：「辛苦了。」', '你看起來有點累，要不要先坐一下？沒人規定要一直衝。'],
+    hint: {},
+  },
+  shou: {
+    who: '同修・守一',
+    greet: ['嗯，你來了。', '坐。', '剛好，我也想歇一下。'],
+    bye: ['好，去吧。', '嗯，再見。', '路上順。'],
+    chat: ['我叫守一，因為我只守住一件事：不要遲到。', '發呆不是浪費時間，是讓時間自己整理房間。', '我昨天夢到被一碗素麵追著跑，醒來就去吃了。', '很多人以為安靜很無聊，其實裡面很熱鬧，全是我自己在吵。', '人生有時像排隊，你急也沒用，不如看看前面那個人的背影有多好笑。', '我最近學到：「再說吧」是最浪費力氣的三個字。', '你有沒有發現，肚子餓的時候，所有的道理都變得很遠？', '我的口頭禪是「還行」。問我今天如何？還行。問我茶如何？也還行，但這杯特別行。'],
+    hint: {},
+  },
+};
+/* 同修專屬的提醒：看他有沒有喝到茶 */
+function compHint(c) {
+  if (c.served) return bagPick('ch-s', ['謝謝你的茶，我捧著慢慢喝。你繼續往前走，別為我停下。', '茶很暖，心也跟著暖了。你去忙吧，有空再來聊。', '這杯我記在心裡了，之後換我替你加油。']);
+  if (G.carry) return bagPick('ch-c', ['你手上那杯，是給我的嗎？靠近一點、點一下「奉茶」就行。', '哇，有茶香。靠過來一點，我在這。']);
+  return bagPick('ch-n', ['我在等一杯茶呢。奉茶席在西南邊，取了茶再來找我。', '要是你路過奉茶席，順手帶杯茶給我吧，聖業的功課就從這開始。', '奉茶席在那邊，取了茶，奉給我們任何一位都行。']);
+}
+const PERS_OF = (n) => n.pers || 'sage';
+function npcHint(n) {
+  const P_ = PERS[PERS_OF(n)], pool = [];
+  if (n.comp) return compHint(n);
+  const tips = Object.values(TIPS).map((f) => f()).filter(Boolean);
+  if (tips.length && rnd() < 0.55) return bagPick('tip:' + n.pers, tips[(rnd() * tips.length) | 0]);
+  const key = hintKey(); const arr = [...(P_.hint[key] || []), ...SH[key]];
+  const v = bagPick('h:' + n.pers + key, arr); return typeof v === 'function' ? v() : v;
+}
+function npcChat(n) {
+  const P_ = PERS[PERS_OF(n)], line = bagPick('c:' + n.pers, P_.chat);
+  if (!n.chatted) { n.chatted = true; G.joy = Math.min(100, G.joy + 2); sheng(); popText('法喜 +2', n.x, 4.4, n.z, '#8affd8', 0.8); }
+  return line;
+}
+function openChat(n) {
+  const P_ = PERS[PERS_OF(n)]; let lines;
+  if (n.pers === 'sage' && !G.talked) { lines = SAGE_LINES[0].slice(); G.talked = true; } else lines = [bagPick('g:' + n.pers, P_.greet)];
+  talk = { n, lines, i: 0, then: 'menu' }; $('talk').hidden = false; $('talkWho').textContent = n.who || P_.who; G.state = 'ui'; showTalk(); SFX.ok();
+}
+function showTalk() {
+  const T = talk, box = $('talkBtns'); $('talkSay').textContent = T.lines[T.i]; box.innerHTML = '';
+  const add = (txt, fn, cls = 'ghost') => { const b = document.createElement('button'); b.className = cls; b.textContent = txt; b.onclick = () => { SFX.ok(); fn(); }; box.appendChild(b); };
+  if (T.i < T.lines.length - 1) add('繼續', () => { T.i++; showTalk(); });
+  else if (T.then === 'menu') {
+    const say = (l, then = 'menu') => { T.lines = [l]; T.i = 0; T.then = then; showTalk(); };
+    add('有什麼要提醒我的？', () => say(npcHint(T.n)));
+    add('聊聊天', () => say(npcChat(T.n)));
+    add('先走了', () => say(bagPick('b:' + T.n.pers, PERS[PERS_OF(T.n)].bye), 'close'));
+  } else add('好', closeTalk);
+}
+function closeTalk() { talk = null; $('talk').hidden = true; G.state = 'play'; }
 
 /* ═════════════ 輸入 ═════════════ */
 const padEl = $('pad'), jb = $('joyBase'), jk = $('joyKnob');
@@ -1492,11 +1625,12 @@ function update(dt, t) {
   WORLD.platform.ready = G.bt ? true : (G.trialDone ? canFinale() : canTrial());
   WORLD.frontier.film.material.opacity = G.flaw <= NEED.flawFrontier ? 0.4 + Math.sin(t * 2) * 0.1 : 0.05;
   for (const c of WORLD.comps) { c.t += dt; c.F.g.position.y = c.served ? Math.abs(Math.sin(c.t * 5)) * 0.18 : Math.sin(c.t * 2) * 0.02; c.F.arms[1].rotation.x = c.served ? -2.4 + Math.sin(c.t * 9) * 0.4 : -Math.sin(c.t * 2) * 0.1; c.F.arms[1].rotation.z = c.served ? 2.4 : 0.9; c.bub.position.y = 3.75 + Math.sin(c.t * 3) * 0.12; if (c.bub.userData.t > 0) { c.bub.userData.t -= dt; if (c.bub.userData.t <= 0) c.bub.visible = false; } c.bub.visible = c.bub.userData.t === undefined ? true : c.bub.userData.t > 0; if (c.served && c.bub.userData.t <= 0) c.bub.visible = false; }
+  for (const n of WORLD.npcs) { n.t += dt; n.g.position.y = Math.sin(n.t * 2) * 0.02; n.F.arms[1].rotation.z = 0.9 + Math.sin(n.t * 1.7) * 0.1; }
   WORLD.sage.ex.position.y = 4.2 + Math.sin(t * 3) * 0.15; WORLD.sage.ex.visible = !G.talked;
   WORLD.sage.g.rotation.y = lerp(WORLD.sage.g.rotation.y, Math.atan2(P.x - WORLD.sage.x, P.z - WORLD.sage.z), 0.04);
   goalUpdate(); updateHud();
 }
-const CUE_IC = { sage: '💬', relay: '🗺️', work: '⚒️', forge: '🔨', veg: '🥬', tea: '🍵', serve: '🍵', lamp: '🏮', chest: '🎁', plat: '⚡', fr: '🧭' };
+const CUE_IC = { sage: '💬', chat: '💬', relay: '🗺️', work: '⚒️', forge: '🔨', veg: '🥬', tea: '🍵', serve: '🍵', lamp: '🏮', chest: '🎁', plat: '⚡', fr: '🧭' };
 const _cv = new THREE.Vector3(); let cueId = '';
 function updateCue(act, t) {   // 互動提示：氣泡直接浮在 NPC／物件頭上，顯示動詞，點氣泡也能互動
   const cue = $('cue');
