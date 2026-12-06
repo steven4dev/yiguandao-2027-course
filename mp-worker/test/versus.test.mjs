@@ -168,6 +168,34 @@ UP[3].send({ t: 'step', n: 0, s: 0, ok: true, k: 1, stage: 1, fam: 'se' }); awai
 UP[3].send({ t: 'leave' }); await UH.until(s => s.phase === 'done', 3000); ok(UH.state.result.winner === 0 && UH.state.result.reason === 'forfeit', '藍隊兩人都走了 → 紅隊獲勝（forfeit）');
 for (const c of [UH, ...UP]) { try { c.ws.close(); } catch (e) {} }
 
+console.log('⑬ 單人投影房（cast）');
+const cr2 = await api('/api/create', { method: 'POST', body: JSON.stringify({ cast: true }) }); const ccode = cr2.body.code, ck = cr2.body.ck;
+ok(cr2.status === 200 && /^[A-HJ-NP-Z2-9]{5}$/.test(ccode) && /^[A-HJ-NP-Z2-9]{12}$/.test(ck) && !cr2.body.hk, `投影房拿到房號 ${ccode} 和送出者金鑰`);
+ok((await api(`/api/room/${ccode}`)).body.cast === true, '房間資訊標示為投影房');
+const CB = client(ccode, 'CB'); await CB.ready; CB.send({ t: 'join', cast: true, ck: 'WRONGKEYXXXX' }); await sleep(250); ok(CB.errors.includes('bad_key'), '金鑰不對進不了送出者');
+const CP = client(ccode, 'CP'); await CP.ready; CP.send({ t: 'join', name: '路人' }); await sleep(250); ok(CP.errors.includes('cast_room'), '投影房不收玩家');
+const CW = client(ccode, 'CW'); await CW.ready; CW.send({ t: 'join', watch: true }); await CW.until(s => s.cast === true); ok(CW.state.cast === true && CW.state.players.every(p => !p), '觀看的人收到投影房狀態（沒有玩家）');
+const CC = client(ccode, 'CC'); await CC.ready; CC.send({ t: 'join', cast: true, ck }); await sleep(300); ok(CC.msgs.some(m => m.t === 'welcome' && m.cast) && CC.msgs.some(m => m.t === 'viewers' && m.n === 1), '送出者進房，知道有 1 位在看');
+ok(CW.msgs.some(m => m.t === 'cast' && m.k === 'on'), '觀看的人收到「手機上線」');
+const got = k => CW.msgs.filter(m => m.t === 'cast' && m.k === k);
+CC.send({ t: 'cast', k: 'start', diff: '修行', who: '小明' }); CC.send({ t: 'cast', k: 'hud', score: 120, lives: 3, maxLives: 3, combo: 2, hits: 1, tries: 2, diff: '修行', wave: '第一波・塵精' });
+CC.send({ t: 'cast', k: 'mon', name: '鏡鏡<script>', fam: 'se', stage: 1, lv: 5, gold: false, boss: false, keys: ['left', 'circle', 'x', 'y', 'z'], wave: '第一波・塵精', n: 0, evil: 'x' });
+CC.send({ t: 'cast', k: 'path', paths: [[[0, 0], [50, 50], [999, -999]], null], ok: [true], why: [''], keys: ['left'] });
+CC.send({ t: 'cast', k: 'res', ok: true, pts: 160, combo: 2, name: '鏡鏡', why: '', cname: '' }); await sleep(400);
+ok(got('hud')[0] && got('hud')[0].score === 120 && got('start')[0].who === '小明', '觀看的人收到開局與分數');
+const mon = got('mon')[0]; ok(mon && mon.name === '鏡鏡script' && mon.keys.length === 4 && !('evil' in mon), '怪物資料逐欄清洗（去掉 < >、符印最多 4 個、多餘欄位丟掉）');
+const pa = got('path')[0]; ok(pa && pa.paths[0][2][0] === 150 && pa.paths[0][2][1] === -150, '軌跡座標夾在 ±150');
+ok(got('res')[0] && got('res')[0].pts === 160, '收服結果有送到');
+CC.send({ t: 'cast', k: 'evil' }); CC.send({ t: 'ping', c: 1 }); await sleep(250); ok(!got('evil').length, '不在白名單的事件不轉發');
+let burst = got('hud').length; for (let i = 0; i < 60; i++) CC.send({ t: 'cast', k: 'hud', score: i }); await sleep(600); ok(got('hud').length - burst <= 26, '每秒最多轉發約 25 則（防洪）');
+CW.send({ t: 'cast', k: 'hud', score: 999999 }); await sleep(200); ok(!got('hud').some(m => m.score === 999999), '觀看的人不能偽造事件');
+const CW2 = client(ccode, 'CW2'); await CW2.ready; CW2.send({ t: 'join', watch: true }); await sleep(500);
+ok(CW2.msgs.some(m => m.t === 'cast' && m.k === 'mon') && CW2.msgs.some(m => m.t === 'cast' && m.k === 'hud'), '後來才打開的筆電，馬上補看到目前的怪與分數');
+ok(CC.msgs.filter(m => m.t === 'viewers').pop().n === 2, '送出者的「觀看人數」更新為 2');
+CC.send({ t: 'cast', k: 'end', kind: 'over', score: 356, hits: 1, acc: 25, maxCombo: 2, diff: '修行', who: '小明', caught: [{ name: '鏡鏡', lv: 5, isNew: true }] }); await sleep(300); ok(got('end')[0] && got('end')[0].caught[0].name === '鏡鏡' && got('end')[0].acc === 25, '結算有送到');
+CC.ws.close(); await sleep(400); ok(got('off').length === 1, '手機斷線，觀看的人收到「投影中斷」');
+for (const c of [CB, CP, CW, CW2, CC]) { try { c.ws.close(); } catch (e) {} }
+
 console.log('⑨ 防護');
 const D = client(code, 'D'); await D.ready; D.ws.send('x'.repeat(3000)); await sleep(300); ok(D.ws.readyState >= 2, '超大訊息會被斷線');
 const evil = new WebSocket(`${WS}/api/room/${code}/ws`, { headers: { Origin: 'https://evil.example' }, agent: wsAgent }); const evilRes = await new Promise(r => { evil.on('unexpected-response', (q, res) => r(res.statusCode)); evil.on('open', () => r('open')); evil.on('error', () => r('err')); });

@@ -7,6 +7,20 @@ import { DurableObject } from 'cloudflare:workers';
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // 去掉容易看錯的 I、O、0、1
 const CODE_LEN = 5, MAX_PLAYERS = 2, MAX_WATCHERS = 8, IDLE_MS = 30 * 60 * 1000, DC_GRACE_MS = 15 * 1000, COUNTDOWN_MS = 4500, GAME_MS = 120 * 1000, END_GRACE_MS = 6000;
 const LIVES = { easy: 3, normal: 3, hard: 2 };
+// 單人投影房（cast）：一支手機（持 ck 金鑰）把自己的單人遊戲事件送進來，伺服器只轉給觀看的筆電、不判分、不需要對手
+const CAST_KINDS = new Set(['start', 'mon', 'path', 'res', 'hud', 'end']), CAST_RATE = 25;
+const cStr = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f<>]/g, '').slice(0, n), cInt = (v, a, b) => Math.max(a, Math.min(b, Number(v) | 0));
+const cPts = v => Array.isArray(v) ? v.slice(0, 40).filter(q => Array.isArray(q) && q.length === 2).map(q => [cInt(q[0], -150, 150), cInt(q[1], -150, 150)]) : null;
+function castClean(m) {
+  const k = m.k, o = { t: 'cast', k };
+  if (k === 'start') { o.diff = cStr(m.diff, 8); o.who = cStr(m.who, 10); }
+  else if (k === 'mon') { Object.assign(o, { name: cStr(m.name, 24), fam: cStr(m.fam, 8), stage: cInt(m.stage, 1, 3), lv: cInt(m.lv, 1, 99), gold: !!m.gold, boss: !!m.boss, hp: cInt(m.hp, 0, 9), maxHp: cInt(m.maxHp, 0, 9), wave: cStr(m.wave, 30), n: cInt(m.n, 0, 999), keys: (Array.isArray(m.keys) ? m.keys : []).slice(0, 4).map(x => cStr(x, 8)) }); }
+  else if (k === 'path') { o.paths = (Array.isArray(m.paths) ? m.paths : []).slice(0, 4).map(cPts); o.ok = (Array.isArray(m.ok) ? m.ok : []).slice(0, 4).map(Boolean); o.why = (Array.isArray(m.why) ? m.why : []).slice(0, 4).map(x => cStr(x, 12)); o.keys = (Array.isArray(m.keys) ? m.keys : []).slice(0, 4).map(x => cStr(x, 8)); }
+  else if (k === 'res') { Object.assign(o, { ok: !!m.ok, pts: cInt(m.pts, 0, 99999), combo: cInt(m.combo, 0, 999), name: cStr(m.name, 24), why: cStr(m.why, 24), cname: cStr(m.cname, 12) }); }
+  else if (k === 'hud') { Object.assign(o, { score: cInt(m.score, 0, 9999999), lives: cInt(m.lives, 0, 9), maxLives: cInt(m.maxLives, 0, 9), combo: cInt(m.combo, 0, 999), hits: cInt(m.hits, 0, 999), tries: cInt(m.tries, 0, 999), diff: cStr(m.diff, 8), wave: cStr(m.wave, 30), who: cStr(m.who, 10) }); }
+  else if (k === 'end') { Object.assign(o, { kind: cStr(m.kind, 8), score: cInt(m.score, 0, 9999999), hits: cInt(m.hits, 0, 999), acc: cInt(m.acc, 0, 100), maxCombo: cInt(m.maxCombo, 0, 999), diff: cStr(m.diff, 8), who: cStr(m.who, 10), caught: (Array.isArray(m.caught) ? m.caught : []).slice(0, 18).map(c => ({ name: cStr(c && c.name, 24), lv: cInt(c && c.lv, 1, 99), isNew: !!(c && c.isNew), gold: !!(c && c.gold) })) }); }
+  return o;
+}
 // 2 對 2 合作：座位 0、1 是紅隊，2、3 是藍隊；加入順序依 SEAT_ORDER 排（紅1、藍1、紅2、藍2），兩隊人數一樣多
 const MAXP = { duo: 2, team: 4 }, SEAT_ORDER = { duo: [0, 1], team: [0, 2, 1, 3] };
 const TEAM_LIVES = { easy: 4, normal: 4, hard: 3 }, STAGE_PTS = { 1: 100, 2: 140, 3: 200 }, CUE_MS = 2800, STALL_MS = 14000, JOINT_WAIT_MS = 9000;
@@ -26,10 +40,11 @@ export default {
     if (url.pathname === '/api/create' && req.method === 'POST') {
       // 電腦建房（host:true）：多給一把「主持金鑰」，拿著它的觀戰畫面可以設定難度；這種房間的玩家沒有房主，開打由兩位玩家都按準備決定
       let body = {}; try { const t = await req.text(); if (t && t.length < 500) body = JSON.parse(t) || {}; } catch (e) {}
-      const hk = body.host === true ? [...crypto.getRandomValues(new Uint8Array(12))].map(x => ALPHABET[x % ALPHABET.length]).join('') : null;
+      const key = () => [...crypto.getRandomValues(new Uint8Array(12))].map(x => ALPHABET[x % ALPHABET.length]).join('');
+      const hk = body.host === true ? key() : null, ck = body.cast === true ? key() : null;   // ck＝單人投影的「送出者」金鑰
       for (let i = 0; i < 8; i++) {
-        const code = genCode(), stub = env.ROOMS.get(env.ROOMS.idFromName(code)), r = await stub.fetch('https://room/init', { method: 'POST', body: JSON.stringify({ hk }) });
-        if (r.status === 200) return json(hk ? { code, hk } : { code }, 200, c);
+        const code = genCode(), stub = env.ROOMS.get(env.ROOMS.idFromName(code)), r = await stub.fetch('https://room/init', { method: 'POST', body: JSON.stringify({ hk, ck }) });
+        if (r.status === 200) return json(ck ? { code, ck } : hk ? { code, hk } : { code }, 200, c);
       }
       return json({ error: 'busy' }, 503, c);
     }
@@ -51,7 +66,7 @@ export default {
 export class Room extends DurableObject {
   constructor(ctx, env) { super(ctx, env); this.s = null; ctx.blockConcurrencyWhile(async () => { this.s = (await ctx.storage.get('s')) || null; }); }
   async save() { await this.ctx.storage.put('s', this.s); await this.schedule(); }
-  newState(hk) { return { hk: hk || null, mode: 'duo', teams: null, phase: 'lobby', host: null, diff: 'easy', seed: 0, startAt: 0, endAt: 0, result: null, players: {}, touched: Date.now() }; }
+  newState(hk, ck) { return { hk: hk || null, ck: ck || null, mode: 'duo', teams: null, phase: 'lobby', host: null, diff: 'easy', seed: 0, startAt: 0, endAt: 0, result: null, players: {}, touched: Date.now() }; }
   slotsUsed() { return Object.values(this.s.players).map(p => p.slot); }
   byPid(pid) { return this.s.players[pid] || null; }
   bySlot(slot) { return Object.values(this.s.players).find(p => p.slot === slot) || null; }
@@ -64,9 +79,9 @@ export class Room extends DurableObject {
 
   async fetch(req) {
     const url = new URL(req.url);
-    if (url.pathname === '/init') { if (this.s) return new Response('exists', { status: 409 }); let b = {}; try { b = await req.json(); } catch (e) {} this.s = this.newState(typeof b.hk === 'string' ? b.hk.slice(0, 24) : null); await this.save(); return new Response('ok'); }
+    if (url.pathname === '/init') { if (this.s) return new Response('exists', { status: 409 }); let b = {}; try { b = await req.json(); } catch (e) {} this.s = this.newState(typeof b.hk === 'string' ? b.hk.slice(0, 24) : null, typeof b.ck === 'string' ? b.ck.slice(0, 24) : null); await this.save(); return new Response('ok'); }
     if (!this.s) return json({ exists: false }, 404);
-    if (url.pathname === '/info') { const n = Object.keys(this.s.players).length; return json({ exists: true, phase: this.s.phase, players: n, cx: !!this.s.hk, mode: this.s.mode, full: n >= this.maxP(), diff: this.s.diff }); }
+    if (url.pathname === '/info') { const n = Object.keys(this.s.players).length; return json({ exists: true, phase: this.s.phase, players: n, cx: !!this.s.hk, cast: !!this.s.ck, mode: this.s.mode, full: n >= this.maxP(), diff: this.s.diff }); }
     if (url.pathname === '/ws') { const pair = new WebSocketPair(); this.ctx.acceptWebSocket(pair[1]); return new Response(null, { status: 101, webSocket: pair[0] }); }
     return new Response('not found', { status: 404 });
   }
@@ -74,7 +89,7 @@ export class Room extends DurableObject {
   // —— 給每個人的快照（不含別人的通行碼）——
   snapshot(forPid) {
     const s = this.s, me = this.byPid(forPid);
-    return { t: 'state', cx: !!s.hk, mode: s.mode, teams: this.teamPublic(), you: me ? me.slot : -1, host: s.host ? (this.byPid(s.host) || {}).slot ?? -1 : -1, phase: s.phase, diff: s.diff, seed: s.seed, startAt: s.startAt, endAt: s.endAt, now: Date.now(), result: s.result,
+    return { t: 'state', cast: !!s.ck, cx: !!s.hk, mode: s.mode, teams: this.teamPublic(), you: me ? me.slot : -1, host: s.host ? (this.byPid(s.host) || {}).slot ?? -1 : -1, phase: s.phase, diff: s.diff, seed: s.seed, startAt: s.startAt, endAt: s.endAt, now: Date.now(), result: s.result,
       players: Array.from({ length: this.maxP() }, (_, i) => i).map(i => { const p = this.bySlot(i); return p ? { team: s.mode === 'team' ? i >> 1 : null, slot: i, name: p.name, avatar: p.avatar, ready: p.ready, lives: p.lives, score: p.score, hits: p.hits, combo: p.maxCombo, last: p.last, alive: p.alive, cur: p.cur || null, online: this.isConnected(p.pid) } : null; }), watchers: this.watchers().length };
   }
   broadcast() { for (const w of this.liveSockets()) { try { const a = w.deserializeAttachment() || {}; w.send(JSON.stringify(this.snapshot(a.pid))); } catch (e) {} } }
@@ -91,8 +106,16 @@ export class Room extends DurableObject {
     if (m.t === 'join' && m.watch) {   // 觀戰：不佔玩家位置、不能操作，只收廣播
       if (this.watchers().filter(w => w !== ws).length >= MAX_WATCHERS) { ws.send(JSON.stringify({ t: 'error', code: 'watch_full' })); return; }
       const ctl = !!(s.hk && typeof m.hk === 'string' && m.hk === s.hk);   // 持有主持金鑰的觀戰畫面＝電腦主持人
-      ws.serializeAttachment({ watch: true, ctl }); ws.send(JSON.stringify({ t: 'welcome', watch: true, ctl })); ws.send(JSON.stringify(this.snapshot(null))); this.broadcast(); return;
+      ws.serializeAttachment({ watch: true, ctl }); ws.send(JSON.stringify({ t: 'welcome', watch: true, ctl })); ws.send(JSON.stringify(this.snapshot(null)));
+      if (s.ck) { for (const k of ['start', 'hud', 'mon', 'end']) if (this.lastCast && this.lastCast[k]) ws.send(JSON.stringify(this.lastCast[k])); this.tellCaster(); return; }   // 投影房：新來的筆電補看到目前的畫面
+      this.broadcast(); return;
     }
+    if (m.t === 'join' && m.cast) {   // 單人投影的送出者（手機）：要帶對的金鑰；同時只留一個，新的取代舊的
+      if (!s.ck || typeof m.ck !== 'string' || m.ck !== s.ck) { ws.send(JSON.stringify({ t: 'error', code: 'bad_key' })); return; }
+      for (const w of this.liveSockets()) { if (w !== ws && (w.deserializeAttachment() || {}).cast) { try { w.close(1000, 'replaced'); } catch (e) {} } }
+      ws.serializeAttachment({ cast: true }); ws.send(JSON.stringify({ t: 'welcome', cast: true })); this.tellCaster(); this.toWatchers({ t: 'cast', k: 'on' }); return;
+    }
+    if (m.t === 'join' && s.ck) { ws.send(JSON.stringify({ t: 'error', code: 'cast_room' })); return; }   // 投影房不收玩家
     if (m.t === 'join') {
       let p = m.pid && s.players[m.pid] ? s.players[m.pid] : null;   // 斷線重連：用舊的通行碼拿回原本的位置
       if (!p) {
@@ -108,6 +131,13 @@ export class Room extends DurableObject {
       ws.serializeAttachment({ pid: p.pid });
       ws.send(JSON.stringify({ t: 'welcome', pid: p.pid, slot: p.slot, code: undefined }));
       await this.save(); this.broadcast(); return;
+    }
+    if (a.cast) {   // 送出者：只收白名單內的事件，欄位逐一清洗後轉給觀看的人；每秒最多 CAST_RATE 則
+      if (m.t !== 'cast' || !CAST_KINDS.has(m.k)) return;
+      const now = Date.now(); if (!this.castWin || now - this.castWin.t0 > 1000) this.castWin = { t0: now, n: 0 }; if (++this.castWin.n > CAST_RATE) return;
+      const o = castClean(m); this.lastCast = this.lastCast || {}; if (o.k === 'start') { this.lastCast = {}; } if (o.k === 'mon' || o.k === 'hud' || o.k === 'start' || o.k === 'end') this.lastCast[o.k] = o; if (o.k === 'end') delete this.lastCast.mon; if (o.k === 'mon') delete this.lastCast.end;
+      this.toWatchers(o); if (!this.castSaved || now - this.castSaved > 60000) { this.castSaved = now; await this.save(); }   // 偶爾存一次「最後活動時間」，避免閒置清理誤刪還在玩的房間
+      return;
     }
     if (a.watch) {   // 觀戰者送來的訊息一律忽略；只有電腦主持人可以在大廳設定難度
       if (a.ctl && m.t === 'set' && s.phase === 'lobby') {
@@ -166,8 +196,10 @@ export class Room extends DurableObject {
     if (m.t === 'leave') { await this.removePlayer(p.pid, 'left'); try { ws.close(1000, 'bye'); } catch (e) {} return; }
   }
 
+  tellCaster() { const n = this.watchers().filter(w => w !== this.closing).length; for (const w of this.liveSockets()) { try { if ((w.deserializeAttachment() || {}).cast) w.send(JSON.stringify({ t: 'viewers', n })); } catch (e) {} } }
   async webSocketClose(ws) {
-    const a = ws.deserializeAttachment() || {}; const p = a.pid && this.s ? this.byPid(a.pid) : null;
+    const a = ws.deserializeAttachment() || {};
+    if (this.s && this.s.ck) { this.closing = ws; try { if (a.cast) this.toWatchers({ t: 'cast', k: 'off' }); else if (a.watch) this.tellCaster(); } finally { this.closing = null; } return; } const p = a.pid && this.s ? this.byPid(a.pid) : null;
     this.closing = ws;
     try { if (p && !this.isConnected(p.pid)) { p.dc = Date.now(); await this.save(); this.broadcast(); } } finally { this.closing = null; }
   }
