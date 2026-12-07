@@ -146,7 +146,8 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
 #title .tTop,#title .tBot{display:flex;flex-direction:column;align-items:center;width:100%;max-width:400px;text-align:center}
 #title .tGap{flex:1;min-height:40px}
 #title .tBot .stack{max-width:340px}
-#title .seg{margin:0 0 10px}
+#title .seg{margin:0 0 10px}#btnMP{display:none!important}
+.seg.s2{grid-template-columns:repeat(2,1fr)}.seg.s2 .segPill{width:calc((100% - 6px) / 2)}.seg.s2[data-sel="mp"] .segPill{transform:translateX(100%)}
 .seg{position:relative;display:grid;grid-template-columns:repeat(3,1fr);width:228px;padding:3px;border-radius:999px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 .seg button{position:relative;z-index:1;padding:7px 0;border-radius:999px;font-weight:700;font-size:14px;color:#e9dccb;transition:color .25s}
 .seg button.on{color:#2a1300}
@@ -340,10 +341,11 @@ body.kid .evoFold{display:none}body.kid .cdsc{font-size:15px;line-height:1.45}bo
     <div class="seg" id="genSeg" role="radiogroup" aria-label="選擇乾道、不分或坤道" data-sel="q">
       <i class="segPill"></i><button role="radio" data-g="q">乾道</button><button role="radio" data-g="n">不分</button><button role="radio" data-g="k">坤道</button>
     </div>
+    <div class="seg s2" id="playSeg" role="radiogroup" aria-label="選擇單人勇闖或切磋琢磨" data-sel="solo" hidden><i class="segPill"></i><button role="radio" data-p="solo">單人勇闖</button><button role="radio" data-p="mp">切磋琢磨</button></div>
     <p class="story">酒、色、財、氣化成心魔排山倒海湧來，<br>八德自動出手，集滿三寶施展大招！</p>
     <div class="stack">
       <button class="btn" id="btnStart">⚔️ 出發</button>
-      <button class="btn ghost" id="btnMP" hidden>⚔️ 切磋琢磨・相約練功坊</button>
+      <button class="btn ghost" id="btnMP" hidden>⚔️ 切磋琢磨・相約練功坊</button>   <!-- 保留給程式相容；畫面改用上面的膠囊切換 -->
     </div>
     <div class="rec" id="rec"></div>
     <p class="hits" id="hitsLine" hidden>👣 已經有 <img id="hitsImg" alt="累計人次" height="16"> 來玩過心魔島</p>
@@ -442,7 +444,7 @@ body.kid .evoFold{display:none}body.kid .cdsc{font-size:15px;line-height:1.45}bo
 <script src="../../game/qrcode.js"></script>
 <script type="module">
 'use strict';
-const VER = 'v261204.36';
+const VER = 'v261204.37';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
@@ -1794,7 +1796,14 @@ function pauseGame() { if (G.state !== 'play' || G.mp || G.demo) return;   // �
 $('btnResume').onclick = () => { $('pause').hidden = true; G.state = 'play'; last = performance.now(); };
 $('btnRestart').onclick = () => startGame();
 $('btnPause').onclick = pauseGame;
-$('btnStart').onclick = () => startGame();
+let PLAYM = 'solo';   // 開始畫面的玩法：單人勇闖／切磋琢磨（連線）
+function paintPlay() {
+  document.querySelectorAll('#playSeg button').forEach((b) => { const on = b.dataset.p === PLAYM; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+  $('playSeg').dataset.sel = PLAYM; $('btnStart').textContent = PLAYM === 'mp' ? '⚔️ 相約練功坊' : '⚔️ 出發';
+}
+document.querySelectorAll('#playSeg button').forEach((b) => { b.onclick = () => { PLAYM = b.dataset.p; paintPlay(); }; });
+$('btnStart').onclick = () => (PLAYM === 'mp' && !$('playSeg').hidden ? mpOpenEntry() : startGame());
+paintPlay();
 $('btnHow').onclick = () => { $('howBox').hidden = false; };
 $('howOk').onclick = () => { $('howBox').hidden = true; };
 $('btnAgain').onclick = () => startGame();
@@ -1984,7 +1993,7 @@ function mpQR(el, text) {
 }
 function mpShow(id) { for (const x of ['title', 'mp', 'mpWait', 'mpEnd', 'over']) $(x).hidden = x !== id; }
 function mpMsg(t, which = 'mpMsg') { $(which).textContent = t || ''; }
-async function mpHealth() { try { const r = await fetch(MP_API + '/health', { cache: 'no-store' }); if ((await r.json()).ok) { $('btnMP').hidden = false; return true; } } catch (e) {} return false; }
+async function mpHealth() { try { const r = await fetch(MP_API + '/health', { cache: 'no-store' }); if ((await r.json()).ok) { $('btnMP').hidden = false; $('playSeg').hidden = false; return true; } } catch (e) {} return false; }
 function mpOpenEntry(code = '') {
   genReset(); gc('動作/心魔島/打開練功坊');
   audio(); mpShow('mp'); $('mpEntry').hidden = false; $('mpRoom').hidden = true; mpMsg('');
