@@ -351,6 +351,10 @@ const robeGeo = new THREE.LatheGeometry([[0, 0], [0.42, 0], [0.44, 0.05], [0.38,
 const lam = (color, x = {}) => new THREE.MeshLambertMaterial({ color, ...x });
 const inkMat = lam('#1f1a1a'), blushMat = lam('#f4a9b5', { transparent: true, opacity: 0.75 });
 const ARM_REST = 0.9;
+// 雞蛋花花瓣：橢圓，花瓣根部白色、往花瓣尖漸層成淺粉紅
+const PETAL = (() => { const gg = new THREE.CircleGeometry(1, 20); gg.translate(0, 1, 0); gg.scale(0.1, 0.125, 1); const p = gg.attributes.position, col = [], a = new THREE.Color('#ffffff'), b = new THREE.Color('#ffa9c9'), c = new THREE.Color();
+  for (let i = 0; i < p.count; i++) { const k = Math.min(1, p.getY(i) / 0.25); c.copy(a).lerp(b, Math.pow(k, 0.8)); col.push(c.r, c.g, c.b); } gg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return gg; })();
+const petalMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
 const BODY_COL = { soy: '#d9c9f5', judge: '#b3d4f2', pinky: '#ffb0cf', nose: '#c9eab0', grandma: '#f4b8a8', elder: '#f6dc9a', mage: '#f8cfd9' };
 function makeDoll(def, add = true) {
   const root = new THREE.Group(), rig = new THREE.Group(), body = new THREE.Group(); root.add(rig); rig.add(body);
@@ -371,7 +375,9 @@ function makeDoll(def, add = true) {
   const ud = {};
   if (id === 'soy') {   // 打醬油：頭頂迷你醬油瓶蓋、身上掛古早味醬油壺、一臉事不關己（嘴巴一條線）
     smile.visible = false; mesh(new THREE.BoxGeometry(0.14, 0.024, 0.02), inkMat, 0, 0.87, 0.5);
-    mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.07, 16), lam('#e6e6e6'), 0, 1.44, 0); mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.07, 12), lam('#c0392b'), 0, 1.5, 0);
+    const fl = new THREE.Group(); fl.position.set(0.25, 1.3, 0.3); fl.rotation.set(-0.45, 0.25, -0.3); g.add(fl);   // 頭上一朵淺粉紅雞蛋花：花心白、往外漸層成粉紅
+    for (let i = 0; i < 5; i++) { const pt = new THREE.Mesh(PETAL, petalMat); pt.rotation.set(0, 0, i * 1.2566); pt.rotateY(0.28); pt.position.z = i * 0.004; fl.add(pt); }
+    mesh(dotGeo, lam('#ffffff'), 0, 0, 0.03, fl).scale.set(0.045, 0.045, 0.025);
     const jug = new THREE.Group(); jug.position.set(0.38, 0.38, 0.12); jug.rotation.z = -0.2; g.add(jug);
     mesh(new THREE.SphereGeometry(0.15, 14, 10), lam('#3a2216'), 0, 0, 0, jug).scale.set(1, 1.2, 1); mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.12, 10), lam('#3a2216'), 0, 0.2, 0, jug);
     mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.04, 10), lam('#c0392b'), 0, 0.27, 0, jug); mesh(new THREE.BoxGeometry(0.14, 0.12, 0.02), lam('#fff0c0'), 0, 0, 0.14, jug);
@@ -385,10 +391,13 @@ function makeDoll(def, add = true) {
     mesh(new THREE.CylinderGeometry(0.16, 0.06, 0.3, 14, 1, true), lam('#f2f2f2', { side: THREE.DoubleSide }), 0, -0.12, 0, mg); mesh(new THREE.TorusGeometry(0.16, 0.025, 6, 16), lam('#e5493a'), 0, -0.27, 0, mg).rotation.x = Math.PI / 2;
   }
   if (id === 'pinky') {   // 小粉紅：全身粉嫩、頭上小花＋光環
-    const f = new THREE.Group(); f.position.set(0.33, 1.24, 0.14); g.add(f);
-    for (let i = 0; i < 5; i++) { const a = i * 1.257; mesh(dotGeo, lam('#ffffff'), Math.cos(a) * 0.08, Math.sin(a) * 0.08, 0, f).scale.setScalar(0.06); }
-    mesh(dotGeo, lam('#f4d35e'), 0, 0, 0.02, f).scale.setScalar(0.045);
-    const halo = mesh(new THREE.TorusGeometry(0.26, 0.035, 8, 24), new THREE.MeshBasicMaterial({ color: '#ffe36b' }), 0, 1.62, 0); halo.rotation.x = Math.PI / 2; ud.halo = halo;
+    const hairM = lam('#3b2a26');   // 男生：短刺蝟頭、粗眉毛、藍色領結
+    const cap = mesh(new THREE.SphereGeometry(1, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), hairM, 0, 1.12, -0.06); cap.scale.set(0.5, 0.36, 0.5); cap.rotation.x = -0.32;
+    for (const [x, z, rz, rx] of [[-0.2, 0.18, 0.7, 0.5], [-0.07, 0.24, 0.25, 0.7], [0.07, 0.24, -0.25, 0.7], [0.2, 0.18, -0.7, 0.5], [-0.12, -0.02, 0.4, -0.2], [0.12, -0.02, -0.4, -0.2], [0, 0.08, 0, 0.2]]) { const sp = mesh(coneU, hairM, x, 1.47 - Math.abs(x) * 0.35, z); sp.scale.set(0.1, 0.26, 0.1); sp.rotation.set(rx, 0, rz); }
+    for (const sx of [-1, 1]) { const b = mesh(boxU, hairM, sx * 0.15, 1.11, 0.47); b.scale.set(0.15, 0.045, 0.03); b.rotation.set(0, sx * 0.3, sx * -0.08); }
+    for (const sx of [-1, 1]) { const w = mesh(coneU, lam('#3b6fd8'), sx * 0.075, 0.62, 0.41); w.scale.set(0.06, 0.1, 0.03); w.rotation.z = sx * Math.PI / 2; }
+    mesh(dotGeo, lam('#2c55b0'), 0, 0.62, 0.43).scale.set(0.035, 0.035, 0.025);
+    const halo = mesh(new THREE.TorusGeometry(0.26, 0.035, 8, 24), new THREE.MeshBasicMaterial({ color: '#ffe36b' }), 0, 1.74, 0); halo.rotation.x = Math.PI / 2; ud.halo = halo;
   }
   if (id === 'nose') {   // 鼻毛怪：淺綠膚色、鼻子＋兩撮會飄的長鼻毛
     mesh(dotGeo, lam('#b4dc96'), 0, 0.92, 0.5).scale.set(0.09, 0.08, 0.08);
@@ -445,7 +454,7 @@ function poseDoll(u, walk, ph, t) {
   u.g.position.y = walk ? Math.abs(Math.cos(ph)) * 0.05 : (Math.sin(t * 3) + 1) * 0.012;
   u.g.rotation.x = walk ? 0.08 : 0; u.g.rotation.z = walk ? sw * 0.05 : 0;
   if (u.hairs) u.hairs.forEach(h => { h.rotation.z = h.userData.sx * 0.35 + Math.sin(t * 9 + h.userData.sx) * 0.25; h.rotation.x = 0.4 + (walk ? 0.4 : 0); });
-  if (u.halo) u.halo.position.y = 1.62 + Math.sin(t * 3) * 0.03;
+  if (u.halo) u.halo.position.y = 1.74 + Math.sin(t * 3) * 0.03;
   if (u.spark) u.spark.scale.setScalar(0.05 + Math.sin(t * 8) * 0.015);
 }
 /* 選角畫面的人偶小圖：另開一個小畫布一次畫好 */
@@ -454,7 +463,7 @@ function makePreviews() {
   try {
     const r = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); r.setPixelRatio(1); r.setSize(360, 360);
     const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight(0xffffff, 0x99aacc, 1.3)); const dl = new THREE.DirectionalLight(0xffffff, 1.8); dl.position.set(-3, 5, 6); sc.add(dl);
-    const cam = new THREE.PerspectiveCamera(28, 1, .1, 50); cam.position.set(0, 1.6, 5.2); cam.lookAt(0, .85, 0);
+    const cam = new THREE.PerspectiveCamera(28, 1, .1, 50); cam.position.set(0, 1.75, 5.4); cam.lookAt(0, 1.0, 0);
     for (const d of ROSTER) { const m = makeDoll(d, false); m.userData.ring.visible = m.userData.arrow.visible = m.userData.shadow.visible = false; m.rotation.y = .35; poseDoll(m.userData, false, 0, 0); sc.add(m); r.render(sc, cam); previews[d.id] = r.domElement.toDataURL(); sc.remove(m); }
     r.dispose();
   } catch (e) { }
