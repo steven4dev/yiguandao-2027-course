@@ -438,7 +438,8 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
   <div class="wrap">
     <canvas id="endCv" width="720" height="1060"></canvas>
     <div class="row">
-      <button class="big" id="btnCopy">複製文字分享 LINE</button>
+      <button class="big" id="btnShare">分享成績（圖片＋連結）</button>
+      <button class="ghost" id="btnCopy">複製文字分享 LINE</button>
       <a class="ghost" id="btnLine" target="_blank" rel="noopener">開啟 LINE</a>
       <button class="ghost" id="btnSave">存成圖片</button>
       <button class="ghost" id="btnMore">繼續逛逛</button>
@@ -2415,9 +2416,10 @@ function snapshotDoll() {
   const halo = new THREE.Group(); halo.position.set(0, 1.3, 0); for (const [rr, col, op] of [[0.55, '#ffe48a', 1], [0.8, '#fff4c8', 0.7]]) { const m = new THREE.Mesh(new THREE.TorusGeometry(rr, 0.035, 8, 36), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op })); m.rotation.x = Math.PI / 2 - 0.35; halo.add(m); } s.add(halo);
   r.render(s, c); const out = mk(420, 420); out.getContext('2d').drawImage(r.domElement, 0, 0); r.dispose(); return out;
 }
+const GAME_URL = 'https://steven4dev.github.io/yiguandao-2027-course/islands/xuan-guan-rpg/';   // 分享文字一定要帶網址，LINE 才會抓出預覽圖與連結
 function memoirText() {
   const sec = Math.round(G.playT), mm = Math.floor(sec / 60), top = G.finale ? '修到「返本還原」！' : '修到第二重・守一！';
-  return `🌟《聖凡兼修回憶錄》\n我在「全真群島：玄關錄《聖凡兼修傳》」\n${top}\n\n🏮 凡塵：盤纏累計 ${G.panTotal}、淨化心魔 ${G.kills} 隻\n🌿 聖業：天幣 ${G.tianTotal}、法喜最高 ${Math.round(G.joyPeak)}、奉茶 ${G.served} 位\n🔥 毛病脾氣：80 → ${Math.ceil(G.flaw)}\n🗺️ 探索 ${fogPct()}%　⏳ 修行 ${mm} 分 ${sec % 60} 秒\n\n人生如戲，戲如人生。玩要認真，不要入戲太深。\n謝謝你，攜手同行 🙏`;
+  return `🌟《聖凡兼修回憶錄》\n我在「全真群島：玄關錄《聖凡兼修傳》」\n${top}\n\n🏮 凡塵：盤纏累計 ${G.panTotal}、淨化心魔 ${G.kills} 隻\n🌿 聖業：天幣 ${G.tianTotal}、法喜最高 ${Math.round(G.joyPeak)}、奉茶 ${G.served} 位\n🔥 毛病脾氣：80 → ${Math.ceil(G.flaw)}\n🗺️ 探索 ${fogPct()}%　⏳ 修行 ${mm} 分 ${sec % 60} 秒\n\n人生如戲，戲如人生。玩要認真，不要入戲太深。\n謝謝你，攜手同行 🙏\n\n👉 一起來玩：${GAME_URL}`;
 }
 function drawMemoir() {
   const cvs = $('endCv'), g = cvs.getContext('2d'), Wd = 720, Hd = 1060;
@@ -2436,6 +2438,11 @@ function drawMemoir() {
 }
 function showEnd() { G.state = 'end'; drawMemoir(); $('end').hidden = false; $('btnLine').href = 'https://line.me/R/msg/text/?' + encodeURIComponent(memoirText()); }
 $('btnCopy').onclick = async () => { const tx = memoirText(); try { await navigator.clipboard.writeText(tx); } catch (e) { const ta = document.createElement('textarea'); ta.value = tx; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e2) {} ta.remove(); } $('btnCopy').textContent = '已複製，貼到 LINE 吧'; setTimeout(() => ($('btnCopy').textContent = '複製文字分享 LINE'), 2200); };
+$('btnShare').onclick = async () => {   // 手機：直接把回憶錄圖片＋文字＋連結交給系統分享（LINE、相簿、其他 App 都選得到）
+  const cv = $('endCv'), blob = await new Promise((r) => cv.toBlob(r, 'image/png'));
+  try { const f = new File([blob], '聖凡兼修回憶錄.png', { type: 'image/png' }); if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], text: memoirText() }); return; } await navigator.share({ title: '聖凡兼修回憶錄', text: memoirText(), url: GAME_URL }); } catch (e) { if (e && e.name === 'AbortError') return; $('btnCopy').click(); }
+};
+if (!navigator.share) { $('btnShare').hidden = true; $('btnCopy').className = 'big'; }
 $('btnSave').onclick = () => { const a = document.createElement('a'); a.download = '聖凡兼修回憶錄.png'; a.href = $('endCv').toDataURL('image/png'); a.click(); };
 $('btnMore').onclick = () => { $('end').hidden = true; G.state = 'play'; G.bt = null; P.inv = 0; MO.gold = 0.6; saveGame(); };
 
@@ -2552,7 +2559,7 @@ document.addEventListener('touchmove', (e) => { if (e.touches.length > 1 && e.ca
 buildWorld(); fogPaint(); if (hasSave()) { try { applySave(); } catch (e) { try { localStorage.removeItem(SKEY); } catch (_) {} newGame(); fogPaint(); } } initWisps(); buildHero(heroGen); syncSnd(); resize(); acctPaint();
 if (hasSave()) $('btnGo').textContent = '繼續修行';
 try { document.fonts.load('400 80px "Yuji Boku"', '壹貳參玄關錄聖凡兼修傳回憶返本還原第二重守一全真群島'); } catch (e) {}
-window.__xg = { PEER, CAM, G, P, WORLD, HERO, MO, fog, enemies: () => enemies, tp(x, z) { P.x = x; P.z = z; CAM.x = x; CAM.z = z; }, give(o) { Object.assign(G, o); }, startGame, startTrial, endTrial, startUlt, doAttack, doDash, spawn: spawnEnemy, snap: drawMemoir, showEnd, chargedAttack, openShop, openTalk, openMap, pressAct, releaseAct, findAct, respawn: () => respawn(), saveGame, snapshot, cutFlaw, startFinale, fogPct };
+window.__xg = { showEnd, PEER, CAM, G, P, WORLD, HERO, MO, fog, enemies: () => enemies, tp(x, z) { P.x = x; P.z = z; CAM.x = x; CAM.z = z; }, give(o) { Object.assign(G, o); }, startGame, startTrial, endTrial, startUlt, doAttack, doDash, spawn: spawnEnemy, snap: drawMemoir, showEnd, chargedAttack, openShop, openTalk, openMap, pressAct, releaseAct, findAct, respawn: () => respawn(), saveGame, snapshot, cutFlaw, startFinale, fogPct };
 window.__ready = 1; $('cvLoad').style.opacity = 0; setTimeout(() => ($('cvLoad').hidden = true), 700);
 CAM.x = P.x; CAM.z = P.z; requestAnimationFrame(frame);
 </script>
