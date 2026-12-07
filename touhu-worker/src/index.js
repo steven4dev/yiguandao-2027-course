@@ -15,9 +15,9 @@ import { DurableObject } from 'cloudflare:workers';
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // 去掉容易看錯的 I、O、0、1
 const CODE_LEN = 5, MAX_WATCHERS = 8, IDLE_MS = 30 * 60 * 1000;
 const PER_ROUND = 4, ROUNDS = 3, SUDDEN_MAX = 3;
-const SEATS = { '1v1': [0, 1], '2v2': [0, 2, 1, 3] }, MAXP = { '1v1': 2, '2v2': 4 };
+const SEATS = { '1v1': [0, 1], '2v2': [0, 2, 1, 3], solo: [0] }, MAXP = { '1v1': 2, '2v2': 4, solo: 1 };   // solo＝單人（大螢幕先開，玩家掃碼加入後在自己手機上玩，伺服器只轉送進度給大螢幕）
 const INPUTS = ['touch', 'motion', 'tap'];   // 各人的操作方式（只供顯示）
-const KINDS = ['1v1', '2v2'], PACES = ['sync', 'turn'], RULES = ['sum'], PTS = { in: 2, ear: 3, miss: 0 };
+const KINDS = ['solo', '1v1', '2v2'], PACES = ['sync', 'turn'], RULES = ['sum'], PTS = { in: 2, ear: 3, miss: 0 };
 const MAX_MSG = 14000;
 const CFG = (env) => ({
   COUNTDOWN: +env.COUNTDOWN_MS || 4000, REVEAL: +env.REVEAL_MS || 9000, TURN_REVEAL: +env.TURN_REVEAL_MS || 4000, ACK_WAIT: +env.ACK_WAIT_MS || 9000,
@@ -197,7 +197,8 @@ export class Room extends DurableObject {
       const ctl = !!(s.hk && typeof m.hk === 'string' && m.hk === s.hk);
       ws.serializeAttachment({ watch: true, ctl }); this.sendWs(ws, { t: 'welcome', watch: true, ctl, solo: !!s.solo }); this.sendWs(ws, this.snapshot(null));
       if (s.solo && !ctl) this.sendWs(ws, { t: 'solo', st: s.solo.cur, ev: null, late: true });   // 單人投影房：晚到的觀戰者先拿到目前進度
-      this.broadcast(); return;
+      if (s.kind === 'solo' && s.sd && s.players[s.sd.pid]) this.sendWs(ws, { t: 'solo', st: s.sd.cur, ev: null, late: true });   // 大螢幕先開的單人房：重新整理的大螢幕也拿得到目前進度
+      this.tellN(); this.broadcast(); return;
     }
     if (m.t === 'join' && s.solo) { this.sendWs(ws, { t: 'error', code: 'solo' }); return; }   // 單人投影房不收玩家
     if (m.t === 'join') {
@@ -220,8 +221,8 @@ export class Room extends DurableObject {
     if (m.t === 'set' && s.phase === 'lobby' && isHost) {
       const ps = Object.values(s.players);
       if (KINDS.includes(m.kind) && m.kind !== s.kind) {
-        if (m.kind === '1v1' && ps.length > 2) { this.sendWs(ws, { t: 'error', code: 'too_many' }); }
-        else { s.kind = m.kind; ps.forEach((q, i) => { q.slot = SEATS[s.kind][i]; }); }
+        if (m.kind === 'solo' && ps.length > 1 || m.kind === '1v1' && ps.length > 2) { this.sendWs(ws, { t: 'error', code: 'too_many' }); }
+        else { s.kind = m.kind; s.sd = null; ps.forEach((q, i) => { q.slot = SEATS[s.kind][i]; }); }
       }
       if (PACES.includes(m.pace)) s.pace = m.pace;
       if (RULES.includes(m.rule)) s.rule = m.rule;
@@ -236,9 +237,14 @@ export class Room extends DurableObject {
     }
     if (a.watch) return;   // 觀戰者送來的其他訊息一律忽略
     const me = this.byPid(a.pid); if (!me) return;
+    if (m.t === 'solo' && s.kind === 'solo') {   // 大螢幕先開的單人房：玩家手機送來進度與每一矢，轉給所有觀戰者（含大螢幕）
+      const st = cleanSolo(m.st), ev = cleanEv(m.ev); if (!st) return;
+      s.sd = { pid: me.pid, cur: st }; const out = JSON.stringify({ t: 'solo', st, ev }); for (const w of this.watchers()) { try { w.send(out); } catch (e) {} }
+      await this.save(); return;
+    }
     if (m.t === 'profile') { if (m.name) me.name = cleanName(m.name); if (m.avatar) me.avatar = String(m.avatar).slice(0, 24); if (m.input) me.input = INPUTS.includes(m.input) ? m.input : 'touch'; await this.save(); this.broadcast(); return; }
     if (m.t === 'leave') { if (s.phase === 'lobby') { delete s.players[me.pid]; if (s.host === me.pid) s.host = Object.keys(s.players)[0] || null; } else { me.gone = true; me.dc = Date.now(); this.autoSkip(); } try { ws.close(1000, 'bye'); } catch (e) {} await this.save(); this.broadcast(); return; }
-    if (m.t === 'ready' && s.phase === 'lobby') { me.ready = !!m.ready; if (this.allReady()) this.startGame(); await this.save(); this.broadcast(); return; }
+    if (m.t === 'ready' && s.phase === 'lobby' && s.kind !== 'solo') { me.ready = !!m.ready; if (this.allReady()) this.startGame(); await this.save(); this.broadcast(); return; }
     if (m.t === 'rematch' && s.phase === 'end') {
       s.phase = 'lobby'; s.g = null; s.result = null; s.startAt = 0;
       for (const [pid, q] of Object.entries(s.players)) { q.ready = false; if (q.gone || !this.isConnected(pid)) delete s.players[pid]; }
@@ -268,13 +274,17 @@ export class Room extends DurableObject {
   }
   toWatchers(obj) { const t = JSON.stringify(obj); for (const w of this.watchers()) { try { w.send(t); } catch (e) {} } }
 
+  tellN() {   // 單人投影房（玩家先玩）：告訴投影者現在有幾台在看
+    const s = this.s; if (!s || !s.solo) return; const n = this.watchers().filter((w) => w !== this.closing && !this.att(w).ctl).length, out = JSON.stringify({ t: 'solo-n', n });
+    for (const w of this.watchers()) if (this.att(w).ctl) { try { w.send(out); } catch (e) {} }
+  }
   async webSocketClose(ws) {
     if (!this.s) return; const a = this.att(ws); this.closing = ws;
     if (a.pid && this.byPid(a.pid)) {
       const p = this.byPid(a.pid);
       if (this.s.phase === 'lobby') { if (!this.isConnected(p.pid)) { p.dc = Date.now(); } } else if (!this.isConnected(p.pid)) p.dc = Date.now();
     }
-    await this.save(); this.broadcast(); this.closing = null;
+    this.tellN(); await this.save(); this.broadcast(); this.closing = null;
   }
   async webSocketError(ws) { await this.webSocketClose(ws); }
 
