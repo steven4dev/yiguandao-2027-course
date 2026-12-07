@@ -182,26 +182,30 @@ const foam = new THREE.Mesh(new THREE.RingGeometry(HEXV + .3, HEXV + 2.4, 6), ne
 foam.rotation.x = -Math.PI / 2; foam.position.y = -2.35; scene.add(foam);
 
 /* 道具：樹、棕櫚、竹子、石頭 */
+const TALL = [];   // 會擋住後方角色的高物件
+function tallReg(p, obj, x, z, h, w) { const sc = p.userData.sc || 1; obj.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; } }); TALL.push({ obj, x: x * sc, z: z * sc, h: h * sc, w: w * sc, op: 1 }); }
 const OBS = [];   // 實心物件（圓形碰撞）：座標已換算成世界座標，跟著所在區沉沒
 function reg(p, x, z, r) { const sc = p.userData.sc || 1; OBS.push({ x: x * sc, z: z * sc, r: r * sc, zi: p.userData.zone }); }
 function obsNow(o) { if (!zones[o.zi] || zones[o.zi].state === 'sunk' || zones[o.zi].state === 'gone') return null; const k = o.zi === 0 ? G.centerR / CR0 : 1; return [o.x * k, o.z * k, o.r * k]; }
-function tree(p, x, z, col, s = 1) { reg(p, x, z, .6 * s); pole(p, 0x8a5a44, x, 1.1 * s, z, .28 * s, 2.2 * s); blob(p, col, x, 3.0 * s, z, 1.5 * s, .85); blob(p, lighten(col, .12), x + .95 * s, 2.5 * s, z + .3 * s, 1.0 * s, .85); blob(p, darken(col, .92), x - .85 * s, 2.6 * s, z - .2 * s, 1.1 * s, .8); }
+function tree(p, x, z, col, s = 1) { reg(p, x, z, .6 * s); const t = new THREE.Group(); p.add(t); pole(t, 0x8a5a44, x, 1.1 * s, z, .28 * s, 2.2 * s); blob(t, col, x, 3.0 * s, z, 1.5 * s, .85); blob(t, lighten(col, .12), x + .95 * s, 2.5 * s, z + .3 * s, 1.0 * s, .85); blob(t, darken(col, .92), x - .85 * s, 2.6 * s, z - .2 * s, 1.1 * s, .8); tallReg(p, t, x, z, 4.2 * s, 2.3 * s); }
 function palm(p, x, z, s = 1, lean = .3) { reg(p, x, z, .5 * s);
   const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rr(0, 6.28); p.add(g);
   for (let k = 0; k < 4; k++) pole(g, 0xc19a64, lean * (k + .5) * .38 * s, (.5 + k) * s, 0, (.27 - k * .025) * s, 1.05 * s, { rz: -lean * .38 });
   const tx = lean * 1.5 * s, ty = 4.05 * s;
   for (let k = 0; k < 7; k++) { const a = k * Math.PI * 2 / 7, f = new THREE.Group(); f.position.set(tx, ty, 0); f.rotation.y = -a; g.add(f); blob(f, k % 2 ? 0x45b84e : 0x3aa346, 1.0 * s, -.12 * s, 0, 1, .09, { rz: -.35 }).scale.set(1.5 * s, .12 * s, .42 * s); }
   blob(g, 0x6b4a2e, tx, ty - .3 * s, .15 * s, .2 * s); blob(g, 0x6b4a2e, tx + .2 * s, ty - .35 * s, -.15 * s, .2 * s);
+  tallReg(p, g, x, z, 4.6 * s, 2.4 * s);
 }
-function bamboo(p, x, z, s = 1) { reg(p, x, z, .9 * s);
+function bamboo(p, x, z, s = 1) { reg(p, x, z, .9 * s); const q = p; p = new THREE.Group(); q.add(p);
   for (let k = 0; k < 5; k++) {
     const bx = x + rr(-.5, .5), bz = z + rr(-.5, .5), h = rr(2.8, 4.4) * s;
     pole(p, 0x7cc36a, bx, h / 2, bz, .14 * s, h); for (let n = 1; n < 4; n++) pole(p, 0x58a04c, bx, h * n / 4, bz, .17 * s, .09 * s);
     cone(p, 0x6cb85e, bx + .25, h - .3, bz, .3, .55, { rz: -1.2 });
   }
+  tallReg(q, p, x, z, 4.2 * s, 1.3 * s);
 }
-function rock(p, x, z, s = 1, col = 0x9a96e0) { reg(p, x, z, 1.0 * s); blob(p, col, x, .5 * s, z, .95 * s, .75, { ry: rr(0, 6) }); blob(p, lighten(col, .15), x + .8 * s, .3 * s, z + .4 * s, .5 * s, .7, { ry: rr(0, 6) }); }
-function bush(p, x, z, col = 0x58bd4e, s = 1) { reg(p, x, z, .9 * s); blob(p, col, x, .5 * s, z, .8 * s, .8); blob(p, lighten(col, .15), x + .6 * s, .35 * s, z + .2 * s, .5 * s, .8); }
+function rock(p, x, z, s = 1, col = 0x9a96e0) { reg(p, x, z, .95 * s); reg(p, x + .8 * s, z + .4 * s, .5 * s); blob(p, col, x, .5 * s, z, .95 * s, .75, { ry: rr(0, 6) }); blob(p, lighten(col, .15), x + .8 * s, .3 * s, z + .4 * s, .5 * s, .7, { ry: rr(0, 6) }); }
+function bush(p, x, z, col = 0x58bd4e, s = 1) { reg(p, x, z, .8 * s); reg(p, x + .6 * s, z + .2 * s, .5 * s); blob(p, col, x, .5 * s, z, .8 * s, .8); blob(p, lighten(col, .15), x + .6 * s, .35 * s, z + .2 * s, .5 * s, .8); }
 function flowerBed(p, x, z, cols) { blob(p, 0x5db548, x, .12, z, 1.3, .18); for (let k = 0; k < 9; k++) blob(p, cols[k % cols.length], x + rr(-.9, .9), .35, z + rr(-.7, .7), .17, 1); }
 
 /* 地面細節：淺色色斑 + 草叢 */
@@ -219,6 +223,7 @@ function groundDetail(i, g) {
 }
 
 /* 七區主題布景（高的東西只放在畫面後方，不擋住角色） */
+const _post = []; const after0 = f => _post.push(f);
 function decorate(i, g) {
   if (i === 0) { // 醬油工廠
     for (let k = 0; k < 8; k++) { const t = k * Math.PI / 4 + .3, x = Math.cos(t) * 5.1, z = Math.sin(t) * 5.1; pole(g, 0x4a2e1e, x, .45, z, .38, .9); reg(g, x, z, .55); pole(g, 0x7a5236, x, .95, z, .3, .1); pole(g, 0xd04a3a, x, 1.04, z, .1, .1); }
@@ -226,7 +231,7 @@ function decorate(i, g) {
   }
   if (i === 1) { // 公審員的直播攝影棚（後方）
     let [x, z] = pz(1, 11.2, -13); pole(g, 0x444b66, x, 1.6, z, .08, 3.2); reg(g, x, z, .35); const rl = glow(g, 0xffffff, new THREE.TorusGeometry(.8, .13, 8, 20), x, 3.3, z, 1, 1, 1); rl.rotation.x = .25;
-    [x, z] = pz(1, 12.4, 9); const s = slab(g, 0x28324f, x, 1.9, z, 5.2, 2.8, .35); for (const dx of [-2, 0, 2]) reg(g, x + dx, z, 1.1); glow(g, 0x4ac8ff, boxU, x, 1.9, z + .2, 4.6, 2.3, .05);
+    [x, z] = pz(1, 12.4, 9); const s = slab(g, 0x28324f, x, 1.9, z, 5.2, 2.8, .35); for (const dx of [-2, 0, 2]) reg(g, x + dx, z, 1.1); tallReg(g, s, x, z, 3.3, 3.2); tallReg(g, glow(g, 0x4ac8ff, boxU, x, 1.9, z + .2, 4.6, 2.3, .05), x, z, 3.3, 3.2);
     for (const o of [-22, 20]) { [x, z] = pz(1, 8.8, o); pole(g, 0x444b66, x, .7, z, .07, 1.4); reg(g, x, z, .6); const cb = slab(g, 0x30344a, x, 1.55, z, .7, .55, .9); cb.rotation.y = .3; put(cylU, LM(0xcfd6e6), g, x + .1, 1.55, z + .55, .22, .3, .22, { rx: Math.PI / 2 }); }
     for (let k = 0; k < 4; k++) { [x, z] = pz(1, 6.6 + (k % 2) * .8, -26 + k * 17); slab(g, [0xff6b8a, 0xffd24a, 0x6bd0ff, 0x9a7bff][k], x, .3, z, .8, .6, .8); reg(g, x, z, .55); }
     return;
@@ -237,12 +242,12 @@ function decorate(i, g) {
     [x, z] = pz(2, 7.4, 0); pole(g, 0xffffff, x - 1.1, 1.1, z, .13, 2.2); pole(g, 0xffffff, x + 1.1, 1.1, z, .13, 2.2); reg(g, x - 1.1, z, .25); reg(g, x + 1.1, z, .25); glow(g, 0xffd0e4, new THREE.TorusGeometry(1.1, .1, 8, 18, Math.PI), x, 2.2, z, 1, 1, 1); return;
   }
   if (i === 3) { // 鼻毛怪的鼻毛森林
-    for (let k = 0; k < 7; k++) { const [x, z] = pz(3, rr(7, 12.2), rr(-24, 24)); const n = 5; for (let b = 0; b < n; b++) { const h = rr(1.2, 2.4), bx = x + rr(-.6, .6), bz = z + rr(-.6, .6), tilt = rr(-.3, .3); pole(g, 0x1a1a1a, bx, h / 2, bz, .06, h, { rz: tilt }); blob(g, 0xe9c9a2, bx - Math.sin(tilt) * h / 2 * 1.0, h, bz, .14, 1); } blob(g, 0xe9c9a2, x, .15, z, .5, .35); }
+    for (let k = 0; k < 7; k++) { const [x, z] = pz(3, rr(7, 12.2), rr(-24, 24)); reg(g, x, z, 1.0); const n = 5; for (let b = 0; b < n; b++) { const h = rr(1.2, 2.4), bx = x + rr(-.6, .6), bz = z + rr(-.6, .6), tilt = rr(-.3, .3); pole(g, 0x1a1a1a, bx, h / 2, bz, .06, h, { rz: tilt }); blob(g, 0xe9c9a2, bx - Math.sin(tilt) * h / 2 * 1.0, h, bz, .14, 1); } blob(g, 0xe9c9a2, x, .15, z, .5, .35); }
     rock(g, ...pz(3, 8.2, 12), 1, 0x7fb98a); bush(g, ...pz(3, 11.8, -20)); bush(g, ...pz(3, 11, 22), 0x4aa84a, .8); return;
   }
   if (i === 4) { // 惡婆婆的傳統市場
     for (const o of [-19, 19]) {
-      const [x, z] = pz(4, 11.2, o), st = new THREE.Group(); st.position.set(x, 0, z); st.rotation.y = Math.atan2(-x, -z); g.add(st);
+      const [x, z] = pz(4, 11.2, o), st = new THREE.Group(); st.position.set(x, 0, z); st.rotation.y = Math.atan2(-x, -z); g.add(st); after0(() => tallReg(g, st, x, z, 2.9, 2.2));
       slab(st, 0x9a6a44, 0, .5, 0, 2.6, 1, 1.3); for (const sx of [-.8, .8]) reg(g, x + Math.cos(st.rotation.y) * sx, z - Math.sin(st.rotation.y) * sx, .9); for (const px of [-1.2, 1.2]) pole(st, 0x7a5232, px, 1.6, -.55, .07, 2.2);
       for (let k = 0; k < 5; k++) slab(st, k % 2 ? 0xffffff : (o < 0 ? 0xe5493a : 0xf2b53a), -1.2 + k * .6, 2.75 - .0, -.1, .6, .1, 1.5, { rx: -.25 });
       for (let k = 0; k < 5; k++) blob(st, [0xff6b4a, 0xffd24a, 0x7bd05a, 0xff9a4a, 0xd04a7a][k], -.9 + k * .45, 1.15, .1, .21, 1);
@@ -252,7 +257,7 @@ function decorate(i, g) {
     bush(g, ...pz(4, 12, 24), 0x58bd4e, .8); return;
   }
   if (i === 5) { // 長輩的榕樹茶桌
-    let [x, z] = pz(5, 12.4, -22); tree(g, x, z, 0x3f9a52, 1.0); for (let k = 0; k < 5; k++) pole(g, 0x7a5232, x + rr(-1.4, 1.4), 1.3, z + rr(-1, 1), .04, 1.6);
+    let [x, z] = pz(5, 12.4, -22); tree(g, x, z, 0x3f9a52, 1.0); reg(g, x, z, 1.5); for (let k = 0; k < 5; k++) pole(g, 0x7a5232, x + rr(-1.4, 1.4), 1.3, z + rr(-1, 1), .04, 1.6);
     [x, z] = pz(5, 8.6, 10); pole(g, 0xb9b9b9, x, .45, z, 1.2, .9); reg(g, x, z, 1.3); pole(g, 0xd9d9d9, x, .95, z, 1.25, .1);
     blob(g, 0x4a8a6a, x - .3, 1.3, z, .32, .85); pole(g, 0x4a8a6a, x + .1, 1.35, z, .05, .3, { rz: -1 }); slab(g, 0xe8d3a0, x + .5, 1.03, z + .35, .6, .04, .6);
     for (const [a, b] of [[-1.7, 0], [1.4, 1.2], [.2, -1.7]]) { pole(g, 0x8a6a44, x + a, .3, z + b, .38, .6); reg(g, x + a, z + b, .45); }
@@ -312,7 +317,7 @@ function buildIsland() {
     const d = new THREE.Group(); d.scale.setScalar(PS); d.userData = { sc: PS, zone: i }; zones[i].props.add(d); decorate(i, d);
     scatter(i, zones[i].props);
   }
-  vertexProps();
+  vertexProps(); _post.forEach(f => f()); _post.length = 0;
 }
 buildIsland();
 
@@ -449,7 +454,7 @@ makePreviews();
 
 /* ───────── 遊戲狀態 ───────── */
 const G = { phase: 'menu', t: 0, rt: 0, cnt: 0, round: 0, chars: [], projs: [], fx: [], timers: [], me: null, centerR: CR0, warnTxt: '', sinkOrder: [], endT: 0, pick: 'soy', total: 4 };
-window.__omg = G; G.cb = camBase; G.cam = camera; G.prev = () => previews; G.obs = () => OBS; G.now = o => obsNow(o);
+window.__omg = G; G.cb = camBase; G.cam = camera; G.prev = () => previews; G.obs = () => OBS; G.tall = () => TALL; G.now = o => obsNow(o);
 const $ = id => document.getElementById(id);
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -656,10 +661,10 @@ function doAttack(c) {
     if (t) {
       const dx = t.x - c.x, dz = t.z - c.z, dist = Math.hypot(dx, dz) || 1, nx = dx / dist, nz = dz / dist;
       const px = t.x - nx * 1.2 - nz * .3, pz = t.z - nz * 1.2 + nx * .3;
-      if (ground(px, pz)) { ringFx(c.x, c.z, .3, 1.2, 0xff8fc0, .3); c.x = px; c.z = pz; ringFx(px, pz, 1.2, .3, 0xff8fc0, .3); }
+      if (ground(px, pz)) { ringFx(c.x, c.z, .3, 1.2, 0xff8fc0, .3); c.x = px; c.z = pz; solid(c); solid(c); ringFx(c.x, c.z, 1.2, .3, 0xff8fc0, .3); }
       c.fx = nx; c.fz = nz; pop('我們不要這樣啦～', c.x, c.z, '#ffc', 2.3);
       hurt(t, 1, c, { st: { stun: 1.1 } });
-    } else { const px = c.x + c.fx * 3.5, pz = c.z + c.fz * 3.5; if (ground(px, pz)) { ringFx(c.x, c.z, .3, 1.2, 0xff8fc0, .3); c.x = px; c.z = pz; } c.cd.atk = .5; }
+    } else { const px = c.x + c.fx * 3.5, pz = c.z + c.fz * 3.5; if (ground(px, pz)) { ringFx(c.x, c.z, .3, 1.2, 0xff8fc0, .3); c.x = px; c.z = pz; solid(c); solid(c); } c.cd.atk = .5; }
   }
 }
 function doUlt(c) {
@@ -682,7 +687,7 @@ function doUlt(c) {
   if (id === 'grandma') {
     const t = nearest(c); if (t) after(.25, () => {
       const dx = t.x - c.x, dz = t.z - c.z, dist = Math.hypot(dx, dz) || 1, px = t.x - dx / dist * 1.2, pz = t.z - dz / dist * 1.2;
-      if (ground(px, pz)) { c.x = px; c.z = pz; } c.fx = dx / dist; c.fz = dz / dist; ringFx(t.x, t.z, 2, .5, 0xff3a2a, .5);
+      if (ground(px, pz)) { c.x = px; c.z = pz; solid(c); solid(c); } c.fx = dx / dist; c.fz = dz / dist; ringFx(t.x, t.z, 2, .5, 0xff3a2a, .5);
       if (t.alive) hurt(t, 1, c, { st: { orz: 3.2 } });
     });
   }
@@ -741,7 +746,7 @@ function sinkTick(dt) {
 /* ───────── 角色更新 ───────── */
 function solid(c) {
   for (const o of OBS) {
-    const w = obsNow(o); if (!w) continue; const dx = c.x - w[0], dz = c.z - w[1], d = Math.hypot(dx, dz), m = w[2] + .7;
+    const w = obsNow(o); if (!w) continue; const dx = c.x - w[0], dz = c.z - w[1], d = Math.hypot(dx, dz), m = w[2] + .8;
     if (d < m) {
       const nx = d > .001 ? dx / d : 1, nz = d > .001 ? dz / d : 0; c.x = w[0] + nx * m; c.z = w[1] + nz * m;
       const vn = c.vx * nx + c.vz * nz; if (vn < 0) { c.vx -= vn * nx; c.vz -= vn * nz; } const kn = c.kx * nx + c.kz * nz; if (kn < 0) { c.kx -= kn * nx; c.kz -= kn * nz; }
@@ -751,7 +756,7 @@ function solid(c) {
 function updChar(c, dt) {
   const st = c.st; for (const k of STK) if (st[k] > 0) st[k] = Math.max(0, st[k] - dt);
   c.cd.atk -= dt; c.cd.dash -= dt; c.dashT -= dt; c.cast -= dt; c.inv -= dt;
-  if (c.fall) { c.vy -= 32 * dt; const py = c.y; c.y += c.vy * dt; if (py > -2.3 && c.y <= -2.3) splash(c.x, c.z); c.x += c.kx * dt * .3; c.z += c.kz * dt * .3; c.deadT += dt; return; }
+  if (c.fall) { c.vy -= 32 * dt; const py = c.y; c.y += c.vy * dt; if (py > -2.3 && c.y <= -2.3) splash(c.x, c.z); c.x += c.kx * dt; c.z += c.kz * dt; c.deadT += dt; return; }
   if (!c.alive) { c.deadT += dt; return; }
   c.energy = Math.min(100, c.energy + dt * 2.6);
   const inp = c.input;
@@ -778,7 +783,11 @@ function updChar(c, dt) {
   if (!hard && st.guilt <= 0 && inp.atk && c.cd.atk <= 0 && G.phase === 'play') doAttack(c);
   if (inp.ult) { inp.ult = false; if (!hard && st.guilt <= 0 && c.energy >= 100 && G.phase === 'play') doUlt(c); }
   if (c.jump > 0) c.jump = Math.max(0, c.jump - dt * .9);
-  if (c.dashT <= 0 && !ground(c.x, c.z)) { c.fall = true; c.vy = 0; die(c, '掉海'); }
+  if (c.dashT <= 0 && !ground(c.x, c.z)) {
+    c.fall = true; c.vy = 0; const r = Math.hypot(c.x, c.z) || 1; let nx = c.x / r, nz = c.z / r;
+    if (hexD(c.x, c.z) > APO - .5) { let b = 1, bd = -9; for (let i = 1; i <= 6; i++) { const d = c.x * ZN[i].x + c.z * ZN[i].z; if (d > bd) { bd = d; b = i; } } nx = ZN[b].x; nz = ZN[b].z; }
+    c.kx = nx * 4.5; c.kz = nz * 4.5; die(c, '掉海');
+  }
 }
 
 /* ───────── AI ───────── */
@@ -935,7 +944,17 @@ addEventListener('contextmenu', e => e.preventDefault());
 
 /* ───────── 畫面更新 ───────── */
 const tmpV = new THREE.Vector3(), camFollow = { k: 1, x: 0, z: 0 };
+function fadeTall(dt) {
+  for (const t of TALL) {
+    let hide = false;
+    for (const c of G.chars) { if (!c.alive) continue; const dz = t.z - c.z; if (dz > -1 && dz < t.h * .8 + 1 && Math.abs(c.x - t.x) < t.w) { hide = true; break; } }
+    const goal = hide ? .3 : 1; if (Math.abs(t.op - goal) < .01) continue;
+    t.op += (goal - t.op) * Math.min(1, dt * 8); if (Math.abs(t.op - goal) < .01) t.op = goal;
+    t.obj.traverse(o => { if (o.isMesh) { o.material.opacity = t.op; o.material.depthWrite = t.op > .97; } });
+  }
+}
 function render(dt) {
+  fadeTall(dt);
   const T = performance.now() / 1000;
   for (const c of G.chars) {
     const m = c.mesh, u = m.userData, st = c.st;
