@@ -53,6 +53,8 @@ A2.send({ t: 'bye' }); ok(await B.until(() => B.last && !B.last.ps.some(p => p[1
 B.ws.close(); await sleep(200);
 const cnt = await (await fetch(BASE + '/count', { headers: { Origin: ORIGIN } })).json(); ok(typeof cnt.n === 'number', `在線人數查詢：${cnt.n}`);
 
+const LOCALHOST = /localhost|127\.0\.0\.1/.test(BASE);   // 幽靈與留言會真的寫進伺服器，只在本機測，絕不寫進線上
+if (LOCALHOST) {
 console.log('⑥ 幽靈（足跡）');
 const track = n => Array.from({ length: n }, (_, i) => [i * 0.5, -10 + i * 0.2, 1.2]);
 const G1 = client(); await G1.ready; G1.msgs = []; G1.ws.on('message', d => { const m = JSON.parse(d); if (m.t === 'g') G1.g = m; });
@@ -104,4 +106,5 @@ U1.send({ t: 'emo', e: 3 }); ok(await U2.until(() => U2.es.length === 1) && U2.e
 U1.send({ t: 'emo', e: 4 }); await sleep(200); ok(U2.es.length === 1, '2 秒內連發被擋');
 await sleep(2100); U1.send({ t: 'emo', e: 99 }); await sleep(200); ok(U2.es.length === 1, '編號超出範圍被擋');
 [U1, U2, V].forEach(c => c.ws.close());
+}
 console.log(fail ? `\n❌ ${fail} 項失敗` : '\n✅ 全部通過'); process.exit(fail ? 1 : 0);
