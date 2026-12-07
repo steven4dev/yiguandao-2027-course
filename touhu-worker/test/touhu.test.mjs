@@ -156,4 +156,26 @@ console.log('單人投影');
   const last = w1.got('solo').at(-1); ok(last.st.round === 2 && last.st.n === 4 && last.st.score === 0 && !/[<>]/.test(last.st.name) && last.st.end === true && last.st.title === '矢直如心', '欄位會被限制範圍並清掉怪字元');
   cast.close(); w1.close(); w2.close();
 }
+// ---------- 9. 大螢幕先開的單人房（kind: solo）＋單人投影的人數回報 ----------
+console.log('大螢幕先開・單人');
+{
+  const { code, hk } = await create(true); const host = await new C(code, 'host').connect({ watch: true, hk });
+  host.send({ t: 'set', kind: 'solo' }); await until(() => host.st.kind === 'solo'); ok(host.st.players.length === 1, '主持人把房間改成單人（1 個座位）');
+  const P = await new C(code, '小明').connect(); await until(() => host.st.players[0] && host.st.players[0].name === '小明'); ok(P.slot === 0, '玩家掃碼加入單人房，拿到座位 0');
+  const P2 = await new C(code, '路人').connect().catch(() => null); await sleep(150); ok(!P2 || !P2.pid, '單人房第二個人進不來（滿了）');
+  P.send({ t: 'ready', ready: true }); await sleep(150); ok(host.st.phase === 'lobby', '單人房不會因為 ready 開局（玩家在自己手機上玩）');
+  P.send({ t: 'solo', st: { name: '小明', round: 0, n: 1, score: 55, ins: 1, ears: 1, hist: [[['in', 2, 3], ['ear', 3, 0]]], end: false, mode: 'touch' }, ev: { r: 0, n: 1, kind: 'ear', pts: 3, b: 0, rep: [0, -1000, 0, ...Array.from({ length: 30 }, (_, i) => [i, 100, 100, 0, 12]).flat()] } });
+  await until(() => host.got('solo').filter((m) => m.ev).length === 1, 3000, '大螢幕沒收到'); ok(host.got('solo')[0].st.score === 55 && host.got('solo')[0].ev.kind === 'ear', '玩家的進度與每一矢轉給大螢幕');
+  const host2 = await new C(code, 'host2').connect({ watch: true, hk }); await until(() => host2.got('solo').length >= 1, 3000); ok(host2.got('solo')[0].late === true && host2.got('solo')[0].st.score === 55, '大螢幕重新整理後拿得到目前進度');
+  host.send({ t: 'set', kind: '1v1' }); await sleep(150); ok(host.st.kind === '1v1', '主持人可以改回對戰');
+  host.close(); host2.close(); P.close();
+}
+{
+  const r = await fetch(BASE + '/api/create', { method: 'POST', headers: { Origin: ORIGIN }, body: JSON.stringify({ solo: true }) }), { code, hk } = await r.json();
+  const cast = await new C(code, 'me').connect({ watch: true, hk }); const w1 = await new C(code, 'w1').connect({ watch: true });
+  await until(() => cast.got('solo-n').some((m) => m.n === 1), 3000, '投影者沒收到人數'); ok(true, '投影者收到「1 台在看」');
+  const w2 = await new C(code, 'w2').connect({ watch: true }); await until(() => cast.got('solo-n').some((m) => m.n === 2), 3000); ok(true, '再來一台變 2 台');
+  w1.close(); await until(() => cast.got('solo-n').at(-1).n === 1, 3000, '離開沒更新'); ok(true, '一台離開變回 1 台');
+  cast.close(); w2.close();
+}
 console.log(`\n${pass} 通過，${fail} 失敗`); process.exit(fail ? 1 : 0);
