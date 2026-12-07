@@ -978,7 +978,7 @@ function makeCompanion(x, z, gen, body, name, ry) {   // 同修（等著奉茶�
   const F = makeFigure(gen, { body }); const g = new THREE.Group(); g.position.set(x, 0, z); F.root.scale.setScalar(FIG_S); g.add(F.root); g.add(shadowBlob(2.5)); g.rotation.y = ry; scene.add(g);
   const tag = label(name, { size: 0.46, w: 200 }); tag.position.set(0, 3.1, 0); g.add(tag);
   const bub = emojiSprite('🍵', 0.9); bub.position.set(0, 3.75, 0); g.add(bub);
-  col(x, z, 0.7); return { g, F, bub, x, z, served: false, t: rnd() * 9, name };
+  col(x, z, 0.7); return { g, F, bub, bubMap: bub.material.map, x, z, served: false, thirst: 0, n: 0, t: rnd() * 9, name };
 }
 
 /* ═════════════ 組裝世界 ═════════════ */
@@ -1647,7 +1647,7 @@ function findAct() {
 const canTrial = () => G.flaw <= NEED.flawBreak && G.tian >= NEED.tian && !G.trialDone;
 const canFinale = () => G.trialDone && G.flaw <= 0 && G.joy >= NEED.joyFull && !G.finale;
 function platformHint() { const need = []; if (G.flaw > NEED.flawBreak) need.push(`毛病脾氣 ${Math.ceil(G.flaw)}→${NEED.flawBreak} 以下`); if (G.tian < NEED.tian) need.push(`天幣 ${G.tian}/${NEED.tian}`); toast(`渡劫台還差：\n${need.join('　')}`, 3); }
-function finaleHint() { const need = []; if (G.flaw > 0) need.push(`毛病脾氣 ${Math.ceil(G.flaw)}→0`); if (G.joy < NEED.joyFull) need.push(`法喜 ${Math.round(G.joy)}/100`); toast(`返本還原還差：\n${need.join('　')}`, 3); }
+function finaleHint() { const need = []; if (G.flaw > 0) need.push(`毛病脾氣 ${Math.ceil(G.flaw)}→0`); if (G.joy < NEED.joyFull) need.push(`法喜 ${Math.round(G.joy)}/100`); toast(`返本還原還差：\n${need.join('　')}${G.joy < NEED.joyFull ? '\n同修又渴了，再奉杯茶可補法喜' : ''}`, 3.4); }
 function doWork() { G.workCd = 9; const n = G.shield ? Math.round(25 * 1.5) : 25; gainPan(n); cutFlaw(1, P.x, P.z, true); popText(`+${n} 盤纏`, P.x, 3.2, P.z, '#e8e2d0', 0.9); burst(P.x, 1, P.z, 18, '#e8e2d0', 6, 0.7, 0.4, 3, 6); toast(`工錢收下${G.shield ? '（法喜×1.5）' : ''}\n踏實的盤纏，養遠路`, 2.2); }
 function eatVeg(v) {
   if (G.st >= 99 && P.hp >= P.maxHp - 1) { toast('身心都飽滿，先不用吃。', 1.6); return; }
@@ -1655,9 +1655,10 @@ function eatVeg(v) {
   G.pan -= 5; G.st = 100; P.hp = Math.min(P.maxHp, P.hp + 35); SFX.ok(); popText('體力回滿', P.x, 3.2, P.z, '#9ad8ff', 0.9); burst(P.x, 1, P.z, 16, '#9be04a', 5, 0.7, 0.4, 2, 3); toast('一碗素食，體力回滿', 2);
 }
 function serve(c) {
-  c.served = true; G.carry = false; HERO.carry.visible = false; HERO.F.hold = false; G.served++; G.tian += 6; G.tianTotal += 6; G.joy = Math.min(100, G.joy + 10); SFX.tian(); sheng(); cutFlaw(3, c.x, c.z);
-  gainOrb(rndOrb()); gainOrb(rndOrb());
-  c.bub.material.map = emojiSprite('❤️').material.map; c.bub.userData.t = 3; popText('+6 天幣', c.x, 4.3, c.z, '#9ad8ff', 0.9); popText('法喜 +10', c.x, 3.7, c.z, '#8affd8', 0.8);
+  const again = c.n > 0; c.n++; c.served = true; c.thirst = 150; G.carry = false; HERO.carry.visible = false; HERO.F.hold = false;   // 同修 2 分半後又渴了，可以再奉；第一次拿全額，之後少一些（法喜照給，這是補滿法喜的穩定來源）
+  const tn = again ? 2 : 6; if (!again) G.served++; G.tian += tn; G.tianTotal += tn; G.joy = Math.min(100, G.joy + 10); SFX.tian(); sheng(); cutFlaw(again ? 1.5 : 3, c.x, c.z);
+  if (!again) { gainOrb(rndOrb()); gainOrb(rndOrb()); }
+  c.bub.material.map = emojiSprite('❤️').material.map; c.bub.userData.t = 3; popText(`+${tn} 天幣`, c.x, 4.3, c.z, '#9ad8ff', 0.9); popText('法喜 +10', c.x, 3.7, c.z, '#8affd8', 0.8);
   burst(c.x, 2, c.z, 24, '#ff9ab8', 5, 1, 0.4, 3, 1); ringFx(c.x, c.z, 0.5, 3.5, '#ffb8d0', 0.6); toast(`${c.name}：「謝謝，攜手同行！」`, 2.4);
 }
 function lightLamp(l, D) {
@@ -1808,7 +1809,7 @@ const SH = {
   tian: ['渡劫要 30 天幣，你還差一些。天幣是聖業賺的，奉茶、解洞天都有。', '脾氣夠低了，現在缺的是天幣。去東邊同修那兒奉茶，或進洞天點燈。', '天幣還沒湊齊呢。那不是打怪能賺的，往聖業那邊走走。', () => `天幣 ${G.tian}/${NEED.tian}，快了。洞天裡的燈全點亮，還有一只寶箱等你。`],
   trial: ['渡劫台就在前面，準備好就去叩門。三道雷，看準紅圈再閃。', '條件都齊了！渡劫時盯著地上的紅圈，雷落下前走出去就好。', '時候到了。雷是跟著你的位置落的，別站著不動。', '要去渡劫的話，先吃點東西把體力補滿，會從容很多。'],
   frontier: ['突破了，真好。毛病脾氣再降到 20 以下，「海外開荒」那塊碑就會亮。', () => `現在脾氣 ${fl()} 分，降到 20 以下，遠方的開荒碑就會亮起來。`, '下一站是海外開荒，不過得先把脾氣再磨細一點。'],
-  finale: [() => `脾氣還有 ${fl()}、法喜 ${Math.round(G.joy)}。兩邊都到位，回渡劫台就是「返本還原」。`, '差一點點了。脾氣歸零、法喜圓滿，最後一步在渡劫台。', '快到了，別心急。多替同修奉幾杯茶，法喜自然滿。'],
+  finale: [() => `脾氣還有 ${fl()}、法喜 ${Math.round(G.joy)}。兩邊都到位，回渡劫台就是「返本還原」。`, '差一點點了。脾氣歸零、法喜圓滿，最後一步在渡劫台。', '快到了，別心急。同修過一會兒又會口渴，再奉幾杯茶，法喜自然滿。'],
   ready: ['都備齊了，去渡劫台吧，這一趟是收尾。', '時候到了，回渡劫台看看。', '你已經準備好了，去吧。'],
   done: ['都走完了呢。剩下的路，就慢慢逛吧，這座島你比我還熟了。', '返本還原了，真好。之後想做什麼，就做什麼。', '回來就好。往後的日子，輕鬆些。'],
 };
@@ -1992,8 +1993,8 @@ function update(dt, t) {
   P.slowT = Math.max(0, P.slowT - dt); P.charmT = Math.max(0, P.charmT - dt); P.stunT = Math.max(0, P.stunT - dt);
   // 體力：停手片刻後回復（護盾時更快）
   G.stIdle = Math.max(0, G.stIdle - dt); if (G.stIdle <= 0 && !P.charging) G.st = Math.min(100, G.st + (G.shield ? 20 : 13) * dt);
-  // 法喜：衰減極慢；60 以上開啟順遂護盾（50 以下才關）
-  G.joy = Math.max(0, G.joy - 0.11 * dt); G.joyPeak = Math.max(G.joyPeak, G.joy);
+  // 法喜：衰減極慢；渡劫成功後不再流失（返本還原要 98，不能讓玩家追著流失跑）；60 以上開啟順遂護盾（50 以下才關）
+  if (!G.trialDone) G.joy = Math.max(0, G.joy - 0.11 * dt); G.joyPeak = Math.max(G.joyPeak, G.joy);
   const was = G.shield; if (!G.shield && G.joy >= 60) G.shield = true; else if (G.shield && G.joy < 50) G.shield = false;
   if (G.shield && !was) { toast('順遂護盾開啟\n打工×1.5・消脾氣×2・耗體力減半', 3); SFX.tian(); burst(P.x, 1, P.z, 30, '#ffe48a', 6, 1, 0.4, 3, 1); ringFx(P.x, P.z, 0.6, 4, '#ffe48a', 0.8); }
   if (!G.shield && was) toast('護盾淡去了，回聖業走走', 2.2);
@@ -2039,7 +2040,7 @@ function update(dt, t) {
   if (holdAct) { if (!act || act.id !== holdAct.id) releaseAct(); else { holdT += dt; $('hold').classList.add('on'); $('hold').firstElementChild.style.width = Math.min(100, (holdT / holdAct.hold) * 100) + '%'; if (holdT >= holdAct.hold) { const a = holdAct; releaseAct(); a.run(); } } }
   WORLD.platform.ready = G.bt ? true : (G.trialDone ? canFinale() : canTrial());
   WORLD.frontier.film.material.opacity = G.flaw <= NEED.flawFrontier ? 0.4 + Math.sin(t * 2) * 0.1 : 0.05;
-  for (const c of WORLD.comps) { c.t += dt; c.F.g.position.y = c.served ? Math.abs(Math.sin(c.t * 5)) * 0.18 : Math.sin(c.t * 2) * 0.02; c.F.arms[1].rotation.x = c.served ? -2.4 + Math.sin(c.t * 9) * 0.4 : -Math.sin(c.t * 2) * 0.1; c.F.arms[1].rotation.z = c.served ? 2.4 : 0.9; c.bub.position.y = 3.75 + Math.sin(c.t * 3) * 0.12; if (c.bub.userData.t > 0) { c.bub.userData.t -= dt; if (c.bub.userData.t <= 0) c.bub.visible = false; } c.bub.visible = c.bub.userData.t === undefined ? true : c.bub.userData.t > 0; if (c.served && c.bub.userData.t <= 0) c.bub.visible = false; }
+  for (const c of WORLD.comps) { c.t += dt; if (c.served && c.thirst > 0 && (c.thirst -= dt) <= 0) { c.served = false; c.bub.material.map = c.bubMap; c.bub.userData.t = undefined; c.bub.visible = true; } c.F.g.position.y = c.served ? Math.abs(Math.sin(c.t * 5)) * 0.18 : Math.sin(c.t * 2) * 0.02; c.F.arms[1].rotation.x = c.served ? -2.4 + Math.sin(c.t * 9) * 0.4 : -Math.sin(c.t * 2) * 0.1; c.F.arms[1].rotation.z = c.served ? 2.4 : 0.9; c.bub.position.y = 3.75 + Math.sin(c.t * 3) * 0.12; if (c.bub.userData.t > 0) { c.bub.userData.t -= dt; if (c.bub.userData.t <= 0) c.bub.visible = false; } c.bub.visible = c.bub.userData.t === undefined ? true : c.bub.userData.t > 0; if (c.served && c.bub.userData.t <= 0) c.bub.visible = false; }
   for (const n of WORLD.npcs) { n.t += dt; n.g.position.y = Math.sin(n.t * 2) * 0.02; n.F.arms[1].rotation.z = 0.9 + Math.sin(n.t * 1.7) * 0.1; }
   WORLD.sage.ex.position.y = 4.2 + Math.sin(t * 3) * 0.15; WORLD.sage.ex.visible = !G.talked;
   WORLD.sage.g.rotation.y = lerp(WORLD.sage.g.rotation.y, Math.atan2(P.x - WORLD.sage.x, P.z - WORLD.sage.z), 0.04);
