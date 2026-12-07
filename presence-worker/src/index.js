@@ -50,7 +50,7 @@ export default {
       const body = await req.text(); if (body.length > 6000) return new Response(null, { status: 413 });
       return env.HUB.get(env.HUB.idFromName('main')).fetch('https://hub/track', { method: 'POST', body });
     }
-    if (url.pathname === '/admin/notes' || url.pathname === '/admin/del') {   // 管理者專用：看／刪留言（要帶 ADMIN_KEY）
+    if (['/admin/notes', '/admin/del', '/admin/ghosts', '/admin/gdel'].includes(url.pathname)) {   // 管理者專用：看／刪留言（要帶 ADMIN_KEY）
       if (!env.ADMIN_KEY || url.searchParams.get('k') !== env.ADMIN_KEY) return json({ error: 'auth' }, 401, c);
       const r = await env.HUB.get(env.HUB.idFromName('main')).fetch('https://hub' + url.pathname + '?id=' + encodeURIComponent(url.searchParams.get('id') || ''));
       return new Response(r.body, { status: r.status, headers: { 'Content-Type': 'application/json; charset=utf-8', ...c } });
@@ -71,6 +71,8 @@ export class Hub extends DurableObject {
   async fetch(req) {
     const url = new URL(req.url);
     if (url.pathname === '/count') return json({ n: this.ctx.getWebSockets().length });
+    if (url.pathname === '/admin/ghosts') return json({ ghosts: ((await this.ctx.storage.get('g')) || []).map(o => ({ pub: o.pub, name: o.name, ago: Math.round((Date.now() - o.end) / 60000), pts: o.pts.length })) });
+    if (url.pathname === '/admin/gdel') { const id = url.searchParams.get('id') || ''; const g = ((await this.ctx.storage.get('g')) || []).filter(o => id !== 'all' && o.pub !== id); await this.ctx.storage.put('g', g); return json({ ok: true, left: g.length }); }
     if (url.pathname === '/admin/notes') return json({ notes: await this.allNotes() });
     if (url.pathname === '/admin/del') { const id = url.searchParams.get('id') || ''; const m = (await this.allNotes()).filter(o => o.id !== id); await this.ctx.storage.put('m', m); return json({ ok: true, left: m.length }); }
     if (url.pathname === '/track') { let m = null; try { m = JSON.parse(await req.text()); } catch (e) {} if (m) await this.saveTrack(m); return new Response(null, { status: 204 }); }

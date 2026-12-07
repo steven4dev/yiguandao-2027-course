@@ -1883,8 +1883,8 @@ const PERS = {
 /* 同修專屬的提醒：看他有沒有喝到茶 */
 function compHint(c) {
   if (c.served) return bagPick('ch-s', ['謝謝你的茶，我捧著慢慢喝。你繼續往前走，別為我停下。', '茶很暖，心也跟著暖了。你去忙吧，有空再來聊。', '這杯我記在心裡了，之後換我替你加油。']);
-  if (G.carry) return bagPick('ch-c', ['你手上那杯，是給我的嗎？靠近一點、點一下「奉茶」就行。', '哇，有茶香。靠過來一點，我在這。']);
-  return bagPick('ch-n', ['我在等一杯茶呢。奉茶席在西南邊，取了茶再來找我。', '要是你路過奉茶席，順手帶杯茶給我吧，聖業的功課就從這開始。', '奉茶席在那邊，取了茶，奉給我們任何一位都行。']);
+  if (G.carry) return bagPick('ch-c', ['你手上那杯茶好香……我剛好渴了。靠近一點，點一下「奉茶」就行。', '哇，是熱茶！我嘴巴正乾著呢，謝謝你想到我。', '這茶香飄過來，我喉嚨都動了。靠過來一點吧。']);
+  return bagPick('ch-n', ['今天走了好多路，嘴巴好乾……', '好渴啊。奉茶席的茶聽說很香，可惜我一時走不開。', '喉嚨有點冒煙，要是有口熱茶就好了。', '忙了一早上都沒喝上水，頭有點暈暈的。', '唉，渴得說話都沒力氣了。']);
 }
 const PERS_OF = (n) => n.pers || 'sage';
 function npcHint(n) {
@@ -2216,7 +2216,8 @@ const PEER = { ws: null, map: new Map(), n: 0, tries: 0, nextTry: 0, sendT: 0, h
 const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
 PEER.show = lsGet('xg-peers') !== '0';
 PEER.id = (() => { let v = lsGet('xg-pid'); if (!v || !/^[A-Za-z0-9_-]{8,40}$/.test(v)) { v = 'd' + Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => (b % 36).toString(36)).join(''); lsSet('xg-pid', v); } return v; })();
-const peerName = () => { let n = (typeof lineName === 'function' && lineName()) || lsGet('xg-nick'); if (!n) { n = '同修' + (10 + Math.floor(Math.random() * 90)); lsSet('xg-nick', n); } return String(n).replace(/[<>&"'`\\]/g, '').slice(0, 8); };
+const NICKS = ['清風', '明月', '山嵐', '溪聲', '松濤', '竹影', '暖陽', '晨露', '暮鐘', '靜水', '朝霞', '秋葉', '春芽', '夜燈', '雲遊', '石徑', '稻香', '茶香', '星河', '曉鐘', '漁火', '半山', '知足', '安然', '隨緣', '惜福', '暖燈', '歸鳥'];
+const peerName = () => { let n = (typeof lineName === 'function' && lineName()) || lsGet('xg-nick'); if (!n || /^同修\d+$/.test(n)) { n = NICKS[Math.floor(Math.random() * NICKS.length)]; lsSet('xg-nick', n); PEER.newNick = true; } return String(n).replace(/[<>&"'`\\]/g, '').slice(0, 8); };
 const PEER_BODY = ['#bfe6d0', '#ffe3b8', '#d6d0ff', '#f8cfd9', '#cfe8ff', '#fff0b8', '#e2f3b8', '#f3d0f0'];
 const hashN = (s) => { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; };
 function peerOpen() {
@@ -2224,7 +2225,7 @@ function peerOpen() {
   let ws; try { ws = new WebSocket(PRES.url); } catch (e) { PEER.nextTry = performance.now() + 30000; return; }
   PEER.ws = ws; PEER.ready = false;
   ws.onopen = () => { PEER.tries = 0; ws.send(JSON.stringify({ t: 'hi', id: PEER.id, name: peerName(), gen: HERO.gen || 'q' })); PEER.lx = null; };
-  ws.onmessage = (ev) => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } if (m.t === 'ok') { PEER.ready = true; PEER.n = m.n || 1; peerMenu(); peerAuth(); PEER.noteAt = 0; } else if (m.t === 's') peerSnap(m); else if (m.t === 'g') ghostLoad(m.gs || []); else if (m.t === 'e') peerEmo(m.id, m.e); else if (m.t === 'auth') { PEER.lineOk = !!m.ok; noteSync(); } else if (m.t === 'n') noteGot(m); else if (m.t === 'err' && m.code === 'replaced') { PEER.noRetry = true; } };
+  ws.onmessage = (ev) => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } if (m.t === 'ok') { PEER.ready = true; PEER.n = m.n || 1; peerMenu(); peerAuth(); PEER.noteAt = 0; if (PEER.newNick && !PEER.nickToast) { PEER.nickToast = true; setTimeout(() => toast(`你的暱稱是「${peerName()}」\n想改，到 ☰ 選單`, 3), 1200); } } else if (m.t === 's') peerSnap(m); else if (m.t === 'g') ghostLoad(m.gs || []); else if (m.t === 'e') peerEmo(m.id, m.e); else if (m.t === 'auth') { PEER.lineOk = !!m.ok; noteSync(); } else if (m.t === 'n') noteGot(m); else if (m.t === 'err' && m.code === 'replaced') { PEER.noRetry = true; } };
   ws.onclose = () => { if (PEER.ws === ws) PEER.ws = null; PEER.ready = false; PEER.lineOk = false; PEER.n = 0; peerMenu(); const w = Math.min(30, 2 ** PEER.tries++) * 1000; PEER.nextTry = performance.now() + w; };
   ws.onerror = () => { try { ws.close(); } catch (e) {} };
 }
@@ -2266,7 +2267,9 @@ function ghostLoad(gs) {
     F.root.scale.setScalar(FIG_S); g.add(F.root); g.add(shadowBlob(2.2));
     const tag = label(q.name + '・' + agoTxt(q.ago), { size: 0.42, w: 300, color: '#d6dcff' }); tag.position.set(0, 3.1, 0); tag.material.opacity = 0.7; g.add(tag);
     g.visible = false; scene.add(g);
-    PEER.ghosts.push({ id: q.id, name: q.name, pts: q.pts, g, F, mats, tag, i: 0, wait: Math.random() * 6, sc: 0, ph: 0, x: q.pts[0][0], z: q.pts[0][1], r: q.pts[0][2] });
+    const hh = hashN(q.id), side = ((hh % 7) - 3) * 0.45, n0 = q.pts.length;   // 每位幽靈固定偏一點，不會踩在同一條線上
+    const o = { id: q.id, name: q.name, pts: q.pts, g, F, mats, tag, i: Math.random() * (n0 - 2), wait: Math.random() * 3, sc: 0, ph: 0, side, x: q.pts[0][0], z: q.pts[0][1], r: q.pts[0][2] };
+    PEER.ghosts.push(o);
   }
 }
 function updateGhosts(dt, t) {
@@ -2279,7 +2282,7 @@ function updateGhosts(dt, t) {
       else target = 1;
       const a = Math.floor(o.i), f = o.i - a, A = o.pts[a], B = o.pts[Math.min(n - 1, a + 1)];
       const nx = A[0] + (B[0] - A[0]) * f, nz = A[1] + (B[1] - A[1]) * f, sp = dt > 0 ? Math.hypot(nx - o.x, nz - o.z) / dt : 0;
-      o.x = nx; o.z = nz; if (sp > 0.3) { let dr = Math.atan2(B[0] - A[0], B[1] - A[1]) - o.r; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); o.r += dr * (1 - Math.exp(-dt * 8)); }
+      o.x = nx; o.z = nz; { const dx = B[0] - A[0], dz = B[1] - A[1], L = Math.hypot(dx, dz) || 1; o.ox = -dz / L * o.side; o.oz = dx / L * o.side; } if (sp > 0.3) { let dr = Math.atan2(B[0] - A[0], B[1] - A[1]) - o.r; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); o.r += dr * (1 - Math.exp(-dt * 8)); }
       o.walk = sp > 0.4; o.ph += o.walk ? dt * 8 : 0;
     }
     if (o.i < 1 && o.wait > 0) { o.x = o.pts[0][0]; o.z = o.pts[0][1]; }
@@ -2287,7 +2290,7 @@ function updateGhosts(dt, t) {
     const want = (live || !PEER.show) ? 0 : target * Math.max(0, Math.min(1, edge));
     o.sc += (want - o.sc) * (1 - Math.exp(-dt * 5));
     o.g.visible = o.sc > 0.02; if (!o.g.visible) continue;
-    o.g.position.set(o.x, 0, o.z); o.g.rotation.y = o.r; poseFigure(o.F, o.walk, o.ph, t);
+    o.g.position.set(o.x + (o.ox || 0), 0, o.z + (o.oz || 0)); o.g.rotation.y = o.r; poseFigure(o.F, o.walk, o.ph, t);
     o.mats.forEach((m) => { m.opacity = 0.45 * o.sc; }); o.tag.material.opacity = 0.75 * o.sc;
   }
 }
