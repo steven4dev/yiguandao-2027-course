@@ -82,7 +82,7 @@ export function dress(id, D) {
   const { g, arms, mesh, lam, inkMat, smile, brow, armPose, ud, dotGeo, robeGeo, coneU, boxU, band } = D;
   if (id === 'soy') {   // 打醬油：頭頂迷你醬油瓶蓋、身上掛古早味醬油壺、一臉事不關己（嘴巴一條線）
     smile.visible = false; mesh(new THREE.BoxGeometry(0.14, 0.024, 0.02), inkMat, 0, 0.87, 0.5);
-    const fl = new THREE.Group(); fl.position.set(0.25, 1.3, 0.3); fl.rotation.set(-0.45, 0.25, -0.3); g.add(fl);   // 頭上一朵淺粉紅雞蛋花：花心白、往外漸層成粉紅
+    const fl = new THREE.Group(); fl.position.set(0.25 + 0.019, 1.3 + 0.041, 0.3 + 0.022); fl.rotation.set(-0.45, 0.25, -0.3); g.add(fl);   // 頭上一朵淺粉紅雞蛋花：花心白、往外漸層成粉紅；沿頭頂表面往外推一點，花瓣才不會陷進頭裡
     for (let i = 0; i < 5; i++) { const pt = new THREE.Mesh(PETAL, petalMat); pt.rotation.set(0, 0, i * 1.2566); pt.rotateY(0.28); pt.position.z = i * 0.004; fl.add(pt); }
     mesh(dotGeo, lam('#ffffff'), 0, 0, 0.03, fl).scale.set(0.045, 0.045, 0.025);
     const jug = new THREE.Group(); jug.position.set(0.38, 0.38, 0.12); jug.rotation.z = -0.2; g.add(jug);
