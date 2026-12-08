@@ -38,7 +38,10 @@ export function decorate(i, g, K) {
     [x, z] = pz(2, 7.4, 0); pole(g, 0xffffff, x - 1.1, 1.1, z, .13, 2.2); pole(g, 0xffffff, x + 1.1, 1.1, z, .13, 2.2); reg(g, x - 1.1, z, .25); reg(g, x + 1.1, z, .25); glow(g, 0xffd0e4, new THREE.TorusGeometry(1.1, .1, 8, 18, Math.PI), x, 2.2, z, 1, 1, 1); return;
   }
   if (i === 3) { // 鼻毛怪的鼻毛森林
-    for (let k = 0; k < 7; k++) { const [x, z] = pz(3, rr(7, 12.2), rr(-24, 24)); reg(g, x, z, 1.0); const n = 5; for (let b = 0; b < n; b++) { const h = rr(1.2, 2.4), bx = x + rr(-.6, .6), bz = z + rr(-.6, .6), tilt = rr(-.3, .3); pole(g, 0x1a1a1a, bx, h / 2, bz, .06, h, { rz: tilt }); blob(g, 0xe9c9a2, bx - Math.sin(tilt) * h / 2 * 1.0, h, bz, .14, 1); } blob(g, 0xe9c9a2, x, .15, z, .5, .35); }
+    for (let k = 0; k < 7; k++) {
+      // 出生點在這區正中線上：鼻毛叢不能擋在中線，留一條路通往中央（布景規則：不能把人困住）
+      const rad = rr(7, 12.2); let off = rr(-24, 24); const need = Math.asin(Math.min(1, 2.6 / rad)) * 180 / Math.PI; if (Math.abs(off) < need) off = (off < 0 ? -1 : 1) * need;
+      const [x, z] = pz(3, rad, off); reg(g, x, z, 1.0); const n = 5; for (let b = 0; b < n; b++) { const h = rr(1.2, 2.4), bx = x + rr(-.6, .6), bz = z + rr(-.6, .6), tilt = rr(-.3, .3); pole(g, 0x1a1a1a, bx, h / 2, bz, .06, h, { rz: tilt }); blob(g, 0xe9c9a2, bx - Math.sin(tilt) * h / 2 * 1.0, h, bz, .14, 1); } blob(g, 0xe9c9a2, x, .15, z, .5, .35); }
     rock(g, ...pz(3, 8.2, 12), 1, 0x7fb98a); bush(g, ...pz(3, 11.8, -20)); bush(g, ...pz(3, 11, 22), 0x4aa84a, .8); return;
   }
   if (i === 4) { // 惡婆婆的傳統市場

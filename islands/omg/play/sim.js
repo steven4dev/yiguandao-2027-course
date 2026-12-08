@@ -56,6 +56,7 @@ export function createSim(G, o) {
   }
   function obsNow(b) { if (!zones[b.zi] || zones[b.zi].state === 'sunk' || zones[b.zi].state === 'gone') return null; const k = b.zi === 0 ? G.centerR / CR0 : 1; return [b.x * k, b.z * k, b.r * k]; }
   function solid(c) {
+    pocketCheck(c); if (c.ghost) return;
     for (const b of OBS) {
       const w = obsNow(b); if (!w) continue; const dx = c.x - w[0], dz = c.z - w[1], d = Math.hypot(dx, dz), m = w[2] + .8;
       if (d < m) {
@@ -63,6 +64,9 @@ export function createSim(G, o) {
         const vn = c.vx * nx + c.vz * nz; if (vn < 0) { c.vx -= vn * nx; c.vz -= vn * nz; } const kn = c.kx * nx + c.kz * nz; if (kn < 0) { c.kx -= kn * nx; c.kz -= kn * nz; }
       }
     }
+    // 卡在幾顆布景的夾縫裡被推來推去：超過 0.4 秒也算困住
+    let wedged = false; for (const b of OBS) { const w = obsNow(b); if (w && Math.hypot(c.x - w[0], c.z - w[1]) < w[2] + .75) { wedged = true; break; } }
+    if (!wedged || G.phase !== 'play') c.wedgeAt = null; else if (c.wedgeAt == null) c.wedgeAt = G.mt || 0; else if ((G.mt || 0) - c.wedgeAt > .4) { c.ghost = true; c.wedgeAt = null; }
   }
 
   /* ───────── 角色與回合 ───────── */
@@ -209,20 +213,81 @@ export function createSim(G, o) {
   }
 
   /* ───────── AI ───────── */
+  // 找路：島切成小格，從目標往外算步數，角色順著步數變少的方向走（只在看不到目標時用）
+  const GS = .5, GN = Math.ceil(APO * 2 / GS) + 1; let gKey = '', gFree = null, gComp = null, gMain = -1, gSize = [];
+  const gIdx = (x, z) => { const i = Math.round((x + APO) / GS), j = Math.round((z + APO) / GS); return i < 0 || j < 0 || i >= GN || j >= GN ? -1 : j * GN + i; };
+  function freeGrid() {
+    const key = zones.map(z => z.state).join() + '|' + Math.round(G.centerR); if (key === gKey) return gFree;
+    const f = new Uint8Array(GN * GN);
+    for (let j = 0; j < GN; j++) for (let i = 0; i < GN; i++) f[j * GN + i] = ground(-APO + i * GS, -APO + j * GS) ? 1 : 0;
+    for (const b of OBS) { const w = obsNow(b); if (!w) continue; const R = w[2] + .85, i0 = Math.max(0, Math.floor((w[0] - R + APO) / GS)), i1 = Math.min(GN - 1, Math.ceil((w[0] + R + APO) / GS)), j0 = Math.max(0, Math.floor((w[1] - R + APO) / GS)), j1 = Math.min(GN - 1, Math.ceil((w[1] + R + APO) / GS));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (Math.hypot(-APO + i * GS - w[0], -APO + j * GS - w[1]) < R) f[j * GN + i] = 0; }
+    // 分群：最大的一群是主要區域，其他小群是被布景圍住的口袋
+    const cp = new Int32Array(GN * GN).fill(-1), q = new Int32Array(GN * GN); let id = 0, best = 0; gMain = -1; gSize = [];
+    for (let k0 = 0; k0 < GN * GN; k0++) { if (!f[k0] || cp[k0] >= 0) continue; let h = 0, n = 0; q[n++] = k0; cp[k0] = id;
+      while (h < n) { const k = q[h++], i = k % GN, j = (k - i) / GN; for (const [di, dj] of NB4) { const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= GN || b >= GN) continue; const m = b * GN + a; if (f[m] && cp[m] < 0) { cp[m] = id; q[n++] = m; } } }
+      gSize.push(n); if (n > best) { best = n; gMain = id; } id++; }
+    gKey = key; gFree = f; gComp = cp; return f;
+  }
+  const NB4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const isPocket = id => id !== gMain && gSize[id] < 160;   // 小於約 40 平方的封閉小區才算口袋（後期沉島分出來的大塊陸地不算）
+  // 被打進出不去的口袋：暫時可以穿過布景走出來，回到主要區域就恢復（布景規則：不能把人困住）
+  function pocketCheck(c) {
+    if (G.phase !== 'play' || !c.alive || c.fall) { c.ghost = false; return; }
+    const f = freeGrid(), k0 = gIdx(c.x, c.z);
+    if (k0 >= 0 && f[k0]) { c.ghost = isPocket(gComp[k0]); return; }
+    if (c.ghost) return; const k = nearFree(f, c.x, c.z); if (k >= 0 && isPocket(gComp[k])) c.ghost = true;
+  }
+  const NB = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+  function nearFree(f, x, z) { const c = gIdx(x, z); if (c >= 0 && f[c]) return c; let best = -1, bd = 9; const i0 = Math.round((x + APO) / GS), j0 = Math.round((z + APO) / GS);
+    for (let dj = -3; dj <= 3; dj++) for (let di = -3; di <= 3; di++) { const i = i0 + di, j = j0 + dj; if (i < 0 || j < 0 || i >= GN || j >= GN || !f[j * GN + i]) continue; const d = di * di + dj * dj; if (d < bd) { bd = d; best = j * GN + i; } } return best; }
+  function pathDir(c, t) {
+    const f = freeGrid(), s = nearFree(f, c.x, c.z), g = nearFree(f, t.x, t.z); if (s < 0 || g < 0) return null;
+    const dist = new Int16Array(GN * GN).fill(-1), q = new Int32Array(GN * GN); let h = 0, n = 0; dist[g] = 0; q[n++] = g;
+    while (h < n && dist[s] < 0) { const k = q[h++], i = k % GN, j = (k - i) / GN;
+      for (const [di, dj] of NB) { const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= GN || b >= GN) continue; const m = b * GN + a; if (!f[m] || dist[m] >= 0) continue;
+        if (di && dj && (!f[j * GN + a] || !f[b * GN + i])) continue; dist[m] = dist[k] + 1; q[n++] = m; } }
+    if (dist[s] < 0) return null;
+    let k = s; for (let st = 0; st < 3 && dist[k] > 0; st++) { const i = k % GN, j = (k - i) / GN; let nk = k;
+      for (const [di, dj] of NB) { const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= GN || b >= GN) continue; const m = b * GN + a; if (dist[m] >= 0 && dist[m] < dist[nk]) nk = m; } if (nk === k) break; k = nk; }
+    const i = k % GN, j = (k - i) / GN, dx = -APO + i * GS - c.x, dz = -APO + j * GS - c.z, l = Math.hypot(dx, dz); return l > .05 ? [dx / l, dz / l] : null;
+  }
+  // 往 (dx,dz) 走 len 格會不會撞到布景（AI 繞路用）
+  function blocked(x, z, dx, dz, len) {
+    for (const b of OBS) { const w = obsNow(b); if (!w || Math.hypot(x - w[0], z - w[1]) > len + w[2] + 1) continue;
+      for (let s = .6; s <= len; s += .6) if (Math.hypot(x + dx * s - w[0], z + dz * s - w[1]) < w[2] + .9) return true; }
+    return false;
+  }
   function think(c, dt) {
     const a = c.ai, inp = c.input; a.t -= dt; if (a.t > 0) return; a.t = (.2 - a.skill * .1) + Math.random() * .08;
     inp.atk = false; inp.mx = inp.mz = 0; if (!c.alive || G.phase !== 'play') return;
-    const t = nearest(c), d = c.def; let mx = 0, mz = 0;
+    const t = nearest(c), d = c.def; let mx = 0, mz = 0; a.pathT = 0;
     const myZone = zoneAt(c.x, c.z), zs = zones[myZone];
     const danger = (myZone !== 0 && zs.state !== 'ok') || (G.centerR < CR0 && Math.hypot(c.x, c.z) > G.centerR - 1.6);
     if (t) {
       const dx = t.x - c.x, dz = t.z - c.z, dist = Math.hypot(dx, dz) || 1, nx = dx / dist, nz = dz / dist;
-      if (dist > d.pref + 1) { mx = nx; mz = nz; } else if (dist < d.pref - 1.4 && d.pref > 3) { mx = -nx; mz = -nz; } else { mx = -nz * a.strafe; mz = nx * a.strafe; }
+      const hid = dist > 2 && blocked(c.x, c.z, nx, nz, dist - 1);   // 中間有布景擋著：看不到就繼續靠近繞過去
+      const pd = hid ? pathDir(c, t) : null;
+      if (pd) { mx = pd[0]; mz = pd[1]; a.pathT = 1; } else if (dist > d.pref + 1 || hid) { mx = nx; mz = nz; } else if (dist < d.pref - 1.4 && d.pref > 3) { mx = -nx; mz = -nz; } else { mx = -nz * a.strafe; mz = nx * a.strafe; }
       if (Math.random() < .08) a.strafe *= -1;
       if (dist < d.range + .5) { c.fx = nx; c.fz = nz; if (Math.random() < .25 + a.skill * .45) inp.atk = true; }
       else if (P.aiReach && P.aiReach(c, dist)) inp.atk = true;
       if (c.energy >= 100 && dist < 13 && Math.random() < .5 + a.skill * .4) inp.ult = true;
       if (dist < 2.8 && Math.random() < .1 * a.skill && c.cd.dash <= 0) { inp.dash = true; mx = -nx; mz = -nz; }
+    }
+    // 繞路：前方被布景擋住就轉個角度；一秒內幾乎沒前進就換邊繞
+    let look = 3; if (t) look = Math.max(.8, Math.min(3, Math.hypot(t.x - c.x, t.z - c.z) - .8));
+    const ml = Math.hypot(mx, mz);
+    if (ml > .1 && !a.pathT && !c.ghost) {
+      if (!a.side) a.side = Math.random() < .5 ? 1 : -1;
+      if (!(Math.abs((G.mt || 0) - a.sT) < 1)) { if (a.sT != null && Math.hypot(c.x - a.sx, c.z - a.sz) < .5) a.side *= -1; a.sx = c.x; a.sz = c.z; a.sT = G.mt || 0; }
+      const ux = mx / ml, uz = mz / ml;
+      if (blocked(c.x, c.z, ux, uz, look)) {
+        found: for (const deg of [30, 60, 90, 120, 150]) for (const sg of [a.side, -a.side]) {
+          const r = deg * sg * Math.PI / 180, cs = Math.cos(r), sn = Math.sin(r), rx = ux * cs - uz * sn, rz = ux * sn + uz * cs;
+          if (!blocked(c.x, c.z, rx, rz, Math.min(look, 2)) && ground(c.x + rx * 1.8, c.z + rz * 1.8)) { mx = rx * ml; mz = rz * ml; a.side = sg; break found; }
+        }
+      }
     }
     const px = c.x + mx * 1.8, pz = c.z + mz * 1.8;
     if (danger || !ground(px, pz)) { const l = Math.hypot(c.x, c.z) || 1; mx = -c.x / l * 1.2 + mx * .2; mz = -c.z / l * 1.2 + mz * .2; if (danger && c.cd.dash <= 0 && zs.state === 'warn' && zs.warnT < 1 && Math.random() < .5) inp.dash = true; }
