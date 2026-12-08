@@ -79,8 +79,11 @@ export default {
     emit('an', c.idx, 1);   // 畫面：大招姿勢＋張嘴大吼
     if (id === 'fist') {   // 升空無敵斬：往前衝、起跳瞬間無敵，把貼臉的人打上天
       c.inv = Math.max(c.inv, .7); c.cast = .9; c.jump = 1; { const t = nearest(c, 7.5); if (t) { const dx = t.x - c.x, dz = t.z - c.z, dist = Math.hypot(dx, dz) || 1; c.fx = dx / dist; c.fz = dz / dist; } const t2 = t ? Math.hypot(t.x - c.x, t.z - c.z) : 2.5; c.kx += c.fx * Math.max(0, t2 - 1) * 5.5; c.kz += c.fz * Math.max(0, t2 - 1) * 5.5; }   // 衝到最近的人面前
-      after(.2, () => { if (!c.alive) return; emit('fu', R2(c.x), R2(c.z), c.idx);
-        for (const e of foes(c)) { const dx = e.x - c.x, dz = e.z - c.z, dist = Math.hypot(dx, dz); if (dist < 3.3) hurt(e, 2, c, { st: { stun: .8 }, kx: dx / (dist || 1) * 10, kz: dz / (dist || 1) * 10, unblock: true }); } });
+      pop('無敵！', c.x, c.z, '#ffe36b', 2.6);
+      after(.2, () => { if (!c.alive) return; emit('fu', R2(c.x), R2(c.z), c.idx); let n = 0;
+        // 打上天：被打中的人跟著往上飛（畫面上的高度），地面位置只稍微被推開，落地前都動不了
+        for (const e of foes(c)) { const dx = e.x - c.x, dz = e.z - c.z, dist = Math.hypot(dx, dz); if (dist < 3.3 && hurt(e, 2, c, { st: { stun: 1.3 }, kx: dx / (dist || 1) * 3, kz: dz / (dist || 1) * 3, unblock: true })) { e.jump = 1; n++; } }
+        if (n) { pop('升空無敵斬！', c.x, c.z, '#ffe36b', 3.4); shk(.6); } });
     }
     if (id === 'ninja') {   // 瞬移斬：目標腳下先亮紅圈，瞬移到他背後連斬，最後一刀擊飛
       const t = nearest(c); if (!t) return;
