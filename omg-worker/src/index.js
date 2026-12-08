@@ -1,7 +1,7 @@
 /* 房間伺服器（Cloudflare Worker + Durable Objects）
    - 一個房間 = 一個 Durable Object（名字是 5 碼房號），WebSocket 連線，使用休眠 API
    - 房主的瀏覽器跑整場遊戲（含電腦角色），其他人只送操作、收畫面快照；伺服器只管座位、選角、轉送、斷線
-   - 開房要暗號（Worker secret：PASS，不寫在程式碼裡）；拿到房號或邀請連結的人直接進房
+   - 揪團（開島）不用暗號；拿到島號或邀請連結的人直接上島（PASS 只剩入口頁驗證用）
    - 只存暱稱與角色，不存任何個資；房間閒置 30 分鐘自動清掉 */
 import { DurableObject } from 'cloudflare:workers';
 
@@ -24,7 +24,7 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: c });
     if (url.pathname === '/api/create' && req.method === 'POST') {
       let body = {}; try { body = await req.json(); } catch (e) {}
-      if (!samePass(body.pass, env.PASS)) return json({ error: 'pass' }, 403, c);
+      // 揪團不用暗號：拿到這個遊戲連結的都是群組自己人
       for (let i = 0; i < 8; i++) {
         const code = genCode(), r = await env.ROOMS.get(env.ROOMS.idFromName(code)).fetch('https://room/init', { method: 'POST' });
         if (r.status === 200) return json({ code }, 200, c);

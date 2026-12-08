@@ -219,7 +219,7 @@ body.touch #info,body:has(#lobby.on) #info,body:has(#menu.on) #info{display:none
 import * as THREE from 'three';
 
 /* ───────── 參數與網址測試開關 ───────── */
-const VER = 'v261208.41';   // 格式：v年月日.當天第幾版（每次更新都要改）
+const VER = 'v261208.42';   // 格式：v年月日.當天第幾版（每次更新都要改）
 document.getElementById('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
 const FF = Math.max(1, +Q.get('ff') || 1);      // 快轉倍率（測試用）
@@ -1557,7 +1557,7 @@ function netMsg(t) { const m = $('nMsg'); if (m) m.textContent = t || ''; }
 function lobbyShow(html) { stopDemo(); hideResult(); $('menu').classList.remove('on'); cancelAnimationFrame(G.menuRaf); const l = $('lobby'); l.innerHTML = html; l.classList.add('on'); }
 function lobbyHide() { $('lobby').classList.remove('on'); }
 
-// 入口：輸入暱稱，開房（要暗號）或用房號加入
+// 入口：輸入暱稱，揪團開島（不用暗號）或用島號加入
 function netOpen(code) {
   G.phase = 'menu';
   lobbyShow(`<h1>揪團上島<small>跟朋友各用自己的手機一起打</small></h1>
@@ -1567,19 +1567,18 @@ function netOpen(code) {
     <div class="sub">登上朋友的島</div>
     <div class="ln"><input id="nCode" maxlength="5" placeholder="島號 5 碼" autocapitalize="characters" value="${esc(code)}"><button class="go sm" id="nJoin">加入</button></div>
     <div class="sub">或由你來揪團</div>
-    <div class="ln"><input id="nPass" type="password" inputmode="numeric" maxlength="20" placeholder="上島暗號" value="${esc(store.get('omg-pass'))}"><button class="go sm alt" id="nCreate">揪團</button></div>
+    <div class="ln"><button class="go alt" id="nCreate" style="flex:1">揪團，開一座新島</button></div>
     <div id="nMsg"></div>
   </div>
   <button class="back" id="nBack">← 回單機</button>`);
   const name = () => { const v = $('nName').value.trim().slice(0, 10); if (!v) { netMsg('先取個暱稱吧'); $('nName').focus(); return ''; } store.set('omg-name', v); return v; };
   $('nBack').onclick = () => { lobbyHide(); showMenu(); };
   $('nCreate').onclick = async () => {
-    if (!name()) return; audioOn(); const pass = $('nPass').value.trim(); if (!pass) { netMsg('請輸入上島暗號'); return; }
+    if (!name()) return; audioOn();
     netMsg('揪團中…');
     try {
-      const r = await fetch(MP_API + '/api/create', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pass }) });
-      if (r.status === 403) { netMsg('暗號不對喔'); return; }
-      const j = await r.json(); if (!j.code) throw 0; store.set('omg-pass', pass); netConnect(j.code, false);
+      const r = await fetch(MP_API + '/api/create', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      const j = await r.json(); if (!j.code) throw 0; netConnect(j.code, false);
     } catch (e) { netMsg('伺服器連不上，請稍後再試'); }
   };
   $('nJoin').onclick = async () => {
