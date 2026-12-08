@@ -1029,8 +1029,15 @@ function showMenu() {
       $('pinfo').innerHTML = `<b style="color:${hex(r.color)}">${r.name}</b><span>普攻【${r.atk}】　大招【${r.ult}】</span><p>${DESC[r.id]}</p>`;
     }
   }
-  function tick() { if (G.phase !== 'menu') return; if (!drag) pos += (target - pos) * .17; layout(); G.menuRaf = requestAnimationFrame(tick); }
-  ring.addEventListener('pointerdown', e => { drag = { x: e.clientX, p0: pos, moved: 0, t: performance.now(), v: 0, lx: e.clientX }; ring.setPointerCapture(e.pointerId); });
+  let idle = performance.now() - 800, lt = performance.now();   // 一陣子沒碰就自己慢慢轉（一圈約 28 秒），一碰就停
+  const touch = () => { idle = performance.now(); };
+  function tick() {
+    if (G.phase !== 'menu') return; const now = performance.now(), dt = Math.min(.05, (now - lt) / 1000); lt = now;
+    if (!drag && $('menu').classList.contains('on') && now - idle > 2500) { target += dt * N / 28; pos = target; }   // 自動旋轉
+    else if (!drag) pos += (target - pos) * .17;
+    layout(); G.menuRaf = requestAnimationFrame(tick);
+  }
+  ring.addEventListener('pointerdown', e => { touch(); target = Math.round(pos); drag = { x: e.clientX, p0: pos, moved: 0, t: performance.now(), v: 0, lx: e.clientX }; ring.setPointerCapture(e.pointerId); });
   ring.addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x; drag.moved = Math.max(drag.moved, Math.abs(dx)); drag.v = (e.clientX - drag.lx) * .6 + drag.v * .4; drag.lx = e.clientX; pos = drag.p0 - dx / 120; target = pos; });
   const up = e => {
     if (!drag) return; const d = drag; drag = null;
@@ -1038,6 +1045,8 @@ function showMenu() {
     else target = Math.round(pos - d.v / 90);
   };
   ring.addEventListener('pointerup', up); ring.addEventListener('pointercancel', up);
+  ring.addEventListener('pointerup', touch); ring.addEventListener('wheel', touch, { passive: true });
+  addEventListener('keydown', touch);
   ring.addEventListener('wheel', e => { e.preventDefault(); target = Math.round(target) + ((e.deltaX || e.deltaY) > 0 ? 1 : -1); }, { passive: false });
   addEventListener('keydown', function kk(e) { if (G.phase !== 'menu') { removeEventListener('keydown', kk); return; } if (!$('menu').classList.contains('on') || (e.target && e.target.tagName === 'INPUT')) return; if (e.code === 'ArrowLeft') target = Math.round(target) - 1; if (e.code === 'ArrowRight') target = Math.round(target) + 1; if (e.code === 'Enter') $('go').click(); });
   m.querySelectorAll('.num').forEach(b => b.onclick = () => { G.total = +b.dataset.n; m.querySelectorAll('.num').forEach(x => x.classList.toggle('sel', x === b)); });
