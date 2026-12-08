@@ -52,10 +52,14 @@ body.touch #touch{display:block}
 #menu.on{display:flex}
 body.demo #info,body.demo #hud,body.demo #labels,body.demo #warn,body.demo #touch,body.demo #dark{display:none!important}
 @media (min-aspect-ratio:11/10){
-  #menu{left:auto;width:min(52vw,560px);background:linear-gradient(90deg,rgba(50,130,180,0),rgba(50,130,180,.55) 20%);backdrop-filter:none;-webkit-backdrop-filter:none;padding:12px 18px 12px 5vw;gap:8px}
-  #menu.on h1{font-size:clamp(46px,min(8.5vw,14vh),110px)}
-  #menu.on #ring{margin-top:clamp(6px,2vh,24px)}
+  #menu{--pw:min(52vw,560px);--cw:clamp(104px,min(36vh,23vw),230px);left:auto;width:var(--pw);background:linear-gradient(90deg,rgba(50,130,180,0),rgba(50,130,180,.55) 20%);backdrop-filter:none;-webkit-backdrop-filter:none}
+  #menu.on{padding:14px 18px 14px 5vw;gap:clamp(8px,2vh,18px)}
+  #menu.on h1{position:fixed;left:calc((100vw - var(--pw)) / 2);bottom:calc(2vh + env(safe-area-inset-bottom));font-size:clamp(40px,min(7vw,13vh),104px);-webkit-text-stroke:clamp(8px,1.5vw,14px) #3a3550;white-space:nowrap;animation:ttl2 2.4s ease-in-out infinite alternate;transform:translateX(-50%) rotate(-3deg);z-index:1}
+  #menu.on h1 small{font-size:clamp(13px,2.6vh,20px);margin-top:clamp(4px,1vh,10px)}
+  #menu.on #ring{height:calc(var(--cw) + 34px);margin-top:0;flex:none}
+  #menu.on .cd{width:var(--cw)}#menu.on .cd img{width:var(--cw);height:var(--cw)}
 }
+@keyframes ttl2{from{transform:translateX(-50%) rotate(-3deg) scale(1)}to{transform:translateX(-50%) rotate(-1.5deg) scale(1.04)}}
 #menu h1{margin:0;font-size:clamp(56px,min(19vw,13vh),128px);letter-spacing:.06em;color:#fff7c2;-webkit-text-stroke:clamp(10px,3vw,18px) #3a3550;paint-order:stroke fill;text-shadow:0 clamp(6px,1.6vw,12px) 0 rgba(40,30,80,.45);line-height:1;transform:rotate(-3deg);animation:ttl 2.4s ease-in-out infinite alternate;font-weight:900}
 @keyframes ttl{from{transform:rotate(-3deg) scale(1)}to{transform:rotate(-1.5deg) scale(1.04)}}
 #menu h1 small{display:block;font-size:clamp(15px,4vw,22px);-webkit-text-stroke:5px #3a3550;margin-top:clamp(8px,2vw,14px);color:#fff;letter-spacing:.12em}
@@ -153,7 +157,7 @@ body.touch #info{display:none}
 import * as THREE from 'three';
 
 /* ───────── 參數與網址測試開關 ───────── */
-const VER = 'v261208.11';   // 格式：v年月日.當天第幾版（每次更新都要改）
+const VER = 'v261208.16';   // 格式：v年月日.當天第幾版（每次更新都要改）
 document.getElementById('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
 const FF = Math.max(1, +Q.get('ff') || 1);      // 快轉倍率（測試用）
@@ -734,11 +738,48 @@ function fxSoySplash(x0, z0, dx, dz) {
   discFx(x0 + dx * 4.2, z0 + dz * 4.2, 1.4, 0x2a1408, 2.4, .6);
 }
 function fxSoyHit(x, z) { for (let k = 0; k < 8; k++) { const a = rnd(0, 6.28); discFx(x + Math.cos(a) * rnd(.3, 1.2), z + Math.sin(a) * rnd(.3, 1.2), rnd(.25, .5), 0x2a1408, 2, .7); } burst(x, z, 0x3a1a0c, 8, 1.2, 4); }
+// 公審員大招：一群白色人偶從地面冒出來把人團團圍住，伸手指指點點，嘴巴冒出亂碼罵人的話，飄上去慢慢消失
+const mobMat = new THREE.MeshLambertMaterial({ color: 0xf6f6f2, emissive: 0x222222 }), mobLine = new THREE.MeshBasicMaterial({ color: 0x8a8f99, side: THREE.BackSide }), mobMouth = new THREE.MeshBasicMaterial({ color: 0x3a2228 });
+const MOB_SYM = '#@$%&*!?~^×＃！？', MOB_COL = ['#2b2b33', '#c8283a', '#3a4a8a', '#5a5a66'];
+function mobWord(x, y, z) {
+  let t = ''; const n = 2 + Math.floor(Math.random() * 4); for (let i = 0; i < n; i++) t += MOB_SYM[Math.floor(Math.random() * MOB_SYM.length)];
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 96; const g = cv.getContext('2d');
+  g.font = '900 64px "Noto Sans TC",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  g.lineWidth = 12; g.strokeStyle = '#fff'; g.strokeText(t, 128, 50); g.fillStyle = MOB_COL[Math.floor(Math.random() * MOB_COL.length)]; g.fillText(t, 128, 50);
+  const tex = new THREE.CanvasTexture(cv), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+  const w = rnd(1.3, 1.8); sp.scale.set(w * 2.6, w, 1); sp.position.set(x, y, z); sp.renderOrder = 5; const dx = rnd(-.3, .3);
+  addFx(sp, 1.6, (f, k) => { sp.position.set(x + dx * k, y + k * 1.3, z); sp.material.opacity = k < .12 ? k / .12 : 1 - Math.pow((k - .12) / .88, 1.6); if (k >= 1) { tex.dispose(); sp.material.dispose(); } });
+}
+function mobDoll() {   // 跟角色同一個 Q 版人偶身形、同樣大小，只是全白、沒有臉紅、嘴巴張開
+  const root = new THREE.Group(), body = new THREE.Group(), g = new THREE.Group(); root.add(body); body.add(g); g.scale.setScalar(1.45);
+  const mesh = (geo, m, x, y, z, parent = g) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; };
+  mesh(personGeo, mobMat, 0, 0, 0);
+  const ol = mesh(personGeo, mobLine, 0, -0.01, 0); ol.scale.set(1.05, 1.03, 1.05); ol.castShadow = false;
+  for (const sx of [-1, 1]) { const hip = new THREE.Group(); hip.position.set(sx * 0.15, 0.26, 0.02); g.add(hip); mesh(legGeo, mobMat, 0, -0.13, 0, hip).rotation.z = sx * 0.2; }
+  for (const sx of [-1, 1]) { const e = mesh(dotGeo, inkMat, sx * 0.15, 1.0, 0.48); e.scale.set(0.05, 0.06, 0.03); e.rotation.y = sx * 0.3; }
+  for (const sx of [-1, 1]) { const b = mesh(new THREE.BoxGeometry(0.13, 0.03, 0.02), inkMat, sx * 0.15, 1.1, 0.47); b.rotation.set(0, sx * 0.3, -sx * 0.35); }   // 皺眉
+  const mouth = mesh(dotGeo, mobMouth, 0, 0.86, 0.5); mouth.scale.set(0.08, 0.06, 0.03);
+  const point = new THREE.Group(); point.position.set(0.3, 0.52, 0.02); g.add(point);   // 右手往前伸直、食指指著人
+  mesh(limbGeo, mobMat, 0, -0.14, 0, point); mesh(new THREE.CapsuleGeometry(0.035, 0.1, 3, 8), mobMat, 0, -0.32, 0, point);
+  const hip = new THREE.Group(); hip.position.set(-0.3, 0.52, 0); hip.rotation.set(0.2, 0, -0.4); g.add(hip); mesh(limbGeo, mobMat, 0, -0.14, 0, hip);   // 左手插腰
+  return { root, body, point, mouth };
+}
 function fxCams(x, z) {
-  for (let k = 0; k < 8; k++) {
-    const a = k * .785, cx = x + Math.cos(a) * 2, cz = z + Math.sin(a) * 2;
-    const m = new THREE.Mesh(sphG, new THREE.MeshLambertMaterial({ color: 0xbfc4cc })); m.scale.set(.35, .45, .35); m.position.set(cx, .45, cz);
-    addFx(m, 3.6, (f, k2) => { m.material.emissive.setHex(Math.floor(k2 * 30 + k) % 3 === 0 ? 0xffffff : 0); });
+  const N = 6, L = 3.6, a0 = rnd(0, 6.28);
+  for (let k = 0; k < N; k++) {
+    const a = a0 + k * 6.283 / N + rnd(-.12, .12), r = rnd(2.2, 2.6), cx = x + Math.cos(a) * r, cz = z + Math.sin(a) * r;
+    const d = mobDoll(), g = d.root; g.position.set(cx, 0, cz); g.rotation.y = Math.atan2(x - cx, z - cz);
+    const delay = k * .08, ph = rnd(0, 6.28), sp = rnd(9, 13); let next = delay + rnd(.2, .5);
+    addFx(g, L, (f, kk) => {
+      const t = kk * L, e = Math.min(1, Math.max(0, (t - delay) / .3)), out = Math.min(1, Math.max(0, (L - t) / .35));
+      const q = e - 1, s = (1 + 2.7 * q * q * q + 1.7 * q * q) * out;   // 從地上冒出來彈一下、最後縮回去
+      g.scale.setScalar(Math.max(.001, s)); g.position.y = (1 - e) * -.8;
+      const j = Math.sin(t * sp + ph);
+      d.point.rotation.set(-1.45 + j * .25, 0, -.12);   // 手指一戳一戳
+      d.body.rotation.x = .1 + Math.max(0, j) * .1; d.body.rotation.y = Math.sin(t * 2 + ph) * .12; d.body.position.y = Math.abs(Math.sin(t * 7 + ph)) * .06;
+      d.mouth.scale.y = .03 + Math.abs(Math.sin(t * 18 + ph)) * .06;   // 嘴巴念個不停
+      if (t > next && out > .5 && e >= 1) { next = t + rnd(.45, .8); mobWord(cx + rnd(-.2, .2), 2.4, cz + rnd(-.2, .2)); }
+    });
   }
 }
 function fxElderWave(dx, dz) {
@@ -1033,7 +1074,7 @@ function updHud() {
 /* ───────── 選角選單 ───────── */
 const DESC = {
   soy: '一臉事不關己的呆萌。潑醬油讓人變慢又看不清，大招醬油海嘯淹沒全場。',
-  judge: '佔領道德制高點。一指讓人蹲地咬手指，大招把目標圍起來拍照，嚇到發抖。',
+  judge: '佔領道德制高點。一指讓人蹲地咬手指，大招叫來一群白色人偶把人團團圍住，指指點點，嚇到發抖。',
   pinky: '看似無害的粉紅微笑。瞬間移動貼耳情勒，大招讓全場內疚往外走。',
   nose: '鼻毛是標槍。直線快速投擲，大招萬毛齊發，鼻毛暴雨覆蓋全場。',
   grandma: '雙手插腰，威壓十足。踮腳震退對手，大招逼問誰比較像婆婆，讓人跪下。',
@@ -1131,7 +1172,7 @@ function render(dt) {
   fadeTall(dt);
   {   // 橫式的開始畫面：島嶼放在左邊（右邊是選角面板）
     const off = $('menu').classList.contains('on') && innerWidth / innerHeight > 1.1 ? Math.round(Math.min(innerWidth * .52, 560) / 2) : 0;
-    if (off !== VO.v) { VO.v = off; camera.zoom = off ? .8 : 1; if (off) camera.setViewOffset(innerWidth, innerHeight, off, 0, innerWidth, innerHeight); else camera.clearViewOffset(); }
+    if (off !== VO.v) { VO.v = off; camera.zoom = off ? clamp((innerWidth - off * 2) / (.98 * innerHeight), .85, 1.2) : 1; if (off) camera.setViewOffset(innerWidth, innerHeight, off, Math.round(innerHeight * .06), innerWidth, innerHeight); else camera.clearViewOffset(); }
   }
   const T = performance.now() / 1000;
   for (const c of G.chars) {
@@ -1167,7 +1208,9 @@ function render(dt) {
     let tx = 0, tz = 0, k = 1, dir = false;
     if (live.length && (G.phase === 'play' || G.phase === 'count' || G.phase === 'end')) {
       const me = G.me && G.me.alive ? G.me : null;
-      if (G.demo || G.phase === 'count') { tx = tz = 0; k = 1; }   // 開打前：鏡頭拉高看全島
+      if (G.demo) {   // 開始畫面的示範：拉近，盯著打鬥最熱鬧的地方，島邊緣可以出畫面
+        let sx = 0, sz = 0; for (const c of live) { sx += c.x; sz += c.z; } dir = true; tx = sx / live.length * .8; tz = sz / live.length * .8; k = .6;
+      } else if (G.phase === 'count') { tx = tz = 0; k = 1; }   // 開打前：鏡頭拉高看全島
       else if (me && G.phase === 'play') {   // 開打後：以你為中心稍微拉近，身邊 16 單位內的對手一起入鏡，不特寫
         const near = live.filter(c => c !== me && Math.hypot(c.x - me.x, c.z - me.z) < 16); let r = 0;
         for (const c of near) r = Math.max(r, Math.abs(c.x - me.x) / Math.min(1.6, camera.aspect), Math.abs(c.z - me.z) * 1.25);
