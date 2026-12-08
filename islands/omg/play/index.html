@@ -186,7 +186,7 @@ body.touch #info,body:has(#lobby.on) #info,body:has(#menu.on) #info{display:none
 import * as THREE from 'three';
 
 /* ───────── 參數與網址測試開關 ───────── */
-const VER = 'v261208.28';   // 格式：v年月日.當天第幾版（每次更新都要改）
+const VER = 'v261208.29';   // 格式：v年月日.當天第幾版（每次更新都要改）
 document.getElementById('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
 const FF = Math.max(1, +Q.get('ff') || 1);      // 快轉倍率（測試用）
@@ -431,7 +431,7 @@ buildIsland();
 /* ───────── 人偶：全真群島的 Q 版人偶（造型照搬 islands/index.html 的 figure()／心魔島的 makeFigure()）
    豆子頭和身體連成一體、短短圓圓的手腳、黑色直立橢圓眼睛＋笑臉＋淡淡腮紅；每個角色換成自己代表色的粉彩版，再加招牌配件 ───────── */
 const PERSON_PROFILE = [[0, 0.16], [0.2, 0.17], [0.28, 0.22], [0.31, 0.32], [0.31, 0.45], [0.33, 0.55], [0.42, 0.66], [0.49, 0.8], [0.51, 0.96], [0.48, 1.12], [0.4, 1.26], [0.26, 1.36], [0.12, 1.41], [0, 1.42]].map(([r, y]) => new THREE.Vector2(r, y));
-const personGeo = new THREE.LatheGeometry(PERSON_PROFILE, 32);
+const personGeo = new THREE.LatheGeometry(PERSON_PROFILE, 48);
 const limbGeo = new THREE.CapsuleGeometry(0.09, 0.16, 4, 10), legGeo = new THREE.CapsuleGeometry(0.11, 0.12, 4, 10);
 const dotGeo = new THREE.SphereGeometry(1, 14, 10), smileGeo = new THREE.TorusGeometry(0.12, 0.026, 6, 16, Math.PI);
 const robeGeo = new THREE.LatheGeometry([[0, 0], [0.42, 0], [0.44, 0.05], [0.38, 0.3], [0.33, 0.5], [0.34, 0.58], [0, 0.6]].map(([r, y]) => new THREE.Vector2(r, y)), 28);
@@ -571,10 +571,11 @@ makePreviews();
    待機動作：呼吸（身體微微壓扁拉長）、重心左右換、偶爾轉頭張望、2～4 秒眨一次眼；被選到時跳一下、轉過來面向你 */
 const LIVE = (() => {
   let r = null, sc, cam, rr = 0; const D = {};
+  const RES = Math.round(300 * Math.min(2.4, Math.max(1, devicePixelRatio || 1)));   // 依螢幕像素密度畫（iPhone 約 720），描邊才不會被放大成鋸齒
   function init() {
     if (r) return true;
     try {
-      r = new THREE.WebGLRenderer({ alpha: true, antialias: true }); r.setPixelRatio(1); r.setSize(360, 360);
+      r = new THREE.WebGLRenderer({ alpha: true, antialias: true }); r.setPixelRatio(1); r.setSize(RES, RES);
       sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight(0xffffff, 0x99aacc, 1.3)); const dl = new THREE.DirectionalLight(0xffffff, 1.8); dl.position.set(-3, 5, 6); sc.add(dl);
       cam = new THREE.PerspectiveCamera(28, 1, .1, 50); cam.position.set(0, 1.75, 5.4); cam.lookAt(0, 1.0, 0);
       for (const d of ROSTER) { const m = makeDoll(d, false), u = m.userData; u.ring.visible = u.arrow.visible = u.shadow.visible = false; m.visible = false; sc.add(m); D[d.id] = { m, u, ph: Math.random() * 6.28, blink: 1 + Math.random() * 3, shut: 0, hop: 1, ry: .35, sel: false }; }
@@ -599,7 +600,7 @@ const LIVE = (() => {
   }
   function draw(id, cv) { const o = D[id]; o.m.visible = true; r.render(sc, cam); o.m.visible = false; const c = cv.getContext('2d'); c.clearRect(0, 0, cv.width, cv.height); c.drawImage(r.domElement, 0, 0, cv.width, cv.height); }
   return {
-    ok: () => init(),
+    ok: () => init(), res: RES,
     // cards：[{ id, cv }]；sel：中間那位的 id
     tick(cards, sel, t, dt) {
       if (!init()) return;
@@ -1170,7 +1171,7 @@ function showMenu() {
   const N = ROSTER.length, hex = c => '#' + c.toString(16).padStart(6, '0');
   m.innerHTML = `<h1 class="logo">荒誕派對<small>左右滑動，選你的角色</small></h1>
   <div class="stage glass">
-    <div id="ring">${ROSTER.map((r, i) => `<div class="cd" data-i="${i}">${LIVE.ok() ? `<canvas width="360" height="360" aria-label="${r.name}"></canvas>` : previews[r.id] ? `<img src="${previews[r.id]}" alt="${r.name}" draggable="false">` : ''}</div>`).join('')}</div>
+    <div id="ring">${ROSTER.map((r, i) => `<div class="cd" data-i="${i}">${LIVE.ok() ? `<canvas width="${LIVE.res}" height="${LIVE.res}" aria-label="${r.name}"></canvas>` : previews[r.id] ? `<img src="${previews[r.id]}" alt="${r.name}" draggable="false">` : ''}</div>`).join('')}</div>
     <div class="sheet glass">
       <div id="pinfo">${ROSTER.map(r => `<div class="pi"><div class="nm" style="--c:${hex(r.color)}">${r.name}</div><div class="mv"><span><i>普攻</i>${r.atk}</span><span><i>大招</i>${r.ult}</span></div><p>${phr(DESC[r.id])}</p></div>`).join('')}</div>
       <div class="opts"><span class="lbl">人數</span><div class="seg">${[2, 3, 4, 5, 6].map(n => `<button class="num ${n === G.total ? 'sel' : ''}" data-n="${n}">${n}</button>`).join('')}</div><button class="qq" id="sndM" aria-label="音樂開關"></button><button class="qq" id="qq" aria-label="玩法">？</button></div>
