@@ -47,7 +47,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 .lab .st{font-size:18px;min-height:2px}
 .pop{position:fixed;left:0;top:0;pointer-events:none;font-weight:900;font-size:22px;-webkit-text-stroke:5px var(--ink);paint-order:stroke fill;animation:up .9s ease-out forwards;white-space:nowrap}
 @keyframes up{from{opacity:1;margin-top:0}to{opacity:0;margin-top:-50px}}
-#shout{position:fixed;left:50%;top:26%;transform:translate(-50%,-50%);font-size:clamp(24px,5.5vw,52px);font-weight:900;text-align:center;pointer-events:none;opacity:0;color:#fff;-webkit-text-stroke:8px var(--c,#3a3550);paint-order:stroke fill;text-shadow:0 5px 0 rgba(40,30,80,.45);padding:0 12px}
+#shout{position:fixed;left:50%;width:max-content;max-width:none;white-space:nowrap;top:26%;transform:translate(-50%,-50%);font-size:min(clamp(24px,5.5vw,52px),calc((100vw - 40px) / var(--n,1)));font-weight:900;text-align:center;pointer-events:none;opacity:0;color:#fff;-webkit-text-stroke:8px var(--c,#3a3550);paint-order:stroke fill;text-shadow:0 5px 0 rgba(40,30,80,.45);padding:0 12px}
 #shout.on{animation:sh 1.6s ease-out}
 @keyframes sh{0%{opacity:0;transform:translate(-50%,-50%) scale(2)}12%{opacity:1;transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0}}
 #lock{position:fixed;left:50%;bottom:calc(78px + env(safe-area-inset-bottom));transform:translateX(-50%);display:none;flex-direction:column;align-items:center;gap:3px;pointer-events:none;z-index:13;white-space:nowrap}
@@ -222,13 +222,13 @@ body.touch #info,body:has(#lobby.on) #info,body:has(#menu.on) #info{display:none
 </script>
 <script type="module">
 import * as THREE from 'three';
-import { S, SPD, APO, HEXV, CR0, ZANG, ZN, hexD, zoneAt, STK, ZS, ZSN, ISLAND_SEED, createSim } from './sim.js?v=47';
-import PACK from './packs/longxuan/rules.js?v=47';   // 角色包：名單與招式規則（伺服器也用同一份）
-import * as LOOK from './packs/longxuan/look.js?v=47';   // 角色包：人偶、布景、特效
+import { S, SPD, APO, HEXV, CR0, ZANG, ZN, hexD, zoneAt, STK, ZS, ZSN, ISLAND_SEED, createSim } from './sim.js?v=48';
+import PACK from './packs/longxuan/rules.js?v=48';   // 角色包：名單與招式規則（伺服器也用同一份）
+import * as LOOK from './packs/longxuan/look.js?v=48';   // 角色包：人偶、布景、特效
 const ROSTER = PACK.roster, OBS_DATA = PACK.obs;   // 比賽規則（單機在這裡跑，連線在 Cloudflare 的島上跑，同一份）
 
 /* ───────── 參數與網址測試開關 ───────── */
-const VER = 'v261208.47';   // 格式：v年月日.當天第幾版（每次更新都要改）
+const VER = 'v261208.48';   // 格式：v年月日.當天第幾版（每次更新都要改）
 document.getElementById('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
 const FF = Math.max(1, +Q.get('ff') || 1);      // 快轉倍率（測試用）
@@ -670,7 +670,7 @@ function pop(text, x, z, col = '#fff', y = 2.8) {
   d.style.left = ((v.x + 1) / 2 * innerWidth) + 'px'; d.style.top = ((1 - v.y) / 2 * innerHeight) + 'px'; d.style.transform = 'translate(-50%,-50%)';
   document.body.appendChild(d); setTimeout(() => d.remove(), 950);
 }
-function say(text, col) { if (G.demo) return; const s = $('shout'); s.textContent = text; s.style.setProperty('--c', '#' + col.toString(16).padStart(6, '0')); s.classList.remove('on'); void s.offsetWidth; s.classList.add('on'); }
+function say(text, col) { if (G.demo) return; const s = $('shout'); s.textContent = text; s.style.setProperty('--n', [...text].length); /* 吶喊一律一行：字多就自動縮小 */ s.style.setProperty('--c', '#' + col.toString(16).padStart(6, '0')); s.classList.remove('on'); void s.offsetWidth; s.classList.add('on'); }
 function big(html, ms) { if (G.demo) return; const b = $('big'); b.innerHTML = html; if (ms) setTimeout(() => { if (b.innerHTML === html) b.innerHTML = ''; }, ms); }
 // 特效代號（sim.js 用 emit 丟出來；連線時跟著快照送來）
 const bigRaw = big;
@@ -735,12 +735,14 @@ function cerPop(k) {
     src.connect(hp).connect(g).connect(AC.destination); src.start(t0);
   } catch (e) { }
 }
+// 升天時換上的半透明材質，換回原本的
+function unGhost(u) { if (!u.ghost) return; for (const [o, mat, cs] of u.ghost) { o.material.dispose(); o.material = mat; o.castShadow = cs; } u.ghost = null; }
 function cerTick(T, dt) {
   CER.t += dt; const t = CER.t;
   for (const z of zones) if (z.state !== 'ok') zoneReset(z);
   if (G.centerR !== CR0) { G.centerR = CR0; zones[0].mesh.scale.set(1, 1, 1); zones[0].props.scale.set(1, 1, 1); }
   const reset = (c, x, z, ry) => {
-    const m = c.mesh, u = m.userData; m.visible = true; m.scale.setScalar(1); m.rotation.set(0, ry, 0); m.position.set(x, 0, z);
+    const m = c.mesh, u = m.userData; unGhost(u); m.visible = true; m.scale.setScalar(1); m.rotation.set(0, ry, 0); m.position.set(x, 0, z);
     u.body.visible = true; u.body.rotation.set(0, 0, 0); u.body.scale.set(1, 1, 1); u.ball.visible = u.ice.visible = u.arrow.visible = false; u.shadow.visible = true;
     poseDoll(u, false, 0, T + c.idx * 1.3); return u;
   };
@@ -961,7 +963,7 @@ function render(dt) {
   const T = performance.now() / 1000;
   for (const c of G.chars) {
     const m = c.mesh, u = m.userData, st = c.st;
-    m.position.set(c.x, c.y + (c.jump > 0 ? Math.sin(c.jump * Math.PI) * 5 : 0), c.z); m.rotation.y = Math.atan2(c.fx, c.fz); if (c.alive) m.rotation.x = 0;
+    m.position.set(c.x, c.y + (c.jump > 0 ? Math.sin(c.jump * Math.PI) * 5 : 0), c.z); m.rotation.y = Math.atan2(c.fx, c.fz); if (c.alive) { m.rotation.x = 0; m.rotation.z = 0; unGhost(u); }
     const moving = Math.hypot(c.vx, c.vz) > .5 && c.alive && !(st.orz > 0 || st.ice > 0 || st.fear > 0);
     poseDoll(u, moving, c.walk, T + c.idx * 1.3);
     u.body.rotation.x = st.orz > 0 ? .9 : 0; u.body.scale.y = st.orz > 0 ? .65 : 1; u.body.rotation.z = st.stun > 0 ? Math.sin(T * 25) * .15 : (st.fear > 0 ? Math.sin(T * 50) * .08 : 0);
@@ -971,7 +973,16 @@ function render(dt) {
     u.body.visible = !(c.alive && c.inv > 0 && Math.floor(T * 14) % 2 === 0);
     if (!c.alive) {
       if (c.fall) { m.position.y = c.y; m.rotation.x += dt * 3; }
-      else { u.body.rotation.x = 1.2; u.body.scale.y = .5; m.scale.setScalar(Math.max(0, 1 - Math.max(0, c.deadT - 1) * 1.2)); }
+      else {   // 被打倒：先倒地半秒，再站直、左右飄搖著往天上升（像靈魂出竅）
+        const k = c.deadT, up = Math.max(0, k - .5);
+        u.body.rotation.x = 1.2 * (1 - Math.min(1, up / .3)); u.body.scale.y = 1;
+        m.position.y += Math.pow(up, 1.5) * 6; m.position.x += Math.sin(up * 7) * .35 * Math.min(1, up * 2); m.rotation.z = Math.sin(up * 7 + 1) * .15;
+        m.scale.setScalar(1 - Math.min(.3, up * .2));
+        if (up > 0) {   // 升天時變半透明，越飄越淡（材質先複製一份，復活時換回來）
+          if (!u.ghost) { u.ghost = []; m.traverse(o => { if (o.isMesh && o.material) { u.ghost.push([o, o.material, o.castShadow]); o.material = o.material.clone(); o.material.transparent = true; o.material.depthWrite = false; o.castShadow = false; } }); }
+          const op = .55 * (1 - Math.min(1, up / 1.6)) + .1; for (const [o] of u.ghost) o.material.opacity = op;
+        }
+      }
       if (c.deadT > 2) m.visible = false;
     }
     // 頭上標籤
