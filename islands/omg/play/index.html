@@ -218,7 +218,7 @@ body.touch #info,body:has(#lobby.on) #info,body:has(#menu.on) #info{display:none
 import * as THREE from 'three';
 
 /* ───────── 參數與網址測試開關 ───────── */
-const VER = 'v261208.38';   // 格式：v年月日.當天第幾版（每次更新都要改）
+const VER = 'v261208.39';   // 格式：v年月日.當天第幾版（每次更新都要改）
 document.getElementById('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
 const FF = Math.max(1, +Q.get('ff') || 1);      // 快轉倍率（測試用）
@@ -1277,7 +1277,7 @@ function showResult() {
     <div class="st"><span class="w"><em>${c.score}</em>勝場</span><span><em>${c.ko}</em>擊倒</span><span><em>${c.ults}</em>大招</span></div></div>`).join('');
   const isHost = NET.role === 'host', online = !!NET.code;
   const acts = !online ? `<div class="acts"><button class="go" id="resAgain">再來一場</button><button class="go alt" id="resMenu">回選角</button></div>`
-    : isHost ? `<div class="acts one"><button class="go" id="resRoom">回房間</button></div>` : `<div class="wait">等房主回房間…</div>`;
+    : isHost ? `<div class="acts one"><button class="go" id="resRoom">回島上集合</button></div>` : `<div class="wait">等島主帶大家回島上集合…</div>`;
   big(''); const r = $('result');
   r.innerHTML = `<div class="champ" style="--c:${hx(ch.def.color)}"><div class="crown">🏆 冠軍</div><div class="cn">${esc(ch.pname || ch.def.name)}${ch.pname ? `<small>${ch.def.name}</small>` : ''}</div></div>
   <div class="hole"></div><div class="side"><div class="rank glass">${rows}</div>${acts}</div>`;
@@ -1561,18 +1561,18 @@ function netOpen(code) {
   <div class="panel glass">
     <div class="sub">你的暱稱</div>
     <div class="ln"><input id="nName" maxlength="10" placeholder="例如：阿明" value="${esc(store.get('omg-name'))}"></div>
-    <div class="sub">加入朋友的房間</div>
-    <div class="ln"><input id="nCode" maxlength="5" placeholder="房號 5 碼" autocapitalize="characters" value="${esc(code)}"><button class="go sm" id="nJoin">加入</button></div>
-    <div class="sub">或開一個新房間</div>
-    <div class="ln"><input id="nPass" type="password" inputmode="numeric" maxlength="20" placeholder="開房暗號" value="${esc(store.get('omg-pass'))}"><button class="go sm alt" id="nCreate">開房間</button></div>
+    <div class="sub">登上朋友的島</div>
+    <div class="ln"><input id="nCode" maxlength="5" placeholder="島號 5 碼" autocapitalize="characters" value="${esc(code)}"><button class="go sm" id="nJoin">加入</button></div>
+    <div class="sub">或開一座新島</div>
+    <div class="ln"><input id="nPass" type="password" inputmode="numeric" maxlength="20" placeholder="上島暗號" value="${esc(store.get('omg-pass'))}"><button class="go sm alt" id="nCreate">開島</button></div>
     <div id="nMsg"></div>
   </div>
   <button class="back" id="nBack">← 回單機</button>`);
   const name = () => { const v = $('nName').value.trim().slice(0, 10); if (!v) { netMsg('先取個暱稱吧'); $('nName').focus(); return ''; } store.set('omg-name', v); return v; };
   $('nBack').onclick = () => { lobbyHide(); showMenu(); };
   $('nCreate').onclick = async () => {
-    if (!name()) return; audioOn(); const pass = $('nPass').value.trim(); if (!pass) { netMsg('請輸入開房暗號'); return; }
-    netMsg('開房中…');
+    if (!name()) return; audioOn(); const pass = $('nPass').value.trim(); if (!pass) { netMsg('請輸入上島暗號'); return; }
+    netMsg('開島中…');
     try {
       const r = await fetch(MP_API + '/api/create', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pass }) });
       if (r.status === 403) { netMsg('暗號不對喔'); return; }
@@ -1581,12 +1581,12 @@ function netOpen(code) {
   };
   $('nJoin').onclick = async () => {
     if (!name()) return; audioOn(); const c = $('nCode').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (c.length !== 5) { netMsg('房號是 5 碼喔'); return; }
-    netMsg('找房間中…');
+    if (c.length !== 5) { netMsg('島號是 5 碼喔'); return; }
+    netMsg('找島中…');
     try {
       const r = await fetch(`${MP_API}/api/room/${c}`, { cache: 'no-store' }); const j = await r.json();
-      if (!j.exists) { netMsg('找不到這個房號，再確認一次'); return; }
-      if (j.full && !pidGet(c)) { netMsg('房間滿了（最多 6 人）'); return; }
+      if (!j.exists) { netMsg('找不到這座島，再確認一次島號'); return; }
+      if (j.full && !pidGet(c)) { netMsg('這座島滿了（最多 6 人）'); return; }
       netConnect(c, false);
     } catch (e) { netMsg('伺服器連不上，請稍後再試'); }
   };
@@ -1606,7 +1606,7 @@ function netConnect(code, watch) {
     else if (m.t === 'i') netInput(m);
     else if (m.t === 'error') {
       if (m.code === 'taken') netMsg('這個角色被選走了');
-      else { netLeave(); netOpen(code); netMsg(m.code === 'full' ? '房間滿了（最多 6 人）' : m.code === 'watch_full' ? '投影的人太多了' : '進不去房間'); }
+      else { netLeave(); netOpen(code); netMsg(m.code === 'full' ? '這座島滿了（最多 6 人）' : m.code === 'watch_full' ? '投影的人太多了' : '上不了島'); }
     }
   };
   ws.onclose = () => {
@@ -1645,7 +1645,7 @@ function netState(m) {
       const on = m.players.some(p => p.slot === c.own && p.on), want = on ? 'net' : 'ai';
       if (c.ctl !== want) { c.ctl = want; c.input.mx = c.input.mz = 0; c.input.atk = false; }
     }
-    netBar(`房號 ${NET.code}${NET.watch ? '・投影中' : inRoster ? '' : '・觀戰中'}`);
+    netBar(`島號 ${NET.code}${NET.watch ? '・投影中' : inRoster ? '' : '・觀戰中'}`);
   }
   NET.lastPhase = m.phase;
 }
@@ -1671,21 +1671,21 @@ function lobbyRoom() {
   }
   const chg = ROSTER.map(r => `<button data-ch="${r.id}" class="${r.id === G.pick ? 'sel' : ''} ${taken[r.id] !== undefined ? 'tk' : ''}" style="--c:${hexc(r.color)}">${previews[r.id] ? `<img src="${previews[r.id]}" alt="">` : ''}${r.name}<i>${taken[r.id] !== undefined ? esc(taken[r.id]) : ''}</i></button>`).join('');
   const nums = [2, 3, 4, 5, 6].map(n => `<button class="num ${n === m.total ? 'sel' : ''}" data-n="${n}" ${!isHost || n < m.players.length ? 'disabled' : ''}>${n}</button>`).join('');
-  lobbyShow(`<div class="hdr"><h1>房號 <span class="code">${NET.code}</span><small>把邀請連結傳給朋友，點開就能進來</small></h1>
+  lobbyShow(`<div class="hdr"><h1>島號 <span class="code">${NET.code}</span><small>把邀請連結傳給朋友，點開就能進來</small></h1>
   <div class="acts"><button class="go sm" id="rShare">邀請朋友</button><a class="go sm alt" href="${invite(NET.code, true)}" target="_blank" rel="noopener">投影大螢幕</a></div></div>
-  <div class="cols"><div class="colL glass"><div class="ttl">房間裡的人（${m.players.length}／${Math.max(m.total, m.players.length)}）</div><div class="plist">${cards.join('')}</div></div>
+  <div class="cols"><div class="colL glass"><div class="ttl">島上的人（${m.players.length}／${Math.max(m.total, m.players.length)}）</div><div class="plist">${cards.join('')}</div></div>
   <div class="colR glass"><div class="ttl">選你的角色</div><div class="chg">${chg}</div>
   <div class="opts"><span class="lbl">總人數</span><div class="seg">${nums}</div></div>
-  ${isHost ? `<button class="go" id="rGo">開打</button>` : `<div class="wait">等房主 👑 開打…</div>`}</div></div>
+  ${isHost ? `<button class="go" id="rGo">開打</button>` : `<div class="wait">等島主 👑 開打…</div>`}</div></div>
   <div id="nMsg"></div>
-  <button class="back" id="rLeave">離開房間</button>`);
+  <button class="back" id="rLeave">離島</button>`);
   $('lobby').querySelectorAll('.chg button').forEach(b => b.onclick = () => { if (b.classList.contains('tk')) { netMsg('這個角色被 ' + taken[b.dataset.ch] + ' 選走了'); return; } G.pick = b.dataset.ch; NET.send({ t: 'pick', ch: b.dataset.ch }); });
   $('lobby').querySelectorAll('.num').forEach(b => b.onclick = () => NET.send({ t: 'set', total: +b.dataset.n }));
   if (isHost) $('rGo').onclick = () => { audioOn(); NET.send({ t: 'start' }); };
   $('rLeave').onclick = () => { netLeave(); netOpen(''); };
   $('rShare').onclick = async () => {
     const url = invite(NET.code, false);
-    try { if (navigator.share) { await navigator.share({ title: '一起來玩', text: `房號 ${NET.code}，點連結直接進房間`, url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+    try { if (navigator.share) { await navigator.share({ title: '一起來玩', text: `島號 ${NET.code}，點連結直接上島`, url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
     try { await navigator.clipboard.writeText(url); netMsg('已複製邀請連結，貼給朋友吧'); } catch (e) { prompt('複製這個連結傳給朋友', url); }
   };
 }
@@ -1693,7 +1693,7 @@ function lobbyRoom() {
 function lobbyWatch() {
   const m = NET.st;
   const list = m ? m.players.map(p => { const d = ROSTER.find(r => r.id === p.ch) || ROSTER[0]; return `<div class="pl" style="--c:${hexc(d.color)}">${previews[d.id] ? `<img src="${previews[d.id]}" alt="">` : ''}<span><b>${esc(p.name)}</b><small>${d.name}</small></span></div>`; }).join('') : '';
-  lobbyShow(`<h1>投影大螢幕<small>房號 ${NET.code}・等房主開打</small></h1><div class="panel glass"><div class="plist">${list}</div></div>
+  lobbyShow(`<h1>投影大螢幕<small>島號 ${NET.code}・等島主開打</small></h1><div class="panel glass"><div class="plist">${list}</div></div>
   <button class="go sm alt" id="wSnd">開啟聲音</button><div id="nMsg"></div>`);
   $('wSnd').onclick = () => { audioOn(); $('wSnd').remove(); };
 }
