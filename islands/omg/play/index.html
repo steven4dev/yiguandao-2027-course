@@ -50,6 +50,10 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #shout{position:fixed;left:50%;top:26%;transform:translate(-50%,-50%);font-size:clamp(24px,5.5vw,52px);font-weight:900;text-align:center;pointer-events:none;opacity:0;color:#fff;-webkit-text-stroke:8px var(--c,#3a3550);paint-order:stroke fill;text-shadow:0 5px 0 rgba(40,30,80,.45);padding:0 12px}
 #shout.on{animation:sh 1.6s ease-out}
 @keyframes sh{0%{opacity:0;transform:translate(-50%,-50%) scale(2)}12%{opacity:1;transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0}}
+#lock{position:fixed;left:50%;bottom:calc(78px + env(safe-area-inset-bottom));transform:translateX(-50%);display:none;flex-direction:column;align-items:center;gap:3px;pointer-events:none;z-index:13;white-space:nowrap}
+#lock b{font-family:var(--big);font-size:20px;color:#fff;-webkit-text-stroke:5px var(--ink);paint-order:stroke fill;letter-spacing:.04em}#lock span{font-size:12px;font-weight:800;color:#fff;text-shadow:0 1px 3px rgba(20,14,50,.9)}
+#lock i{display:block;width:120px;height:6px;border-radius:3px;background:rgba(34,28,66,.55);overflow:hidden}#lock u{display:block;height:100%;background:#ffd24a;transform-origin:left}
+body.lockd #stickbase{opacity:.35;filter:grayscale(1)}@media (orientation:landscape) and (max-height:520px){#lock{bottom:calc(58px + env(safe-area-inset-bottom))}}@media (orientation:portrait){body.touch #lock{bottom:calc(252px + env(safe-area-inset-bottom))}}
 #warn{position:fixed;left:50%;top:92px;transform:translateX(-50%);color:#fff;-webkit-text-stroke:5px #b02a20;paint-order:stroke fill;text-shadow:0 3px 0 rgba(60,20,20,.35);font-weight:900;font-size:17px;display:none;pointer-events:none;white-space:nowrap;letter-spacing:.04em}
 #big{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;font-size:clamp(40px,min(12vw,16vh),110px);font-weight:900;color:#fff7c2;-webkit-text-stroke:10px var(--ink);paint-order:stroke fill;text-shadow:0 7px 0 rgba(40,30,80,.4);text-align:center;padding:0 10px;line-height:1.1}
 #big small{display:block;font-size:.32em;color:#fff;-webkit-text-stroke:5px var(--ink);margin-top:10px}
@@ -193,6 +197,7 @@ body.touch #info,body:has(#lobby.on) #info,body:has(#menu.on) #info{display:none
 <div id="hud"></div>
 <div id="labels"></div>
 <div id="warn"></div>
+<div id="lock"><b></b><span></span><i><u></u></i></div>
 <div id="shout"></div>
 <div id="big"></div>
 <div id="dark"></div>
@@ -219,7 +224,7 @@ body.touch #info,body:has(#lobby.on) #info,body:has(#menu.on) #info{display:none
 import * as THREE from 'three';
 
 /* ───────── 參數與網址測試開關 ───────── */
-const VER = 'v261208.43';   // 格式：v年月日.當天第幾版（每次更新都要改）
+const VER = 'v261208.44';   // 格式：v年月日.當天第幾版（每次更新都要改）
 document.getElementById('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
 const FF = Math.max(1, +Q.get('ff') || 1);      // 快轉倍率（測試用）
@@ -1431,6 +1436,19 @@ function fadeTall(dt) {
     t.obj.traverse(o => { if (o.isMesh) { o.material.opacity = t.op; o.material.depthWrite = t.op > .97; } });
   }
 }
+// 被控制時告訴玩家為什麼不能動、還要多久（大招或攻擊造成的狀態）
+const LOCK = [['ice', '🧊 被冰凍了', '動不了，等冰塊碎掉'], ['crystal', '🔮 被變成水晶球', '動不了'], ['orz', '😵 被罰跪', '動不了'], ['fear', '😱 被指指點點', '嚇到不敢動'], ['stun', '💫 暈頭轉向', '動不了'], ['guilt', '😔 內疚中', '只能往外走，小心掉下去'], ['slip', '🛢️ 腳底滑', '方向不好控制']];
+const lockMax = {};
+function lockHint(c) {
+  const el = $('lock'); let hit = null;
+  if (c && c.alive && !c.fall && !G.demo && (G.phase === 'play' || G.phase === 'end') && !CER.on) for (const L of LOCK) if (c.st[L[0]] > .05) { hit = L; break; }
+  const on = !!hit; if (on !== document.body.classList.contains('lockd')) document.body.classList.toggle('lockd', on && hit[0] !== 'slip');
+  if (!on) { if (el.style.display) el.style.display = ''; for (const k in lockMax) delete lockMax[k]; return; }
+  const k = hit[0], left = c.st[k]; lockMax[k] = Math.max(lockMax[k] || 0, left);
+  if (el.dataset.k !== k) { el.dataset.k = k; el.querySelector('b').textContent = hit[1]; }
+  el.querySelector('span').textContent = `${hit[2]}・${left.toFixed(1)} 秒`; el.querySelector('u').style.transform = `scaleX(${(left / lockMax[k]).toFixed(3)})`;
+  el.style.display = 'flex';
+}
 function render(dt) {
   fadeTall(dt);
   if (!CER.on) {   // 橫式的開始畫面：島嶼放在左邊（右邊是選角面板）
@@ -1464,6 +1482,7 @@ function render(dt) {
     if (c.chip && G.phase !== 'menu') { const d = c.chip, hp = d.querySelector('.hp'); const hs = '♥'.repeat(Math.max(0, c.face)) + '♡'.repeat(Math.max(0, 3 - Math.max(0, c.face))); if (hp.textContent !== hs) hp.textContent = hs; const bar = d.querySelector('.bar'); bar.firstChild.style.width = c.energy + '%'; bar.classList.toggle('full', c.energy >= 100 && c.alive); d.classList.toggle('dead', !c.alive); d.querySelector('.sc').textContent = c.score + ' 分'; }
   }
   if (CER.on) cerTick(T, dt);
+  lockHint(G.me);
   const mm = G.me; if (mm) { $('bUlt').classList.toggle('ready', mm.energy >= 100 && mm.alive); $('bUlt').style.setProperty('--p', Math.min(100, mm.energy).toFixed(0)); $('dark').style.opacity = mm.st.dark > 0 ? .85 : 0; }
   if (zones[6].crystal) { zones[6].crystal.rotation.y += dt; zones[6].crystal.position.y = 1.7 + Math.sin(T * 2) * .15; }
   shake = Math.max(0, shake - dt * 2.2);
