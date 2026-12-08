@@ -19,33 +19,22 @@ export function zoneAt(x, z) {
   let b = 1, bd = -9; for (let i = 1; i <= 6; i++) { const d = x * ZN[i].x + z * ZN[i].z; if (d > bd) { bd = d; b = i; } } return b;
 }
 
-/* ───────── 角色資料 ───────── */
-export const ROSTER = [
-  { id: 'soy',     name: '打醬油', color: 0xa68ad8, zone: 0, atk: '潑你一身黑',   ult: '醬油海嘯', shout: '醬油海嘯～！', spd: 5.0, range: 5.5, pref: 4.2, acd: .8 },
-  { id: 'judge',   name: '公審員', color: 0x4a7bd8, zone: 1, atk: '這樣不公平',   ult: '全網公審', shout: '公審他！！', spd: 5.3, range: 7,   pref: 5.5, acd: 1.3 },
-  { id: 'pinky',   name: '小粉紅', color: 0xff8fc0, zone: 2, atk: '悄悄話情勒',   ult: '修道人道德綁架', shout: '我們是修道人！！！', spd: 5.6, range: 9, pref: 7, acd: 1.6 },
-  { id: 'nose',    name: '鼻毛怪', color: 0x8fcf6a, zone: 3, atk: '彈射鼻毛',     ult: '萬毛齊發', shout: '萬毛齊發！！', spd: 5.2, range: 13, pref: 7, acd: .9 },
-  { id: 'grandma', name: '惡婆婆', color: 0xe0523a, zone: 4, atk: '踮腳比高',     ult: '靈魂拷問', shout: '我們兩個，到底誰比較像婆婆？！', spd: 5.4, range: 2.6, pref: 1.8, acd: 1.0 },
-  { id: 'elder',   name: '長輩',   color: 0xe8b23a, zone: 5, atk: '搖頭鄙視',     ult: '隨波逐流', shout: '你們這些年輕人就是隨波逐流！！', spd: 4.8, range: 4.6, pref: 3.4, acd: 1.0 },
-  { id: 'mage',    name: '法師',   color: 0x8a5ce0, zone: 6, atk: '靈數轉化術',   ult: '看破紅塵', shout: '你別再演了！！', spd: 5.2, range: 11, pref: 6.5, acd: 1.4 },
-];
-export const ZONE_NAME = ['打醬油的醬油工廠', '公審員的直播攝影棚', '小粉紅的粉紅花園', '鼻毛怪的鼻毛森林', '惡婆婆的傳統市場', '長輩的榕樹茶桌', '法師的靈數神壇'];
 export const STK = ['stun', 'slow', 'crystal', 'orz', 'fear', 'ice', 'slip', 'guilt', 'dark'];
 export const ZS = { ok: 0, warn: 1, sunk: 2, gone: 3 }, ZSN = ['ok', 'warn', 'sunk', 'gone'];
 export const ISLAND_SEED = 20271208;   // 島上布景的隨機種子：每支手機、伺服器的石頭樹木位置都一樣
 
-/* 實心物件（圓形碰撞）[x, z, r, 所在區]：由 index.html 用 ISLAND_SEED 排出來的布景產生（?obsdump 可以重新產生並核對） */
-export const OBS_DATA = /*OBS*/[[7.8,2.41,0.88,0],[3.81,7.22,0.88,0],[-2.41,7.8,0.88,0],[-7.22,3.81,0.88,0],[-7.8,-2.41,0.88,0],[-3.81,-7.22,0.88,0],[2.41,-7.8,0.88,0],[7.22,-3.81,0.88,0],[2.06,4.41,0.76,0],[2.7,4.73,0.4,0],[-3.4,3.38,1.03,0],[-2.53,3.81,0.54,0],[5.9,-6.53,1.02,0],[6.75,-6.1,0.53,0],[1.28,-2.66,0.99,0],[2.11,-2.24,0.52,0],[5.04,-21.83,0.56,1],[-7.08,-24.49,1.76,1],[-3.88,-24.49,1.76,1],[-0.68,-24.49,1.76,1],[6.59,-16.32,0.96,1],[-6.02,-16.54,0.96,1],[5.79,-11.86,0.88,1],[2.32,-14.62,0.88,1],[-1.84,-13.07,0.88,1],[-6.25,-13.41,0.88,1],[3.18,-13.16,1.11,1],[4.12,-12.69,0.59,1],[-1.97,-17.79,0.71,1],[2.51,-22.24,0.67,1],[3.08,-21.95,0.35,1],[6.25,-16.12,1.07,1],[7.15,-15.67,0.56,1],[-6.82,-21.37,1.13,1],[-5.87,-20.89,0.6,1],[-9.36,-18,0.76,1],[-8.79,-17.81,0.47,1],[7.17,-16.04,1.1,1],[8,-15.77,0.69,1],[-7.68,-23.71,0.77,1],[-2.44,-20.94,0.59,1],[-3.59,-22.56,0.93,1],[-2.8,-22.17,0.49,1],[-7.13,-16.05,1.04,1],[-6.35,-15.79,0.65,1],[-9.4,-20.34,0.95,1],[-8.68,-20.1,0.6,1],[4.26,-18.32,0.79,1],[4.85,-18.12,0.49,1],[23.45,-6.73,1.1,2],[16.26,-16.26,0.91,2],[11.06,-7.4,0.4,2],[14.58,-7.4,0.4,2],[24.12,-3.59,0.8,2],[24.72,-3.39,0.5,2],[9.92,-9.41,0.8,2],[10.59,-9.07,0.42,2],[25.58,-1.43,0.8,2],[26.18,-1.23,0.5,2],[17.25,-11.42,0.8,2],[17.85,-11.22,0.5,2],[9.06,-9.61,1,2],[9.9,-9.19,0.53,2],[15.08,-1.8,0.8,2],[15.68,-1.6,0.5,2],[21.79,-0.47,0.8,2],[22.39,-0.27,0.5,2],[11.96,-13.29,0.6,2],[11.83,-3.21,1.06,2],[12.73,-2.77,0.56,2],[26.39,-0.74,0.67,2],[26.95,-0.46,0.35,2],[23.64,-3.74,0.8,2],[24.24,-3.54,0.5,2],[7.58,-11.45,0.82,2],[8.19,-11.24,0.51,2],[17.27,10.49,1.6,3],[14.11,7.82,1.6,3],[13.71,10.27,1.6,3],[13.52,18.34,1.6,3],[14.11,3.55,1.6,3],[18.75,10.26,1.6,3],[12.05,7.47,1.6,3],[15.6,5.07,1.52,3],[16.88,5.71,0.8,3],[15.17,18.08,1.28,3],[16.13,18.4,0.8,3],[21.79,3.06,1.02,3],[22.55,3.32,0.64,3],[20.43,12.11,0.92,3],[21.12,12.34,0.57,3],[20.86,8.26,0.83,3],[21.48,8.47,0.52,3],[18.6,6.89,1.02,3],[19.37,7.14,0.64,3],[13.96,22.14,1.08,3],[14.77,22.41,0.67,3],[11.32,15.82,0.99,3],[12.16,16.24,0.52,3],[25.72,2.79,0.78,3],[26.38,3.11,0.41,3],[13.75,17.52,1.13,3],[14.7,18,0.6,3],[16.52,12.16,0.8,3],[17.12,12.36,0.5,3],[14.64,9.36,0.79,3],[15.23,9.56,0.49,3],[14.24,11.09,0.82,3],[14.93,11.44,0.43,3],[12.15,11.25,0.8,3],[12.75,11.45,0.5,3],[-6.08,21.6,1.44,4],[-8.5,20.76,1.44,4],[8.5,20.76,1.44,4],[6.08,21.6,1.44,4],[-1.62,23.14,0.96,4],[0.81,23.19,0.96,4],[3.23,22.97,0.96,4],[9.76,21.93,1.02,4],[10.53,22.18,0.64,4],[-0.01,24.51,0.8,4],[0.59,24.71,0.5,4],[-1.94,15.89,0.8,4],[-1.34,16.09,0.5,4],[-6.59,17.23,1.06,4],[-5.7,17.68,0.56,4],[-11.3,20.15,0.96,4],[-10.5,20.55,0.5,4],[4.22,23.17,1.06,4],[5.01,23.43,0.66,4],[7.83,24.58,0.78,4],[8.49,24.91,0.41,4],[-6.56,19.38,0.78,4],[-5.97,19.57,0.49,4],[-5.47,18.82,0.8,4],[-4.87,19.02,0.5,4],[-6.62,16.59,1.08,4],[-5.71,17.05,0.57,4],[2.11,15.46,0.68,4],[2.68,15.75,0.36,4],[6.26,23.6,0.82,4],[6.87,23.81,0.51,4],[-24.56,3.45,0.96,5],[-24.56,3.45,2.4,5],[-13.18,11.06,2.08,5],[-15.9,11.06,0.72,5],[-10.94,12.98,0.72,5],[-12.86,8.34,0.72,5],[-14.28,18.28,1.28,5],[-13.32,18.6,0.8,5],[-17.17,11.74,0.8,5],[-16.57,11.94,0.5,5],[-18.16,11.26,1.1,5],[-17.23,11.72,0.58,5],[-22.48,9.73,0.85,5],[-21.76,10.08,0.45,5],[-16.66,3.08,1.12,5],[-15.72,3.55,0.59,5],[-12.79,13.44,0.82,5],[-12.09,13.79,0.43,5],[-23.24,8.08,0.8,5],[-22.64,8.28,0.5,5],[-10.75,10.78,0.8,5],[-10.15,10.98,0.5,5],[-15.53,4.42,0.8,5],[-14.93,4.62,0.5,5],[-12.48,12.82,0.88,5],[-11.74,13.19,0.46,5],[-14.14,-16.85,0.88,6],[-21.67,-3.82,0.88,6],[-8.23,-11.33,1.22,6],[-7.2,-10.81,0.64,6],[-23.3,-8.48,1.02,6],[-22.54,-8.23,0.64,6],[-20.07,-0.39,0.94,6],[-19.27,0.01,0.5,6],[-13.35,-13.09,1,6],[-12.59,-12.84,0.63,6],[-14,-4.16,0.8,6],[-13.4,-3.96,0.5,6],[-10.91,-15.34,0.91,6],[-10.14,-14.95,0.48,6],[-17.44,-14.16,1.07,6],[-16.63,-13.89,0.67,6],[-13.22,-16.34,1.14,6],[-12.26,-15.86,0.6,6],[-18.76,-3.45,0.85,6],[-18.12,-3.24,0.53,6],[-17.68,-7.42,0.8,6],[-17.08,-7.22,0.5,6],[-13.14,-1.58,0.76,6],[-12.5,-1.26,0.4,6],[-11.16,-15.03,0.81,6],[-10.47,-14.69,0.43,6],[-9.62,-5.68,0.78,6],[-9.04,-5.48,0.49,6],[-24,-5.86,1,6],[-23.16,-5.43,0.53,6],[28.52,0,0.95,2],[29.32,0.4,0.5,2],[28.1,-0.6,0.8,2],[28.7,-0.4,0.5,2],[14.26,-24.7,0.85,2],[14.89,-21.91,0.85,2],[15.61,-21.55,0.45,2],[-14.26,-24.7,1.44,1],[-12.49,-21.91,0.85,1],[-11.77,-21.55,0.45,1],[-28.52,0,0.95,5],[-27.72,0.4,0.5,5],[-26.1,-0.6,0.8,5],[-25.5,-0.4,0.5,5],[-14.26,24.7,0.95,5],[-13.46,25.1,0.5,5],[-12.55,22.87,0.8,5],[-11.95,23.07,0.5,5],[14.26,24.7,0.95,3],[15.06,25.1,0.5,3],[14.55,22.87,0.8,3],[15.15,23.07,0.5,3]]/*OBS*/;
+/* 角色包（packs/<名稱>/rules.js）：角色名單、各區名稱、招式、碰撞資料都在角色包裡，這裡是共用的本體 */
+
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const R2 = v => Math.round(v * 100) / 100;
 
 /* G：比賽狀態（手機上就是畫面用的那個 G；伺服器上是單純的物件）
-   o：{ zones：7 區的狀態物件（state／warnT／sinkT）、obs：實心物件、emit(代號, ...參數)、
+   o：{ pack：角色包（packs/<名稱>/rules.js）、zones：7 區的狀態物件（state／warnT／sinkT）、obs：實心物件、emit(代號, ...參數)、
         made(c)：建好角色後（手機加上人偶）、round()：回合開始、hud()：分數血量變了、over(冠軍)：比賽結束、
         win：幾分獲勝、god：玩家無敵（測試）、bot：玩家也交給 AI（測試） } */
 export function createSim(G, o) {
-  const zones = o.zones, OBS = o.obs || OBS_DATA.map(([x, z, r, zi]) => ({ x, z, r, zi })), WIN = o.win || 5;
+  const P = o.pack, zones = o.zones, OBS = o.obs || P.obs.map(([x, z, r, zi]) => ({ x, z, r, zi })), WIN = o.win || 5;
   const emit = (...a) => o.emit && o.emit(...a);
   const hud = () => o.hud && o.hud();
   G.projs = G.projs || []; G.timers = G.timers || []; G.fields = G.fields || [];
@@ -153,85 +142,17 @@ export function createSim(G, o) {
     G.projs.push({ id: G.pid = (G.pid || 0) + 1, col: p.col, size: p.size, len: p.len || 0, x: c.x + c.fx * 1.1, z: c.z + c.fz * 1.1, dx: c.fx, dz: c.fz, sp: p.speed, life: p.life, r: p.r, owner: c, onHit: p.onHit });
   }
   function doAttack(c) {
-    const d = c.def; c.cd.atk = d.acd * 1.3; const id = d.id; aim(c, d.range);
-    if (id === 'nose') proj(c, { speed: 24, life: .6, r: .5, size: .13, len: 2.6, col: 0x111111, onHit: (t) => hurt(t, 1, c, { st: { stun: .7 }, kx: c.fx * 3, kz: c.fz * 3 }) });
-    if (id === 'mage') proj(c, { speed: 15, life: .75, r: .55, size: .3, col: 0xffe36b, onHit: (t) => { if (hurt(t, 1, c, { st: { crystal: 3 }, kx: c.fx * 6, kz: c.fz * 6 })) pop('🔮', t.x, t.z); } });
-    if (id === 'soy') {   // 潑醬油：一整片醬油往前潑出去，落地變成醬油漬（判定還是一顆看不見的投射物）
-      emit('ss', c.x, c.z, c.fx, c.fz);
-      proj(c, { speed: 17, life: .33, r: .75, size: .02, col: 0x2a170d, onHit: (t) => { hurt(t, 1, c, { st: { slow: 3, dark: 4 } }); emit('sh', t.x, t.z); } });
-    }
-    if (id === 'judge') {
-      const L = d.range; beamFx(c.x, c.z, c.x + c.fx * L, c.z + c.fz * L, 0xffffff, .25, .12); pop('這樣不公平！', c.x, c.z, '#fff', 2.3);
-      for (const e of foes(c)) { const dx = e.x - c.x, dz = e.z - c.z, along = dx * c.fx + dz * c.fz, side = Math.abs(dx * c.fz - dz * c.fx); if (along > 0 && along < L && side < .9) hurt(e, 1, c, { st: { stun: 1.3 } }); }
-    }
-    if (id === 'elder') {
-      ringFx(c.x + c.fx * 1.8, c.z + c.fz * 1.8, .5, 2.4, 0xb0a070, .4); pop('嘖嘖嘖', c.x, c.z, '#ffe', 2.3);
-      for (const e of foes(c)) { const dx = e.x - c.x, dz = e.z - c.z, dist = Math.hypot(dx, dz); if (dist < d.range && dist > .01 && (dx * c.fx + dz * c.fz) / dist > .6) hurt(e, 1, c, { st: { slow: 2.8 }, kx: c.fx * 4, kz: c.fz * 4 }); }
-    }
-    if (id === 'grandma') {
-      ringFx(c.x, c.z, .8, 2.7, 0xff5a3a, .4); pop('哼！', c.x, c.z, '#fff', 2.3);
-      for (const e of foes(c)) { const dx = e.x - c.x, dz = e.z - c.z, dist = Math.hypot(dx, dz); if (dist < d.range && dist > .01) hurt(e, 1, c, { st: { stun: .5 }, kx: dx / dist * 11, kz: dz / dist * 11 }); }
-    }
-    if (id === 'pinky') {
-      const t = nearest(c, d.range);
-      if (t) {
-        const dx = t.x - c.x, dz = t.z - c.z, dist = Math.hypot(dx, dz) || 1, nx = dx / dist, nz = dz / dist;
-        const px = t.x - nx * 1.2 - nz * .3, pz = t.z - nz * 1.2 + nx * .3;
-        if (ground(px, pz)) { ringFx(c.x, c.z, .3, 1.2, 0xff8fc0, .3); c.x = px; c.z = pz; solid(c); solid(c); ringFx(c.x, c.z, 1.2, .3, 0xff8fc0, .3); }
-        c.fx = nx; c.fz = nz; pop('我們不要這樣啦～', c.x, c.z, '#ffc', 2.3);
-        hurt(t, 1, c, { st: { stun: 1.1 } });
-      } else { const px = c.x + c.fx * 3.5, pz = c.z + c.fz * 3.5; if (ground(px, pz)) { ringFx(c.x, c.z, .3, 1.2, 0xff8fc0, .3); c.x = px; c.z = pz; solid(c); solid(c); } c.cd.atk = .5; }
-    }
+    const d = c.def; c.cd.atk = d.acd * 1.3; aim(c, d.range);
+    P.attack(c, K);
   }
   // 會移動的判定範圍（醬油海嘯往外擴、長輩海嘯橫掃）：畫面那邊另外演，時間軸一樣
   function field(life, upd) { const f = { life, max: life, upd }; G.fields.push(f); return f; }
+  // 角色包的招式能用的工具
+  const K = { G, S, HEXV, R2, rnd, emit, ringFx, discFx, beamFx, burst, pop, say, sfx, shk, after, field, hurt, proj, aim, nearest, foes, ground, solid };
   function doUlt(c) {
-    const d = c.def, id = d.id, es = foes(c); if (!es.length) return;
+    const d = c.def, es = foes(c); if (!es.length) return;
     c.energy = 0; c.cast = .9; G.ults = (G.ults || 0) + 1; c.ults++; say(d.shout, d.color); sfx('ult'); shk(1); pop(d.ult, c.x, c.z, '#ff5ad2', 2.6);
-    if (id === 'nose') {
-      c.jump = 1; const pts = es.map(e => [e.x, e.z]);
-      for (let k = 0; k < 4; k++) { let x, z, n = 0; do { const a = rnd(0, 6.28), r = rnd(0, 11 * S); x = Math.cos(a) * r; z = Math.sin(a) * r; n++; } while (!ground(x, z) && n < 20); pts.push([x, z]); }
-      emit('nu', ...pts.flat().map(R2));
-      after(1.4, () => { shk(1.2); for (const [x, z] of pts) { ringFx(x, z, 1, 2.8, 0xffffff, .4); for (const e of foes(c)) { const dx = e.x - x, dz = e.z - z, dist = Math.hypot(dx, dz); if (dist < 2.7) hurt(e, 2, c, { kx: dx / (dist || 1) * 8, kz: dz / (dist || 1) * 8 }); } } });
-    }
-    if (id === 'soy') {
-      emit('sw'); const hit = new Set();
-      field(3.2, k => { const r = Math.min(1, k * 1.25) * 18 * S; for (const e of foes(c)) if (!hit.has(e) && Math.hypot(e.x, e.z) < r) { hit.add(e); const dd = Math.hypot(e.x, e.z) || 1; hurt(e, 1, c, { st: { slip: 4, dark: 4 }, kx: e.x / dd * 9, kz: e.z / dd * 9 }); } });
-    }
-    if (id === 'grandma') {
-      const t = nearest(c); if (t) after(.25, () => {
-        const dx = t.x - c.x, dz = t.z - c.z, dist = Math.hypot(dx, dz) || 1, px = t.x - dx / dist * 1.2, pz = t.z - dz / dist * 1.2;
-        if (ground(px, pz)) { c.x = px; c.z = pz; solid(c); solid(c); } c.fx = dx / dist; c.fz = dz / dist; ringFx(t.x, t.z, 2, .5, 0xff3a2a, .5);
-        if (t.alive) hurt(t, 1, c, { st: { orz: 3.2 } });
-      });
-    }
-    if (id === 'judge') {
-      const t = nearest(c); if (t) {
-        beamFx(c.x, c.z, t.x, t.z, 0xffffff, .5, .18);
-        if (hurt(t, 1, c, { st: { fear: 3.6 } })) emit('jc', t.x, t.z);
-      }
-    }
-    if (id === 'elder') {
-      const a = rnd(0, 6.28), dx = Math.cos(a), dz = Math.sin(a), hit = new Set(), WL = HEXV * 2 + 16;
-      emit('ew', R2(dx), R2(dz));
-      field(3, k => { const p = -WL / 2 + k * WL; for (const e of foes(c)) { const along = e.x * dx + e.z * dz; if (!hit.has(e) && along < p + 1.5) { hit.add(e); hurt(e, 0, c, { st: { stun: .6 }, kx: dx * 24, kz: dz * 24 }); } } });
-      pop('🌊 隨波逐流', 0, 0, '#9df', 3);
-    }
-    if (id === 'pinky') {
-      ringFx(c.x, c.z, 1, 22 * S, 0xffd0f0, 1.3); discFx(c.x, c.z, 3, 0xfff2b0, 1, .4);
-      for (const e of es) hurt(e, 0, c, { st: { guilt: 2.6 } });
-    }
-    if (id === 'mage') {
-      const t = nearest(c); if (t) {
-        pop('❗', t.x, t.z, '#fff', 2.6); const cast = G.rt;
-        after(.9, () => {
-          if (!t.alive) return;
-          if (t.lastDash >= cast) { pop('閃過了！', t.x, t.z, '#9ff'); return; }
-          t.st.ice = 1.2; pop('🧊', t.x, t.z, '#fff', 2.4);
-          after(1, () => { if (!t.alive) return; t.st.ice = 0; ringFx(t.x, t.z, .5, 3, 0xaee8ff, .5); shk(1.2); hurt(t, 2, c, { unblock: true }); if (!t.alive) pop('啪嚓！', t.x, t.z, '#aef', 2.6); });
-        });
-      }
-    }
+    P.ult(c, es, K);
   }
 
   /* ───────── 下沉 ───────── */
@@ -239,13 +160,13 @@ export function createSim(G, o) {
     const rt = G.rt;
     if (G.sinkIdx < 6 && rt >= G.nextWarn) {
       const zi = G.sinkOrder[G.sinkIdx++], z = zones[zi]; z.state = 'warn'; z.warnT = 3; G.nextWarn += 11;
-      G.warnTxt = '⚠️ ' + ZONE_NAME[zi] + ' 即將下沉！'; sfx('warn');
+      G.warnTxt = '⚠️ ' + P.zoneName[zi] + ' 即將下沉！'; sfx('warn');
       after(3, () => { z.state = 'sunk'; z.sinkT = 0; sfx('sink'); shk(.8); G.warnTxt = ''; });
     }
     for (let i = 1; i <= 6; i++) { const z = zones[i]; if (z.state === 'warn') z.warnT -= dt; if (z.state === 'sunk') { z.sinkT += dt; if (z.sinkT > 1.5) z.state = 'gone'; } }
     if (G.sinkIdx >= 6 && zones.slice(1).every(z => z.state === 'sunk' || z.state === 'gone') && rt > G.finalAt - 3) {
       G.centerR = Math.max(1.8 * S, CR0 - (rt - (G.finalAt - 3)) * .3);
-      if (!G.finalShown) { G.finalShown = true; big('醬油決戰！<small>地面越來越滑</small>', 1800); }
+      if (!G.finalShown) { G.finalShown = true; big(P.finalText, 1800); }
     }
   }
 
@@ -299,7 +220,7 @@ export function createSim(G, o) {
       if (dist > d.pref + 1) { mx = nx; mz = nz; } else if (dist < d.pref - 1.4 && d.pref > 3) { mx = -nx; mz = -nz; } else { mx = -nz * a.strafe; mz = nx * a.strafe; }
       if (Math.random() < .08) a.strafe *= -1;
       if (dist < d.range + .5) { c.fx = nx; c.fz = nz; if (Math.random() < .25 + a.skill * .45) inp.atk = true; }
-      else if (d.id === 'pinky' && dist < d.range) inp.atk = true;
+      else if (P.aiReach && P.aiReach(c, dist)) inp.atk = true;
       if (c.energy >= 100 && dist < 13 && Math.random() < .5 + a.skill * .4) inp.ult = true;
       if (dist < 2.8 && Math.random() < .1 * a.skill && c.cd.dash <= 0) { inp.dash = true; mx = -nx; mz = -nz; }
     }

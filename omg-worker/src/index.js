@@ -6,11 +6,14 @@
    - 揪團（開島）不用暗號；拿到島號或邀請連結的人直接上島（PASS 只剩入口頁驗證用）
    - 只存暱稱與角色，不存任何個資；房間閒置 30 分鐘自動清掉 */
 import { DurableObject } from 'cloudflare:workers';
-import { createSim, ROSTER } from '../../islands/omg/play/sim.js';
+import { createSim } from '../../islands/omg/play/sim.js';
+import LONGXUAN from '../../islands/omg/play/packs/longxuan/rules.js';
+// 角色包：每座島開島時決定用哪一包（之後的角色包加在這裡）
+const PACKS = { longxuan: LONGXUAN }, DEF_PACK = 'longxuan';
+const packOf = (s) => PACKS[s && s.pack] || PACKS[DEF_PACK];
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const CODE_LEN = 5, MAXP = 6, MAX_WATCHERS = 8, IDLE_MS = 30 * 60 * 1000, MAX_MSG = 600, TICK_MS = 33, OVER_KEEP_MS = 8000;
-const CHARS = ['soy', 'judge', 'pinky', 'nose', 'grandma', 'elder', 'mage'];
 const CFG = (env) => ({ DC_GRACE: +env.DC_GRACE_MS || 15000 });
 const R2 = (v) => typeof v === 'number' ? Math.round(v * 100) / 100 : v;
 const allowed = (env, origin) => !!origin && String(env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean).includes(origin);
@@ -29,8 +32,9 @@ export default {
     if (url.pathname === '/api/create' && req.method === 'POST') {
       let body = {}; try { body = await req.json(); } catch (e) {}
       // 揪團不用暗號：拿到這個遊戲連結的都是群組自己人
+      const pack = PACKS[body.pack] ? body.pack : DEF_PACK;
       for (let i = 0; i < 8; i++) {
-        const code = genCode(), r = await env.ROOMS.get(env.ROOMS.idFromName(code)).fetch('https://room/init', { method: 'POST' });
+        const code = genCode(), r = await env.ROOMS.get(env.ROOMS.idFromName(code)).fetch('https://room/init?pack=' + pack, { method: 'POST' });
         if (r.status === 200) return json({ code }, 200, c);
       }
       return json({ error: 'busy' }, 503, c);
@@ -58,7 +62,7 @@ export default {
 export class Room extends DurableObject {
   constructor(ctx, env) { super(ctx, env); this.s = null; this.cfg = CFG(env); ctx.blockConcurrencyWhile(async () => { this.s = (await ctx.storage.get('s')) || null; }); }
   async save() { await this.ctx.storage.put('s', this.s); await this.schedule(); }
-  newState() { return { phase: 'lobby', host: null, total: 4, roster: null, game: 0, players: {}, touched: Date.now() }; }
+  newState(pack) { return { pack: PACKS[pack] ? pack : DEF_PACK, phase: 'lobby', host: null, total: 4, roster: null, game: 0, players: {}, touched: Date.now() }; }
 
   list() { return Object.values(this.s.players).sort((a, b) => a.slot - b.slot); }
   byPid(pid) { return this.s.players[pid] || null; }
@@ -74,16 +78,16 @@ export class Room extends DurableObject {
 
   snapshot(forPid) {
     const s = this.s, me = forPid ? this.byPid(forPid) : null;
-    return { t: 'state', phase: s.phase, game: s.game, total: s.total, host: this.hostSlot(), you: me ? me.slot : -1, roster: s.roster,
+    return { t: 'state', pack: s.pack || DEF_PACK, phase: s.phase, game: s.game, total: s.total, host: this.hostSlot(), you: me ? me.slot : -1, roster: s.roster,
       players: this.list().map((p) => ({ slot: p.slot, name: p.name, ch: p.ch, on: this.online(p.pid) })), watchers: this.watchers().length };
   }
   broadcast() { for (const w of this.sockets()) this.sendWs(w, this.snapshot(this.att(w).pid)); }
 
   async fetch(req) {
     const url = new URL(req.url);
-    if (url.pathname === '/init') { if (this.s) return new Response('exists', { status: 409 }); this.s = this.newState(); await this.save(); return new Response('ok'); }
+    if (url.pathname === '/init') { if (this.s) return new Response('exists', { status: 409 }); this.s = this.newState(url.searchParams.get('pack')); await this.save(); return new Response('ok'); }
     if (!this.s) return json({ exists: false }, 404);
-    if (url.pathname === '/info') { const n = this.list().length; return json({ exists: true, phase: this.s.phase, players: n, full: n >= MAXP }); }
+    if (url.pathname === '/info') { const n = this.list().length; return json({ exists: true, pack: this.s.pack || DEF_PACK, phase: this.s.phase, players: n, full: n >= MAXP }); }
     if (url.pathname === '/ws') { const pair = new WebSocketPair(); this.ctx.acceptWebSocket(pair[1]); return new Response(null, { status: 101, webSocket: pair[0] }); }
     return new Response('not found', { status: 404 });
   }
@@ -91,11 +95,11 @@ export class Room extends DurableObject {
   /* ───── 比賽主迴圈 ───── */
   runSim() {
     this.stopSim();
-    const s = this.s, def = (id) => ROSTER.find((r) => r.id === id) || ROSTER[0];
-    const taken = s.roster.map((r) => r.ch), bots = CHARS.filter((c) => !taken.includes(c)).sort(() => Math.random() - .5).slice(0, Math.max(0, s.total - s.roster.length));
+    const s = this.s, P = packOf(s), def = (id) => P.roster.find((r) => r.id === id) || P.roster[0];
+    const taken = s.roster.map((r) => r.ch), bots = P.roster.map((r) => r.id).filter((c) => !taken.includes(c)).sort(() => Math.random() - .5).slice(0, Math.max(0, s.total - s.roster.length));
     const G = { phase: 'menu', chars: [], projs: [], timers: [], fields: [], fx: [] }, zones = Array.from({ length: 7 }, () => ({ state: 'ok', sinkT: 0, warnT: 0 }));
     this.ev = []; this.overAt = 0;
-    const sim = createSim(G, { zones, emit: (n, ...a) => { if (this.ev.length < 150) this.ev.push([n, ...a.map(R2)]); }, over: () => { this.overAt = Date.now(); } });
+    const sim = createSim(G, { pack: P, zones, emit: (n, ...a) => { if (this.ev.length < 150) this.ev.push([n, ...a.map(R2)]); }, over: () => { this.overAt = Date.now(); } });
     sim.newMatch([...s.roster.map((r) => ({ def: def(r.ch), own: r.slot, name: r.name, ctl: 'net' })), ...bots.map((id) => ({ def: def(id) }))]);
     sim.startRound();
     this.sim = sim; this.G = G; this.simGame = s.game; this.last = Date.now(); this.n = 0;
@@ -137,7 +141,7 @@ export class Room extends DurableObject {
       if (!p) {
         const used = this.list().map((q) => q.slot), slot = [0, 1, 2, 3, 4, 5].find((i) => !used.includes(i));
         if (slot === undefined) { this.sendWs(ws, { t: 'error', code: 'full' }); return; }
-        const taken = this.list().map((q) => q.ch), want = CHARS.includes(m.ch) && !taken.includes(m.ch) ? m.ch : CHARS.find((c) => !taken.includes(c));
+        const CH = packOf(s).roster.map((r) => r.id), taken = this.list().map((q) => q.ch), want = CH.includes(m.ch) && !taken.includes(m.ch) ? m.ch : CH.find((c) => !taken.includes(c));
         const pid = crypto.randomUUID().replace(/-/g, '').slice(0, 20);
         p = s.players[pid] = { pid, slot, name: cleanName(m.name), ch: want, dc: 0, gone: false };
       } else { p.dc = 0; p.gone = false; if (m.name) p.name = cleanName(m.name); }
@@ -151,7 +155,7 @@ export class Room extends DurableObject {
     const me = this.byPid(a.pid); if (!me) return;
     const isHost = s.host === me.pid;
     if (m.t === 'pick' && s.phase === 'lobby') {
-      if (CHARS.includes(m.ch) && !this.list().some((q) => q !== me && q.ch === m.ch)) me.ch = m.ch;
+      if (packOf(s).roster.some((r) => r.id === m.ch) && !this.list().some((q) => q !== me && q.ch === m.ch)) me.ch = m.ch;
       else this.sendWs(ws, { t: 'error', code: 'taken' });
       await this.save(); this.broadcast(); return;
     }
