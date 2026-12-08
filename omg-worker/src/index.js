@@ -9,7 +9,8 @@ import { DurableObject } from 'cloudflare:workers';
 import { createSim } from '../../islands/omg/play/sim.js';
 import LONGXUAN from '../../islands/omg/play/packs/longxuan/rules.js';
 // 角色包：每座島開島時決定用哪一包（之後的角色包加在這裡）
-const PACKS = { longxuan: LONGXUAN }, DEF_PACK = 'longxuan';
+import BASE from '../../islands/omg/play/packs/base/rules.js';
+const PACKS = { longxuan: LONGXUAN, base: BASE }, DEF_PACK = 'longxuan';
 const packOf = (s) => PACKS[s && s.pack] || PACKS[DEF_PACK];
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';

@@ -1,0 +1,249 @@
+/* 角色包：基本款的畫面（人偶配件、七區布景、招式特效、選角說明）
+   規則在同資料夾的 rules.js；共用的人偶身形、島嶼、特效工具在 ../../index.html */
+import * as THREE from 'three';
+import { CR0 } from '../../sim.js?v=49';
+import { boomPath, bigBoomPath } from './rules.js?v=49';
+
+/* ───────── 島嶼 ───────── */
+// 0 道場擂台、1 竹林、2 摔角場、3 冰原、4 大草原、5 城堡、6 火山口
+export const zoneCol = [0xd8a874, 0x5f9e4a, 0xe0962a, 0xbfe8ff, 0xc8d860, 0x9aa6bc, 0xd9643a];
+export const zoneMix = i => i === 3 ? .55 : i === 6 ? .35 : .25;
+export const centerTop = 0xe8c48a;   // 中央：道場的木地板
+export const centerRock = 0xb9a07a;
+export const scatterTint = [0xc9a06a, 0x4f9a3e, 0x58bd4e, 0xd8f2ff, 0x7cbf3a, 0x58bd4e, 0x8a6a4a];
+export const scatterTree = i => i === 3 ? 0xd8f2ff : i === 6 ? 0x8a6a4a : 0x58bd4e;
+// 中央擂台：木地板＋紅白邊線
+export function centerFloor(mesh, top, K) {
+  const { boxU } = K;
+  for (let k = -9; k <= 9; k++) { const w = 2 * Math.sqrt(Math.max(0, (CR0 - .1) ** 2 - (k * 1.2 + .6) ** 2)); if (w < .5) continue; const ln = new THREE.Mesh(boxU, new THREE.MeshLambertMaterial({ color: 0xc99a62 })); ln.scale.set(w, .02, .09); ln.position.set(0, top + .02, k * 1.2 + .6); mesh.add(ln); }
+  for (const [r0, r1, c] of [[CR0 - .55, CR0 - .3, 0xd62828], [CR0 - .3, CR0 - .15, 0xffffff]]) { const rg = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 48), new THREE.MeshLambertMaterial({ color: c })); rg.rotation.x = -Math.PI / 2; rg.position.y = top + .03; mesh.add(rg); }
+}
+export const spin = [];   // 會自己動的布景（火山口的岩漿泡泡）
+export function tick(T, dt) { for (const [b, k] of spin) { b.position.y = .25 + Math.abs(Math.sin(T * 2 + k)) * .35; b.scale.setScalar(.25 + Math.abs(Math.sin(T * 2 + k)) * .12); } }
+// 每區的布景：出生點在該區中線（偏移 0）半徑約 9.5 的地方，中線上不放東西，留路通往中央
+export function decorate(i, g, K) {
+  const { pz, pole, blob, glow, slab, put, cylU, LM, boxU, octU, tree, rock, bush, palm, bamboo, rr, reg, tallReg } = K;
+  if (i === 0) {   // 道場擂台：四角柱＋圍繩、正中央一個太極標記
+    for (let k = 0; k < 4; k++) { const t = k * Math.PI / 2 + Math.PI / 4, x = Math.cos(t) * 5.2, z = Math.sin(t) * 5.2; pole(g, 0xd62828, x, .8, z, .3, 1.6); reg(g, x, z, .45); pole(g, 0xffffff, x, 1.62, z, .34, .08); }
+    for (let k = 0; k < 4; k++) { const t0 = k * Math.PI / 2 + Math.PI / 4, t1 = t0 + Math.PI / 2, x0 = Math.cos(t0) * 5.2, z0 = Math.sin(t0) * 5.2, x1 = Math.cos(t1) * 5.2, z1 = Math.sin(t1) * 5.2, L = Math.hypot(x1 - x0, z1 - z0);
+      for (const y of [.9, 1.35]) put(boxU, LM(y > 1 ? 0xffffff : 0xd62828), g, (x0 + x1) / 2, y, (z0 + z1) / 2, .06, .06, L, { ry: Math.atan2(x1 - x0, z1 - z0) }); }
+    for (const [r, c, y] of [[1.2, 0xd62828, .07], [.95, 0xffffff, .075], [.7, 0xd62828, .08]]) { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 32), new THREE.MeshLambertMaterial({ color: c })); m.rotation.x = -Math.PI / 2; m.position.y = y; g.add(m); }   // 正中央的道場標誌
+    return;
+  }
+  if (i === 1) {   // 影忍的竹林：一叢叢竹子、石燈籠
+    for (const [rad, off, s] of [[11.6, -20, 1.2], [12.2, 14, 1.3], [8.4, -24, 1], [7.2, 22, .9], [10.6, 30, 1.1], [12.6, -2, 1.2]]) { const [x, z] = pz(1, rad, off); bamboo(g, x, z, s); }
+    for (const off of [-12, 12]) { const [x, z] = pz(1, 7.4, off); pole(g, 0x9a9a9a, x, .45, z, .14, .9); reg(g, x, z, .45); slab(g, 0xb0b0b0, x, 1.05, z, .6, .4, .6); glow(g, 0xffe08a, boxU, x, 1.05, z, .3, .25, .62); slab(g, 0x8a8a8a, x, 1.35, z, .85, .12, .85); }
+    return;
+  }
+  if (i === 2) {   // 大力士的摔角場：輪胎堆、啞鈴、沙包
+    for (const [rad, off] of [[11.4, -18], [11.8, 18]]) { const [x, z] = pz(2, rad, off); reg(g, x, z, 1.0); for (let k = 0; k < 3; k++) put(new THREE.TorusGeometry(.75, .3, 8, 18), LM(0x2a2a2a), g, x, .3 + k * .55, z, 1, 1, 1, { rx: Math.PI / 2 }); }
+    for (const off of [-26, 26]) { const [x, z] = pz(2, 8, off); pole(g, 0x8a8a8a, x, .3, z, .07, 1.6, { rz: Math.PI / 2 }); for (const d of [-.8, .8]) put(cylU, LM(0x3a3a3a), g, x + d, .3, z, .35, .2, .35, { rz: Math.PI / 2 }); reg(g, x, z, .8); }
+    { const [x, z] = pz(2, 12.6, 0); pole(g, 0x6a4a2a, x, 2, z, .08, 4); const bag = pole(g, 0xc8283a, x, 1.6, z + .1, .45, 1.6); reg(g, x, z, .6); tallReg(g, bag, x, z, 2.4, 1.2); }
+    return;
+  }
+  if (i === 3) {   // 冰法師的冰原：冰晶柱、雪堆
+    for (const [rad, off, s] of [[11.5, -16, 1.2], [12.2, 12, 1.4], [8.2, -26, .9], [8.6, 24, 1], [10.4, -34, .8]]) { const [x, z] = pz(3, rad, off); reg(g, x, z, .7 * s); for (let k = 0; k < 3; k++) { const c = put(octU, new THREE.MeshLambertMaterial({ color: k ? 0xbff4ff : 0x8fdcff, transparent: true, opacity: .85 }), g, x + (k - 1) * .45 * s, .9 * s, z + (k % 2) * .3, .35 * s, (1.2 - k * .2) * s, .35 * s); c.rotation.z = (k - 1) * .25; } }
+    for (const [rad, off] of [[12.6, 2], [9.8, 34]]) { const [x, z] = pz(3, rad, off); blob(g, 0xffffff, x, .25, z, 1.1, .45); reg(g, x, z, .9); }
+    return;
+  }
+  if (i === 4) {   // 回力鏢手的大草原：椰子樹、高草叢、標靶
+    for (const [rad, off, s] of [[11.8, -18, 1.3], [12.2, 20, 1.4], [8.6, 30, 1.1]]) { const [x, z] = pz(4, rad, off); palm(g, x, z, s, rr(.2, .4)); }
+    for (const [rad, off] of [[8.4, -24], [10.6, -34], [12.6, 2]]) { const [x, z] = pz(4, rad, off); bush(g, x, z, 0x9cc83a, 1.1); }
+    { const [x, z] = pz(4, 7, 16); pole(g, 0x8a5a44, x, .6, z, .07, 1.2); reg(g, x, z, .5); for (const [r, c] of [[.6, 0xffffff], [.42, 0xd62828], [.24, 0xffffff], [.1, 0xd62828]]) put(cylU, LM(c), g, x, 1.4, z + .05 * (1 - r), r, .04, r, { rx: Math.PI / 2 }); }
+    return;
+  }
+  if (i === 5) {   // 盾衛的城堡：石牆、小塔、旗子
+    for (const [rad, off] of [[12, -16], [12, 16]]) { const [x, z] = pz(5, rad, off); const t = pole(g, 0x9aa6bc, x, 1.4, z, .9, 2.8); reg(g, x, z, 1.0); tallReg(g, t, x, z, 2.8, 1.8); for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; slab(g, 0x8a96ac, x + Math.cos(a) * .75, 3, z + Math.sin(a) * .75, .35, .4, .35); } pole(g, 0x6a4a2a, x, 3.8, z, .04, 1.6); slab(g, 0xc8283a, x + .3, 4.2, z, .6, .4, .04); }
+    for (const [rad, off] of [[8.4, -26], [8.6, 26]]) { const [x, z] = pz(5, rad, off); const w = slab(g, 0xa8b2c6, x, .6, z, 1.8, 1.2, .5, { ry: rr(-.5, .5) }); reg(g, x - .5, z, .5); reg(g, x + .5, z, .5); }
+    return;
+  }
+  if (i === 6) {   // 炎拳的火山口：黑色岩石、岩漿池（不會擋路）、冒出來的岩漿泡泡
+    for (const [rad, off, s] of [[11.6, -16, 1.2], [12.2, 16, 1.3], [8.4, -28, .9], [9.6, 30, 1]]) { const [x, z] = pz(6, rad, off); rock(g, x, z, s, 0x4a3a3a); }
+    for (const [rad, off] of [[12.4, 0], [8.2, 14]]) { const [x, z] = pz(6, rad, off); const p = new THREE.Mesh(new THREE.CircleGeometry(1.1, 20), new THREE.MeshBasicMaterial({ color: 0xff7a1a })); p.rotation.x = -Math.PI / 2; p.position.set(x, .06, z); g.add(p);
+      for (let k = 0; k < 2; k++) { const b = glow(g, 0xffc23a, new THREE.SphereGeometry(1, 10, 8), x + (k - .5) * .6, .3, z, .25, .25, .25); spin.push([b, k * 1.7 + rad]); } }
+    return;
+  }
+}
+
+/* ───────── 人偶 ───────── */
+export const bodyCol = { fist: '#ffd9cf', ninja: '#d8d6f0', brute: '#fbe0b0', ice: '#cfeefc', boom: '#d6f2c8', shield: '#dbe4f2', fire: '#ffd8bf' };
+function boomShape(p, s, mat) {
+  for (const sx of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat); b.scale.set(.6 * s, .08 * s, .14 * s); b.position.set(sx * .2 * s, 0, -.12 * s); b.rotation.y = sx * .55; b.castShadow = true; p.add(b); }
+  return p;
+}
+// 每個角色的招牌配件與固定姿勢（D：共用的人偶零件與工具）
+export function dress(id, D) {
+  const { g, arms, mesh, lam, inkMat, smile, brow, armPose, ud, dotGeo, robeGeo, coneU, boxU } = D;
+  const octU = new THREE.OctahedronGeometry(1), basic = (c, x = {}) => new THREE.MeshBasicMaterial({ color: c, ...x });
+  if (id === 'fist') {   // 熱血拳士：白色道服、黑帶、紅頭帶飄兩條尾巴
+    const w = lam('#ffffff'); mesh(robeGeo, w, 0, 0, 0); for (const a of arms) mesh(new THREE.CylinderGeometry(.1, .15, .2, 12), w, 0, -.08, 0, a);
+    mesh(new THREE.TorusGeometry(.35, .04, 6, 24), inkMat, 0, .4, 0).rotation.x = Math.PI / 2;
+    mesh(new THREE.TorusGeometry(.47, .045, 6, 28), lam('#d62828'), 0, 1.12, -.02).rotation.x = Math.PI / 2 + .12;
+    ud.tails = [-1, 1].map(sx => { const t = mesh(boxU, lam('#d62828'), sx * .08, 1.08, -.55); t.scale.set(.07, .03, .34); t.rotation.y = sx * .35; return t; });
+    brow(.2);
+  }
+  if (id === 'ninja') {   // 影忍：深色頭巾、遮住下半臉的面罩、紅圍巾、反手短刀
+    const dk = lam('#34334f'); const cap = mesh(new THREE.SphereGeometry(.53, 24, 12, 0, Math.PI * 2, 0, 1.5), dk, 0, .96, -.02); cap.rotation.x = -.35;
+    smile.visible = false; mesh(new THREE.SphereGeometry(.515, 24, 10, -1.25, 2.5, 1.7, .75), dk, 0, .96, 0);
+    mesh(new THREE.TorusGeometry(.34, .06, 6, 24), lam('#c8283a'), 0, .62, 0).rotation.x = Math.PI / 2;
+    ud.tails = [mesh(boxU, lam('#c8283a'), -.15, .6, -.42)]; ud.tails[0].scale.set(.09, .04, .4);
+    const k = new THREE.Group(); k.position.set(0, -.28, .02); arms[1].add(k); mesh(boxU, lam('#dfe6ee'), 0, -.12, 0, k).scale.set(.03, .26, .07); mesh(boxU, lam('#4a3020'), 0, .04, 0, k).scale.set(.05, .1, .05);
+    brow(-.25);
+  }
+  if (id === 'brute') {   // 鐵拳大力士：摔角面具、冠軍金腰帶、怒眉、雙手握拳舉起；身形大一號
+    g.scale.multiplyScalar(1.15);
+    const mk = lam('#e0962a'); const cap = mesh(new THREE.SphereGeometry(.53, 24, 12, 0, Math.PI * 2, 0, 1.25), mk, 0, .95, 0); cap.rotation.x = -.25;
+    mesh(boxU, lam('#ffffff'), 0, 1.33, .02).scale.set(.08, .1, .55);
+    for (const sx of [-1, 1]) mesh(dotGeo, lam('#ffffff'), sx * .15, 1.0, .455).scale.set(.1, .12, .04);
+    mesh(new THREE.TorusGeometry(.35, .075, 6, 24), lam('#f2c230'), 0, .36, 0).rotation.x = Math.PI / 2;
+    mesh(boxU, lam('#f2c230'), 0, .37, .36).scale.set(.26, .18, .06); mesh(dotGeo, lam('#c8283a'), 0, .37, .4).scale.set(.06, .06, .02);
+    brow(.4); armPose(0, -.4, -2.1); armPose(1, -.4, 2.1);
+  }
+  if (id === 'ice') {   // 冰晶法師：尖帽、淺藍法袍、冰晶法杖
+    const bl = lam('#7cc8ec'); mesh(robeGeo, bl, 0, 0, 0);
+    mesh(new THREE.CylinderGeometry(.62, .62, .04, 28), bl, 0, 1.22, 0); const h = mesh(coneU, bl, .03, 1.62, -.03); h.scale.set(.42, .85, .42); h.rotation.z = -.15;
+    for (const a of arms) mesh(new THREE.CylinderGeometry(.1, .16, .24, 12), bl, 0, -.12, 0, a);
+    const st = new THREE.Group(); st.position.set(0, -.28, .04); st.rotation.x = -.15; arms[1].add(st);
+    mesh(new THREE.CylinderGeometry(.02, .025, .9, 6), lam('#e8f6ff'), 0, .1, 0, st); ud.gem = mesh(octU, basic('#bff4ff'), 0, .62, 0, st); ud.gem.scale.set(.09, .14, .09);
+    armPose(1, -.3, .5);
+  }
+  if (id === 'boom') {   // 回力鏢手：反戴棒球帽、手上回力鏢
+    const gr = lam('#58b947'); const cap = mesh(new THREE.SphereGeometry(.5, 24, 12, 0, Math.PI * 2, 0, 1.4), gr, 0, 1.0, 0); cap.rotation.x = .1;
+    mesh(boxU, gr, 0, 1.12, -.5).scale.set(.42, .03, .3);
+    const b = new THREE.Group(); b.position.set(0, -.3, .05); b.rotation.set(Math.PI / 2, 0, 0); arms[1].add(b); boomShape(b, .5, lam('#f2c230'));
+    armPose(1, -.6, .7); smile.scale.set(1.4, 1.2, 1);
+  }
+  if (id === 'shield') {   // 盾衛：鋼盔＋紅冠、左手大塔盾
+    const st = lam('#9fb0c8'); const cap = mesh(new THREE.SphereGeometry(.54, 24, 12, 0, Math.PI * 2, 0, 1.35), st, 0, .95, 0); cap.rotation.x = -.15;
+    mesh(boxU, lam('#c8283a'), 0, 1.5, -.02).scale.set(.06, .2, .6);
+    const sh = new THREE.Group(); sh.position.set(-.3, .55, .5); sh.rotation.y = .25; g.add(sh);
+    mesh(boxU, lam('#6f86b0'), 0, 0, 0, sh).scale.set(.62, .95, .07); mesh(boxU, lam('#f2c230'), 0, 0, .04, sh).scale.set(.5, .83, .02); mesh(boxU, lam('#6f86b0'), 0, 0, .05, sh).scale.set(.44, .77, .02);
+    mesh(octU, lam('#f2c230'), 0, .05, .07, sh).scale.set(.12, .16, .03);
+    armPose(0, -1.1, -.3); brow(.15);
+  }
+  if (id === 'fire') {   // 炎拳：火焰色刺刺頭、拳頭上燒著火
+    const hr = lam('#ff6a1a'); const cap = mesh(new THREE.SphereGeometry(.52, 24, 12, 0, Math.PI * 2, 0, 1.3), hr, 0, .97, -.03); cap.rotation.x = -.3;
+    for (const [x, z, rz, rx] of [[-.22, .1, .6, .3], [-.08, .2, .2, .5], [.08, .2, -.2, .5], [.22, .1, -.6, .3], [0, -.1, 0, -.3], [-.15, -.2, .4, -.5], [.15, -.2, -.4, -.5]]) { const s = mesh(coneU, hr, x, 1.42 - Math.abs(x) * .3, z); s.scale.set(.12, .32, .12); s.rotation.set(rx, 0, rz); }
+    ud.flame = new THREE.Group(); ud.flame.position.set(0, -.3, 0); arms[1].add(ud.flame);
+    for (const [c, s, y] of [[0xff7a1a, .14, .02], [0xffd23a, .08, 0]]) mesh(coneU, basic(c, { transparent: true, opacity: .9 }), 0, -.12 + y, 0, ud.flame).scale.set(s, .3, s);
+    ud.flame.rotation.x = Math.PI; brow(.3);
+  }
+}
+// 配件的待機小動作
+export function pose(u, walk, t) {
+  if (u.tails) u.tails.forEach((x, i) => x.rotation.x = Math.sin(t * 7 + i) * .25 + (walk ? .3 : 0));
+  if (u.flame) u.flame.scale.set(1 + Math.sin(t * 23) * .12, 1 + Math.sin(t * 17) * .2, 1);
+  if (u.gem) u.gem.rotation.y = t * 2;
+}
+
+/* ───────── 選角說明 ───────── */
+export const desc = {
+  fist: '均衡型・新手首選。遠可放氣功波消耗，近有無敵升空斬反殺，沒有明顯弱點。',
+  ninja: '突進刺客型。速度最快，突刺從背後砍中傷害加倍；大招瞬移到人背後連斬。',
+  brute: '力量型・近戰霸主。走得慢但重拳蓄力時不會被打退；大招地極波貼地竄出把人掀上天。',
+  ice: '控場型。冰錐讓人變慢，大招冰凍領域把周圍的人全部凍住；怕被貼身。',
+  boom: '遠程型。回力鏢飛出去還會飛回來，去回都能打；大招巨型回力鏢繞一大圈。',
+  shield: '坦克型・防守反擊。盾擊時正面打不動；大招引力黑洞把人吸過來再炸開。',
+  fire: '火焰型・近戰壓制。火焰拳打過的地面會燒一下，火還能把冰融掉；大招烈焰大波往前橫掃。'
+};
+
+/* ───────── 招式特效（sim.js 用 emit 丟出代號；K：共用的特效工具） ───────── */
+export function makeFx(K) {
+  const { G, S, scene, rnd, ground, addFx, discFx, ringFx, burst, sphG, boxGeo } = K;
+  const basic = (c, x = {}) => new THREE.MeshBasicMaterial({ color: c, transparent: true, depthWrite: false, ...x });
+  const coneG = new THREE.ConeGeometry(1, 1, 10), octG = new THREE.OctahedronGeometry(1);
+  // 一道從地面往上衝的光柱
+  function pillar(x, z, col, h = 7, life = .7, r = .9) {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.25, 1, 20, 1, true), basic(col, { opacity: .85, side: THREE.DoubleSide })); m.position.set(x, 0, z);
+    addFx(m, life, (f, k) => { const hh = Math.min(1, k * 4) * h; m.scale.set(1 + k * .6, hh, 1 + k * .6); m.position.y = hh / 2; m.material.opacity = .85 * (1 - k); });
+  }
+  // 一圈火舌
+  function flames(x, z, n, r, life, hMax = 2.4) {
+    for (let i = 0; i < n; i++) { const f = new THREE.Mesh(coneG, basic(i % 2 ? 0xffc23a : 0xff6a1a, { opacity: .95 })); const a = i * 6.28 / n + rnd(-.2, .2), rr = r * rnd(.6, 1.1); f.position.set(x + Math.cos(a) * rr, 0, z + Math.sin(a) * rr);
+      addFx(f, life, (o, k) => { const h = Math.sin(Math.min(1, k * 1.2) * Math.PI) * (hMax * rnd(.7, 1)); f.scale.set(.28, Math.max(.05, h), .28); f.position.y = h / 2; f.material.opacity = .95 * (1 - k * .6); }); }
+  }
+  // 影忍突刺：身後拖一道殘影線＋前方一道白色刀光
+  function fxNinjaSlash(x, z, fx, fz) {
+    const m = new THREE.Mesh(boxGeo, basic(0x5b5a8a, { opacity: .5 })); m.scale.set(.5, 1.4, 2.6); m.position.set(x + fx * 1.3, 1, z + fz * 1.3); m.rotation.y = Math.atan2(fx, fz);
+    addFx(m, .3, (f, k) => { m.material.opacity = .5 * (1 - k); });
+    const s = new THREE.Mesh(new THREE.TorusGeometry(1.2, .08, 6, 24, Math.PI * .8), basic(0xffffff, { opacity: .95 })); s.position.set(x + fx * 2.4, 1.1, z + fz * 2.4); s.rotation.set(Math.PI / 2, 0, Math.atan2(fz, fx) + Math.PI * .6);
+    addFx(s, .28, (f, k) => { s.material.opacity = .95 * (1 - k); s.scale.setScalar(1 + k * .4); });
+  }
+  // 大力士重拳打中：橘色衝擊圈
+  function fxBruteHit(x, z) { ringFx(x, z, .5, 3, 0xffb347, .35, 1.2); burst(x, z, 0xffb347, 10, 1.2, 6); }
+  // 冰錐：一圈淡藍預警，接著一陣冰錐從天上落下
+  function fxIceCone(x, z) {
+    discFx(x, z, 1.9, 0xbff4ff, .7, .45);
+    for (let i = 0; i < 7; i++) { const sp = new THREE.Mesh(octG, new THREE.MeshLambertMaterial({ color: 0xbff4ff, transparent: true, opacity: .9 })); sp.scale.set(.16, .55, .16); const px = x + rnd(-1.3, 1.3), pz = z + rnd(-1.3, 1.3), d = .05 + i * .04; sp.position.set(px, 9, pz);
+      addFx(sp, .7, (f, k) => { const s = Math.max(0, k * .7 - d) / .3; sp.position.y = Math.max(.4, 9 - s * 9); if (sp.position.y <= .41 && !f.b) { f.b = 1; burst(px, pz, 0xbff4ff, 4, .5, 3); } if (k > .85) sp.material.opacity = (1 - k) * 6; }); }
+  }
+  // 回力鏢（普攻）：照規則的同一條路線飛
+  const boomMat = new THREE.MeshLambertMaterial({ color: 0xf2c230 }), bigBoomMat = new THREE.MeshLambertMaterial({ color: 0xffde59 });
+  function fxBoom(x, z, fx, fz, L, T) {
+    const g = boomShape(new THREE.Group(), 1.1, boomMat);
+    addFx(g, T, (f, k) => { const [px, pz] = boomPath(x, z, fx, fz, L, k); g.position.set(px, 1.3, pz); g.rotation.y = k * 40; });
+  }
+  function fxBigBoom(x, z, fx, fz, R, T) {
+    const g = boomShape(new THREE.Group(), 3.2, bigBoomMat);
+    addFx(g, T, (f, k) => { const [px, pz] = bigBoomPath(x, z, fx, fz, R, k); g.position.set(px, 1.5, pz); g.rotation.y = k * 30; if (Math.random() < .5) burst(px, pz, 0xffde59, 1, 1.5, 2); });
+  }
+  // 盾擊：盾牌前方一道藍白衝擊弧
+  function fxShieldBash(x, z, fx, fz) {
+    const s = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.5, 24, 1, -.9, 1.8), basic(0xcfe0ff, { opacity: .9, side: THREE.DoubleSide })); s.rotation.x = -Math.PI / 2; s.position.set(x + fx * .8, 1, z + fz * .8); s.rotation.z = Math.atan2(-fz, fx);
+    addFx(s, .35, (f, k) => { s.material.opacity = .9 * (1 - k); s.position.set(x + fx * (.8 + k * 1.5), 1, z + fz * (.8 + k * 1.5)); });
+  }
+  // 炎拳：地面燒起來
+  function fxFireFloor(x, z, life) { discFx(x, z, 1.3, 0xff5a1a, life, .35); flames(x, z, 7, 1.1, life, 1.4); }
+  // 升空無敵斬：螺旋火焰往上捲＋金色光柱
+  function fxFistUlt(x, z) {
+    pillar(x, z, 0xffe36b, 6, .7, 1.1);
+    for (let i = 0; i < 18; i++) { const f = new THREE.Mesh(sphG, basic([0xff6a1a, 0xffa53a, 0xffe36b][i % 3], { opacity: .9 })); const a0 = i * .7;
+      addFx(f, .7, (o, k) => { const a = a0 + k * 12; f.position.set(x + Math.cos(a) * 1, .3 + k * 5 + (i % 3) * .3, z + Math.sin(a) * 1); f.scale.setScalar(.3 * (1 - k) + .06); f.material.opacity = .9 * (1 - k); }); }
+  }
+  // 瞬移斬：紅圈預警、黑煙瞬移、四道交叉刀光
+  function fxNinjaWarn(x, z) { const r = new THREE.Mesh(new THREE.RingGeometry(1, 1.25, 32), basic(0xff3040, { opacity: .95, side: THREE.DoubleSide })); r.rotation.x = -Math.PI / 2; r.position.set(x, .08, z); addFx(r, .55, (f, k) => { r.scale.setScalar(1.6 - k * .6); }); }
+  function fxNinjaVanish(x, z) { burst(x, z, 0x34334f, 14, 1, 5); }
+  function fxNinjaCuts(x, z) {
+    for (let i = 0; i < 4; i++) { const s = new THREE.Mesh(boxGeo, basic(0xffffff, { opacity: 0 })); s.scale.set(.08, .08, 2.6); s.position.set(x, 1.2, z); s.rotation.set(rnd(-.5, .5), i * .8, rnd(-.3, .3)); const on = i * .1;
+      addFx(s, .5, (f, k) => { const t = k * .5 - on; s.material.opacity = t < 0 ? 0 : Math.max(0, 1 - t * 6); }); }
+  }
+  // 地極波：新月形能量刃貼地往前竄
+  function fxBruteWave(x, z, fx, fz, L, T) {
+    ringFx(x + fx, z + fz, .5, 3.5, 0xb48cff, .5); burst(x + fx, z + fz, 0xb48cff, 10, .3, 5);
+    const w = new THREE.Group(); w.rotation.y = Math.atan2(fx, fz);
+    w.add(new THREE.Mesh(new THREE.TorusGeometry(1.3, .18, 8, 32, Math.PI), basic(0x9a6cff, { opacity: .85 }))); w.add(new THREE.Mesh(new THREE.TorusGeometry(1.12, .08, 6, 32, Math.PI), basic(0xffffff, { opacity: 1 })));
+    w.children.forEach(m => { m.rotation.z = 0; });
+    addFx(w, T, (f, k) => { const p = k * L; w.position.set(x + fx * p, 0, z + fz * p); w.scale.setScalar(1 + Math.sin(k * 60) * .06); if (Math.random() < .6) burst(w.position.x, w.position.z, Math.random() < .5 ? 0xd8c2ff : 0x9a6cff, 1, .2, 3); if (k > .9) w.children.forEach(m => m.material.opacity = (1 - k) * 8); });
+  }
+  function fxBrutePillar(x, z) { pillar(x, z, 0xfff3d0, 7, .7, .9); flames(x, z, 9, 1.2, .6, 3); }
+  // 冰凍領域：冰陣從腳下展開，被凍住的人包在冰塊裡（冰塊由人偶自己的狀態外殼顯示）
+  function fxIceField(x, z, R) {
+    const d = new THREE.Mesh(new THREE.CircleGeometry(1, 48), basic(0xbff4ff, { opacity: .38 })); d.rotation.x = -Math.PI / 2; d.position.set(x, .07, z);
+    addFx(d, 2.2, (f, k) => { d.scale.setScalar(Math.min(1, k * 4) * R); d.material.opacity = .38 * (k > .8 ? (1 - k) * 5 : 1); });
+    ringFx(x, z, 1, R, 0xffffff, .55);
+    for (let i = 0; i < 16; i++) { const a = i * .39, r = R * rnd(.3, .95), sp = new THREE.Mesh(octG, new THREE.MeshLambertMaterial({ color: 0xbff4ff, transparent: true, opacity: .9 })); sp.position.set(x + Math.cos(a) * r, 0, z + Math.sin(a) * r);
+      addFx(sp, 1.6, (f, k) => { const h = Math.min(1, Math.max(0, k * 4 - .8)) * 1.3; sp.scale.set(.25, Math.max(.01, h), .25); sp.position.y = h / 2; if (k > .8) sp.material.opacity = (1 - k) * 4.5; }); }
+  }
+  // 引力黑洞：黑色球＋紫色旋轉環，結束時炸開（炸開的圈由規則那邊的 ringFx 演）
+  function fxBlackHole(x, z, T) {
+    const h = new THREE.Mesh(sphG, new THREE.MeshBasicMaterial({ color: 0x14101f })); h.position.set(x, 1.3, z);
+    addFx(h, T, (f, k) => h.scale.setScalar(k < .1 ? k * 9 : k > .92 ? (1 - k) * 11 : .9));
+    for (let i = 0; i < 3; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(1.4 + i * .5, .06, 6, 40), basic(0xa070ff, { opacity: .75 })); r.position.set(x, 1.3, z); r.rotation.x = Math.PI / 2 - .4;
+      addFx(r, T, (f, k) => { r.rotation.z = k * (3 - i) * 9; r.scale.setScalar(1.4 - k * .8); r.material.opacity = .75 * (1 - k * .5); }); }
+    for (let i = 0; i < 24; i++) { const p = new THREE.Mesh(sphG, basic(0xd8b4ff, { opacity: .8 })); const a = rnd(0, 6.28), r0 = rnd(3, 6), on = rnd(0, .7);
+      addFx(p, T, (f, k) => { const t = Math.max(0, Math.min(1, (k - on) * 3)); const r = r0 * (1 - t), aa = a + t * 3; p.position.set(x + Math.cos(aa) * r, 1.3 + (1 - t) * .5, z + Math.sin(aa) * r); p.scale.setScalar(.1); p.material.opacity = t >= 1 || k < on ? 0 : .8; }); }
+  }
+  // 烈焰大波：先火焰旋渦捲住全身，再往前炸出扇形大浪
+  function fxFireVortex(x, z) {
+    for (let i = 0; i < 26; i++) { const f = new THREE.Mesh(sphG, basic([0xff4a1a, 0xff7a1a, 0xffa53a, 0xffe36b][i % 4], { opacity: .9 })), a0 = rnd(0, 6.28), r0 = rnd(1, 1.4), on = rnd(0, .4);
+      addFx(f, .7 + on, (o, k) => { const t = Math.max(0, (k * (.7 + on) - on) / .7); if (t <= 0) { f.visible = false; return; } f.visible = true; const a = a0 + t * 7; f.position.set(x + Math.cos(a) * r0 * (1 + t * .3), .2 + t * 3, z + Math.sin(a) * r0 * (1 + t * .3)); f.scale.setScalar(.32 * (1 - t) + .06); f.material.opacity = .9 * (1 - t); }); }
+  }
+  function fxFireWave(x, z, fx, fz, L) {
+    ringFx(x, z, .5, 4, 0xffa53a, .4, .5); burst(x, z, 0xff7a1a, 16, 1.2, 7);
+    const w = new THREE.Mesh(new THREE.RingGeometry(.8, 1, 40, 1, -.75, 1.5), basic(0xff6a1a, { opacity: 1, side: THREE.DoubleSide })); w.rotation.x = -Math.PI / 2; w.rotation.z = Math.atan2(-fz, fx); w.position.set(x, .3, z);
+    addFx(w, .9, (f, k) => { w.scale.setScalar(1 + k * L); w.material.opacity = 1 - k * .8; });
+    for (let i = 0; i < 14; i++) { const a = Math.atan2(fz, fx) + rnd(-.7, .7), on = rnd(0, .5), r = on / .9 * L + 1; flames(x + Math.cos(a) * r, z + Math.sin(a) * r, 2, .3, .6, 2.6); }
+  }
+  return { ns: fxNinjaSlash, bh: fxBruteHit, ic: fxIceCone, bo: fxBoom, bu: fxBigBoom, sb: fxShieldBash, ff: fxFireFloor, fu: fxFistUlt,
+    nw: fxNinjaWarn, nv: fxNinjaVanish, nk: fxNinjaCuts, bw: fxBruteWave, bp: fxBrutePillar, iu: fxIceField, bk: fxBlackHole, fv: fxFireVortex, fw: fxFireWave };
+}
