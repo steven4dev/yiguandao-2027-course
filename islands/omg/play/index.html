@@ -144,6 +144,11 @@ body.play #lens{display:flex}body.demo #lens{display:none!important}
 #lens button.on{width:38px;height:38px;color:#ffd24a;font-size:13px}
 @media (orientation:landscape) and (max-height:520px){body.touch #lens{bottom:calc(8px + env(safe-area-inset-bottom))}}
 @media (orientation:portrait){body.touch #lens{bottom:calc(196px + env(safe-area-inset-bottom))}}   /* 直式：搖桿和大招之間 */
+/* 聲音提示：剛進來、或從別的 App 切回來聲音被系統暫停時出現，點一下畫面就恢復 */
+#soundHint{position:fixed;z-index:35;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%);padding:7px 16px;border-radius:12px;border:2px solid #ffd24a;background:rgba(34,28,66,.86);color:#fff7c2;font:800 14px/1.2 var(--big);letter-spacing:.06em;white-space:nowrap;cursor:pointer;animation:hintPulse 1.6s ease-in-out infinite}
+#soundHint[hidden]{display:none}@keyframes hintPulse{50%{transform:translateX(-50%) scale(1.05)}}
+body.play #soundHint{top:calc(62px + env(safe-area-inset-top))}
+@media (orientation:landscape) and (max-height:520px){body.play #soundHint{top:calc(10px + env(safe-area-inset-top))}}
 #netBar{position:fixed;left:10px;top:max(8px,env(safe-area-inset-top));color:#fff;font-size:13px;font-weight:800;text-shadow:0 1px 3px rgba(20,30,70,.8);pointer-events:none;display:none;z-index:15;white-space:nowrap}
 #ver{position:fixed;right:8px;bottom:calc(4px + env(safe-area-inset-bottom));font-size:11px;color:#fff;opacity:.55;text-shadow:0 1px 2px rgba(0,0,0,.5);pointer-events:none;font-variant-numeric:tabular-nums;z-index:40}body.touch #ver{right:auto;left:50%;transform:translateX(-50%);bottom:calc(2px + env(safe-area-inset-bottom))}
 #info{position:fixed;left:0;right:0;bottom:4px;text-align:center;font-size:11px;color:#ffffffcc;text-shadow:0 1px 2px rgba(0,0,0,.4);pointer-events:none}
@@ -166,6 +171,7 @@ body.touch #info,body:has(#lobby.on) #info,body:has(#menu.on) #info{display:none
 </div>
 <div id="info">WASD／方向鍵移動　空白鍵或 J 攻擊　Shift 或 K 衝刺　E 或 L 大招</div>
 <div id="lens" role="group" aria-label="鏡頭倍數"><button type="button" aria-label="0.5 倍：看整座島">.5</button><button type="button" aria-label="1 倍：標準">×1</button><button type="button" aria-label="2 倍：特寫">×2</button></div>
+<button id="soundHint" hidden>🔊 點一下畫面就有聲音</button>
 <div id="ver"></div>
 <button id="snd" aria-label="音樂開關"></button>
 <div id="menu" class="on"></div>
@@ -179,7 +185,7 @@ body.touch #info,body:has(#lobby.on) #info,body:has(#menu.on) #info{display:none
 import * as THREE from 'three';
 
 /* ───────── 參數與網址測試開關 ───────── */
-const VER = 'v261208.25';   // 格式：v年月日.當天第幾版（每次更新都要改）
+const VER = 'v261208.26';   // 格式：v年月日.當天第幾版（每次更新都要改）
 document.getElementById('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
 const FF = Math.max(1, +Q.get('ff') || 1);      // 快轉倍率（測試用）
@@ -1283,7 +1289,7 @@ function render(dt) {
 /* ───────── 主迴圈 ───────── */
 let last = performance.now();
 const SND_SVG = ['<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M17 9l5 6M22 9l-5 6"/></svg>'];
-const sndBtn = $('snd'); const sndUpd = () => { for (const b of [sndBtn, $('sndM')]) if (b) b.innerHTML = SND_SVG[music.muted ? 1 : 0]; }; sndUpd();
+const sndBtn = $('snd'); const sndUpd = () => { for (const b of [sndBtn, $('sndM')]) if (b) b.innerHTML = SND_SVG[music.muted ? 1 : 0]; if (typeof syncSoundHint === 'function') syncSoundHint(); }; sndUpd();
 sndBtn.addEventListener('click', e => { e.stopPropagation(); try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume(); music.start(); } catch (e2) { } music.toggle(); sndUpd(); });
 sndBtn.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
 function loop(now) {
@@ -1302,6 +1308,24 @@ function loop(now) {
 }
 function countShow() { const n = Math.ceil(G.cnt); bigRaw(G.cnt > 0 ? (n > 0 ? String(n) : '開打！') + `<small>第 ${G.round} 回合</small>` : '', 0); }
 function audioOn() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume(); } catch (e) { } music.start(); }
+// 聲音提示：手機瀏覽器要玩家先碰一下畫面才准出聲；切到別的 App 再回來，聲音常被系統暫停，也要再碰一下
+function syncSoundHint() {
+  const on = !music.muted && !document.hidden && (!AC || AC.state !== 'running'), h = $('soundHint'); h.hidden = !on; h.style.top = '';
+  const lg = document.querySelector('#menu.on .logo');   // 直式開始畫面：放在副標題下面，不壓到大標題
+  if (on && lg && innerHeight > innerWidth * 1.1) h.style.top = Math.round(lg.getBoundingClientRect().bottom + 10) + 'px';
+}
+addEventListener('resize', () => { if (!$('soundHint').hidden) syncSoundHint(); });
+function soundWake() {
+  if (music.muted || (AC && AC.state === 'running')) return;
+  audioOn(); if (AC) AC.resume().then(syncSoundHint, () => { }); setTimeout(syncSoundHint, 250); syncSoundHint();
+}
+['touchend', 'click', 'keydown'].forEach(ev => addEventListener(ev, soundWake, true));
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { if (AC) AC.suspend().catch(() => { }); }
+  else { if (AC && !music.muted) AC.resume().then(syncSoundHint, () => { }); setTimeout(syncSoundHint, 400); }
+  syncSoundHint();
+});
+syncSoundHint();
 /* ───────── 連線對戰（房間、快照、操作） ───────── */
 const ZS = { ok: 0, warn: 1, sunk: 2, gone: 3 }, ZSN = ['ok', 'warn', 'sunk', 'gone'];
 const hexc = c => '#' + c.toString(16).padStart(6, '0');
