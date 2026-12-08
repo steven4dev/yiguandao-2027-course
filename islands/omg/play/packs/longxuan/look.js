@@ -1,7 +1,7 @@
 /* 角色包：龍選的畫面（人偶配件、七區布景、大招特效、選角說明）
    規則在同資料夾的 rules.js；共用的人偶身形、島嶼、特效工具在 ../../index.html */
 import * as THREE from 'three';
-import { CR0 } from '../../sim.js?v=49';
+import { CR0 } from '../../sim.js?v=51';
 
 /* ───────── 島嶼 ───────── */
 export const zoneCol = [0x6b4a34, 0x5d8ad8, 0xf2a6c6, 0x7fbf5a, 0xd96a54, 0xd9b04a, 0x8f6ad6];   // 七區地面的代表色（中央以外跟草地混色）
@@ -51,7 +51,7 @@ export function decorate(i, g, K) {
       for (let k = 0; k < 5; k++) slab(st, k % 2 ? 0xffffff : (o < 0 ? 0xe5493a : 0xf2b53a), -1.2 + k * .6, 2.75 - .0, -.1, .6, .1, 1.5, { rx: -.25 });
       for (let k = 0; k < 5; k++) blob(st, [0xff6b4a, 0xffd24a, 0x7bd05a, 0xff9a4a, 0xd04a7a][k], -.9 + k * .45, 1.15, .1, .21, 1);
     }
-    blob(g, 0xe5493a, ...(() => { const [x, z] = pz(4, 7.4, 0); return [x, .35, z]; })(), .45, .9); for (let k = 0; k < 3; k++) { const [cx2, cz2] = pz(4, 11.6, -4 + k * 6); reg(g, cx2, cz2, .6); }
+    blob(g, 0xe5493a, ...(() => { const [x, z] = pz(4, 7.4, 0); return [x, .35, z]; })(), .45, .9); reg(g, ...pz(4, 7.4, 0), .45); for (let k = 0; k < 3; k++) { const [cx2, cz2] = pz(4, 11.6, -4 + k * 6); reg(g, cx2, cz2, .6); }
     for (let k = 0; k < 3; k++) slab(g, 0xd9b36a, ...(() => { const [x, z] = pz(4, 11.6, -4 + k * 6); return [x, .4, z]; })(), .8, .8, .8);
     bush(g, ...pz(4, 12, 24), 0x58bd4e, .8); return;
   }
@@ -65,7 +65,7 @@ export function decorate(i, g, K) {
   if (i === 6) { // 法師的靈數神壇
     const [cx, cz] = pz(6, 9.2, 0), root = new THREE.Group(); root.position.set(cx, 0, cz); g.add(root);
     for (let k = 0; k < 9; k++) slab(root, k % 2 ? 0xb9a2ff : 0x7a55d8, (k % 3 - 1) * 1.25, .06, (Math.floor(k / 3) - 1) * 1.25, 1.15, .12, 1.15);
-    const cr = glow(root, 0xd8f0ff, octU, 0, 1.7, 0, .5, .75, .5); spin.push(cr);
+    const cr = glow(root, 0xd8f0ff, octU, 0, 1.7, 0, .5, .75, .5); spin.push(cr); reg(g, cx, cz, .5);   /* 飄在頭的高度，不能讓人穿過去 */
     for (const o of [-20, 20]) { const [x, z] = pz(6, 11, o); slab(g, 0x6a5a9a, x, 1.2, z, .7, 2.4, .7); reg(g, x, z, .55); glow(g, 0xffe36b, octU, x, 2.7, z, .3, .4, .3); }
     rock(g, ...pz(6, 7, -24), .8, 0xa896e8); bush(g, ...pz(6, 12.4, 10), 0x58bd4e, .8);
   }
@@ -79,7 +79,7 @@ const petalMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE
 export const bodyCol = { soy: '#d9c9f5', judge: '#b3d4f2', pinky: '#ffb0cf', nose: '#c9eab0', grandma: '#f4b8a8', elder: '#f6dc9a', mage: '#f8cfd9' };
 // 每個角色的招牌配件與固定姿勢（D：共用的人偶零件與工具）
 export function dress(id, D) {
-  const { g, arms, mesh, lam, inkMat, smile, brow, armPose, ud, dotGeo, robeGeo, coneU, boxU } = D;
+  const { g, arms, mesh, lam, inkMat, smile, brow, armPose, ud, dotGeo, robeGeo, coneU, boxU, band } = D;
   if (id === 'soy') {   // 打醬油：頭頂迷你醬油瓶蓋、身上掛古早味醬油壺、一臉事不關己（嘴巴一條線）
     smile.visible = false; mesh(new THREE.BoxGeometry(0.14, 0.024, 0.02), inkMat, 0, 0.87, 0.5);
     const fl = new THREE.Group(); fl.position.set(0.25, 1.3, 0.3); fl.rotation.set(-0.45, 0.25, -0.3); g.add(fl);   // 頭上一朵淺粉紅雞蛋花：花心白、往外漸層成粉紅
@@ -88,7 +88,7 @@ export function dress(id, D) {
     const jug = new THREE.Group(); jug.position.set(0.38, 0.38, 0.12); jug.rotation.z = -0.2; g.add(jug);
     mesh(new THREE.SphereGeometry(0.15, 14, 10), lam('#3a2216'), 0, 0, 0, jug).scale.set(1, 1.2, 1); mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.12, 10), lam('#3a2216'), 0, 0.2, 0, jug);
     mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.04, 10), lam('#c0392b'), 0, 0.27, 0, jug); mesh(new THREE.BoxGeometry(0.14, 0.12, 0.02), lam('#fff0c0'), 0, 0, 0.14, jug);
-    mesh(new THREE.TorusGeometry(0.36, 0.02, 6, 24), lam('#8a5a3c'), 0, 0.62, 0.02).rotation.set(Math.PI / 2, 0.6, 0);   // 背帶
+    band(0.62, 0.02, lam('#8a5a3c'), 0.68, Math.PI / 2);   // 斜背帶，貼著身體
   }
   if (id === 'judge') {   // 公審員：厚底黑框眼鏡、右手大聲公
     for (const sx of [-1, 1]) mesh(new THREE.TorusGeometry(0.1, 0.028, 8, 16), inkMat, sx * 0.15, 0.99, 0.5).rotation.y = sx * 0.3;
@@ -146,7 +146,7 @@ export function dress(id, D) {
     for (const sx of [-1, 1]) mesh(new THREE.BoxGeometry(0.1, 0.24, 0.03), white, sx * 0.07, 0.47, 0.33).rotation.z = sx * 0.45;
     mesh(new THREE.BoxGeometry(0.07, 0.24, 0.03), red, 0, 0.42, 0.35); for (const y of [0.36, 0.46]) mesh(new THREE.BoxGeometry(0.075, 0.025, 0.035), gold, 0, y, 0.355);
     mesh(new THREE.BoxGeometry(0.1, 0.12, 0.02), red, -0.2, 0.42, 0.33).rotation.y = -0.4; mesh(dotGeo, gold, -0.2, 0.43, 0.345).scale.set(0.03, 0.035, 0.01);
-    mesh(new THREE.TorusGeometry(0.345, 0.065, 6, 24), red, 0, 0.6, 0).rotation.x = Math.PI / 2;
+    band(0.6, 0.065, red);
     for (const [x, z, rz] of [[0.14, 0.33, 0.15], [0.26, 0.28, 0.3]]) { const end = new THREE.Group(); end.position.set(x, 0.42, z); end.rotation.z = rz; g.add(end); mesh(new THREE.BoxGeometry(0.1, 0.3, 0.04), red, 0, 0, 0, end); for (const y of [-0.06, 0.06]) mesh(new THREE.BoxGeometry(0.105, 0.035, 0.045), gold, 0, y, 0, end); }
     const wand = new THREE.Group(); wand.position.set(0, -0.3, 0.04); wand.rotation.x = -1.2; arms[1].add(wand);
     mesh(new THREE.CylinderGeometry(0.014, 0.022, 0.42, 6), gold, 0, -0.2, 0, wand); ud.spark = mesh(dotGeo, new THREE.MeshBasicMaterial({ color: '#fff3a8' }), 0, -0.42, 0, wand); ud.spark.scale.setScalar(0.05);

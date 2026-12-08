@@ -9,7 +9,7 @@
 <meta property="og:title" content="荒誕派對">
 <meta property="og:description" content="本群組限定！選一個荒誕角色，在會沉沒的島上混戰，最後還站著的人贏。手機直接開玩，也能揪團一起上島。">
 <meta property="og:url" content="https://steven4dev.github.io/yiguandao-2027-course/islands/omg/play/">
-<meta property="og:image" content="https://steven4dev.github.io/yiguandao-2027-course/islands/omg/play/og.jpg?v=2">
+<meta property="og:image" content="https://steven4dev.github.io/yiguandao-2027-course/islands/omg/play/og.jpg?v=3">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
@@ -19,6 +19,7 @@
 #lobby h1,#big,#shout,.pop,.lab .tag,.chip b,#warn,#netBar{font-family:var(--big)}
 .ph{display:inline-block!important;margin:0!important;font-size:inherit!important;font-weight:inherit!important}.help b{white-space:nowrap}#big,#shout,.panel .sub{text-wrap:balance;word-break:keep-all}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+*{touch-action:manipulation}   /* 按鈕、選單：可以點、可以捲，不會連點兩下放大 */
 html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(180deg,#52b6ee 0%,#8fd8f2 45%,#c9f0ee 100%);color:#fff;font-family:"Noto Sans TC","PingFang TC",sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 /* ═════════ 介面設計系統 ═════════
@@ -37,8 +38,12 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffc83a,#ff9a3a)}
 .bar.full i{background:#ff5ad2;animation:pulse .5s infinite alternate}
 @keyframes pulse{to{filter:brightness(1.6)}}
-@media (max-width:600px){#hud{flex-wrap:nowrap;gap:3px;padding-right:52px;padding-left:4px}.chip{min-width:0;flex:1;padding:3px 4px 4px 7px;font-size:10px}.chip::before{width:3px}.chip b{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chip .pn{display:none}.chip .sc{position:absolute;right:4px;top:4px;font-size:10px;float:none}.chip .hp{font-size:10px;letter-spacing:0}.bar{height:4px;margin-top:1px}#warn{top:64px}}
-@media (orientation:landscape) and (max-height:520px){#hud{flex-direction:column;flex-wrap:wrap;height:180px;align-content:space-between;justify-content:flex-start;padding:max(6px,env(safe-area-inset-top)) 56px 0 max(6px,env(safe-area-inset-left));gap:4px}.chip{min-width:0;width:122px;padding:3px 7px 4px 9px;font-size:11px}.chip b{font-size:13px}.chip .pn{display:none}.bar{height:4px}#warn{top:8px}}
+/* 直式手機：排成格子，4 人以下一排，5 人以上分兩排（5→3+2、6→3+3、7→4+3）；分數放在愛心那一行，不跟名字搶位置 */
+@media (max-width:600px){#hud{display:grid;grid-template-columns:repeat(var(--cols,4),minmax(0,1fr));gap:3px;padding-right:52px;padding-left:4px}.chip{min-width:0;padding:3px 4px 4px 7px;font-size:10px}.chip::before{width:3px}.chip b{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chip .pn{display:none}.chip .sc{position:absolute;right:4px;top:19px;font-size:10px;float:none;margin:0}.chip .hp{font-size:10px;letter-spacing:0}.bar{height:4px;margin-top:1px}#warn{top:64px}#hud.two~#warn{top:100px}}
+/* 平板、窄一點的電腦：一排放不下就整齊分兩排 */
+@media (min-width:601px) and (max-width:1100px) and (min-height:521px){#hud.two{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,150px));justify-content:center}#hud.two .chip{min-width:0}#hud.two .chip b{white-space:nowrap}}
+/* 橫式手機：左右兩欄貼邊，一半在左、一半在右，中間留給戰場 */
+@media (orientation:landscape) and (max-height:520px){#hud{flex-direction:column;flex-wrap:wrap;height:calc(var(--rows,3) * 52px + 10px);align-content:space-between;justify-content:flex-start;padding:max(6px,env(safe-area-inset-top)) 56px 0 max(6px,env(safe-area-inset-left));gap:4px}.chip{min-width:0;width:122px;padding:3px 7px 4px 9px;font-size:11px}.chip b{font-size:13px}.chip .pn{display:none}.bar{height:4px}#warn{top:8px}}
 /* ── 場上角色名牌、飄字、喊話 ── */
 .lab{position:fixed;left:0;top:0;transform:translate(-50%,-100%);font-size:12px;text-align:center;pointer-events:none;white-space:nowrap;display:flex;flex-direction:column;align-items:center;gap:1px}
 .lab .tag{color:#fff;font-weight:800;font-size:13px;-webkit-text-stroke:4px var(--c);paint-order:stroke fill;white-space:nowrap;letter-spacing:.04em}
@@ -144,6 +149,9 @@ body.demo #info,body.demo #hud,body.demo #labels,body.demo #warn,body.demo #touc
   #result{display:grid;grid-template-columns:1fr min(44vw,460px);grid-template-rows:auto 1fr;grid-template-areas:"champ side" "hole side";align-items:center;column-gap:clamp(12px,3vw,40px);padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:linear-gradient(90deg,rgba(34,28,66,0) 40%,rgba(34,28,66,.5) 62%,rgba(34,28,66,.62))}
   #result .champ{grid-area:champ}#result .hole{grid-area:hole;align-self:stretch;min-height:0}#result .side{grid-area:side;width:100%}
 }
+/* 小手機直式：7 人的排行榜也要整個放得下（中間留給冠軍的空間縮小、每列變矮、數字靠緊） */
+@media (max-aspect-ratio:11/10) and (max-height:700px){#result .hole{min-height:24px}.rank{gap:1px;padding:6px}.rk{padding:1px 8px 1px 4px}.rk img{width:28px;height:28px}#result .side{gap:8px}#result .go{height:44px}}
+@media (max-width:360px){.rk{gap:5px;grid-template-columns:18px 28px 1fr auto}.rk .st{gap:3px}.rk .st span{min-width:24px}.rk .st em{font-size:14px}.rk b{font-size:13px}}
 @media (max-height:520px){.rank{padding:6px;gap:2px}.rk{padding:1px 8px 1px 4px}.rk img{width:28px;height:28px}#result .go{height:42px}#result .crown{font-size:12px}}
 /* ── 連線入口／房間 ── */
 #lobby{position:fixed;inset:0;background:rgba(34,28,66,.45);display:none;flex-direction:column;align-items:center;gap:12px;padding:max(14px,env(safe-area-inset-top)) 14px max(12px,env(safe-area-inset-bottom));overflow:auto;text-align:center;z-index:20;touch-action:pan-y}
@@ -160,18 +168,26 @@ body.demo #info,body.demo #hud,body.demo #labels,body.demo #warn,body.demo #touc
 .cols{display:flex;flex-direction:column;align-items:stretch;gap:10px;width:min(100%,520px)}
 .colL,.colR{display:flex;flex-direction:column;align-items:stretch;gap:10px;border-radius:var(--r);padding:12px}
 .ttl{font-size:13px;font-weight:800;color:var(--sub);text-align:left}
-.plist{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;width:100%}
 .pl{position:relative;display:flex;align-items:center;gap:4px;min-width:0;background:rgba(255,255,255,.1);border-radius:var(--rs);padding:3px 6px 3px 3px;color:#fff;font-size:12px;font-weight:700;text-align:left;line-height:1.2;overflow:hidden}
 .pl::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c,transparent)}
 .pl img{width:40px;height:40px;flex:none}.pl .ai{width:40px;font-size:22px;text-align:center;flex:none}.pl.ai{background:rgba(255,255,255,.04);outline:1px dashed rgba(255,255,255,.35);outline-offset:-1px}.pl.ai,.pl.off{opacity:.6}
 .pl b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}.pl small{color:var(--sub);font-size:11px}.pl span{min-width:0}
 .pl .me{position:absolute;right:5px;top:2px;font-size:10px;font-style:normal;color:#ffd24a;font-weight:900}
+/* 島上的人：蜂巢座位，跟島的七區一樣排（中間一格、外圍六格），每個人坐在自己角色那一區 */
+.hexmap{position:relative;width:min(100%,320px,36vh);aspect-ratio:2.5/2.6;margin:0 auto}
+.hx{position:absolute;width:40%;height:33.33%;transform:translate(-50%,-50%) scale(.95);clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%);background:var(--c)}
+.hx .in{position:absolute;inset:3px;clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%);background:#2b2452;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:#fff;font-weight:700;line-height:1.15;text-align:center}
+.hx img{width:42%;max-width:48px;aspect-ratio:1;flex:none}
+.hx b{display:block;max-width:64%;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hx small{font-size:10px;color:var(--sub);white-space:nowrap}
+.hx.ai{background:rgba(255,255,255,.22)}.hx.ai .in{background:rgba(34,28,66,.55)}.hx.ai img{opacity:.35;filter:grayscale(.6)}.hx.ai b{color:var(--sub);font-weight:600}
+.hx.off .in{opacity:.55}.hx.me{background:#ffd24a}.hx .me{font-style:normal;font-size:10px;color:#ffd24a;font-weight:900}
+@media (max-height:520px){.hexmap{width:min(100%,220px)}.hx img{width:36%}.hx b{font-size:11px}.hx small{display:none}}
 .chg{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;width:100%}
 .chg button{position:relative;background:none;border:2px solid transparent;border-radius:var(--rs);padding:0 0 3px;font:inherit;font-size:11px;font-weight:700;color:rgba(255,255,255,.7);cursor:pointer;min-width:0;white-space:nowrap}
 .chg button img{width:100%;max-width:64px;display:block;margin:0 auto;filter:brightness(.62) saturate(.8);transition:filter .15s}.chg button.sel{border-color:#ffd24a;color:#fff}.chg button.sel img{filter:none}
 .chg button.tk{opacity:.35;cursor:not-allowed}.chg button i{display:block;font-style:normal;font-size:10px;color:var(--sub);height:12px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .wait{font-size:14px;font-weight:700;color:var(--sub);padding:12px 0}
-@media (min-aspect-ratio:5/4){.cols{flex-direction:row;align-items:stretch;justify-content:center;gap:12px;width:min(100%,900px)}.colL{flex:4;min-width:0}.colR{flex:5;min-width:0}.plist{grid-template-columns:repeat(2,1fr)}}
+@media (min-aspect-ratio:5/4){.cols{flex-direction:row;align-items:stretch;justify-content:center;gap:12px;width:min(100%,900px)}.colL{flex:4;min-width:0}.colR{flex:5;min-width:0}}
 @media (max-height:520px){#lobby{gap:6px;padding:8px 14px}#lobby h1{font-size:24px;-webkit-text-stroke:6px var(--ink)}#lobby h1 small{display:none}.panel{padding:10px 14px;gap:5px}.panel input{height:36px}.colL,.colR{padding:8px;gap:6px}
   .pl img,.pl .ai{width:30px;height:30px;font-size:18px}.chg button img{max-width:46px}.seg .num{height:30px;font-size:16px}#lobby .go:not(.sm){height:42px}#lobby .back{padding:2px}.go.sm{height:36px}}
 /* 鏡頭倍數：跟法會小天使一樣用 iPhone 相機的 .5／×1／×2 圓鈕；只在對戰中出現 */
@@ -185,11 +201,12 @@ body.play #lens{display:flex}body.demo #lens{display:none!important}
 #soundHint{position:fixed;z-index:35;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%);padding:7px 16px;border-radius:12px;border:2px solid #ffd24a;background:rgba(34,28,66,.86);color:#fff7c2;font:800 14px/1.2 var(--big);letter-spacing:.06em;white-space:nowrap;cursor:pointer;animation:hintPulse 1.6s ease-in-out infinite}
 #soundHint[hidden]{display:none}@keyframes hintPulse{50%{transform:translateX(-50%) scale(1.05)}}
 body.play #soundHint{top:calc(62px + env(safe-area-inset-top))}
+@media (max-width:1100px){body.play:has(#hud.two) #soundHint{top:calc(118px + env(safe-area-inset-top))}}@media (max-width:600px){body.play:has(#hud.two) #soundHint{top:calc(96px + env(safe-area-inset-top))}}   /* 計分板兩排時往下讓 */
 @media (orientation:landscape) and (max-height:520px){body.play #soundHint{top:calc(10px + env(safe-area-inset-top))}}
 #netBar{position:fixed;right:12px;top:calc(max(8px,env(safe-area-inset-top)) + 46px);color:#fff;font-size:13px;font-weight:800;text-shadow:0 1px 3px rgba(20,30,70,.8);pointer-events:none;display:none;z-index:15;white-space:nowrap}
 #ver{position:fixed;right:8px;bottom:calc(4px + env(safe-area-inset-bottom));font-size:11px;color:#fff;opacity:.55;text-shadow:0 1px 2px rgba(0,0,0,.5);pointer-events:none;font-variant-numeric:tabular-nums;z-index:40}body.touch #ver{right:auto;left:50%;transform:translateX(-50%);bottom:calc(2px + env(safe-area-inset-bottom))}
 #info{position:fixed;left:0;right:0;bottom:4px;text-align:center;font-size:11px;color:#ffffffcc;text-shadow:0 1px 2px rgba(0,0,0,.4);pointer-events:none}
-body.touch #info,body:has(#lobby.on) #info,body:has(#menu.on) #info{display:none}
+body.touch #info,body:has(#lobby.on) #info,body:has(#menu.on) #info,body:has(#lobby.on) #touch{display:none}
 </style>
 </head>
 <body>
@@ -222,15 +239,15 @@ body.touch #info,body:has(#lobby.on) #info,body:has(#menu.on) #info{display:none
 </script>
 <script type="module">
 import * as THREE from 'three';
-import { S, SPD, APO, HEXV, CR0, ZANG, ZN, hexD, zoneAt, STK, ZS, ZSN, ISLAND_SEED, createSim } from './sim.js?v=49';
-// 角色包：網址 ?pack= 選哪一包（預設龍選）。規則（伺服器也用同一份）＋畫面（人偶、布景、特效）
-const PACK_IDS = ['longxuan', 'base'], PK = PACK_IDS.includes(new URLSearchParams(location.search).get('pack')) ? new URLSearchParams(location.search).get('pack') : 'longxuan';
-const PACK = (await import(`./packs/${PK}/rules.js?v=49`)).default;
-const LOOK = await import(`./packs/${PK}/look.js?v=49`);
+import { S, SPD, APO, HEXV, CR0, ZANG, ZN, hexD, zoneAt, STK, ZS, ZSN, ISLAND_SEED, createSim } from './sim.js?v=51';
+// 角色包：網址 ?pack= 選哪一包（預設基本款；龍選要加 ?pack=longxuan）。規則（伺服器也用同一份）＋畫面（人偶、布景、特效）
+const PACK_IDS = ['longxuan', 'base'], PK = PACK_IDS.includes(new URLSearchParams(location.search).get('pack')) ? new URLSearchParams(location.search).get('pack') : 'base';   // 沒指定就是基本款
+const PACK = (await import(`./packs/${PK}/rules.js?v=51`)).default;
+const LOOK = await import(`./packs/${PK}/look.js?v=51`);
 const ROSTER = PACK.roster, OBS_DATA = PACK.obs;   // 比賽規則（單機在這裡跑，連線在 Cloudflare 的島上跑，同一份）
 
 /* ───────── 參數與網址測試開關 ───────── */
-const VER = 'v261208.49';   // 格式：v年月日.當天第幾版（每次更新都要改）
+const VER = 'v261208.51';   // 格式：v年月日.當天第幾版（每次更新都要改）
 document.getElementById('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
 const FF = Math.max(1, +Q.get('ff') || 1);      // 快轉倍率（測試用）
@@ -417,6 +434,15 @@ const robeGeo = new THREE.LatheGeometry([[0, 0], [0.42, 0], [0.44, 0.05], [0.38,
 const lam = (color, x = {}) => new THREE.MeshLambertMaterial({ color, ...x });
 const inkMat = lam('#1f1a1a'), blushMat = lam('#f4a9b5', { transparent: true, opacity: 0.75 });
 const ARM_REST = 0.9;
+const RING_Y = .22;   // 腳下光圈／影子的高度：比所有地毯、地面花紋（最高約 .19）都高，永遠蓋在上面
+// 身體在高度 y 的半徑（身體是旋轉體）；配件照這個貼著身體外面放，才不會陷進去
+const bodyR = y => { const P = PERSON_PROFILE; if (y <= P[0].y) return P[0].x; for (let i = 1; i < P.length; i++) if (y <= P[i].y) { const a = P[i - 1], b = P[i]; return a.x + (b.x - a.x) * (y - a.y) / (b.y - a.y || 1); } return 0; };
+// 圍在身上的一圈（頭帶、圍巾、腰帶、斜背帶）：y = y0 + s ×（往 dir 方向的距離），每一點都貼在身體外面 tube 的距離
+function bandGeo(y0, tube, s = 0, dir = 0, pad = 1) {
+  const pts = [];
+  for (let i = 0; i < 64; i++) { const t = i / 64 * Math.PI * 2, sx = Math.sin(t), cz = Math.cos(t); let r = bodyR(y0), y = y0; for (let k = 0; k < 4; k++) { y = y0 + s * r * (cz * Math.cos(dir) + sx * Math.sin(dir)); r = bodyR(y) + tube * pad; } pts.push(new THREE.Vector3(r * sx, y, r * cz)); }
+  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 64, tube, 8, true);
+}
 function makeDoll(def, add = true) {
   const root = new THREE.Group(), rig = new THREE.Group(), body = new THREE.Group(); root.add(rig); rig.add(body);
   const g = new THREE.Group(); g.scale.setScalar(1.45); body.add(g);   // 吉祥物原始高 1.42，放大到約 2.06
@@ -435,12 +461,12 @@ function makeDoll(def, add = true) {
   const armPose = (i, rx, rz, swing = 0) => { const a = arms[i]; a.rotation.set(rx, 0, rz); a.userData = { rx, rz, swing }; };
   const brow = (tilt, y = 1.1) => { for (const sx of [-1, 1]) { const b = mesh(new THREE.BoxGeometry(0.12, 0.025, 0.02), inkMat, sx * 0.15, y, 0.47); b.rotation.set(0, sx * 0.3, sx * tilt); } };
   const ud = {};
-  LOOK.dress(id, { THREE, g, arms, mesh, lam, inkMat, smile, brow, armPose, ud, dotGeo, robeGeo, coneU, boxU });
+  LOOK.dress(id, { THREE, g, arms, mesh, lam, inkMat, smile, brow, armPose, ud, dotGeo, robeGeo, coneU, boxU, bodyR, band: (y, tube, m, s, dir, pad) => mesh(bandGeo(y, tube, s, dir, pad), m, 0, 0, 0) });
   // 腳下代表色光圈＋面向箭頭、淡影；狀態外殼（水晶球、冰塊）
   const col = def.color;
-  const ring = new THREE.Mesh(new THREE.RingGeometry(.95, 1.18, 32), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .95, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = .04; root.add(ring);
-  const arrow = new THREE.Mesh(new THREE.ConeGeometry(.28, .5, 3), new THREE.MeshBasicMaterial({ color: col })); arrow.rotation.x = Math.PI / 2; arrow.scale.set(1, 1, .25); arrow.position.set(0, .05, 1.5); root.add(arrow);
-  const shadow = new THREE.Mesh(new THREE.CircleGeometry(.8, 18), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .14 })); shadow.rotation.x = -Math.PI / 2; shadow.position.y = .02; root.add(shadow);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(.95, 1.18, 32), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .95, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = RING_Y; root.add(ring);
+  const arrow = new THREE.Mesh(new THREE.ConeGeometry(.28, .5, 3), new THREE.MeshBasicMaterial({ color: col })); arrow.rotation.x = Math.PI / 2; arrow.scale.set(1, 1, .25); arrow.position.set(0, RING_Y + .01, 1.5); root.add(arrow);
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(.8, 18), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .14 })); shadow.rotation.x = -Math.PI / 2; shadow.position.y = RING_Y - .01; root.add(shadow);
   const ball = new THREE.Mesh(new THREE.SphereGeometry(1.25, 20, 14), new THREE.MeshPhongMaterial({ color: 0xbfe6ff, transparent: true, opacity: .42, shininess: 90 })); ball.position.y = 1.05; ball.scale.setScalar(1.25); ball.visible = false; root.add(ball);
   const ice = new THREE.Mesh(new THREE.BoxGeometry(1.7, 2.1, 1.7), new THREE.MeshPhongMaterial({ color: 0xaee8ff, transparent: true, opacity: .6 })); ice.position.y = 1.25; ice.scale.set(1.15, 1.3, 1.15); ice.visible = false; root.add(ice);
   root.traverse(o => { if (o.isMesh) o.castShadow = ![ring, arrow, shadow, ball, ice].includes(o); });
@@ -520,7 +546,7 @@ const G = { phase: 'menu', t: 0, rt: 0, cnt: 0, round: 0, chars: [], projs: [], 
 const MP_API = (Q.get('mp') || 'https://omg-room.yiguandao2027.workers.dev').replace(/\/+$/, '');
 const NET = { role: '', ws: null, code: '', slot: -1, st: null, ev: [], mute: 0, snapT: 0, inT: 0, lastIn: '', watch: false, gameId: -1, lastPhase: '', tries: 0, leaving: false, projs: new Map(), age: 0, ids: '', prevPh: '' };
 NET.send = o => { try { if (NET.ws && NET.ws.readyState === 1) NET.ws.send(typeof o === 'string' ? o : JSON.stringify(o)); } catch (e) { } };
-window.__omg = G; G.net = NET; G.cb = camBase; G.cam = camera; G.prev = () => previews; G.obs = () => OBS_PAGE; G.tall = () => TALL; G.now = o => SIM.obsNow(o);
+window.__omg = G; G.net = NET; G.cb = camBase; G.cam = camera; G.prev = () => previews; G.obs = () => OBS_PAGE; G.tall = () => TALL; G.now = o => SIM.obsNow(o); G.zoneProps = () => zones.map(z => z.props); G.mkDoll = makeDoll; G.poseDoll = poseDoll; G.T3 = THREE;   // 測試用
 const $ = id => document.getElementById(id);
 // 中文斷行：把句子切成一小段一小段（逗號、句號、頓號為界），整段不拆，換行只發生在標點後
 function phr(t) { return String(t).split(/(?<=[，。；、！？：])/).map(x => `<span class="ph">${x}</span>`).join(''); }
@@ -630,14 +656,15 @@ function startMatch(pickId, total) {
 function projMesh(id, x, z, dx, dz, col, size, len) {
   let p = NET.projs.get(id);
   if (!p) {
-    const mesh = new THREE.Mesh(sphG, new THREE.MeshLambertMaterial({ color: col, emissive: col, emissiveIntensity: .35 })); mesh.scale.set(size, size, size); if (len) mesh.scale.z = len;
+    let mesh = LOOK.projMesh && LOOK.projMesh(col, size, len);   // 角色包可以自己畫飛行物（例如拖著速度線的氣功波）
+    if (!mesh) { mesh = new THREE.Mesh(sphG, new THREE.MeshLambertMaterial({ color: col, emissive: col, emissiveIntensity: .35 })); mesh.scale.set(size, size, size); if (len) mesh.scale.z = len; }
     mesh.rotation.y = Math.atan2(dx, dz); mesh.position.set(x, 1.1, z); mesh.castShadow = true; scene.add(mesh); p = { mesh }; NET.projs.set(id, p);
   }
   return p;
 }
 function projSync(list) {
   const seen = new Set();
-  for (const q of list) { seen.add(q.id); const p = projMesh(q.id, q.x, q.z, q.dx, q.dz, q.col, q.size, q.len); p.mesh.position.x = q.x; p.mesh.position.z = q.z; }
+  for (const q of list) { seen.add(q.id); const p = projMesh(q.id, q.x, q.z, q.dx, q.dz, q.col, q.size, q.len); p.mesh.position.x = q.x; p.mesh.position.z = q.z; if (p.mesh.userData.tick) p.mesh.userData.tick(p.mesh); }
   for (const [id, p] of NET.projs) if (!seen.has(id)) { scene.remove(p.mesh); NET.projs.delete(id); }
 }
 function projClear() { for (const p of NET.projs.values()) scene.remove(p.mesh); NET.projs.clear(); }
@@ -751,7 +778,7 @@ function cerTick(T, dt) {
   // 冠軍：面向鏡頭，雙手高舉揮動，一蹦一蹦
   const ch = CER.champ; if (ch) {
     const u = reset(ch, 0, 0, Math.sin(t * .9) * .22), hop = Math.abs(Math.sin(t * Math.PI / .75));
-    ch.mesh.position.y = .15 + hop * .5; u.ring.visible = true; u.ring.position.y = .04 - ch.mesh.position.y + .15;
+    ch.mesh.position.y = .15 + hop * .5; u.ring.visible = true; u.ring.position.y = RING_Y - ch.mesh.position.y + .15;
     u.g.scale.set(1.45 * (1 + (1 - hop) * .05), 1.45 * (1 - (1 - hop) * .07), 1.45 * (1 + (1 - hop) * .05));
     u.arms.forEach((a, i) => { const s = i ? 1 : -1; a.rotation.set(0, 0, s * (2.55 + Math.sin(t * 7 + i * 1.6) * .3)); });
   }
@@ -762,7 +789,7 @@ function cerTick(T, dt) {
     c.mesh.position.y = Math.max(0, Math.sin(tt)) * .22;
     u.arms[0].rotation.set(-2.25 + Math.sin(tt) * .12 + (e < .25 ? Math.sin(e / .25 * Math.PI) * .25 : 0), 0, -.25);
     u.arms[1].rotation.set(e < .5 ? -.7 + Math.sin(e / .5 * Math.PI) * 1.1 : -1.9 + Math.sin(tt * 1.2) * .5, 0, .35);
-    u.ring.position.y = .04;
+    u.ring.position.y = RING_Y;
     if (t > k.next) { c.mesh.updateMatrixWorld(true); cerPop(k); k.next = t + 2.4 + Math.random() * 1.6; }   // 手舉好了才拉
   }
   for (const p of CER.conf) {
@@ -814,7 +841,8 @@ function showResult() {
 
 /* ───────── HUD ───────── */
 function buildHud() {
-  const h = $('hud'); h.innerHTML = '';
+  const h = $('hud'); h.innerHTML = ''; const n = G.chars.length;
+  h.style.setProperty('--cols', n <= 4 ? n : Math.ceil(n / 2)); h.style.setProperty('--rows', Math.ceil(n / 2)); h.classList.toggle('two', n > 4);   // 排版用：直式幾欄、橫式每欄幾個
   for (const c of G.chars) { const d = document.createElement('div'); d.className = 'chip'; d.style.setProperty('--c', '#' + c.def.color.toString(16).padStart(6, '0')); d.innerHTML = '<b></b><span class="pn"></span> <span class="sc"></span><div class="hp"></div><div class="bar"><i></i></div>'; h.appendChild(d); c.chip = d; }
 }
 function updHud() {
@@ -837,7 +865,7 @@ function showMenu() {
     <div id="ring">${ROSTER.map((r, i) => `<div class="cd" data-i="${i}">${LIVE.ok() ? `<canvas width="${LIVE.res}" height="${LIVE.res + LIVE.top}" aria-label="${r.name}"></canvas>` : previews[r.id] ? `<img src="${previews[r.id]}" alt="${r.name}" draggable="false">` : ''}</div>`).join('')}</div>
     <div class="sheet glass">
       <div id="pinfo">${ROSTER.map(r => `<div class="pi"><div class="nm" style="--c:${hex(r.color)}">${r.name}</div><div class="mv"><span><i>普攻</i>${r.atk}</span><span><i>大招</i>${r.ult}</span></div><p>${phr(LOOK.desc[r.id])}</p></div>`).join('')}</div>
-      <div class="opts"><span class="lbl">人數</span><div class="seg">${[2, 3, 4, 5, 6].map(n => `<button class="num ${n === G.total ? 'sel' : ''}" data-n="${n}">${n}</button>`).join('')}</div><button class="qq" id="sndM" aria-label="音樂開關"></button><button class="qq" id="qq" aria-label="玩法">？</button></div>
+      <div class="opts"><span class="lbl">人數</span><div class="seg">${[2, 3, 4, 5, 6, 7].map(n => `<button class="num ${n === G.total ? 'sel' : ''}" data-n="${n}">${n}</button>`).join('')}</div><button class="qq" id="sndM" aria-label="音樂開關"></button><button class="qq" id="qq" aria-label="玩法">？</button></div>
       <div class="ctas"><button class="go" id="go">單機開打</button><button class="go alt" id="goNet">揪團上島</button></div>
     </div>
   </div>
@@ -1074,6 +1102,14 @@ function soundWake() {
   audioOn(); if (AC) { unlockAudio(AC); AC.resume().then(syncSoundHint, () => { }); } setTimeout(syncSoundHint, 250); syncSoundHint();
 }
 ['touchend', 'click', 'keydown'].forEach(ev => addEventListener(ev, soundWake, true));
+// 不讓瀏覽器放大：iPhone 會忽略 user-scalable=no，連點兩下、兩指捏都會放大，這裡自己擋
+let lastTap = 0;
+document.addEventListener('touchend', e => {
+  const now = Date.now(), t = e.target;
+  if (now - lastTap < 350 && !(t.closest && t.closest('input,textarea'))) { e.preventDefault(); const b = t.closest && t.closest('button,a,[data-ch],[data-n],.cd'); if (b) b.click(); }   // 擋掉放大，但第二下按鈕照樣算數
+  lastTap = now;
+}, { passive: false });
+['gesturestart', 'gesturechange', 'dblclick'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { if (AC) AC.suspend().catch(() => { }); }
   else if (AC && !music.muted) { if (TOUCHDEV) sndFresh = true; else AC.resume().then(syncSoundHint, () => { }); setTimeout(syncSoundHint, 400); }
@@ -1087,7 +1123,7 @@ const store = { get: (k, d = '') => { try { return localStorage.getItem(k) || d;
 const pidKey = c => 'omg-pid-' + c;
 const pidGet = c => { try { return sessionStorage.getItem(pidKey(c)) || ''; } catch (e) { return ''; } };
 const pidSet = (c, v) => { try { sessionStorage.setItem(pidKey(c), v); } catch (e) { } };
-const invite = (code, watch) => `${location.origin}${location.pathname}?room=${code}${PK !== 'longxuan' ? '&pack=' + PK : ''}${watch ? '&watch=1' : ''}${Q.get('mp') ? '&mp=' + encodeURIComponent(Q.get('mp')) : ''}${watch ? '' : '&openExternalBrowser=1'}`;
+const invite = (code, watch) => `${location.origin}${location.pathname.replace(/[^/]*$/, '')}${PK}/?room=${code}${watch ? '&watch=1' : ''}${Q.get('mp') ? '&mp=' + encodeURIComponent(Q.get('mp')) : ''}${watch ? '' : '&openExternalBrowser=1'}`;
 function netMsg(t) { const m = $('nMsg'); if (m) m.textContent = t || ''; }
 function lobbyShow(html) { stopDemo(); hideResult(); $('menu').classList.remove('on'); cancelAnimationFrame(G.menuRaf); const l = $('lobby'); l.innerHTML = html; l.classList.add('on'); }
 function lobbyHide() { $('lobby').classList.remove('on'); }
@@ -1123,7 +1159,7 @@ function netOpen(code) {
     try {
       const r = await fetch(`${MP_API}/api/room/${c}`, { cache: 'no-store' }); const j = await r.json();
       if (!j.exists) { netMsg('找不到這座島，再確認一次島號'); return; }
-      if (j.full && !pidGet(c)) { netMsg('這座島滿了（最多 6 人）'); return; }
+      if (j.full && !pidGet(c)) { netMsg('這座島滿了（最多 7 人）'); return; }
       netConnect(c, false);
     } catch (e) { netMsg('伺服器連不上，請稍後再試'); }
   };
@@ -1142,7 +1178,7 @@ function netConnect(code, watch) {
     else if (m.t === 'state') { if (m.pack && m.pack !== PK && PACK_IDS.includes(m.pack)) { const u = new URL(location.href); u.searchParams.set('pack', m.pack); u.searchParams.set('room', code); location.replace(u); return; } netState(m); }   // 島上玩的是別包：換成那一包重新載入
     else if (m.t === 'error') {
       if (m.code === 'taken') netMsg('這個角色被選走了');
-      else { netLeave(); netOpen(code); netMsg(m.code === 'full' ? '這座島滿了（最多 6 人）' : m.code === 'watch_full' ? '投影的人太多了' : '上不了島'); }
+      else { netLeave(); netOpen(code); netMsg(m.code === 'full' ? '這座島滿了（最多 7 人）' : m.code === 'watch_full' ? '投影的人太多了' : '上不了島'); }
     }
   };
   ws.onclose = () => {
@@ -1189,17 +1225,11 @@ function lobbyRoom() {
   const me = m.players.find(p => p.slot === m.you), isHost = m.host === m.you, taken = {};
   m.players.forEach(p => { if (p.slot !== m.you) taken[p.ch] = p.name; });
   if (me) G.pick = me.ch;
-  const cards = [];
-  for (let i = 0; i < Math.max(m.total, m.players.length); i++) {
-    const p = m.players[i];
-    if (p) { const d = ROSTER.find(r => r.id === p.ch) || ROSTER[0]; cards.push(`<div class="pl ${p.on ? '' : 'off'}" style="--c:${hexc(d.color)}">${p.slot === m.you ? '<i class="me">你</i>' : ''}${previews[d.id] ? `<img src="${previews[d.id]}" alt="">` : ''}<span><b>${p.slot === m.host ? '👑' : ''}${esc(p.name)}${p.on ? '' : '💤'}</b><small>${d.name}</small></span></div>`); }
-    else cards.push(`<div class="pl ai"><div class="ai">🤖</div><span><b>電腦</b><small>補位</small></span></div>`);
-  }
   const chg = ROSTER.map(r => `<button data-ch="${r.id}" class="${r.id === G.pick ? 'sel' : ''} ${taken[r.id] !== undefined ? 'tk' : ''}" style="--c:${hexc(r.color)}">${previews[r.id] ? `<img src="${previews[r.id]}" alt="">` : ''}${r.name}<i>${taken[r.id] !== undefined ? esc(taken[r.id]) : ''}</i></button>`).join('');
-  const nums = [2, 3, 4, 5, 6].map(n => `<button class="num ${n === m.total ? 'sel' : ''}" data-n="${n}" ${!isHost || n < m.players.length ? 'disabled' : ''}>${n}</button>`).join('');
+  const nums = [2, 3, 4, 5, 6, 7].map(n => `<button class="num ${n === m.total ? 'sel' : ''}" data-n="${n}" ${!isHost || n < m.players.length ? 'disabled' : ''}>${n}</button>`).join('');
   lobbyShow(`<div class="hdr"><h1>島號 <span class="code">${NET.code}</span><small>把邀請連結傳給朋友，點開就能進來</small></h1>
   <div class="acts"><button class="go sm" id="rShare">邀請朋友</button><a class="go sm alt" href="${invite(NET.code, true)}" target="_blank" rel="noopener">投影大螢幕</a></div></div>
-  <div class="cols"><div class="colL glass"><div class="ttl">島上的人（${m.players.length}／${Math.max(m.total, m.players.length)}）</div><div class="plist">${cards.join('')}</div></div>
+  <div class="cols"><div class="colL glass"><div class="ttl">島上的人（${m.players.length}／${Math.max(m.total, m.players.length)}）${m.total > m.players.length ? `・電腦補 ${m.total - m.players.length} 位` : ''}</div>${hexSeats(m)}</div>
   <div class="colR glass"><div class="ttl">選你的角色</div><div class="chg">${chg}</div>
   <div class="opts"><span class="lbl">總人數</span><div class="seg">${nums}</div></div>
   ${isHost ? `<button class="go" id="rGo">開打</button>` : `<div class="wait">等島主 👑 開打…</div>`}</div></div>
@@ -1215,11 +1245,20 @@ function lobbyRoom() {
     try { await navigator.clipboard.writeText(url); netMsg('已複製邀請連結，貼給朋友吧'); } catch (e) { prompt('複製這個連結傳給朋友', url); }
   };
 }
+// 蜂巢座位：第 i 個角色坐在島的第 i 區（中間＋外圍六格，方位跟島一樣）；沒人選的區留給電腦
+function hexSeats(m) {
+  const byCh = {}; m.players.forEach(p => byCh[p.ch] = p);
+  return '<div class="hexmap">' + ROSTER.map((d, i) => {
+    const a = ZANG[i] * Math.PI / 180, x = i ? 50 + Math.cos(a) * 30 : 50, y = i ? 50 - Math.sin(a) * 33.33 : 50, p = byCh[d.id], img = previews[d.id] ? `<img src="${previews[d.id]}" alt="">` : '';
+    const pos = `left:${x.toFixed(2)}%;top:${y.toFixed(2)}%;--c:${hexc(d.color)}`;
+    if (!p) return `<div class="hx ai" style="${pos}"><div class="in">${img}<b>${d.name}</b><small>空位</small></div></div>`;
+    return `<div class="hx ${p.on ? '' : 'off'} ${p.slot === m.you ? 'me' : ''}" style="${pos}"><div class="in">${img}<b>${p.slot === m.host ? '👑' : ''}${esc(p.name)}${p.on ? '' : '💤'}</b><small>${p.slot === m.you ? '<i class="me">你・</i>' : ''}${d.name}</small></div></div>`;
+  }).join('') + '</div>';
+}
 // 投影大螢幕：只看不玩
 function lobbyWatch() {
   const m = NET.st;
-  const list = m ? m.players.map(p => { const d = ROSTER.find(r => r.id === p.ch) || ROSTER[0]; return `<div class="pl" style="--c:${hexc(d.color)}">${previews[d.id] ? `<img src="${previews[d.id]}" alt="">` : ''}<span><b>${esc(p.name)}</b><small>${d.name}</small></span></div>`; }).join('') : '';
-  lobbyShow(`<h1>投影大螢幕<small>島號 ${NET.code}・等島主開打</small></h1><div class="panel glass"><div class="plist">${list}</div></div>
+  lobbyShow(`<h1>投影大螢幕<small>島號 ${NET.code}・等島主開打</small></h1><div class="panel glass">${m ? hexSeats(m) : ''}</div>
   <button class="go sm alt" id="wSnd">開啟聲音</button><div id="nMsg"></div>`);
   $('wSnd').onclick = () => { audioOn(); $('wSnd').remove(); };
 }

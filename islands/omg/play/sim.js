@@ -144,7 +144,7 @@ export function createSim(G, o) {
     hud();
   }
   function proj(c, p) {
-    G.projs.push({ id: G.pid = (G.pid || 0) + 1, col: p.col, size: p.size, len: p.len || 0, x: c.x + c.fx * 1.1, z: c.z + c.fz * 1.1, dx: c.fx, dz: c.fz, sp: p.speed, life: p.life, r: p.r, owner: c, onHit: p.onHit });
+    G.projs.push({ id: G.pid = (G.pid || 0) + 1, col: p.col, size: p.size, len: p.len || 0, x: c.x + c.fx * 1.1, z: c.z + c.fz * 1.1, dx: c.fx, dz: c.fz, sp: p.speed, life: p.life, r: p.r, owner: c, onHit: p.onHit, pierce: !!p.pierce });
   }
   function doAttack(c) {
     const d = c.def; c.cd.atk = d.acd * 1.3; aim(c, d.range);
@@ -318,7 +318,7 @@ export function createSim(G, o) {
       const p = G.projs[i]; p.x += p.dx * p.sp * dt; p.z += p.dz * p.sp * dt; p.life -= dt;
       let gone = p.life <= 0;
       if (!gone) for (const b of OBS) { const w = obsNow(b); if (w && Math.hypot(p.x - w[0], p.z - w[1]) < w[2]) { gone = true; ringFx(R2(p.x), R2(p.z), .2, .9, 0xffffff, .25, 1); break; } }
-      if (!gone) for (const e of G.chars) if (e !== p.owner && e.alive && Math.hypot(e.x - p.x, e.z - p.z) < p.r + .65) { if (e.dashT > 0) continue; p.onHit(e); gone = true; break; }
+      if (!gone) for (const e of G.chars) if (e !== p.owner && e.alive && Math.hypot(e.x - p.x, e.z - p.z) < p.r + .65) { if (e.dashT > 0) continue; if (p.pierce) { p.hit = p.hit || new Set(); if (!p.hit.has(e)) { p.hit.add(e); p.onHit(e); } continue; } p.onHit(e); gone = true; break; }   // pierce：穿過去繼續飛，每人只打一次
       if (gone) G.projs.splice(i, 1);
     }
     for (let i = G.fields.length - 1; i >= 0; i--) { const f = G.fields[i]; f.life -= dt; f.upd(Math.min(1, 1 - Math.max(0, f.life) / f.max)); if (f.life <= 0) G.fields.splice(i, 1); }
