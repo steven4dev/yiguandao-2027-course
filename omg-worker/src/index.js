@@ -138,7 +138,7 @@ export class Room extends DurableObject {
     // 操作：轉給房主
     if (m.t === 'i' && s.phase === 'game' && !isHost && s.roster && s.roster.some((r) => r.slot === me.slot)) {
       const f = (v) => { v = Math.round((+v || 0) * 100) / 100; return v < -1 ? -1 : v > 1 ? 1 : v; };
-      this.sendPid(s.host, { t: 'i', s: me.slot, x: f(m.x), z: f(m.z), a: m.a ? 1 : 0, d: m.d ? 1 : 0, u: m.u ? 1 : 0 });
+      this.sendPid(s.host, { t: 'i', s: me.slot, x: f(m.x), z: f(m.z), a: m.a ? 1 : 0, d: m.d ? 1 : 0, u: m.u ? 1 : 0, n: (m.n >>> 0) % 1e9 });   // n：操作序號，島主回傳給本人量延遲
       return;
     }
     if (m.t === 'leave') {

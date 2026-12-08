@@ -224,7 +224,7 @@ body.touch #info,body:has(#lobby.on) #info,body:has(#menu.on) #info{display:none
 import * as THREE from 'three';
 
 /* ───────── 參數與網址測試開關 ───────── */
-const VER = 'v261208.44';   // 格式：v年月日.當天第幾版（每次更新都要改）
+const VER = 'v261208.45';   // 格式：v年月日.當天第幾版（每次更新都要改）
 document.getElementById('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
 const FF = Math.max(1, +Q.get('ff') || 1);      // 快轉倍率（測試用）
@@ -1722,7 +1722,7 @@ function lobbyWatch() {
 // 房主：收到其他人的操作
 function netInput(m) {
   if (NET.role !== 'host') return; const c = G.chars.find(x => x.own === m.s); if (!c || c.ctl !== 'net') return;
-  c.input.mx = m.x; c.input.mz = m.z; c.input.atk = !!m.a; if (m.d) c.input.dash = true; if (m.u) c.input.ult = true;
+  c.ack = m.n || 0; c.input.mx = m.x; c.input.mz = m.z; c.input.atk = !!m.a; if (m.d) c.input.dash = true; if (m.u) c.input.ult = true;
 }
 // 房主：每 0.05 秒送一次快照
 function netSend(dt) {
@@ -1730,7 +1730,7 @@ function netSend(dt) {
   const R2 = v => Math.round(v * 100) / 100, w = $('warn');
   const m = { t: 'g', ph: G.phase, mt: Math.round(G.mt || 0), cn: R2(G.cnt), rd: G.round, rt: R2(G.rt), sk: G.sinkIdx, cr: R2(G.centerR),
     z: zones.slice(1).map(z => ZS[z.state]), zt: zones.slice(1).map(z => R2(z.sinkT || 0)), w: w.style.display === 'block' ? w.textContent : '',
-    ids: G.chars.map(c => c.def.id).join(','), own: G.chars.map(c => c.own), nm: G.chars.map(c => c.pname),
+    ids: G.chars.map(c => c.def.id).join(','), own: G.chars.map(c => c.own), ak: G.chars.map(c => c.ack || 0), nm: G.chars.map(c => c.pname),
     c: G.chars.map(c => [R2(c.x), R2(c.z), R2(c.y), R2(c.fx), R2(c.fz), R2(c.vx + c.kx), R2(c.vz + c.kz), c.face, Math.round(c.energy), c.alive ? 1 : 0, c.fall ? 1 : 0, R2(c.inv), R2(c.jump), R2(c.cast), c.score, R2(c.deadT), R2(c.dashT), ...STK.map(k => R2(c.st[k])), c.ko, c.ults, Math.round(c.live)]),
     p: G.projs.flatMap(p => [p.id, R2(p.x), R2(p.z), R2(p.dx), R2(p.dz), p.sp, p.col, p.size, p.len]), e: NET.ev };
   NET.ev = []; NET.send(JSON.stringify(m));
@@ -1756,11 +1756,12 @@ function netSnap(m) {
   const w = $('warn'); if (m.w) { w.textContent = m.w; w.style.display = 'block'; } else w.style.display = 'none';
   m.c.forEach((a, i) => {
     const c = G.chars[i]; if (!c) return;
-    c.tx = a[0]; c.tz = a[1]; c.y = a[2]; c.fx = a[3]; c.fz = a[4]; c.vx = a[5]; c.vz = a[6]; c.face = a[7]; c.energy = a[8]; c.alive = !!a[9]; c.fall = !!a[10];
+    c.tx = a[0]; c.tz = a[1]; c.y = a[2]; c.svx = a[5]; c.svz = a[6]; if (c !== G.me || !NET.pr) { c.fx = a[3]; c.fz = a[4]; c.vx = a[5]; c.vz = a[6]; } c.face = a[7]; c.energy = a[8]; c.alive = !!a[9]; c.fall = !!a[10];
     c.inv = a[11]; c.jump = a[12]; c.cast = a[13]; c.score = a[14]; c.deadT = a[15]; c.dashT = a[16]; STK.forEach((k, j) => c.st[k] = a[17 + j]); c.ko = a[17 + STK.length] || 0; c.ults = a[18 + STK.length] || 0; c.live = a[19 + STK.length] || 0;
     if (!c.snapN++ || Math.hypot(c.tx - c.x, c.tz - c.z) > 6) { c.x = c.tx; c.z = c.tz; }
     if (c.alive) { c.mesh.visible = true; c.mesh.scale.set(1, 1, 1); }
   });
+  if (G.me && m.ak) { const n = m.ak[G.chars.indexOf(G.me)] || 0; if (n > (NET.ackN || 0)) { NET.ackN = n; const t0 = NET.sentT && NET.sentT[n % 64]; if (t0) { const r = (performance.now() - t0) / 1000; NET.rtt = NET.rtt ? NET.rtt * .8 + r * .2 : r; } } }   // 量來回延遲
   const seen = new Set();
   for (let i = 0; i + 8 < m.p.length; i += 9) {
     const [id, x, z, dx, dz, sp, col, size, len] = m.p.slice(i, i + 9); seen.add(id);
@@ -1776,11 +1777,41 @@ function netSnap(m) {
   updHud();
 }
 // 其他人：每一幀把角色平滑移到快照位置，並把操作送給房主
+/* 連線時自己的角色：先在自己手機上照同樣的規則動（不用等島主回傳，按了就動），
+   再把位置慢慢拉向島主那邊的位置（往前推一個來回延遲），差太多才直接對齊 */
+function predictMe(c, dt) {
+  const st = c.st, inp = c.input, P = NET.pr || (NET.pr = { vx: c.svx || 0, vz: c.svz || 0, dashT: 0, cd: 0, dx: 0, dz: 1 });
+  const hard = c.cast > 0 || st.stun > 0 || st.crystal > 0 || st.orz > 0 || st.fear > 0 || st.ice > 0;
+  let mx = inp.mx, mz = inp.mz;
+  if (st.guilt > 0) { const l = Math.hypot(c.x, c.z) || 1; mx = c.x / l; mz = c.z / l; }
+  if (hard) mx = mz = 0;
+  const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
+  P.cd -= dt; P.dashT -= dt;
+  const spd = c.def.spd * SPD * (st.slow > 0 ? .55 : 1);
+  if (P.dashT > 0) { P.vx = P.dx * 17 * SPD; P.vz = P.dz * 17 * SPD; }
+  else {
+    let rate = hard ? 10 : 16; if (st.slip > 0) rate = 2; else if (G.centerR < CR0 && Math.hypot(c.x, c.z) < CR0) rate = 3.2; else if (zoneAt(c.x, c.z) === 0) rate = 12;
+    P.vx += (mx * spd - P.vx) * Math.min(1, rate * dt); P.vz += (mz * spd - P.vz) * Math.min(1, rate * dt);
+  }
+  c.x += P.vx * dt; c.z += P.vz * dt; solid(c); c.vx = P.vx; c.vz = P.vz;
+  if (ml > .15 && !hard) { c.fx = mx / ml; c.fz = mz / ml; c.walk += dt * 11; }
+  // 對齊島主：島主的位置是一個來回延遲以前的，往前推算到現在再比較
+  const L = Math.min(.4, Math.max(.03, NET.rtt || .15)), gx = c.tx + (c.svx || 0) * L, gz = c.tz + (c.svz || 0) * L, ex = gx - c.x, ez = gz - c.z, e = Math.hypot(ex, ez);
+  if (e > 3) { c.x = gx; c.z = gz; P.vx = c.svx || 0; P.vz = c.svz || 0; }
+  else { const kk = Math.min(1, dt * (e > 1.2 ? 6 : 2.2)); c.x += ex * kk; c.z += ez * kk; }
+}
+function predictDash(c) {
+  const P = NET.pr, st = c.st; if (!P || P.cd > 0 || c.cast > 0 || st.stun > 0 || st.crystal > 0 || st.orz > 0 || st.fear > 0 || st.ice > 0) return;
+  P.cd = 4; P.dashT = .2; const i = c.input, l = Math.hypot(i.mx, i.mz);
+  if (st.guilt > 0) { const r = Math.hypot(c.x, c.z) || 1; P.dx = -c.x / r; P.dz = -c.z / r; } else if (l > .1) { P.dx = i.mx / l; P.dz = i.mz / l; } else { P.dx = c.fx; P.dz = c.fz; }
+}
 function netTick(dt) {
   NET.age += dt; G.rt += dt;
   const a = Math.min(.12, NET.age), k = Math.min(1, dt * 14);
+  const meP = G.me && G.me.ctl === 'human' && G.me.alive && !G.me.fall && G.me.tx !== undefined && G.phase === 'play' ? G.me : null;
+  if (meP) predictMe(meP, dt); else NET.pr = null;
   for (const c of G.chars) {
-    if (c.tx === undefined) continue;
+    if (c.tx === undefined || c === meP) continue;
     c.x += (c.tx + c.vx * a - c.x) * k; c.z += (c.tz + c.vz * a - c.z) * k;
     if (Math.hypot(c.vx, c.vz) > .5 && c.alive) c.walk += dt * 11;
   }
@@ -1792,7 +1823,9 @@ function netTick(dt) {
   const i = me.input, x = Math.round(i.mx * 20) / 20, z = Math.round(i.mz * 20) / 20, key = x + ',' + z + ',' + (i.atk ? 1 : 0);
   NET.inT += dt;
   if (i.dash || i.ult || (key !== NET.lastIn && NET.inT > .05) || NET.inT > .3) {
-    NET.send({ t: 'i', x, z, a: i.atk ? 1 : 0, d: i.dash ? 1 : 0, u: i.ult ? 1 : 0 }); i.dash = i.ult = false; NET.lastIn = key; NET.inT = 0;
+    if (i.dash && NET.pr) predictDash(me);
+    const n = NET.inN = (NET.inN || 0) + 1; (NET.sentT || (NET.sentT = []))[n % 64] = performance.now();
+    NET.send({ t: 'i', x, z, a: i.atk ? 1 : 0, d: i.dash ? 1 : 0, u: i.ult ? 1 : 0, n }); i.dash = i.ult = false; NET.lastIn = key; NET.inT = 0;
   }
 }
 showMenu();
