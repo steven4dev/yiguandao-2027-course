@@ -243,16 +243,16 @@ body.touch #info,body:has(#lobby.on) #info,body:has(#menu.on) #info,body:has(#lo
 </script>
 <script type="module">
 import * as THREE from 'three';
-import { S, SPD, APO, HEXV, CR0, ZANG, ZN, hexD, zoneAt, STK, ZS, ZSN, ISLAND_SEED, createSim } from './sim.js?v=56';
+import { S, SPD, APO, HEXV, CR0, ZANG, ZN, hexD, zoneAt, STK, ZS, ZSN, ISLAND_SEED, createSim, MAXF } from './sim.js?v=57';
 // 角色包：網址 ?pack= 選哪一包（預設基本款；龍選要加 ?pack=longxuan）。規則（伺服器也用同一份）＋畫面（人偶、布景、特效）
 const PACK_IDS = ['longxuan', 'base'], PK = PACK_IDS.includes(new URLSearchParams(location.search).get('pack')) ? new URLSearchParams(location.search).get('pack') : 'base';   // 沒指定就是基本款
-const PACK = (await import(`./packs/${PK}/rules.js?v=56`)).default;
+const PACK = (await import(`./packs/${PK}/rules.js?v=57`)).default;
 document.title = { longxuan: '荒誕派對・龍選' }[PK] || '荒誕派對';   // 分頁標題：基本款「荒誕派對」，其他角色包加上名字
-const LOOK = await import(`./packs/${PK}/look.js?v=56`);
+const LOOK = await import(`./packs/${PK}/look.js?v=57`);
 const ROSTER = PACK.roster, OBS_DATA = PACK.obs;   // 比賽規則（單機在這裡跑，連線在 Cloudflare 的島上跑，同一份）
 
 /* ───────── 參數與網址測試開關 ───────── */
-const VER = 'v261208.56';   // 格式：v年月日.當天第幾版（每次更新都要改）
+const VER = 'v261208.57';   // 格式：v年月日.當天第幾版（每次更新都要改）
 document.getElementById('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
 const FF = Math.max(1, +Q.get('ff') || 1);      // 快轉倍率（測試用）
@@ -873,7 +873,7 @@ function updHud() {
   for (const c of G.chars) {
     const d = c.chip; if (!d) continue; d.classList.toggle('dead', !c.alive);
     d.querySelector('b').textContent = c.def.name; d.querySelector('.pn').textContent = c.human ? '（你）' : c.pname ? '・' + c.pname : ''; d.classList.toggle('me', !!c.human); d.querySelector('.sc').textContent = c.score + ' 分';
-    d.querySelector('.hp').textContent = '♥'.repeat(Math.max(0, c.face)) + '♡'.repeat(Math.max(0, 3 - Math.max(0, c.face)));
+    d.querySelector('.hp').textContent = '♥'.repeat(Math.max(0, c.face)) + '♡'.repeat(Math.max(0, MAXF - Math.max(0, c.face)));
     const bar = d.querySelector('.bar'); bar.firstChild.style.width = c.energy + '%'; bar.classList.toggle('full', c.energy >= 100);
   }
   const m = G.me; if (m) { const u = $('bUlt'); u.classList.toggle('ready', m.energy >= 100 && m.alive); }
@@ -893,7 +893,7 @@ function showMenu() {
       <div class="ctas"><button class="go" id="go">單機開打</button><button class="go alt" id="goNet">揪團上島</button></div>
     </div>
   </div>
-  <div class="help" id="help"><b>玩法</b>最後還站著的人拿 1 分，先拿到 ${WIN_SCORE} 分獲勝。每人 3 點面子，歸零就社死；掉出島外直接淘汰。能量滿了才能放大招。外圍區會一區一區沉入海中，最後在中央決戰。<small>點一下關閉</small></div>`;
+  <div class="help" id="help"><b>玩法</b>最後還站著的人拿 1 分，先拿到 ${WIN_SCORE} 分獲勝。每人 ${MAXF} 點面子，歸零就社死；掉出島外直接淘汰。能量滿了才能放大招。外圍區會一區一區沉入海中，最後在中央決戰。<small>點一下關閉</small></div>`;
   let pos = ROSTER.findIndex(r => r.id === G.pick), target = pos, drag = null, lastSel = -1;
   const ring = $('ring'), cards = [...ring.querySelectorAll('.cd')];
   const liveCards = cards.map((c, i) => ({ id: ROSTER[i].id, cv: c.querySelector('canvas') })).filter(c => c.cv); let liveT = 0;
@@ -1045,10 +1045,10 @@ function render(dt) {
       tmpV.set(c.x, 3.6, c.z).project(camera);
       c.lab.style.display = ''; c.lab.style.transform = `translate(${(tmpV.x + 1) / 2 * innerWidth}px,${(1 - tmpV.y) / 2 * innerHeight}px) translate(-50%,-100%)`; c.lab.style.left = '0'; c.lab.style.top = '0';
       const ic = STK.filter(k => st[k] > 0).map(k => ICON[k]).join('');
-      const hs = '♥'.repeat(Math.max(0, c.face)) + '<s>' + '♥'.repeat(Math.max(0, 3 - Math.max(0, c.face))) + '</s>', key = c.face + ic;
+      const hs = '♥'.repeat(Math.max(0, c.face)) + '<s>' + '♥'.repeat(Math.max(0, MAXF - Math.max(0, c.face))) + '</s>', key = c.face + ic;
       if (c._lk !== key) { c._lk = key; c.lab.innerHTML = `<div class="st">${ic}</div><div class="tag" style="--c:#${c.def.color.toString(16).padStart(6, '0')}">${c.human ? '▼ 你' : (c.pname || c.def.name)}</div><div class="hh">${hs}</div>`; }
     } else c.lab.style.display = 'none';
-    if (c.chip && G.phase !== 'menu') { const d = c.chip, hp = d.querySelector('.hp'); const hs = '♥'.repeat(Math.max(0, c.face)) + '♡'.repeat(Math.max(0, 3 - Math.max(0, c.face))); if (hp.textContent !== hs) hp.textContent = hs; const bar = d.querySelector('.bar'); bar.firstChild.style.width = c.energy + '%'; bar.classList.toggle('full', c.energy >= 100 && c.alive); d.classList.toggle('dead', !c.alive); d.querySelector('.sc').textContent = c.score + ' 分'; }
+    if (c.chip && G.phase !== 'menu') { const d = c.chip, hp = d.querySelector('.hp'); const hs = '♥'.repeat(Math.max(0, c.face)) + '♡'.repeat(Math.max(0, MAXF - Math.max(0, c.face))); if (hp.textContent !== hs) hp.textContent = hs; const bar = d.querySelector('.bar'); bar.firstChild.style.width = c.energy + '%'; bar.classList.toggle('full', c.energy >= 100 && c.alive); d.classList.toggle('dead', !c.alive); d.querySelector('.sc').textContent = c.score + ' 分'; }
   }
   if (CER.on) cerTick(T, dt);
   lockHint(G.me);
