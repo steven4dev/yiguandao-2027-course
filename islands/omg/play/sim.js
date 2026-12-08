@@ -124,6 +124,7 @@ export function createSim(G, o) {
     if (!t.alive || G.phase !== 'play') return false;
     if (t.dashT > 0) { pop('閃!', t.x, t.z, '#9ff'); return false; }
     if (t.inv > 0 && !h.unblock) return false;
+    if (P.guard && !P.guard(t, src, h, K)) return false;   // 角色包自己的防禦（例如舉盾擋下、蓄力不被擊退）
     if (o.god && t.human) dmg = 0;
     if (t.st.fear > 0) dmg *= 2;
     if (dmg > 0) { t.inv = 1.3; t.face -= dmg; pop('-' + dmg, t.x, t.z, '#ff6b7a'); burst(t.x, t.z, t.def.color, 7); ringFx(t.x, t.z, .4, 1.6, 0xffffff, .25, 1); sfx('hit'); shk(.5, t); }

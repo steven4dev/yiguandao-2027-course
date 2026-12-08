@@ -222,13 +222,15 @@ body.touch #info,body:has(#lobby.on) #info,body:has(#menu.on) #info{display:none
 </script>
 <script type="module">
 import * as THREE from 'three';
-import { S, SPD, APO, HEXV, CR0, ZANG, ZN, hexD, zoneAt, STK, ZS, ZSN, ISLAND_SEED, createSim } from './sim.js?v=48';
-import PACK from './packs/longxuan/rules.js?v=48';   // 角色包：名單與招式規則（伺服器也用同一份）
-import * as LOOK from './packs/longxuan/look.js?v=48';   // 角色包：人偶、布景、特效
+import { S, SPD, APO, HEXV, CR0, ZANG, ZN, hexD, zoneAt, STK, ZS, ZSN, ISLAND_SEED, createSim } from './sim.js?v=49';
+// 角色包：網址 ?pack= 選哪一包（預設龍選）。規則（伺服器也用同一份）＋畫面（人偶、布景、特效）
+const PACK_IDS = ['longxuan', 'base'], PK = PACK_IDS.includes(new URLSearchParams(location.search).get('pack')) ? new URLSearchParams(location.search).get('pack') : 'longxuan';
+const PACK = (await import(`./packs/${PK}/rules.js?v=49`)).default;
+const LOOK = await import(`./packs/${PK}/look.js?v=49`);
 const ROSTER = PACK.roster, OBS_DATA = PACK.obs;   // 比賽規則（單機在這裡跑，連線在 Cloudflare 的島上跑，同一份）
 
 /* ───────── 參數與網址測試開關 ───────── */
-const VER = 'v261208.48';   // 格式：v年月日.當天第幾版（每次更新都要改）
+const VER = 'v261208.49';   // 格式：v年月日.當天第幾版（每次更新都要改）
 document.getElementById('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
 const FF = Math.max(1, +Q.get('ff') || 1);      // 快轉倍率（測試用）
@@ -336,7 +338,7 @@ function groundDetail(i, g) {
 
 /* 七區主題布景（高的東西只放在畫面後方，不擋住角色） */
 const _post = []; const after0 = f => _post.push(f);
-const LK = { THREE, pz, pole, blob, glow, slab, put, cylU, LM, boxU, octU, tree, flowerBed, rock, bush, rr, reg, tallReg, after0, lighten, darken };   // 給角色包布景用的工具
+const LK = { THREE, pz, pole, blob, glow, slab, put, cylU, LM, boxU, octU, tree, flowerBed, rock, bush, palm, bamboo, rr, reg, tallReg, after0, lighten, darken };   // 給角色包布景用的工具
 const decorate = (i, g) => LOOK.decorate(i, g, LK);
 function scatter(i, g) {
   const spot = () => { for (let n = 0; n < 40; n++) { const r = Math.sqrt(Math.random()) * HEXV, a = rr(0, 6.28), x = Math.cos(a) * r, z = Math.sin(a) * r; if (zoneAt(x, z) === i && hexD(x, z) < APO - 1.2 && (i !== 0 || r < CR0 - 1.5)) return [x, z]; } return null; };
@@ -676,7 +678,7 @@ function big(html, ms) { if (G.demo) return; const b = $('big'); b.innerHTML = h
 const bigRaw = big;
 const FXT = { r: (...a) => ringFx(...a), d: (...a) => discFx(...a), b: (...a) => beamFx(...a), u: (...a) => burst(...a), p: (...a) => pop(...a), s: (...a) => say(...a), g: (...a) => big(...a),
   x: k => sfx(k), k: (v, i) => { if (i < 0 || (G.chars[i] && G.chars[i].human)) shake = Math.max(shake, v); },
-  ...LOOK.makeFx({ THREE, G, S, HEXV, scene, rnd, ground, addFx, discFx, burst, sphG, boxGeo, personGeo, legGeo, limbGeo, dotGeo, inkMat }) };
+  ...LOOK.makeFx({ THREE, G, S, HEXV, scene, rnd, ground, addFx, discFx, ringFx, burst, sphG, boxGeo, personGeo, legGeo, limbGeo, dotGeo, inkMat }) };
 
 /* ───────── 島嶼下沉的畫面（狀態由 sim.js 決定；連線時其他手機只在兩張快照之間補一下下沉的高度） ───────── */
 function zoneVis(dt) {
@@ -1085,7 +1087,7 @@ const store = { get: (k, d = '') => { try { return localStorage.getItem(k) || d;
 const pidKey = c => 'omg-pid-' + c;
 const pidGet = c => { try { return sessionStorage.getItem(pidKey(c)) || ''; } catch (e) { return ''; } };
 const pidSet = (c, v) => { try { sessionStorage.setItem(pidKey(c), v); } catch (e) { } };
-const invite = (code, watch) => `${location.origin}${location.pathname}?room=${code}${watch ? '&watch=1' : ''}${Q.get('mp') ? '&mp=' + encodeURIComponent(Q.get('mp')) : ''}${watch ? '' : '&openExternalBrowser=1'}`;
+const invite = (code, watch) => `${location.origin}${location.pathname}?room=${code}${PK !== 'longxuan' ? '&pack=' + PK : ''}${watch ? '&watch=1' : ''}${Q.get('mp') ? '&mp=' + encodeURIComponent(Q.get('mp')) : ''}${watch ? '' : '&openExternalBrowser=1'}`;
 function netMsg(t) { const m = $('nMsg'); if (m) m.textContent = t || ''; }
 function lobbyShow(html) { stopDemo(); hideResult(); $('menu').classList.remove('on'); cancelAnimationFrame(G.menuRaf); const l = $('lobby'); l.innerHTML = html; l.classList.add('on'); }
 function lobbyHide() { $('lobby').classList.remove('on'); }
@@ -1110,7 +1112,7 @@ function netOpen(code) {
     if (!name()) return; audioOn();
     netMsg('揪團中…');
     try {
-      const r = await fetch(MP_API + '/api/create', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      const r = await fetch(MP_API + '/api/create', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pack: PK }) });
       const j = await r.json(); if (!j.code) throw 0; netConnect(j.code, false);
     } catch (e) { netMsg('伺服器連不上，請稍後再試'); }
   };
@@ -1137,7 +1139,7 @@ function netConnect(code, watch) {
     if (raw.startsWith('{"t":"g"')) { try { netSnap(JSON.parse(raw)); } catch (er) { } return; }
     let m; try { m = JSON.parse(raw); } catch (er) { return; }
     if (m.t === 'welcome') { if (m.pid) pidSet(code, m.pid); NET.slot = watch ? -1 : m.slot; }
-    else if (m.t === 'state') netState(m);
+    else if (m.t === 'state') { if (m.pack && m.pack !== PK && PACK_IDS.includes(m.pack)) { const u = new URL(location.href); u.searchParams.set('pack', m.pack); u.searchParams.set('room', code); location.replace(u); return; } netState(m); }   // 島上玩的是別包：換成那一包重新載入
     else if (m.t === 'error') {
       if (m.code === 'taken') netMsg('這個角色被選走了');
       else { netLeave(); netOpen(code); netMsg(m.code === 'full' ? '這座島滿了（最多 6 人）' : m.code === 'watch_full' ? '投影的人太多了' : '上不了島'); }
@@ -1314,6 +1316,8 @@ function netTick(dt) {
 showMenu();
 G.ui = { lobbyRoom, netOpen, lobbyWatch };   // 測試用
 const RQ = (Q.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+// 朋友的島如果玩的是別包角色，一打開邀請連結就先換成那一包（不用等按加入）
+if (RQ) try { const r = await fetch(MP_API + '/api/room/' + RQ, { cache: 'no-store' }); const inf = await r.json(); if (inf && inf.pack && inf.pack !== PK && PACK_IDS.includes(inf.pack)) { const u = new URL(location.href); u.searchParams.set('pack', inf.pack); location.replace(u); await new Promise(() => {}); } } catch (e) {}
 if (RQ && Q.has('watch')) { NET.watch = true; netConnect(RQ, true); lobbyWatch(); }
 else if (RQ) netOpen(RQ);
 if (Q.has('start')) { G.pick = Q.get('start') || G.pick; G.total = +Q.get('n') || G.total; startMatch(G.pick, G.total); }
