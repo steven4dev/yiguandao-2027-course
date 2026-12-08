@@ -50,6 +50,12 @@ body.touch #touch{display:block}
 #menu{position:fixed;inset:0;background:rgba(60,140,190,.35);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:none;flex-direction:column;align-items:center;justify-content:flex-start;gap:12px;padding:16px;overflow:auto;text-align:center}
 #menu>*{flex-shrink:0}#menu>:first-child{margin-top:auto}#menu>:last-child{margin-bottom:auto}
 #menu.on{display:flex}
+body.demo #info,body.demo #hud,body.demo #labels,body.demo #warn,body.demo #touch,body.demo #dark{display:none!important}
+@media (min-aspect-ratio:11/10){
+  #menu{left:auto;width:min(52vw,560px);background:linear-gradient(90deg,rgba(50,130,180,0),rgba(50,130,180,.55) 20%);backdrop-filter:none;-webkit-backdrop-filter:none;padding:12px 18px 12px 5vw;gap:8px}
+  #menu.on h1{font-size:clamp(46px,min(8.5vw,14vh),110px)}
+  #menu.on #ring{margin-top:clamp(6px,2vh,24px)}
+}
 #menu h1{margin:0;font-size:clamp(56px,min(19vw,13vh),128px);letter-spacing:.06em;color:#fff7c2;-webkit-text-stroke:clamp(10px,3vw,18px) #3a3550;paint-order:stroke fill;text-shadow:0 clamp(6px,1.6vw,12px) 0 rgba(40,30,80,.45);line-height:1;transform:rotate(-3deg);animation:ttl 2.4s ease-in-out infinite alternate;font-weight:900}
 @keyframes ttl{from{transform:rotate(-3deg) scale(1)}to{transform:rotate(-1.5deg) scale(1.04)}}
 #menu h1 small{display:block;font-size:clamp(15px,4vw,22px);-webkit-text-stroke:5px #3a3550;margin-top:clamp(8px,2vw,14px);color:#fff;letter-spacing:.12em}
@@ -67,8 +73,8 @@ body.touch #touch{display:block}
 @media (orientation:portrait) and (max-height:720px){.cd{width:128px;top:clamp(0px,4vh,30px)}.cd img{width:128px;height:128px}#pinfo{min-height:0}}
 @media (max-height:520px){
   #menu{gap:6px;padding:8px 16px}
-  #menu h1{font-size:40px;-webkit-text-stroke:11px #3a3550;text-shadow:0 5px 0 rgba(40,30,80,.45)}#menu h1 small{font-size:13px;margin-top:4px;-webkit-text-stroke:4px #3a3550}
-  #ring{height:146px;margin-top:6px}
+  #menu h1{font-size:36px;-webkit-text-stroke:11px #3a3550;text-shadow:0 5px 0 rgba(40,30,80,.45)}#menu h1 small{font-size:13px;margin-top:4px;-webkit-text-stroke:4px #3a3550}
+  #ring{height:128px;margin-top:2px}
   .cd{width:104px;top:0}.cd img{width:104px;height:104px}.cd b{font-size:15px;margin-top:-4px}
   #pinfo{min-height:0}#pinfo b{font-size:18px}#pinfo p{display:none}
   .num{width:38px;height:38px;font-size:16px}.go{padding:8px 36px;font-size:16px}
@@ -147,7 +153,7 @@ body.touch #info{display:none}
 import * as THREE from 'three';
 
 /* ───────── 參數與網址測試開關 ───────── */
-const VER = 'v261208.07';   // 格式：v年月日.當天第幾版（每次更新都要改）
+const VER = 'v261208.11';   // 格式：v年月日.當天第幾版（每次更新都要改）
 document.getElementById('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
 const FF = Math.max(1, +Q.get('ff') || 1);      // 快轉倍率（測試用）
@@ -198,9 +204,10 @@ sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
 scene.add(sun); scene.add(sun.target);
 
 let camBase = new THREE.Vector3(), shake = 0;
+const VO = { v: 0 };   // 橫式開始畫面的鏡頭左移量
 function resize() {
   const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false);
-  camera.aspect = w / h; camera.updateProjectionMatrix();
+  camera.aspect = w / h; camera.updateProjectionMatrix(); VO.v = -1;
   const d = Math.max(41, 50 / camera.aspect) * (HEXV / 15);
   camBase.set(0, d * .82, d * .57 + 1.5);
 }
@@ -599,7 +606,7 @@ const music = (() => {
   };
 })();
 const sfx0 = { hit: () => beep(180, .1, 'square', .08, -80), ult: () => { beep(120, .5, 'sawtooth', .08, 300); }, warn: () => beep(660, .2, 'square', .05), sink: () => beep(90, .6, 'sawtooth', .08, -50), win: () => { beep(523, .15); setTimeout(() => beep(784, .25), 150); }, dash: () => beep(400, .08, 'triangle', .05, 300) };
-const sfx = {}; for (const k in sfx0) sfx[k] = () => { rec('x', k); sfx0[k](); };
+const sfx = {}; for (const k in sfx0) sfx[k] = () => { if (G.demo) return; rec('x', k); sfx0[k](); };
 
 /* ───────── 角色建立 ───────── */
 function mkChar(def, human, idx) {
@@ -614,7 +621,21 @@ function mkChar(def, human, idx) {
   $('labels').appendChild(lab); c.lab = lab;
   return c;
 }
+// 開始畫面的背景示範：六個電腦角色在島上大亂鬥，打完自動再來一回
+function stopDemo() {
+  if (!G.demo) return; G.demo = false; document.body.classList.remove('demo');
+  G.chars.forEach(c => { scene.remove(c.mesh); c.lab.remove(); }); G.chars = []; G.me = null;
+  G.projs.forEach(p => scene.remove(p.mesh)); G.projs = []; G.fx.forEach(f => scene.remove(f.mesh)); G.fx = []; G.timers = [];
+  zones.forEach(zoneReset); G.centerR = CR0; zoneVis(0); G.phase = 'menu';
+}
+function startDemo() {
+  G.chars.forEach(c => { scene.remove(c.mesh); c.lab.remove(); });
+  G.demo = true; document.body.classList.add('demo');
+  const defs = ROSTER.slice().sort(() => Math.random() - .5).slice(0, 6).sort((a, b) => a.zone - b.zone);
+  G.chars = defs.map((d, i) => mkChar(d, false, i)); G.me = null; G.round = 0; startRound(); G.cnt = .2;
+}
 function startMatch(pickId, total) {
+  stopDemo();
   G.chars.forEach(c => { scene.remove(c.mesh); c.lab.remove(); });
   const others = ROSTER.filter(r => r.id !== pickId).sort(() => Math.random() - .5).slice(0, total - 1);
   const defs = [ROSTER.find(r => r.id === pickId), ...others].sort((a, b) => a.zone - b.zone);
@@ -624,6 +645,7 @@ function startMatch(pickId, total) {
 }
 // 連線：真人玩家的角色＋電腦補位
 function startMatchNet(roster, total) {
+  stopDemo();
   G.chars.forEach(c => { scene.remove(c.mesh); c.lab.remove(); });
   const taken = roster.map(r => r.ch);
   const others = ROSTER.filter(r => !taken.includes(r.id)).sort(() => Math.random() - .5).slice(0, Math.max(0, total - roster.length));
@@ -647,7 +669,7 @@ function startRound() {
     c.mesh.visible = true; c.mesh.scale.set(1, 1, 1); c.lab.style.display = '';
     c.input.mx = c.input.mz = 0; c.input.atk = c.input.dash = c.input.ult = false;
   }
-  G.phase = 'count'; G.cnt = 3.2; $('warn').style.display = 'none'; $('menu').classList.remove('on');
+  G.phase = 'count'; G.cnt = 3.2; $('warn').style.display = 'none'; if (!G.demo) $('menu').classList.remove('on');
   updHud();
 }
 
@@ -681,8 +703,8 @@ function pop(text, x, z, col = '#fff', y = 2.8) {
   d.style.left = ((v.x + 1) / 2 * innerWidth) + 'px'; d.style.top = ((1 - v.y) / 2 * innerHeight) + 'px'; d.style.transform = 'translate(-50%,-50%)';
   document.body.appendChild(d); setTimeout(() => d.remove(), 950);
 }
-function say(text, col) { const s = $('shout'); s.textContent = text; s.style.setProperty('--c', '#' + col.toString(16).padStart(6, '0')); s.classList.remove('on'); void s.offsetWidth; s.classList.add('on'); }
-function big(html, ms) { const b = $('big'); b.innerHTML = html; if (ms) setTimeout(() => { if (b.innerHTML === html) b.innerHTML = ''; }, ms); }
+function say(text, col) { if (G.demo) return; const s = $('shout'); s.textContent = text; s.style.setProperty('--c', '#' + col.toString(16).padStart(6, '0')); s.classList.remove('on'); void s.offsetWidth; s.classList.add('on'); }
+function big(html, ms) { if (G.demo) return; const b = $('big'); b.innerHTML = html; if (ms) setTimeout(() => { if (b.innerHTML === html) b.innerHTML = ''; }, ms); }
 // 大招的純畫面部分（房主和其他人的畫面都用同一份）；傷害判定只在房主那邊另外接上
 function fxNoseRain(...flat) {
   for (let i = 0; i + 1 < flat.length; i += 2) {
@@ -981,12 +1003,13 @@ function step(dt) {
 }
 function fxTick(dt) { for (let i = G.fx.length - 1; i >= 0; i--) { const f = G.fx[i]; f.life -= dt; const k = 1 - Math.max(0, f.life) / f.max; f.upd && f.upd(f, Math.min(1, k)); if (f.life <= 0) { scene.remove(f.mesh); G.fx.splice(i, 1); } } }
 function endRound(w) {
-  if (G.phase !== 'play') return; G.phase = 'end'; G.endT = 3; $('warn').style.display = 'none';
+  if (G.phase !== 'play') return; G.phase = 'end'; G.endT = G.demo ? 1.6 : 3; $('warn').style.display = 'none';
   if (w) { w.score++; big(`<span style="color:#${w.def.color.toString(16).padStart(6, '0')}">${w.def.name}</span> 勝！<small>第 ${G.round} 回合</small>`); sfx.win(); }
   else big('同歸於盡！<small>這回合沒有人得分</small>');
   updHud();
 }
 function afterEnd() {
+  if (G.demo) { startRound(); G.cnt = .2; return; }
   const champ = G.chars.find(c => c.score >= WIN_SCORE);
   if (champ) { G.phase = 'over'; big(`🏆 <span style="color:#${champ.def.color.toString(16).padStart(6, '0')}">${champ.def.name}</span> 贏得比賽！`); setTimeout(() => { if (NET.role === 'host') NET.send({ t: 'end' }); else if (!NET.code) showMenu(); }, 3500); }
   else { big(''); startRound(); }
@@ -1018,7 +1041,7 @@ const DESC = {
   mage: '生命靈數講師。一發星光把人變成水晶球，大招看破紅塵，冰凍後碎裂。'
 };
 function showMenu() {
-  G.phase = 'menu'; big(''); cancelAnimationFrame(G.menuRaf); const m = $('menu'); m.classList.add('on');
+  G.phase = 'menu'; big(''); cancelAnimationFrame(G.menuRaf); const m = $('menu'); m.classList.add('on'); startDemo();
   const N = ROSTER.length, hex = c => '#' + c.toString(16).padStart(6, '0');
   m.innerHTML = `<h1>荒誕派對<small>左右滑動，選你的角色</small></h1>
   <div id="ring">${ROSTER.map((r, i) => `<div class="cd" data-i="${i}" style="--c:${hex(r.color)}">${previews[r.id] ? `<img src="${previews[r.id]}" alt="" draggable="false">` : ''}<b>${r.name}</b></div>`).join('')}</div>
@@ -1030,7 +1053,7 @@ function showMenu() {
   const ring = $('ring'), cards = [...ring.querySelectorAll('.cd')];
   const sel = () => ((Math.round(target) % N) + N) % N;
   function layout() {
-    const R = Math.min(innerWidth * .42, 340);
+    const R = Math.min(ring.clientWidth * .42, 340);
     cards.forEach((c, i) => {
       let d = ((i - pos) % N + N) % N; if (d > N / 2) d -= N;
       const th = d * (2 * Math.PI / N), depth = Math.cos(th), k = Math.pow((depth + 1) / 2, 3);
@@ -1046,7 +1069,7 @@ function showMenu() {
   let idle = performance.now() - 800, lt = performance.now();   // 一陣子沒碰就自己慢慢轉（一圈約 28 秒），一碰就停
   const touch = () => { idle = performance.now(); };
   function tick() {
-    if (G.phase !== 'menu') return; const now = performance.now(), dt = Math.min(.05, (now - lt) / 1000); lt = now;
+    if (!$('menu').classList.contains('on')) return; const now = performance.now(), dt = Math.min(.05, (now - lt) / 1000); lt = now;
     if (!drag && $('menu').classList.contains('on') && now - idle > 2500) { target += dt * N / 28; pos = target; }   // 自動旋轉
     else if (!drag) pos += (target - pos) * .17;
     layout(); G.menuRaf = requestAnimationFrame(tick);
@@ -1062,7 +1085,7 @@ function showMenu() {
   ring.addEventListener('pointerup', touch); ring.addEventListener('wheel', touch, { passive: true });
   addEventListener('keydown', touch);
   ring.addEventListener('wheel', e => { e.preventDefault(); target = Math.round(target) + ((e.deltaX || e.deltaY) > 0 ? 1 : -1); }, { passive: false });
-  addEventListener('keydown', function kk(e) { if (G.phase !== 'menu') { removeEventListener('keydown', kk); return; } if (!$('menu').classList.contains('on') || (e.target && e.target.tagName === 'INPUT')) return; if (e.code === 'ArrowLeft') target = Math.round(target) - 1; if (e.code === 'ArrowRight') target = Math.round(target) + 1; if (e.code === 'Enter') $('go').click(); });
+  addEventListener('keydown', function kk(e) { if (G.phase !== 'menu' && !G.demo) { removeEventListener('keydown', kk); return; } if (!$('menu').classList.contains('on') || (e.target && e.target.tagName === 'INPUT')) return; if (e.code === 'ArrowLeft') target = Math.round(target) - 1; if (e.code === 'ArrowRight') target = Math.round(target) + 1; if (e.code === 'Enter') $('go').click(); });
   m.querySelectorAll('.num').forEach(b => b.onclick = () => { G.total = +b.dataset.n; m.querySelectorAll('.num').forEach(x => x.classList.toggle('sel', x === b)); });
   $('go').onclick = () => { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume(); } catch (e) { } music.start(); startMatch(G.pick, G.total); };
   $('goNet').onclick = () => { audioOn(); netOpen(''); };
@@ -1087,7 +1110,7 @@ function stickMove(px, py) {
   const r = base.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2; let dx = px - cx, dy = py - cy; const l = Math.hypot(dx, dy), mx = 45;
   if (l > mx) { dx = dx / l * mx; dy = dy / l * mx; } knob.style.transform = `translate(${dx}px,${dy}px)`; stick.x = dx / mx; stick.z = dy / mx;
 }
-addEventListener('touchstart', e => { document.body.classList.add('touch'); for (const t of e.changedTouches) { const el = document.elementFromPoint(t.clientX, t.clientY); if (el && el.closest('#bAtk')) { btnAtk = true; $('bAtk').classList.add('on'); t.target._a = 1; stick.atkId = t.identifier; } else if (el && el.closest('#bDash')) { G.me && (G.me.input.dash = true); } else if (el && el.closest('#bUlt')) { G.me && (G.me.input.ult = true); } else if (t.clientX < innerWidth * .55 && stick.id === null && G.phase !== 'menu') { stick.id = t.identifier; stickMove(t.clientX, t.clientY); } } }, { passive: true });
+addEventListener('touchstart', e => { document.body.classList.add('touch'); for (const t of e.changedTouches) { const el = document.elementFromPoint(t.clientX, t.clientY); if (el && el.closest('#bAtk')) { btnAtk = true; $('bAtk').classList.add('on'); t.target._a = 1; stick.atkId = t.identifier; } else if (el && el.closest('#bDash')) { G.me && (G.me.input.dash = true); } else if (el && el.closest('#bUlt')) { G.me && (G.me.input.ult = true); } else if (t.clientX < innerWidth * .55 && stick.id === null && G.phase !== 'menu' && !G.demo) { stick.id = t.identifier; stickMove(t.clientX, t.clientY); } } }, { passive: true });
 addEventListener('touchmove', e => { for (const t of e.changedTouches) if (t.identifier === stick.id) stickMove(t.clientX, t.clientY); }, { passive: true });
 function tend(e) { for (const t of e.changedTouches) { if (t.identifier === stick.id) { stick.id = null; stick.x = stick.z = 0; knob.style.transform = ''; } if (t.identifier === stick.atkId) { btnAtk = false; stick.atkId = null; $('bAtk').classList.remove('on'); } } }
 addEventListener('touchend', tend); addEventListener('touchcancel', tend);
@@ -1106,6 +1129,10 @@ function fadeTall(dt) {
 }
 function render(dt) {
   fadeTall(dt);
+  {   // 橫式的開始畫面：島嶼放在左邊（右邊是選角面板）
+    const off = $('menu').classList.contains('on') && innerWidth / innerHeight > 1.1 ? Math.round(Math.min(innerWidth * .52, 560) / 2) : 0;
+    if (off !== VO.v) { VO.v = off; camera.zoom = off ? .8 : 1; if (off) camera.setViewOffset(innerWidth, innerHeight, off, 0, innerWidth, innerHeight); else camera.clearViewOffset(); }
+  }
   const T = performance.now() / 1000;
   for (const c of G.chars) {
     const m = c.mesh, u = m.userData, st = c.st;
@@ -1137,17 +1164,26 @@ function render(dt) {
   shake = Math.max(0, shake - dt * 2.2);
   {
     const live = G.chars.filter(c => c.alive), far = camBase.length();
-    let tx = 0, tz = 0, k = 1;
+    let tx = 0, tz = 0, k = 1, dir = false;
     if (live.length && (G.phase === 'play' || G.phase === 'count' || G.phase === 'end')) {
-      // 鏡頭跟著「你」：只把你身邊（22 單位內）的對手一起框進來，太遠的不管，人物才不會太小
-      const me = G.me && G.me.alive ? G.me : null, set = me ? live.filter(c => c === me || Math.hypot(c.x - me.x, c.z - me.z) < 22) : live;
-      let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const c of set) { x0 = Math.min(x0, c.x); x1 = Math.max(x1, c.x); z0 = Math.min(z0, c.z); z1 = Math.max(z1, c.z); }
-      tx = (x0 + x1) / 2; tz = (z0 + z1) / 2; if (me) { tx = me.x * .55 + tx * .45; tz = me.z * .55 + tz * .45; }
-      const span = Math.max((x1 - x0) / Math.min(1.6, camera.aspect), (z1 - z0) * 1.25) + 10;
-      k = clamp(span / (HEXV * 2 + 2), .24, 1);
+      const me = G.me && G.me.alive ? G.me : null;
+      if (G.demo || G.phase === 'count') { tx = tz = 0; k = 1; }   // 開打前：鏡頭拉高看全島
+      else if (me && G.phase === 'play') {   // 開打後：以你為中心稍微拉近，身邊 16 單位內的對手一起入鏡，不特寫
+        const near = live.filter(c => c !== me && Math.hypot(c.x - me.x, c.z - me.z) < 16); let r = 0;
+        for (const c of near) r = Math.max(r, Math.abs(c.x - me.x) / Math.min(1.6, camera.aspect), Math.abs(c.z - me.z) * 1.25);
+        dir = true; tx = me.x; tz = me.z; k = clamp((r * 2 + 14) / (HEXV * 2 + 2), .55, .85);
+      } else {
+        let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const c of live) { x0 = Math.min(x0, c.x); x1 = Math.max(x1, c.x); z0 = Math.min(z0, c.z); z1 = Math.max(z1, c.z); }
+        tx = (x0 + x1) / 2; tz = (z0 + z1) / 2; const span = Math.max((x1 - x0) / Math.min(1.6, camera.aspect), (z1 - z0) * 1.25) + 12;
+        k = clamp(span / (HEXV * 2 + 2), .4, 1);
+      }
     }
-    const cf = camFollow; cf.k += (k - cf.k) * Math.min(1, dt * 2); cf.x += (tx * (1 - cf.k) * 1.6 - cf.x) * Math.min(1, dt * 2); cf.z += (tz * (1 - cf.k) * 1.6 - cf.z) * Math.min(1, dt * 2);
+    const cf = camFollow; cf.k += (k - cf.k) * Math.min(1, dt * 1.8); cf.x += ((dir ? tx : tx * (1 - cf.k) * 1.6) - cf.x) * Math.min(1, dt * 3); cf.z += ((dir ? tz : tz * (1 - cf.k) * 1.6) - cf.z) * Math.min(1, dt * 3);
     camera.position.set(camBase.x * cf.k + cf.x + (Math.random() - .5) * shake * .6, camBase.y * cf.k + (Math.random() - .5) * shake * .6, camBase.z * cf.k + cf.z + 1 * (1 - cf.k)); camera.lookAt(cf.x, 0, cf.z + 1.0 * cf.k);
+    if (G.demo) {   // 開始畫面的背景示範：空拍機微環繞——繞著島中心緩慢左右擺動、高度輕輕起伏
+      const ang = Math.sin(T * .22) * .5, ca = Math.cos(ang), sa = Math.sin(ang), px = camera.position.x - cf.x, pz = camera.position.z - cf.z;
+      camera.position.set(cf.x + px * ca + pz * sa, camera.position.y * (1 + Math.sin(T * .31) * .06), cf.z - px * sa + pz * ca); camera.lookAt(cf.x, 0, cf.z + 1.0 * cf.k);
+    }
     sun.target.position.set(cf.x, 0, cf.z); sun.position.set(cf.x - 16, 34, cf.z + 14);
   }
   sea.position.y = -2.4 + Math.sin(T) * .05; foam.material.opacity = .22 + Math.sin(T * 1.6) * .1; const fs = 1 + Math.sin(T * 1.6) * .015; foam.scale.set(fs, fs, 1); if (scene.userData.clouds) scene.userData.clouds.rotation.y = T * .004;
@@ -1185,7 +1221,7 @@ const pidGet = c => { try { return sessionStorage.getItem(pidKey(c)) || ''; } ca
 const pidSet = (c, v) => { try { sessionStorage.setItem(pidKey(c), v); } catch (e) { } };
 const invite = (code, watch) => `${location.origin}${location.pathname}?room=${code}${watch ? '&watch=1' : ''}${Q.get('mp') ? '&mp=' + encodeURIComponent(Q.get('mp')) : ''}${watch ? '' : '&openExternalBrowser=1'}`;
 function netMsg(t) { const m = $('nMsg'); if (m) m.textContent = t || ''; }
-function lobbyShow(html) { $('menu').classList.remove('on'); cancelAnimationFrame(G.menuRaf); const l = $('lobby'); l.innerHTML = html; l.classList.add('on'); }
+function lobbyShow(html) { stopDemo(); $('menu').classList.remove('on'); cancelAnimationFrame(G.menuRaf); const l = $('lobby'); l.innerHTML = html; l.classList.add('on'); }
 function lobbyHide() { $('lobby').classList.remove('on'); }
 
 // 入口：輸入暱稱，開房（要暗號）或用房號加入
