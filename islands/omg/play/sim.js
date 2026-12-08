@@ -43,7 +43,7 @@ export function createSim(G, o) {
   // 畫面效果（全部交給 emit）
   const ringFx = (...a) => emit('r', ...a), discFx = (...a) => emit('d', ...a), beamFx = (...a) => emit('b', ...a), burst = (...a) => emit('u', ...a);
   const pop = (...a) => emit('p', ...a), say = (...a) => emit('s', ...a), big = (...a) => emit('g', ...a);
-  const sfx = k => { if (!G.demo) emit('x', k); };
+  const sfx = (k, i) => { if (!G.demo) emit('x', k, i); };
   const shk = (v, c) => emit('k', v, c ? c.idx : -1);
   const splash = (x, z) => { ringFx(x, z, .5, 3.2, 0xffffff, .7, -2.3); burst(x, z, 0xbff4ff, 10, -2.3, 4); };
   const after = (s, fn) => G.timers.push({ t: s, fn });
@@ -189,7 +189,7 @@ export function createSim(G, o) {
     if (hard) { mx = mz = 0; }
     const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
     if (inp.dash) { inp.dash = false; if (!hard && c.cd.dash <= 0) {
-      c.cd.dash = 4; c.dashT = .2; c.lastDash = G.rt; sfx('dash');
+      c.cd.dash = 4; c.dashT = .2; c.lastDash = G.rt; sfx('dash', c.idx);
       if (st.guilt > 0) { const l = Math.hypot(c.x, c.z) || 1; c.dashX = -c.x / l; c.dashZ = -c.z / l; } else if (ml > .1) { c.dashX = mx / (ml > 1 ? 1 : ml); c.dashZ = mz / (ml > 1 ? 1 : ml); const l = Math.hypot(c.dashX, c.dashZ) || 1; c.dashX /= l; c.dashZ /= l; } else { c.dashX = c.fx; c.dashZ = c.fz; }
       ringFx(c.x, c.z, .4, 1.4, 0xffffff, .3);
     } }
