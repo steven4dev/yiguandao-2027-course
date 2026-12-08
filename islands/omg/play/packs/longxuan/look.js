@@ -1,7 +1,7 @@
 /* 角色包：龍選的畫面（人偶配件、七區布景、大招特效、選角說明）
    規則在同資料夾的 rules.js；共用的人偶身形、島嶼、特效工具在 ../../index.html */
 import * as THREE from 'three';
-import { CR0 } from '../../sim.js?v=47';
+import { CR0 } from '../../sim.js?v=48';
 
 /* ───────── 島嶼 ───────── */
 export const zoneCol = [0x6b4a34, 0x5d8ad8, 0xf2a6c6, 0x7fbf5a, 0xd96a54, 0xd9b04a, 0x8f6ad6];   // 七區地面的代表色（中央以外跟草地混色）
@@ -252,5 +252,28 @@ export function makeFx(K) {
     addFx(m, 3, (f, k) => { const p = -WL / 2 + k * WL; f.p = p; m.position.set(dx * p, 1.1, dz * p); m.material.opacity = .55 * (1 - Math.max(0, k - .8) / .2); });
     const f = G.fx[G.fx.length - 1]; f.p = -WL / 2; return f;
   }
-  return { nu: fxNoseRain, sw: fxSoyWave, ss: fxSoySplash, sh: fxSoyHit, jc: fxCams, ew: fxElderWave };
+  // 公審員普通招：大聲公的聲波，畫成手機 Wi-Fi 圖示的樣子——出口一個小圓點，外面小、中、大三道一樣粗、圓頭的弧線
+  // 由近到遠依序冒出，再由近到遠依序消失
+  const WIFI = .7;   // 弧線左右各張開 0.7 弧度（約 40 度）
+  const wifiMat = (col) => new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
+  function wifiPart(geo, x, z, ang, col, on, off, life, extra) {
+    const g = new THREE.Group(), mat = wifiMat(col); g.position.set(x, 1.05, z); g.rotation.y = ang;
+    for (const [gg, px, pz] of geo) { const m = new THREE.Mesh(gg, mat); m.rotation.x = -Math.PI / 2; m.position.set(px, 0, pz); g.add(m); }
+    addFx(g, life, (f, k) => { const s = k * life; if (s < on) return; const p = Math.min(1, (s - on) / .06); mat.opacity = s < off ? .95 * p : .95 * Math.max(0, 1 - (s - off) / .12); });
+    if (extra) extra(g);
+  }
+  function fxMegaphone(x, z, fx, fz, L) {
+    // 比例照手機圖示：弧線粗細＝空隙寬度（T），小圓點半徑 0.6T；圓點、空隙、弧線…一路排到攻擊距離
+    const T = (L - .5) / 6.6, D0 = .6 * T, ang = Math.atan2(-fz, fx), ox = x + fx * .5, oz = z + fz * .5, cap = new THREE.CircleGeometry(T / 2, 14), THICK = T;
+    const life = .2 + .3 + .12 + .1;
+    wifiPart([[new THREE.CircleGeometry(D0, 16), 0, 0]], ox, oz, ang, 0x5aa8ff, 0, .3, life);   // 出口的小圓點
+    for (let n = 0; n < 3; n++) {
+      const R = D0 + (n + 1) * 2 * T, on = .1 + n * .1, off = on + .3, mid = R - THICK / 2;
+      const arc = new THREE.RingGeometry(R - THICK, R, 32, 1, -WIFI, WIFI * 2);
+      // 圓頭：弧線兩端各補一個半圓（在群組座標裡，x 是前方、z 是側邊）
+      const geo = [[arc, 0, 0], [cap, Math.cos(WIFI) * mid, Math.sin(WIFI) * mid], [cap, Math.cos(WIFI) * mid, -Math.sin(WIFI) * mid]];
+      wifiPart(geo, ox, oz, ang, n === 1 ? 0xffffff : 0x5aa8ff, on, off, on + .3 + .12);
+    }
+  }
+  return { jw: fxMegaphone, nu: fxNoseRain, sw: fxSoyWave, ss: fxSoySplash, sh: fxSoyHit, jc: fxCams, ew: fxElderWave };
 }

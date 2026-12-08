@@ -28,8 +28,9 @@ export default {
         proj(c, { speed: 17, life: .33, r: .75, size: .02, col: 0x2a170d, onHit: (t) => { hurt(t, 1, c, { st: { slow: 3, dark: 4 } }); emit('sh', t.x, t.z); } });
       }
       if (id === 'judge') {
-        const L = d.range; beamFx(c.x, c.z, c.x + c.fx * L, c.z + c.fz * L, 0xffffff, .25, .12); pop('這樣不公平！', c.x, c.z, '#fff', 2.3);
-        for (const e of foes(c)) { const dx = e.x - c.x, dz = e.z - c.z, along = dx * c.fx + dz * c.fz, side = Math.abs(dx * c.fz - dz * c.fx); if (along > 0 && along < L && side < .9) hurt(e, 1, c, { st: { stun: 1.3 } }); }
+        // 大聲公：聲波畫成 Wi-Fi 圖示，判定就是看到的扇形（左右各約 40 度；貼身處至少寬 0.9）
+        const L = d.range; emit('jw', c.x, c.z, c.fx, c.fz, L); pop('這樣不公平！', c.x, c.z, '#fff', 2.3);
+        for (const e of foes(c)) { const dx = e.x - c.x, dz = e.z - c.z, along = dx * c.fx + dz * c.fz, side = Math.abs(dx * c.fz - dz * c.fx); if (along > 0 && along < L && (side < .9 || Math.atan2(side, along) < .7)) hurt(e, 1, c, { st: { stun: 1.3 } }); }
       }
       if (id === 'elder') {
         ringFx(c.x + c.fx * 1.8, c.z + c.fz * 1.8, .5, 2.4, 0xb0a070, .4); pop('嘖嘖嘖', c.x, c.z, '#ffe', 2.3);
