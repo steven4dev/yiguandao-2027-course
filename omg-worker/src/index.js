@@ -14,7 +14,7 @@ const PACKS = { longxuan: LONGXUAN, base: BASE }, DEF_PACK = 'longxuan';
 const packOf = (s) => PACKS[s && s.pack] || PACKS[DEF_PACK];
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const CODE_LEN = 5, MAXP = 6, MAX_WATCHERS = 8, IDLE_MS = 30 * 60 * 1000, MAX_MSG = 600, TICK_MS = 33, OVER_KEEP_MS = 8000;
+const CODE_LEN = 5, MAXP = 7, MAX_WATCHERS = 8, IDLE_MS = 30 * 60 * 1000, MAX_MSG = 600, TICK_MS = 33, OVER_KEEP_MS = 8000;
 const CFG = (env) => ({ DC_GRACE: +env.DC_GRACE_MS || 15000 });
 const R2 = (v) => typeof v === 'number' ? Math.round(v * 100) / 100 : v;
 const allowed = (env, origin) => !!origin && String(env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean).includes(origin);
@@ -140,7 +140,7 @@ export class Room extends DurableObject {
     if (m.t === 'join') {
       let p = m.pid && s.players[m.pid] ? s.players[m.pid] : null;   // 斷線重連：用通行碼拿回原座位
       if (!p) {
-        const used = this.list().map((q) => q.slot), slot = [0, 1, 2, 3, 4, 5].find((i) => !used.includes(i));
+        const used = this.list().map((q) => q.slot), slot = Array.from({ length: MAXP }, (_, i) => i).find((i) => !used.includes(i));
         if (slot === undefined) { this.sendWs(ws, { t: 'error', code: 'full' }); return; }
         const CH = packOf(s).roster.map((r) => r.id), taken = this.list().map((q) => q.ch), want = CH.includes(m.ch) && !taken.includes(m.ch) ? m.ch : CH.find((c) => !taken.includes(c));
         const pid = crypto.randomUUID().replace(/-/g, '').slice(0, 20);
