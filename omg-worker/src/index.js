@@ -1,14 +1,18 @@
 /* 房間伺服器（Cloudflare Worker + Durable Objects）
    - 一個房間 = 一個 Durable Object（名字是 5 碼房號），WebSocket 連線，使用休眠 API
-   - 房主的瀏覽器跑整場遊戲（含電腦角色），其他人只送操作、收畫面快照；伺服器只管座位、選角、轉送、斷線
+   - 整場比賽由這裡跑（伺服器主控）：每 33 毫秒用 sim.js（和手機單機同一份規則）算一拍，
+     把快照送給每支手機；手機只送操作、收快照。誰的網路慢都只影響自己，不會拖累別人
+   - 斷線的玩家交給電腦 AI 代打，回來就還給他
    - 揪團（開島）不用暗號；拿到島號或邀請連結的人直接上島（PASS 只剩入口頁驗證用）
    - 只存暱稱與角色，不存任何個資；房間閒置 30 分鐘自動清掉 */
 import { DurableObject } from 'cloudflare:workers';
+import { createSim, ROSTER } from '../../islands/omg/play/sim.js';
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const CODE_LEN = 5, MAXP = 6, MAX_WATCHERS = 8, IDLE_MS = 30 * 60 * 1000, MAX_MSG = 600, MAX_SNAP = 16000;
+const CODE_LEN = 5, MAXP = 6, MAX_WATCHERS = 8, IDLE_MS = 30 * 60 * 1000, MAX_MSG = 600, TICK_MS = 33, OVER_KEEP_MS = 8000;
 const CHARS = ['soy', 'judge', 'pinky', 'nose', 'grandma', 'elder', 'mage'];
-const CFG = (env) => ({ DC_GRACE: +env.DC_GRACE_MS || 15000, HOST_GRACE: +env.HOST_GRACE_MS || 8000 });
+const CFG = (env) => ({ DC_GRACE: +env.DC_GRACE_MS || 15000 });
+const R2 = (v) => typeof v === 'number' ? Math.round(v * 100) / 100 : v;
 const allowed = (env, origin) => !!origin && String(env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean).includes(origin);
 const cors = (env, req) => { const o = req.headers.get('Origin') || ''; return { 'Access-Control-Allow-Origin': allowed(env, o) ? o : 'null', 'Access-Control-Allow-Methods': 'GET,POST,OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Vary': 'Origin' }; };
 const json = (obj, status = 200, extra = {}) => new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...extra } });
@@ -84,25 +88,49 @@ export class Room extends DurableObject {
     return new Response('not found', { status: 404 });
   }
 
-  backToLobby() { const s = this.s; s.phase = 'lobby'; s.roster = null; for (const [pid, p] of Object.entries(s.players)) if (p.gone) delete s.players[pid]; this.pickHost(); }
+  /* ───── 比賽主迴圈 ───── */
+  runSim() {
+    this.stopSim();
+    const s = this.s, def = (id) => ROSTER.find((r) => r.id === id) || ROSTER[0];
+    const taken = s.roster.map((r) => r.ch), bots = CHARS.filter((c) => !taken.includes(c)).sort(() => Math.random() - .5).slice(0, Math.max(0, s.total - s.roster.length));
+    const G = { phase: 'menu', chars: [], projs: [], timers: [], fields: [], fx: [] }, zones = Array.from({ length: 7 }, () => ({ state: 'ok', sinkT: 0, warnT: 0 }));
+    this.ev = []; this.overAt = 0;
+    const sim = createSim(G, { zones, emit: (n, ...a) => { if (this.ev.length < 150) this.ev.push([n, ...a.map(R2)]); }, over: () => { this.overAt = Date.now(); } });
+    sim.newMatch([...s.roster.map((r) => ({ def: def(r.ch), own: r.slot, name: r.name, ctl: 'net' })), ...bots.map((id) => ({ def: def(id) }))]);
+    sim.startRound();
+    this.sim = sim; this.G = G; this.simGame = s.game; this.last = Date.now(); this.n = 0;
+    this.timer = setInterval(() => { try { this.stepSim(); } catch (e) { this.stopSim(); } }, TICK_MS);
+  }
+  stopSim() { if (this.timer) clearInterval(this.timer); this.timer = null; this.sim = null; this.G = null; }
+  stepSim() {
+    const now = Date.now(), G = this.G; let dt = Math.min(.1, (now - this.last) / 1000); this.last = now;
+    const socks = this.sockets(); if (!socks.length) { this.stopSim(); this.backToLobby(); this.save(); return; }
+    if (this.n++ % 10 === 0) {   // 斷線的人交給電腦代打
+      const on = new Set(socks.map((w) => this.att(w).pid).filter(Boolean)), bySlot = {};
+      for (const p of this.list()) bySlot[p.slot] = p.pid;
+      for (const c of G.chars) if (c.own >= 0) { const want = on.has(bySlot[c.own]) ? 'net' : 'ai'; if (c.ctl !== want) { c.ctl = want; c.input.mx = c.input.mz = 0; c.input.atk = false; } }
+    }
+    while (dt > 0) { const d = Math.min(.05, dt); this.sim.tick(d); dt -= d; }
+    const msg = JSON.stringify(this.sim.snapshot(this.ev)); this.ev = []; this.lastSnap = msg;
+    for (const w of socks) this.sendWs(w, msg);
+    if (G.phase === 'over' && this.overAt && now - this.overAt > OVER_KEEP_MS) { this.timer && clearInterval(this.timer); this.timer = null; }   // 成績出來了：停下來，留著最後一張快照
+  }
+
+  backToLobby() { this.stopSim(); this.lastSnap = null; const s = this.s; s.phase = 'lobby'; s.roster = null; for (const [pid, p] of Object.entries(s.players)) if (p.gone) delete s.players[pid]; this.pickHost(); }
 
   async webSocketMessage(ws, raw) {
     if (!this.s) { ws.close(1011, 'no room'); return; }
     if (typeof raw !== 'string') return;
     const a = this.att(ws), s = this.s;
-    // 房主送出的畫面快照：原封不動轉給其他人（不解析，省時間）
-    if (raw.startsWith('{"t":"g"')) {
-      if (raw.length > MAX_SNAP || !a.pid || a.pid !== s.host || s.phase !== 'game') return;
-      for (const w of this.sockets()) if (this.att(w).pid !== a.pid) this.sendWs(w, raw);
-      return;
-    }
+    // 島被重新啟動過（例如伺服器更新）：比賽已經不在了，大家回島上集合
+    if (s.phase === 'game' && (!this.sim || this.simGame !== s.game)) { this.backToLobby(); await this.save(); this.broadcast(); }
     if (raw.length > MAX_MSG) { ws.close(1009, 'too big'); return; }
     let m; try { m = JSON.parse(raw); } catch (e) { return; }
     s.touched = Date.now();
     if (m.t === 'ping') { this.sendWs(ws, { t: 'pong', c: m.c }); return; }
     if (m.t === 'join' && m.watch) {
       if (this.watchers().filter((w) => w !== ws).length >= MAX_WATCHERS) { this.sendWs(ws, { t: 'error', code: 'watch_full' }); return; }
-      ws.serializeAttachment({ watch: true }); this.sendWs(ws, { t: 'welcome', watch: true }); this.broadcast(); return;
+      ws.serializeAttachment({ watch: true }); this.sendWs(ws, { t: 'welcome', watch: true }); this.broadcast(); if (this.lastSnap) this.sendWs(ws, this.lastSnap); return;
     }
     if (m.t === 'join') {
       let p = m.pid && s.players[m.pid] ? s.players[m.pid] : null;   // 斷線重連：用通行碼拿回原座位
@@ -115,9 +143,9 @@ export class Room extends DurableObject {
       } else { p.dc = 0; p.gone = false; if (m.name) p.name = cleanName(m.name); }
       for (const w of this.sockets()) if (w !== ws && this.att(w).pid === p.pid) { try { w.close(1000, 'replaced'); } catch (e) {} }
       ws.serializeAttachment({ pid: p.pid });
-      if (s.phase === 'lobby' || !s.host) this.pickHost();   // 遊戲中房主只是短暫斷線：不換人（房主的瀏覽器在跑整場遊戲）
+      if (s.phase === 'lobby' || !s.host) this.pickHost();
       this.sendWs(ws, { t: 'welcome', pid: p.pid, slot: p.slot });
-      await this.save(); this.broadcast(); return;
+      await this.save(); this.broadcast(); if (this.lastSnap) this.sendWs(ws, this.lastSnap); return;
     }
     if (a.watch) return;
     const me = this.byPid(a.pid); if (!me) return;
@@ -132,19 +160,20 @@ export class Room extends DurableObject {
     if (m.t === 'start' && isHost && s.phase === 'lobby') {
       const ps = this.list().filter((p) => this.online(p.pid)); if (!ps.length) return;
       s.phase = 'game'; s.game++; s.roster = ps.map((p) => ({ slot: p.slot, ch: p.ch, name: p.name })); s.total = Math.max(s.total, ps.length);
-      await this.save(); this.broadcast(); return;
+      this.runSim(); await this.save(); this.broadcast(); return;
     }
     if (m.t === 'end' && isHost && s.phase === 'game') { this.backToLobby(); await this.save(); this.broadcast(); return; }
-    // 操作：轉給房主
-    if (m.t === 'i' && s.phase === 'game' && !isHost && s.roster && s.roster.some((r) => r.slot === me.slot)) {
+    // 操作：直接套到自己的角色上（n：操作序號，放進快照回傳給本人量延遲）
+    if (m.t === 'i' && s.phase === 'game' && this.sim) {
+      const c = this.G.chars.find((q) => q.own === me.slot); if (!c) return;
       const f = (v) => { v = Math.round((+v || 0) * 100) / 100; return v < -1 ? -1 : v > 1 ? 1 : v; };
-      this.sendPid(s.host, { t: 'i', s: me.slot, x: f(m.x), z: f(m.z), a: m.a ? 1 : 0, d: m.d ? 1 : 0, u: m.u ? 1 : 0, n: (m.n >>> 0) % 1e9 });   // n：操作序號，島主回傳給本人量延遲
+      c.ctl = 'net'; c.ack = (m.n >>> 0) % 1e9; c.input.mx = f(m.x); c.input.mz = f(m.z); c.input.atk = !!m.a; if (m.d) c.input.dash = true; if (m.u) c.input.ult = true;
       return;
     }
     if (m.t === 'leave') {
       if (s.phase === 'lobby') delete s.players[me.pid]; else me.gone = true;
       try { ws.close(1000, 'bye'); } catch (e) {}
-      if (isHost) { s.host = null; if (s.phase === 'game') this.backToLobby(); else this.pickHost(); }
+      if (isHost) { s.host = null; this.pickHost(); }   // 比賽照打，島主換人
       await this.save(); this.broadcast(); return;
     }
   }
@@ -159,7 +188,7 @@ export class Room extends DurableObject {
 
   async schedule() {
     const s = this.s; if (!s) return; let at = s.touched + IDLE_MS;
-    for (const p of this.list()) if (p.dc) at = Math.min(at, p.dc + (p.pid === s.host && s.phase === 'game' ? this.cfg.HOST_GRACE : this.cfg.DC_GRACE));
+    for (const p of this.list()) if (p.dc) at = Math.min(at, p.dc + this.cfg.DC_GRACE);
     await this.ctx.storage.setAlarm(Math.max(at, Date.now() + 200));
   }
   async alarm() {
@@ -170,11 +199,9 @@ export class Room extends DurableObject {
     for (const [pid, p] of Object.entries(s.players)) {
       if (!p.dc) continue;
       if (this.online(pid)) { p.dc = 0; continue; }
-      const grace = pid === s.host && s.phase === 'game' ? this.cfg.HOST_GRACE : this.cfg.DC_GRACE;
-      if (now - p.dc < grace) continue;
+      if (now - p.dc < this.cfg.DC_GRACE) continue;
       changed = true; p.dc = 0;
-      if (pid === s.host && s.phase === 'game') { p.gone = true; s.host = null; this.backToLobby(); }   // 房主斷線太久：這場結束，回房間
-      else if (s.phase === 'lobby') delete s.players[pid];
+      if (s.phase === 'lobby') delete s.players[pid];
       else p.gone = true;
       if (s.host === pid) { s.host = null; this.pickHost(); }
     }
