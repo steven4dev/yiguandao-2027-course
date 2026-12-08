@@ -1,7 +1,7 @@
 /* 角色包：龍選的畫面（人偶配件、七區布景、大招特效、選角說明）
    規則在同資料夾的 rules.js；共用的人偶身形、島嶼、特效工具在 ../../index.html */
 import * as THREE from 'three';
-import { CR0 } from '../../sim.js?v=51';
+import { CR0 } from '../../sim.js?v=54';
 
 /* ───────── 島嶼 ───────── */
 export const zoneCol = [0x6b4a34, 0x5d8ad8, 0xf2a6c6, 0x7fbf5a, 0xd96a54, 0xd9b04a, 0x8f6ad6];   // 七區地面的代表色（中央以外跟草地混色）
@@ -82,7 +82,7 @@ export function dress(id, D) {
   const { g, arms, mesh, lam, inkMat, smile, brow, armPose, ud, dotGeo, robeGeo, coneU, boxU, band } = D;
   if (id === 'soy') {   // 打醬油：頭頂迷你醬油瓶蓋、身上掛古早味醬油壺、一臉事不關己（嘴巴一條線）
     smile.visible = false; mesh(new THREE.BoxGeometry(0.14, 0.024, 0.02), inkMat, 0, 0.87, 0.5);
-    const fl = new THREE.Group(); fl.position.set(0.25, 1.3, 0.3); fl.rotation.set(-0.45, 0.25, -0.3); g.add(fl);   // 頭上一朵淺粉紅雞蛋花：花心白、往外漸層成粉紅
+    const fl = new THREE.Group(); fl.position.set(0.25 + 0.019, 1.3 + 0.041, 0.3 + 0.022); fl.rotation.set(-0.45, 0.25, -0.3); g.add(fl);   // 頭上一朵淺粉紅雞蛋花：花心白、往外漸層成粉紅；沿頭頂表面往外推一點，花瓣才不會陷進頭裡
     for (let i = 0; i < 5; i++) { const pt = new THREE.Mesh(PETAL, petalMat); pt.rotation.set(0, 0, i * 1.2566); pt.rotateY(0.28); pt.position.z = i * 0.004; fl.add(pt); }
     mesh(dotGeo, lam('#ffffff'), 0, 0, 0.03, fl).scale.set(0.045, 0.045, 0.025);
     const jug = new THREE.Group(); jug.position.set(0.38, 0.38, 0.12); jug.rotation.z = -0.2; g.add(jug);
@@ -122,10 +122,13 @@ export function dress(id, D) {
   }
   if (id === 'grandma') {   // 惡婆婆：捲捲頭＋髮捲、皺眉、雙手插腰
     const hair = lam('#5a4a52');
-    for (let k = 0; k < 14; k++) { const a = k * 0.449, r = k < 9 ? 0.42 : 0.24, y = k < 9 ? 1.2 : 1.36; mesh(dotGeo, hair, Math.cos(a) * r, y + (k % 2) * 0.04, Math.sin(a) * r - 0.04).scale.setScalar(0.15); }
+    mesh(new THREE.SphereGeometry(0.47, 24, 12, 0, Math.PI * 2, 0, 1.15), hair, 0, 0.96, -0.02);   // 頭頂先鋪一層髮底，捲子之間不會露出頭皮
+    for (let k = 0; k < 11; k++) { const a = k / 11 * Math.PI * 2, r = 0.42; mesh(dotGeo, hair, Math.cos(a) * r, 1.2 + (k % 2) * 0.04, Math.sin(a) * r - 0.04).scale.setScalar(0.15); }   // 外圈一圈捲子
+    for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI * 2 + .4, r = 0.26; mesh(dotGeo, hair, Math.cos(a) * r, 1.36, Math.sin(a) * r - 0.04).scale.setScalar(0.15); }   // 內圈
+    mesh(dotGeo, hair, 0, 1.45, -0.04).scale.setScalar(0.15);   // 頭頂正中央
     for (const x of [-0.16, 0.16]) mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.14, 10), lam('#ff9ac4'), x, 1.32, 0.3).rotation.z = Math.PI / 2;
     brow(0.35);
-    armPose(0, 0, -1.9); armPose(1, 0, 1.9);
+    armPose(0, 0, -1.9); armPose(1, 0, 1.9); ud.tipToe = true;
   }
   if (id === 'elder') {   // 長輩：花襯衫、遮陽帽、雙手背在身後
     const shirt = lam('#e5493a');
@@ -155,6 +158,11 @@ export function dress(id, D) {
 }
 // 配件的待機小動作
 export function pose(u, walk, t) {
+  if (u.tipToe) {   // 惡婆婆踮腳比高：身體往上拉、腳伸直墊起來、下巴抬高（俯視對方）
+    const e = u.tip ? performance.now() / 1000 - u.tip : 9, k = e < .1 ? e / .1 : e < .5 ? 1 : e < .65 ? 1 - (e - .5) / .15 : 0, lift = .11 * k;
+    u.g.rotation.order = 'YXZ'; u.g.rotation.y = Math.PI / 2 * k; u.g.rotation.x = -.12 * k;   // 側身、下巴抬高
+    u.g.position.y += lift; u.legs.forEach(h => h.scale.y = 1 + lift / u.g.scale.y / .3);   // 只踮一點點，腳尖還踩在地上
+  }
   if (u.hairs) u.hairs.forEach(h => { h.rotation.z = h.userData.sx * 0.35 + Math.sin(t * 9 + h.userData.sx) * 0.25; h.rotation.x = 0.4 + (walk ? 0.4 : 0); });
   if (u.halo) u.halo.position.y = 1.74 + Math.sin(t * 3) * 0.03;
   if (u.spark) u.spark.scale.setScalar(0.05 + Math.sin(t * 8) * 0.015);
@@ -275,5 +283,6 @@ export function makeFx(K) {
       wifiPart(geo, ox, oz, ang, n === 1 ? 0xffffff : 0x5aa8ff, on, off, on + .3 + .12);
     }
   }
-  return { jw: fxMegaphone, nu: fxNoseRain, sw: fxSoyWave, ss: fxSoySplash, sh: fxSoyHit, jc: fxCams, ew: fxElderWave };
+  function fxTiptoe(i) { const c = G.chars[i]; if (c && c.mesh) c.mesh.userData.tip = performance.now() / 1000; }
+  return { gt: fxTiptoe, jw: fxMegaphone, nu: fxNoseRain, sw: fxSoyWave, ss: fxSoySplash, sh: fxSoyHit, jc: fxCams, ew: fxElderWave };
 }

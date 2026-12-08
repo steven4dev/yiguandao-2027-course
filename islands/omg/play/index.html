@@ -239,15 +239,15 @@ body.touch #info,body:has(#lobby.on) #info,body:has(#menu.on) #info,body:has(#lo
 </script>
 <script type="module">
 import * as THREE from 'three';
-import { S, SPD, APO, HEXV, CR0, ZANG, ZN, hexD, zoneAt, STK, ZS, ZSN, ISLAND_SEED, createSim } from './sim.js?v=51';
+import { S, SPD, APO, HEXV, CR0, ZANG, ZN, hexD, zoneAt, STK, ZS, ZSN, ISLAND_SEED, createSim } from './sim.js?v=54';
 // 角色包：網址 ?pack= 選哪一包（預設基本款；龍選要加 ?pack=longxuan）。規則（伺服器也用同一份）＋畫面（人偶、布景、特效）
 const PACK_IDS = ['longxuan', 'base'], PK = PACK_IDS.includes(new URLSearchParams(location.search).get('pack')) ? new URLSearchParams(location.search).get('pack') : 'base';   // 沒指定就是基本款
-const PACK = (await import(`./packs/${PK}/rules.js?v=51`)).default;
-const LOOK = await import(`./packs/${PK}/look.js?v=51`);
+const PACK = (await import(`./packs/${PK}/rules.js?v=54`)).default;
+const LOOK = await import(`./packs/${PK}/look.js?v=54`);
 const ROSTER = PACK.roster, OBS_DATA = PACK.obs;   // 比賽規則（單機在這裡跑，連線在 Cloudflare 的島上跑，同一份）
 
 /* ───────── 參數與網址測試開關 ───────── */
-const VER = 'v261208.51';   // 格式：v年月日.當天第幾版（每次更新都要改）
+const VER = 'v261208.54';   // 格式：v年月日.當天第幾版（每次更新都要改）
 document.getElementById('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
 const FF = Math.max(1, +Q.get('ff') || 1);      // 快轉倍率（測試用）
@@ -443,10 +443,12 @@ function bandGeo(y0, tube, s = 0, dir = 0, pad = 1) {
   for (let i = 0; i < 64; i++) { const t = i / 64 * Math.PI * 2, sx = Math.sin(t), cz = Math.cos(t); let r = bodyR(y0), y = y0; for (let k = 0; k < 4; k++) { y = y0 + s * r * (cz * Math.cos(dir) + sx * Math.sin(dir)); r = bodyR(y) + tube * pad; } pts.push(new THREE.Vector3(r * sx, y, r * cz)); }
   return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 64, tube, 8, true);
 }
+// 戰場的光偏暖、地面反射偏綠，淡紫、淡藍會被吃成灰色；照選角畫面（白光）實測的差距反向補回去
+const sceneTint = c => { const h = new THREE.Color(c).getHex(), f = (v, k) => Math.min(255, Math.round(v * k)); return (f(h >> 16 & 255, .89) << 16) | (f(h >> 8 & 255, .91) << 8) | f(h & 255, 1.03); };
 function makeDoll(def, add = true) {
   const root = new THREE.Group(), rig = new THREE.Group(), body = new THREE.Group(); root.add(rig); rig.add(body);
   const g = new THREE.Group(); g.scale.setScalar(1.45); body.add(g);   // 吉祥物原始高 1.42，放大到約 2.06
-  const id = def.id, bodyMat = lam(LOOK.bodyCol[id]);
+  const id = def.id, bodyMat = lam(add ? sceneTint(LOOK.bodyCol[id]) : LOOK.bodyCol[id]);   // 放進戰場的人偶先抵銷場景的暖色光，看起來才跟選角畫面同一個顏色
   const mesh = (geo, m, x, y, z, parent = g) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); parent.add(o); return o; };
   mesh(personGeo, bodyMat, 0, 0, 0);
   const ol = mesh(personGeo, new THREE.MeshBasicMaterial({ color: darken(def.color, .5), side: THREE.BackSide }), 0, -0.01, 0); ol.scale.set(1.05, 1.03, 1.05);
