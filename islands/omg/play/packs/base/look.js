@@ -1,8 +1,8 @@
 /* 角色包：基本款的畫面（人偶配件、七區布景、招式特效、選角說明）
    規則在同資料夾的 rules.js；共用的人偶身形、島嶼、特效工具在 ../../index.html */
 import * as THREE from 'three';
-import { CR0 } from '../../sim.js?v=52';
-import { boomPath, bigBoomPath } from './rules.js?v=52';
+import { CR0 } from '../../sim.js?v=53';
+import { boomPath, bigBoomPath } from './rules.js?v=53';
 
 /* ───────── 島嶼 ───────── */
 // 0 道場擂台、1 竹林、2 摔角場、3 冰原、4 大草原、5 城堡、6 火山口
@@ -72,6 +72,7 @@ function boomShape(p, s, mat) {
   return p;
 }
 // 每個角色的招牌配件與固定姿勢（D：共用的人偶零件與工具）
+const SHIELD_Z = .68;   // 盾衛的盾離身體多遠：頭很大，太近盾的上半部會插進頭裡
 export function dress(id, D) {
   const { g, arms, mesh, lam, inkMat, smile, brow, armPose, ud, dotGeo, robeGeo, coneU, boxU, band } = D;
   const octU = new THREE.OctahedronGeometry(1), basic = (c, x = {}) => new THREE.MeshBasicMaterial({ color: c, ...x });
@@ -119,7 +120,7 @@ export function dress(id, D) {
   if (id === 'shield') {   // 盾衛：鋼盔＋紅冠、左手大塔盾
     const st = lam('#9fb0c8'); const cap = mesh(new THREE.SphereGeometry(.54, 24, 12, 0, Math.PI * 2, 0, 1.35), st, 0, .95, 0); cap.rotation.x = -.15;
     mesh(boxU, lam('#c8283a'), 0, 1.5, -.02).scale.set(.06, .2, .6);
-    const sh = new THREE.Group(); sh.position.set(-.3, .55, .5); sh.rotation.y = .25; g.add(sh); ud.shield = sh;
+    const sh = new THREE.Group(); sh.position.set(-.3, .55, SHIELD_Z); sh.rotation.y = .25; g.add(sh); ud.shield = sh;
     mesh(boxU, lam('#6f86b0'), 0, 0, 0, sh).scale.set(.62, .95, .07); mesh(boxU, lam('#f2c230'), 0, 0, .04, sh).scale.set(.5, .83, .02); mesh(boxU, lam('#6f86b0'), 0, 0, .05, sh).scale.set(.44, .77, .02);
     mesh(octU, lam('#f2c230'), 0, .05, .07, sh).scale.set(.12, .16, .03);
     armPose(0, -1.1, -.3); brow(.15);
@@ -142,12 +143,12 @@ function actPose(u, k, e) {
   if (id === 'brute') { if (!k) { if (e < .35) { A(1, .9, .6); u.g.rotation.x = -.15; } else A(1, -1.6, .1); } else { if (e < .3) { A(0, -3, -.3); A(1, -3, .3); } else { A(0, -1.4, -.3); A(1, -1.4, .3); u.g.rotation.x = .25; } } }
   if (id === 'ice') A(1, k ? -2.8 : -1.4, .3);
   if (id === 'boom') { if (!k) A(1, e < .12 ? -1.5 : 0, e < .12 ? .3 : .9); else A(1, e < .15 ? -2.2 : -.6, .6); if (u.hand) u.hand.visible = e < .12; }
-  if (id === 'shield') { if (u.shield) u.shield.position.z = !k && e < .35 ? .7 : .5; if (k) A(1, -2.4, .4); }
+  if (id === 'shield') { if (u.shield) u.shield.position.z = !k && e < .35 ? SHIELD_Z + .2 : SHIELD_Z; if (k) A(1, -2.4, .4); }
   if (id === 'fire') { if (!k) A(1, -1.6, .1); else if (e < .7) { A(0, -.4, -1.6); A(1, -2.6, .4); } else { A(0, -1.4, -.6); A(1, -1.4, .6); } }
 }
 export function pose(u, walk, t) {
   const now = performance.now() / 1000, a = u.act, e = a ? now - a.t0 : 9, on = a && e < ACT_LEN[u.id][a.k];
-  u.g.rotation.y = 0; if (u.hand) u.hand.visible = true; if (u.shield) u.shield.position.z = .5;
+  u.g.rotation.y = 0; if (u.hand) u.hand.visible = true; if (u.shield) u.shield.position.z = SHIELD_Z;
   if (u.mouth) { u.mouth.visible = !!on; u.smile.visible = !on; }
   if (on) actPose(u, a.k, e); else if (a) u.act = null;
   if (u.tails) u.tails.forEach((x, i) => x.rotation.x = Math.sin(t * 7 + i) * .25 + (walk ? .3 : 0));
