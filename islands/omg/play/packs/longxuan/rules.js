@@ -7,7 +7,7 @@ const ROSTER = [
   { id: 'judge',   name: '公審員', color: 0x4a7bd8, zone: 1, atk: '這樣不公平',   ult: '全網公審', shout: '公審他！！', spd: 5.3, range: 7,   pref: 5.5, acd: 1.3 },
   { id: 'pinky',   name: '小粉紅', color: 0xff8fc0, zone: 2, atk: '悄悄話情勒',   ult: '修道人道德綁架', shout: '我們是修道人！！！', spd: 5.6, range: 9, pref: 7, acd: 1.6 },
   { id: 'nose',    name: '鼻毛怪', color: 0x8fcf6a, zone: 3, atk: '彈射鼻毛',     ult: '萬毛齊發', shout: '萬毛齊發！！', spd: 5.2, range: 13, pref: 7, acd: .9 },
-  { id: 'grandma', name: '惡婆婆', color: 0xe0523a, zone: 4, atk: '踮腳比高',     ult: '靈魂拷問', shout: '我們兩個，到底誰比較像婆婆？！', spd: 5.4, range: 2.6, pref: 1.8, acd: 1.0 },
+  { id: 'grandma', name: '惡婆婆', color: 0xe0523a, zone: 4, atk: '踮腳比高',     ult: '靈魂拷問', shout: '你跟我誰比較像婆婆？！', spd: 5.4, range: 2.6, pref: 1.8, acd: 1.0 },
   { id: 'elder',   name: '長輩',   color: 0xe8b23a, zone: 5, atk: '搖頭鄙視',     ult: '隨波逐流', shout: '你們這些年輕人就是隨波逐流！！', spd: 4.8, range: 4.6, pref: 3.4, acd: 1.0 },
   { id: 'mage',    name: '法師',   color: 0x8a5ce0, zone: 6, atk: '靈數轉化術',   ult: '看破紅塵', shout: '你別再演了！！', spd: 5.2, range: 11, pref: 6.5, acd: 1.4 },
 ];
