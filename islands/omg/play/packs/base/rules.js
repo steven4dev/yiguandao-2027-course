@@ -3,13 +3,13 @@
    畫面（人偶、布景、特效）在同資料夾的 look.js；共用的本體在 ../../sim.js */
 
 const ROSTER = [
-  { id: 'fist',   name: '熱血拳士', color: 0xe8453c, zone: 0, atk: '氣功波',   ult: '升空無敵斬', shout: '升空無敵斬！！', spd: 5.3, range: 9,   pref: 6.5, acd: 1.0 },
-  { id: 'ninja',  name: '影忍',     color: 0x5b5a8a, zone: 1, atk: '突刺',     ult: '瞬移斬',     shout: '影分身・瞬移斬！', spd: 6.3, range: 3.4, pref: 2.2, acd: .85 },
+  { id: 'fist',   name: '熱血拳士', color: 0xe8453c, zone: 0, atk: '氣功波',   ult: '升空無敵斬', shout: '升空無敵斬！！', spd: 5.5, range: 9,   pref: 6.5, acd: .9 },
+  { id: 'ninja',  name: '影忍',     color: 0x5b5a8a, zone: 1, atk: '突刺',     ult: '瞬移斬',     shout: '影分身・瞬移斬！', spd: 6.3, range: 3.4, pref: 2.2, acd: .8 },
   { id: 'brute',  name: '鐵拳大力士', color: 0xe0962a, zone: 2, atk: '霸體重拳', ult: '地極波',     shout: '地極波！！！',   spd: 4.6, range: 2.8, pref: 1.9, acd: 1.5 },
-  { id: 'ice',    name: '冰晶法師', color: 0x3fb0e0, zone: 3, atk: '冰錐',     ult: '冰凍領域',   shout: '全部給我凍住！', spd: 5.6, range: 7,   pref: 5.5, acd: 1.3 },
-  { id: 'boom',   name: '回力鏢手', color: 0x58b947, zone: 4, atk: '回力鏢',   ult: '巨型回力鏢', shout: '巨型回力鏢～！', spd: 5.3, range: 8,   pref: 6,   acd: 1.4 },
-  { id: 'shield', name: '盾衛',     color: 0x6f86b0, zone: 5, atk: '盾擊',     ult: '引力黑洞',   shout: '通通吸過來！！', spd: 4.7, range: 2.6, pref: 1.9, acd: 1.1 },
-  { id: 'fire',   name: '炎拳',     color: 0xff6a1a, zone: 6, atk: '火焰拳',   ult: '烈焰大波',   shout: '燒起來吧！！！', spd: 5.4, range: 2.8, pref: 2,   acd: 1.0 },
+  { id: 'ice',    name: '冰晶法師', color: 0x3fb0e0, zone: 3, atk: '冰錐',     ult: '冰凍領域',   shout: '全部給我凍住！', spd: 5.6, range: 7.5, pref: 5.8, acd: 1.3 },
+  { id: 'boom',   name: '回力鏢手', color: 0x58b947, zone: 4, atk: '回力鏢',   ult: '巨型回力鏢', shout: '巨型回力鏢～！', spd: 5.5, range: 9,   pref: 6.5,   acd: 1.4 },
+  { id: 'shield', name: '盾衛',     color: 0x6f86b0, zone: 5, atk: '盾擊',     ult: '引力黑洞',   shout: '通通吸過來！！', spd: 5.2, range: 2.9, pref: 2.1, acd: 1.1 },
+  { id: 'fire',   name: '炎拳',     color: 0xff6a1a, zone: 6, atk: '火焰拳',   ult: '烈焰大波',   shout: '燒起來吧！！！', spd: 5.4, range: 2.8, pref: 2,   acd: 1.2 },
 ];
 const ZONE_NAME = ['熱血拳士的道場擂台', '影忍的竹林', '大力士的摔角場', '冰法師的冰原', '回力鏢手的大草原', '盾衛的城堡', '炎拳的火山口'];
 
@@ -37,13 +37,13 @@ export default {
   // 普攻（冷卻、自動瞄準已經由本體做好）
   attack(c, K) {
     const { G, R2, emit, ringFx, discFx, burst, pop, after, field, hurt, proj, foes, ground } = K, d = c.def, id = d.id;
-    if (id === 'fist') {   // 氣功波：拉長的藍色氣功彈，射程遠
-      proj(c, { speed: 16, life: .6, r: .7, size: .42, len: 1.7, col: 0x5cc8ff, onHit: (t) => { if (hurt(t, 1, c, { kx: c.fx * 7, kz: c.fz * 7 })) ringFx(t.x, t.z, .5, 2.4, 0x7fd8ff, .35, 1.2); } });
+    if (id === 'fist') {   // 氣功波：拉長的藍色氣功彈，射程遠，會穿過去打中後面的人
+      proj(c, { pierce: true, speed: 19, life: .55, r: .95, size: .42, len: 1.7, col: 0x5cc8ff, onHit: (t) => { if (hurt(t, 1, c, { st: { stun: .35 }, kx: c.fx * 7, kz: c.fz * 7 })) ringFx(t.x, t.z, .5, 2.4, 0x7fd8ff, .35, 1.2); } });
       pop('氣功波！', c.x, c.z, '#bff0ff', 2.3);
     }
     if (id === 'ninja') {   // 突刺：往前衝一小段砍一刀，從背後砍中傷害加倍
       c.kx += c.fx * 15; c.kz += c.fz * 15; emit('ns', R2(c.x), R2(c.z), R2(c.fx), R2(c.fz));
-      after(.12, () => { if (!c.alive) return; for (const e of inFront(c, foes(c), 2.2, 1.3)) { const back = behind(c, e) > .3; if (hurt(e, back ? 2 : 1, c, { kx: c.fx * 7, kz: c.fz * 7 }) && back) pop('背刺！', e.x, e.z, '#ff8a95', 2.4); } });
+      after(.12, () => { if (!c.alive) return; for (const e of inFront(c, foes(c), 2.2, 1.6)) { const back = behind(c, e) > .7; if (hurt(e, back ? 2 : 1, c, { kx: c.fx * 7, kz: c.fz * 7 }) && back) pop('背刺！', e.x, e.z, '#ff8a95', 2.4); } });
     }
     if (id === 'brute') {   // 霸體重拳：蓄力 0.35 秒（這段時間不會被擊退、不會被暈），再一拳轟飛
       c.armor = G.rt + .55; c.cast = .4; pop('蓄力…', c.x, c.z, '#ffd27a', 2.3);
@@ -53,22 +53,22 @@ export default {
     if (id === 'ice') {   // 冰錐：前方一圈落下冰錐，打中的人變慢
       const t = K.aim(c, d.range), dist = t ? Math.min(d.range, Math.hypot(t.x - c.x, t.z - c.z)) : d.range * .7, x = c.x + c.fx * dist, z = c.z + c.fz * dist;
       emit('ic', R2(x), R2(z)); pop('冰錐！', c.x, c.z, '#bff4ff', 2.3);
-      after(.35, () => { for (const e of foes(c)) if (Math.hypot(e.x - x, e.z - z) < 1.9) hurt(e, 1, c, { st: { slow: 2.5 } }); });
+      after(.3, () => { for (const e of foes(c)) if (Math.hypot(e.x - x, e.z - z) < 2.1) hurt(e, 1, c, { st: { slow: 3 } }); });
     }
     if (id === 'boom') {   // 回力鏢：飛出去再飛回來，去程、回程各能打中一次
-      const x = c.x, z = c.z, fx = c.fx, fz = c.fz, L = d.range, T = 1.2, hit = new Map();
+      const x = c.x, z = c.z, fx = c.fx, fz = c.fz, L = d.range, T = 1.1, hit = new Map();
       emit('bo', R2(x), R2(z), R2(fx), R2(fz), L, T); pop('回力鏢！', c.x, c.z, '#d6f2c8', 2.3);
       field(T, k => { const [px, pz] = boomPath(x, z, fx, fz, L, k), leg = k < .5 ? 1 : 2;
-        for (const e of foes(c)) if (Math.hypot(e.x - px, e.z - pz) < 1.1 && (hit.get(e) || 0) < leg) { hit.set(e, leg); const dx = e.x - px, dz = e.z - pz, l = Math.hypot(dx, dz) || 1; hurt(e, 1, c, { kx: dx / l * 6, kz: dz / l * 6, unblock: leg === 2 }); } });
+        for (const e of foes(c)) if (Math.hypot(e.x - px, e.z - pz) < 1.45 && (hit.get(e) || 0) < leg) { hit.set(e, leg); const dx = e.x - px, dz = e.z - pz, l = Math.hypot(dx, dz) || 1; hurt(e, 1, c, { kx: dx / l * 6, kz: dz / l * 6, unblock: leg === 2 }); } });
     }
-    if (id === 'shield') {   // 盾擊：舉盾往前撞，出招那一下正面打來的都擋掉
-      c.block = G.rt + .6; c.kx += c.fx * 9; c.kz += c.fz * 9; emit('sb', R2(c.x), R2(c.z), R2(c.fx), R2(c.fz));
+    if (id === 'shield') {   // 盾擊：舉盾往前撞，之後 1 秒內正面打來的都擋掉
+      c.block = G.rt + 1.0; c.kx += c.fx * 9; c.kz += c.fz * 9; emit('sb', R2(c.x), R2(c.z), R2(c.fx), R2(c.fz));
       after(.12, () => { if (!c.alive) return; for (const e of inFront(c, foes(c), d.range, 1.5)) hurt(e, 1, c, { st: { stun: .4 }, kx: c.fx * 10, kz: c.fz * 10 }); });
     }
     if (id === 'fire') {   // 火焰拳：帶火的一拳，打中的位置地面燒 1.5 秒；火能把冰融掉
       c.kx += c.fx * 5; c.kz += c.fz * 5; const x = c.x + c.fx * 2, z = c.z + c.fz * 2;
-      for (const e of inFront(c, foes(c), d.range, 1.4)) { hurt(e, 1, c, { kx: c.fx * 8, kz: c.fz * 8 }); e.st.ice = 0; e.st.slow = 0; }
-      if (ground(x, z)) { emit('ff', R2(x), R2(z), 1.5); field(1.5, () => { for (const e of foes(c)) if (Math.hypot(e.x - x, e.z - z) < 1.3) hurt(e, 1, c, {}); }); }
+      const burnt = new Set(); for (const e of inFront(c, foes(c), d.range, 1.4)) { hurt(e, 1, c, { kx: c.fx * 8, kz: c.fz * 8 }); e.st.ice = 0; e.st.slow = 0; burnt.add(e); }
+      if (ground(x, z)) { emit('ff', R2(x), R2(z), 1.5); field(1.5, () => { for (const e of foes(c)) if (!burnt.has(e) && Math.hypot(e.x - x, e.z - z) < 1.3) { burnt.add(e); hurt(e, 1, c, {}); } }); }   // 地上的火每個人只燒一次
       burst(x, z, 0xff7a1a, 10);
     }
   },
@@ -76,9 +76,9 @@ export default {
   ult(c, es, K) {
     const { G, S, R2, emit, ringFx, discFx, burst, pop, shk, after, field, hurt, foes, nearest, ground, solid } = K, d = c.def, id = d.id;
     if (id === 'fist') {   // 升空無敵斬：往前衝、起跳瞬間無敵，把貼臉的人打上天
-      c.inv = Math.max(c.inv, .7); c.cast = .9; c.kx += c.fx * 13; c.kz += c.fz * 13; c.jump = 1;
+      c.inv = Math.max(c.inv, .7); c.cast = .9; c.jump = 1; { const t = nearest(c, 7.5); if (t) { const dx = t.x - c.x, dz = t.z - c.z, dist = Math.hypot(dx, dz) || 1; c.fx = dx / dist; c.fz = dz / dist; } const t2 = t ? Math.hypot(t.x - c.x, t.z - c.z) : 2.5; c.kx += c.fx * Math.max(0, t2 - 1) * 5.5; c.kz += c.fz * Math.max(0, t2 - 1) * 5.5; }   // 衝到最近的人面前
       after(.2, () => { if (!c.alive) return; emit('fu', R2(c.x), R2(c.z));
-        for (const e of foes(c)) { const dx = e.x - c.x, dz = e.z - c.z, dist = Math.hypot(dx, dz); if (dist < 2.8) hurt(e, 2, c, { st: { stun: .8 }, kx: dx / (dist || 1) * 10, kz: dz / (dist || 1) * 10, unblock: true }); } });
+        for (const e of foes(c)) { const dx = e.x - c.x, dz = e.z - c.z, dist = Math.hypot(dx, dz); if (dist < 3.3) hurt(e, 2, c, { st: { stun: .8 }, kx: dx / (dist || 1) * 10, kz: dz / (dist || 1) * 10, unblock: true }); } });
     }
     if (id === 'ninja') {   // 瞬移斬：目標腳下先亮紅圈，瞬移到他背後連斬，最後一刀擊飛
       const t = nearest(c); if (!t) return;
@@ -108,7 +108,7 @@ export default {
     }
     if (id === 'shield') {   // 引力黑洞：前方製造黑洞，把附近的人全吸到中心，再一口氣炸開
       let x = c.x + c.fx * 5 * S, z = c.z + c.fz * 5 * S; if (!ground(x, z)) { x = c.x + c.fx * 2; z = c.z + c.fz * 2; }
-      const T = 1.7, R = 9 * S; emit('bk', R2(x), R2(z), T);
+      const T = 1.7, R = 10 * S; emit('bk', R2(x), R2(z), T);
       field(T, () => { for (const e of foes(c)) { const dx = x - e.x, dz = z - e.z, dist = Math.hypot(dx, dz); if (dist < R && dist > .4 && !(e.st.ice > 0)) { e.kx = dx / dist * Math.min(7, dist * 3); e.kz = dz / dist * Math.min(7, dist * 3); } } });
       after(T, () => { ringFx(x, z, .5, 7, 0xd8b4ff, .5, 1.2); burst(x, z, 0xa070ff, 18, 1.3, 7); shk(1.2);
         for (const e of foes(c)) { const dx = e.x - x, dz = e.z - z, dist = Math.hypot(dx, dz); if (dist < 3.2) hurt(e, 2, c, { kx: dx / (dist || 1) * 13, kz: dz / (dist || 1) * 13, unblock: true }); } });
@@ -116,7 +116,7 @@ export default {
     if (id === 'fire') {   // 烈焰大波：先讓火焰旋渦捲住全身，再往前炸出扇形烈焰大浪
       c.cast = 1.2; c.inv = Math.max(c.inv, .7); emit('fv', R2(c.x), R2(c.z));
       after(.7, () => { if (!c.alive) return; const L = 9 * S; emit('fw', R2(c.x), R2(c.z), R2(c.fx), R2(c.fz), R2(L)); shk(1);
-        for (const e of foes(c)) { const dx = e.x - c.x, dz = e.z - c.z, along = dx * c.fx + dz * c.fz, side = Math.abs(dx * c.fz - dz * c.fx); if (along > 0 && along < L && Math.atan2(side, along) < .75) { e.st.ice = 0; hurt(e, 2, c, { kx: c.fx * 15, kz: c.fz * 15, unblock: true }); } } });
+        for (const e of foes(c)) { const dx = e.x - c.x, dz = e.z - c.z, along = dx * c.fx + dz * c.fz, side = Math.abs(dx * c.fz - dz * c.fx); if (along > 0 && along < L && Math.atan2(side, along) < .6) { e.st.ice = 0; hurt(e, 1, c, { kx: c.fx * 18, kz: c.fz * 18, unblock: true }); } } });
     }
   },
   // 被打到之前先問一下角色包：盾衛舉盾時正面擋掉、大力士蓄力時不會被擊退或暈、凍住的人不會被擊飛
