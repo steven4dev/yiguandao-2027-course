@@ -132,7 +132,8 @@ body.demo #info,body.demo #hud,body.demo #labels,body.demo #warn,body.demo #touc
 .rk.me{background:rgba(255,210,74,.18);outline:1px solid rgba(255,210,74,.6)}
 .rk .no{font-family:var(--big);font-size:18px;text-align:center;color:rgba(255,255,255,.7)}.rk:nth-child(1) .no{color:#ffd24a}.rk:nth-child(2) .no{color:#dfe6f0}.rk:nth-child(3) .no{color:#e3a36b}
 .rk img{width:34px;height:34px}.rk b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rk b i{font-style:normal;font-size:11px;color:#ffd24a;margin-left:4px}.rk small{color:var(--sub);font-size:11px}
-.rk .st{display:flex;gap:10px;font-size:11px;color:var(--sub);white-space:nowrap}.rk .st span{display:flex;flex-direction:column;align-items:center;line-height:1.1}.rk .st em{font-style:normal;font-size:16px;font-weight:800;color:#fff}.rk .st .w em{color:#ffd24a}
+.rank .rh{display:flex;justify-content:space-between;padding:0 10px 2px 8px;font-size:12px;color:var(--sub);letter-spacing:.06em}.rank .rh span:first-child{color:#ffd24a;font-weight:800}
+.rk .st{display:flex;gap:10px;font-size:11px;color:var(--sub);white-space:nowrap}.rk .st span{display:flex;flex-direction:column;align-items:center;line-height:1.1}.rk .st span{min-width:28px}.rk .st em{font-style:normal;font-size:16px;font-variant-numeric:tabular-nums;font-weight:800;color:#fff}.rk .st .w em{color:#ffd24a}
 #result .acts{display:grid;grid-template-columns:1fr 1fr;gap:10px}#result .acts.one{grid-template-columns:1fr}
 #result .wait{padding:8px 0}
 @media (min-aspect-ratio:11/10){
@@ -218,7 +219,7 @@ body.touch #info,body:has(#lobby.on) #info,body:has(#menu.on) #info{display:none
 import * as THREE from 'three';
 
 /* ───────── 參數與網址測試開關 ───────── */
-const VER = 'v261208.39';   // 格式：v年月日.當天第幾版（每次更新都要改）
+const VER = 'v261208.40';   // 格式：v年月日.當天第幾版（每次更新都要改）
 document.getElementById('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
 const FF = Math.max(1, +Q.get('ff') || 1);      // 快轉倍率（測試用）
@@ -734,7 +735,7 @@ const sfx = {}; for (const k in sfx0) sfx[k] = () => { if (G.demo) return; rec('
 function mkChar(def, human, idx) {
   const c = {
     def, human, idx, x: 0, z: 0, vx: 0, vz: 0, kx: 0, kz: 0, fx: 0, fz: 1, y: 0, vy: 0, face: 3, energy: 0, alive: true, fall: false,
-    cd: { atk: 0, dash: 0 }, ko: 0, ults: 0, hitBy: null, hitT: -9, inv: 0, dashT: 0, dashX: 0, dashZ: 1, lastDash: -9, cast: 0, st: {}, score: 0, jump: 0, deadT: 0,
+    cd: { atk: 0, dash: 0 }, ko: 0, ults: 0, live: 0, hitBy: null, hitT: -9, inv: 0, dashT: 0, dashX: 0, dashZ: 1, lastDash: -9, cast: 0, st: {}, score: 0, jump: 0, deadT: 0,
     own: -1, pname: '', input: { mx: 0, mz: 0, atk: false, dash: false, ult: false }, ai: { t: Math.random() * .3, skill: rnd(.45, 1), strafe: Math.random() < .5 ? 1 : -1 }, walk: 0, ctl: human && !BOT ? 'human' : 'ai'
   };
   STK.forEach(k => c.st[k] = 0);
@@ -762,7 +763,7 @@ function startMatch(pickId, total) {
   const others = ROSTER.filter(r => r.id !== pickId).sort(() => Math.random() - .5).slice(0, total - 1);
   const defs = [ROSTER.find(r => r.id === pickId), ...others].sort((a, b) => a.zone - b.zone);
   G.chars = defs.map((d, i) => mkChar(d, d.id === pickId, i));
-  G.me = G.chars.find(c => c.human); G.round = 0;
+  G.me = G.chars.find(c => c.human); G.round = 0; G.mt = 0;
   buildHud(); startRound();
 }
 // 連線：真人玩家的角色＋電腦補位
@@ -773,7 +774,7 @@ function startMatchNet(roster, total) {
   const others = ROSTER.filter(r => !taken.includes(r.id)).sort(() => Math.random() - .5).slice(0, Math.max(0, total - roster.length));
   const list = [...roster.filter(r => ROSTER.some(d => d.id === r.ch)).map(r => ({ def: ROSTER.find(d => d.id === r.ch), own: r.slot, name: r.name })), ...others.map(d => ({ def: d, own: -1, name: '' }))].sort((a, b) => a.def.zone - b.def.zone);
   G.chars = list.map((o, i) => { const c = mkChar(o.def, o.own === NET.slot, i); c.own = o.own; c.pname = o.own >= 0 ? o.name : ''; if (o.own >= 0 && o.own !== NET.slot) c.ctl = 'net'; return c; });
-  G.me = G.chars.find(c => c.human) || null; G.round = 0;
+  G.me = G.chars.find(c => c.human) || null; G.round = 0; G.mt = 0;
   buildHud(); startRound();
 }
 function startRound() {
@@ -1135,8 +1136,9 @@ function think(c, dt) {
 /* ───────── 主更新 ───────── */
 function step(dt) {
   for (let i = G.timers.length - 1; i >= 0; i--) { const tm = G.timers[i]; tm.t -= dt; if (tm.t <= 0) { G.timers.splice(i, 1); tm.fn(); } }
-  G.rt += dt; sinkTick(dt);
-  for (const c of G.chars) { if (c.ctl === 'ai') think(c, dt); updChar(c, dt); }
+  G.rt += dt; sinkTick(dt); G.mt = (G.mt || 0) + dt;   // mt：整場比賽打了多久
+  for (const c of G.chars) { if (c.alive && !c.fall) c.live += dt;   // 存活時間：每回合還站在島上的秒數加總
+ if (c.ctl === 'ai') think(c, dt); updChar(c, dt); }
   // 碰撞推擠
   const cs = G.chars.filter(c => c.alive);
   for (let i = 0; i < cs.length; i++) for (let j = i + 1; j < cs.length; j++) {
@@ -1267,6 +1269,7 @@ function cerCam(T) {
 }
 
 /* ───────── 成績畫面 ───────── */
+const mmss = s => { s = Math.round(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 function hideResult() { cerStop(); const r = $('result'); if (r) { r.hidden = true; r.innerHTML = ''; } }
 function showResult() {
   if (G.phase !== 'over' || G.demo || !G.chars.length) return;
@@ -1274,13 +1277,13 @@ function showResult() {
   const list = [...G.chars].sort(rankCmp), ch = list[0];
   const rows = list.map((c, i) => `<div class="rk ${c.human ? 'me' : ''}"><div class="no">${i + 1}</div>${previews[c.def.id] ? `<img src="${previews[c.def.id]}" alt="">` : '<span></span>'}
     <div><b>${esc(c.pname || c.def.name)}${c.human ? '<i>你</i>' : ''}</b><small>${c.pname ? c.def.name : c.own >= 0 || c.human ? '' : '電腦'}</small></div>
-    <div class="st"><span class="w"><em>${c.score}</em>勝場</span><span><em>${c.ko}</em>擊倒</span><span><em>${c.ults}</em>大招</span></div></div>`).join('');
+    <div class="st"><span class="w"><em>${c.score}</em>勝場</span><span><em>${c.ko}</em>擊倒</span><span><em>${c.ults}</em>大招</span><span><em>${mmss(c.live)}</em>存活</span></div></div>`).join('');
   const isHost = NET.role === 'host', online = !!NET.code;
   const acts = !online ? `<div class="acts"><button class="go" id="resAgain">再來一場</button><button class="go alt" id="resMenu">回選角</button></div>`
     : isHost ? `<div class="acts one"><button class="go" id="resRoom">回島上集合</button></div>` : `<div class="wait">等島主帶大家回島上集合…</div>`;
   big(''); const r = $('result');
   r.innerHTML = `<div class="champ" style="--c:${hx(ch.def.color)}"><div class="crown">🏆 冠軍</div><div class="cn">${esc(ch.pname || ch.def.name)}${ch.pname ? `<small>${ch.def.name}</small>` : ''}</div></div>
-  <div class="hole"></div><div class="side"><div class="rank glass">${rows}</div>${acts}</div>`;
+  <div class="hole"></div><div class="side"><div class="rank glass"><div class="rh"><span>排行榜</span><span>全場 ${mmss(G.mt || 0)}・${G.round} 回合</span></div>${rows}</div>${acts}</div>`;
   r.hidden = false; cerStart();   // 島上的頒獎：冠軍站中央，大家圍著拉拉炮
   const a = $('resAgain'), mnu = $('resMenu'), rm = $('resRoom');
   if (a) a.onclick = () => { hideResult(); audioOn(); startMatch(G.pick, G.total); };
@@ -1707,10 +1710,10 @@ function netInput(m) {
 function netSend(dt) {
   NET.snapT += dt; if (NET.snapT < .05) return; NET.snapT = 0;
   const R2 = v => Math.round(v * 100) / 100, w = $('warn');
-  const m = { t: 'g', ph: G.phase, cn: R2(G.cnt), rd: G.round, rt: R2(G.rt), sk: G.sinkIdx, cr: R2(G.centerR),
+  const m = { t: 'g', ph: G.phase, mt: Math.round(G.mt || 0), cn: R2(G.cnt), rd: G.round, rt: R2(G.rt), sk: G.sinkIdx, cr: R2(G.centerR),
     z: zones.slice(1).map(z => ZS[z.state]), zt: zones.slice(1).map(z => R2(z.sinkT || 0)), w: w.style.display === 'block' ? w.textContent : '',
     ids: G.chars.map(c => c.def.id).join(','), own: G.chars.map(c => c.own), nm: G.chars.map(c => c.pname),
-    c: G.chars.map(c => [R2(c.x), R2(c.z), R2(c.y), R2(c.fx), R2(c.fz), R2(c.vx + c.kx), R2(c.vz + c.kz), c.face, Math.round(c.energy), c.alive ? 1 : 0, c.fall ? 1 : 0, R2(c.inv), R2(c.jump), R2(c.cast), c.score, R2(c.deadT), R2(c.dashT), ...STK.map(k => R2(c.st[k])), c.ko, c.ults]),
+    c: G.chars.map(c => [R2(c.x), R2(c.z), R2(c.y), R2(c.fx), R2(c.fz), R2(c.vx + c.kx), R2(c.vz + c.kz), c.face, Math.round(c.energy), c.alive ? 1 : 0, c.fall ? 1 : 0, R2(c.inv), R2(c.jump), R2(c.cast), c.score, R2(c.deadT), R2(c.dashT), ...STK.map(k => R2(c.st[k])), c.ko, c.ults, Math.round(c.live)]),
     p: G.projs.flatMap(p => [p.id, R2(p.x), R2(p.z), R2(p.dx), R2(p.dz), p.sp, p.col, p.size, p.len]), e: NET.ev };
   NET.ev = []; NET.send(JSON.stringify(m));
 }
@@ -1725,7 +1728,7 @@ function netSnap(m) {
   }
   if (G.phase === 'wait') bigRaw('');
   if (m.ph === 'over' && G.phase !== 'over') setTimeout(showResult, 2400);   // 冠軍出爐：其他人也出成績畫面
-  G.phase = m.ph; G.cnt = m.cn; G.round = m.rd; G.rt = m.rt; G.sinkIdx = m.sk; G.centerR = m.cr;
+  G.phase = m.ph; G.mt = m.mt || 0; G.cnt = m.cn; G.round = m.rd; G.rt = m.rt; G.sinkIdx = m.sk; G.centerR = m.cr;
   for (let i = 1; i <= 6; i++) {
     const z = zones[i], st = ZSN[m.z[i - 1]];
     if (st === 'ok' && z.state !== 'ok') zoneReset(z);
@@ -1736,7 +1739,7 @@ function netSnap(m) {
   m.c.forEach((a, i) => {
     const c = G.chars[i]; if (!c) return;
     c.tx = a[0]; c.tz = a[1]; c.y = a[2]; c.fx = a[3]; c.fz = a[4]; c.vx = a[5]; c.vz = a[6]; c.face = a[7]; c.energy = a[8]; c.alive = !!a[9]; c.fall = !!a[10];
-    c.inv = a[11]; c.jump = a[12]; c.cast = a[13]; c.score = a[14]; c.deadT = a[15]; c.dashT = a[16]; STK.forEach((k, j) => c.st[k] = a[17 + j]); c.ko = a[17 + STK.length] || 0; c.ults = a[18 + STK.length] || 0;
+    c.inv = a[11]; c.jump = a[12]; c.cast = a[13]; c.score = a[14]; c.deadT = a[15]; c.dashT = a[16]; STK.forEach((k, j) => c.st[k] = a[17 + j]); c.ko = a[17 + STK.length] || 0; c.ults = a[18 + STK.length] || 0; c.live = a[19 + STK.length] || 0;
     if (!c.snapN++ || Math.hypot(c.tx - c.x, c.tz - c.z) > 6) { c.x = c.tx; c.z = c.tz; }
     if (c.alive) { c.mesh.visible = true; c.mesh.scale.set(1, 1, 1); }
   });
