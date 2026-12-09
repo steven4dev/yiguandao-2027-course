@@ -165,7 +165,7 @@ export function createSim(G, o) {
   /* ───────── 下沉 ───────── */
   function sinkTick(dt) {
     const rt = G.rt;
-    if (G.sinkIdx < 6 && rt >= G.nextWarn) {
+    if (!G.train && G.sinkIdx < 6 && rt >= G.nextWarn) {   // G.train：練功坊，島不會沉
       const zi = G.sinkOrder[G.sinkIdx++], z = zones[zi]; z.state = 'warn'; z.warnT = 3; G.nextWarn += 11;
       G.warnTxt = '⚠️ ' + P.zoneName[zi] + ' 即將下沉！'; sfx('warn');
       after(3, () => { z.state = 'sunk'; z.sinkT = 0; sfx('sink'); shk(.8); G.warnTxt = ''; });
@@ -326,7 +326,7 @@ export function createSim(G, o) {
     for (let i = G.fields.length - 1; i >= 0; i--) { const f = G.fields[i]; f.life -= dt; own = f.own; f.upd(Math.min(1, 1 - Math.max(0, f.life) / f.max)); own = null; if (f.life <= 0) G.fields.splice(i, 1); }
     // 回合結束判斷
     const alive = G.chars.filter(c => c.alive);
-    if (alive.length <= 1 || G.rt > 170) endRound(alive.length === 1 ? alive[0] : null);
+    if (!G.train && (alive.length <= 1 || G.rt > 170)) endRound(alive.length === 1 ? alive[0] : null);   // 練功坊不分勝負，回合不會結束
   }
   const hex = c => '#' + c.toString(16).padStart(6, '0');
   function endRound(w) {
