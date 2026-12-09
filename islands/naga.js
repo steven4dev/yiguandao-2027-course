@@ -1,5 +1,5 @@
 // 全真群島・泰國那伽（พญานาค，Phaya Naga）：心魔島「守時篇」（?pack=shoushi）的大招用來取代中國金龍
-// 造型參考泰國佛寺階梯兩側的那伽：蛇身沒有腳、五顆頭像扇子一樣從頸部張開、頭頂高聳往後捲的火焰冠（泰式火焰紋）、
+// 造型參考泰國佛寺階梯兩側的那伽：蛇身沒有腳、三顆頭像扇子一樣從頸部張開、頭頂高聳往後捲的火焰冠（泰式火焰紋）、
 // 鼻尖往上捲、張嘴露出獠牙；金身配翡翠綠腹甲，額頭與冠上鑲著綠、紅寶石（仿佛寺的彩色玻璃鑲嵌）。
 // 環境反光、鱗片身體、背鰭的做法沿用 dragon.js（那邊的金龍不受影響）。
 // 用法同 makeDragon：const D = makeNaga(THREE, { r: 36, N: 110 }); scene.add(D.group); 每一格 D.update(spine)；D.setOpacity(0～1)
@@ -61,7 +61,7 @@ export function makeNaga(THREE, { r = 1, N = 64, RAD = 18, glow = 1 } = {}) {
   const tailFan = Array.from({ length: 13 }, (_, k) => mk(G_KRANOK, k % 2 ? gold : goldL, group));
   const sideGems = Array.from({ length: 16 }, (_, k) => mk(new THREE.SphereGeometry(1, 10, 8), k % 2 ? emerald : ruby, group));   // 身體兩側一路鑲寶石
 
-  // —— 頭（本地座標：+z 往前、+y 往上、+x 往右）：五顆頭從頸部扇形張開 ——
+  // —— 頭（本地座標：+z 往前、+y 往上、+x 往右）：三顆頭從頸部扇形張開 ——
   const head = new THREE.Group(); group.add(head);
   const add = (geo, m, x, y, z, parent) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); parent.add(o); return o; };
   const sph = (rr, w = 18, h = 12) => new THREE.SphereGeometry(rr, w, h), lp = (rr) => new THREE.SphereGeometry(rr, 9, 7);
@@ -97,15 +97,14 @@ export function makeNaga(THREE, { r = 1, N = 64, RAD = 18, glow = 1 } = {}) {
     for (const sx of [-1, 1]) add(sph(0.09), ruby, sx * 0.3, 0.52, 0.45, h);
     return h;
   }
-  // 五顆頭：中間最大朝前，兩側依序往外張、往後退、往上抬，像眼鏡蛇張開的頸部
-  // [第幾顆, x, y, z, 大小]：中間最高最大，兩側沿著弧線往外、往下展開
-  const HEADS = [[0, 0, 1.2, 0, 1], [1, 1.0, 0.8, -0.3, 0.84], [-1, 1.0, 0.8, -0.3, 0.84], [2, 1.65, 0.05, -0.7, 0.7], [-2, 1.65, 0.05, -0.7, 0.7]];
+  // [第幾顆, x, y, z, 大小]：三顆頭，中間最高最大，兩側往外、往下展開（手機畫面上比五顆清楚，泰國佛寺也常見三頭那伽）
+  const HEADS = [[0, 0, 1.0, 0, 1], [1, 1.3, 0.35, -0.45, 0.82], [-1, 1.3, 0.35, -0.45, 0.82]];
   for (const [k, x, y, z, s] of HEADS) {
     const sx = Math.sign(k), a = Math.abs(k), hg = nagaHead(head); hg.position.set(sx * x, y, z); hg.scale.setScalar(s);
-    hg.rotation.set(0, sx * a * 0.28, -sx * a * 0.3); hg.userData.y0 = y;   // 往外偏、往外側傾，整體像張開的扇子
+    hg.rotation.set(0, sx * a * 0.35, -sx * a * 0.38); hg.userData.y0 = y;   // 往外偏、往外側傾，整體像張開的扇子
     tube([[0, -0.35, -1.7], [sx * x * 0.35, y * 0.35 - 0.1, z - 1.2], [sx * x * 0.85, y * 0.85, z - 0.55], [sx * x, y, z - 0.25]], 0.42 * s, gold, head);   // 每顆頭都有自己的頸
   }
-  add(lp(1), gold, 0, -0.25, -1.6, head).scale.set(1.3, 0.85, 1.0);   // 五頸匯合的頸部（像蛇的頸褶）
+  add(lp(1), gold, 0, -0.25, -1.6, head).scale.set(1.3, 0.85, 1.0);   // 三頸匯合的頸部（像蛇的頸褶）
 
   // —— 每一格：依蛇脊排身體、背鰭、寶石、頭 ——
   const T = V(), Nn = V(), B = V(), UP = V(0, 1, 0), tmp = V(), m4 = new THREE.Matrix4(), A = V(), Bq = V(), P0 = V();
@@ -139,8 +138,8 @@ export function makeNaga(THREE, { r = 1, N = 64, RAD = 18, glow = 1 } = {}) {
     });
     tailFan.forEach((o, k) => { const a = (k - 6) * 0.22; placeFlame(o, spine, 0.975, a, r * (2.1 - Math.abs(k - 6) * 0.16)); });
     sideGems.forEach((o, k) => { const s = 0.08 + Math.floor(k / 2) * 0.09; placeFlame(o, spine, s, (k % 2 ? 1 : -1) * 1.45, 1, 0.92); o.scale.setScalar(r * prof(s) * 0.17); });
-    frame(spine, 0); at(spine, 0, P0);   // 頭：放在蛇脊最前面，朝著前進的方向；五顆頭輕輕各自擺動
-    head.position.copy(P0).addScaledVector(T, r * 0.55); m4.makeBasis(Nn, B, T); head.quaternion.setFromRotationMatrix(m4); head.scale.setScalar(r * 1.05);
+    frame(spine, 0); at(spine, 0, P0);   // 頭：放在蛇脊最前面，朝著前進的方向；三顆頭輕輕各自擺動
+    head.position.copy(P0).addScaledVector(T, r * 0.55); m4.makeBasis(Nn, B, T); head.quaternion.setFromRotationMatrix(m4); head.scale.setScalar(r * 1.15);
     const tt = performance.now() / 1000; head.children.forEach((c, i) => { if (c.userData.y0 != null) c.position.y = c.userData.y0 + Math.sin(tt * 2.2 + i * 1.3) * 0.08; });
   }
   head.traverse((o) => { if (o.material && !mats.includes(o.material)) mats.push(o.material); });
