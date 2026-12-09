@@ -444,7 +444,7 @@ body.kid .evoFold{display:none}body.kid .cdsc{font-size:15px;line-height:1.45}bo
 <script src="../../game/qrcode.js"></script>
 <script type="module">
 'use strict';
-const VER = 'v261209.04';
+const VER = 'v261209.05';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
@@ -498,7 +498,8 @@ function audio() {
   const C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
   const ac = A.ac = new C();
   unlockAudio(ac);
-  ac.addEventListener('statechange', () => { syncSoundHint(); if (ac.state !== 'running' && !document.hidden && !SAVE.muted) armWake(); });   // 被來電、Siri、別的 App 打斷：等下一次點畫面再恢復
+  A.gen = (A.gen || 0) + 1;
+  ac.addEventListener('statechange', () => { if (ac !== A.ac) return; syncSoundHint(); if (ac.state !== 'running' && !document.hidden && !SAVE.muted) armWake(); });   // 被來電、Siri、別的 App 打斷：等下一次點畫面再恢復
   A.out = ac.createGain(); A.out.gain.value = SAVE.muted ? 0 : 0.85;
   const comp = ac.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 5; comp.attack.value = 0.004;
   A.out.connect(comp); comp.connect(ac.destination);
@@ -2153,6 +2154,9 @@ const wakeEvs = () => ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown
 function wake(e) {
   if (SAVE.muted || !A.ac) return;
   if (e && e.type === 'pointerdown' && e.pointerType !== 'mouse') return;
+  // 從別的 App 切回來後的第一次點擊：把舊的聲音引擎整個換新。
+  // iPhone 有個已知問題：切回來時聲音引擎回報「正在播放」，實際上卻是無聲的，單純 resume() 救不回來，只有重建才會恢復
+  if (A.stale) { A.stale = false; const old = A.ac; A.ac = null; A.mus = null; try { old.close().catch(() => {}); } catch (err) {} }
   audio();
   const done = () => { if (A.ac && A.ac.state === 'running') { wakeEvs().forEach((ev) => removeEventListener(ev, wake, true)); wakeArmed = false; syncSoundHint(); } };
   if (A.ac.state === 'running') done(); else A.ac.resume().then(done, () => {});
@@ -2170,12 +2174,12 @@ function resumeAudio() {
   syncSoundHint();
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { if (!G.mp) pauseGame(); if (A.ac) A.ac.suspend().catch(() => {}); }
-  else resumeAudio();
+  if (document.hidden) { if (!G.mp) pauseGame(); if (A.ac) { A.ac.suspend().catch(() => {}); A.stale = true; } }
+  else { resumeAudio(); if (A.stale && !SAVE.muted) { wakeArmed = false; armWake(); } }   // 就算回報「正在播放」也等下一次點擊重建一次
 });
 addEventListener('pageshow', resumeAudio);   // 從上一頁返回（瀏覽器快取的頁面）
 addEventListener('focus', resumeAudio);
-window.__audioState = () => (A.ac ? A.ac.state : 'none');
+window.__audioState = () => (A.ac ? A.ac.state + '#' + A.gen : 'none');
 
 // 測試用自動駕駛（網址加 ?bot）：躲開心魔、撿功德
 function botMove() {
