@@ -587,7 +587,8 @@ let THREE;
 try { THREE = await import('three'); } catch (e) { $('loading').textContent = '3D 引擎載入失敗，請確認網路後重新整理'; throw e; }
 const cv = $('cv'), ov = $('ov'), ctx = ov.getContext('2d');
 let W = 0, H = 0, DPR = 1, dprCap = Math.min(window.devicePixelRatio || 1, 1.75), vignette = null;
-const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' });
+const CUT = new URLSearchParams(location.search).has('cut');   // 測試用：?gallery=se&cut 透明背景、不畫地板（印海報用）
+const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance', alpha: CUT, preserveDrawingBuffer: CUT });
 const scene = new THREE.Scene();
 const SKY = { base: new THREE.Color('#0d0718'), doom: new THREE.Color('#3a0410'), gold: new THREE.Color('#4a3010'), star: new THREE.Color('#050a30') };
 scene.background = SKY.base.clone(); scene.fog = new THREE.Fog(SKY.base.clone(), 900, 2200);
@@ -1017,6 +1018,7 @@ function drawPreview(t) { if (!PV || !PV.F) return; PV.F.root.rotation.y = Math.
 const hsh = (a, b, k) => { let h = (a * 374761393 + b * 668265263 + k * 2246822519) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const ROCK_C = [RGB('#4a3660'), RGB('#3a2a4c'), RGB('#5a4470')], LANT_C = RGB('#5a4a66'), LAMP_C = RGB('#ffd36b');
 function decor(now) {
+  if (CUT) return;
   const C = 360, R = curVR + 200, x0 = Math.floor((CAM.x - R) / C), x1 = Math.floor((CAM.x + R) / C), z0 = Math.floor((CAM.z - R) / C), z1 = Math.floor((CAM.z + R) / C);
   for (let ix = x0; ix <= x1; ix++) for (let iz = z0; iz <= z1; iz++) {
     const n = Math.floor(hsh(ix, iz, 1) * 3);
@@ -1634,7 +1636,7 @@ function render(now, rdt) {
   CAM.k += (CAM.kT - CAM.k) * l; CAM.pitch += (CAM.pT - CAM.pitch) * l;
   CAM.yaw = play ? CAM.yaw * (1 - l) : now * 0.06;
   CAM.x += (P.x - CAM.x) * Math.min(1, rdt * 10); CAM.z += (P.y - CAM.z) * Math.min(1, rdt * 10);
-  if (GALLERY) { CAM.x = 0; CAM.z = -10; CAM.yaw = 0; CAM.k = 0.62; CAM.pitch = 0.7; }   // 測試用圖鑑：鏡頭固定在心魔前面
+  if (GALLERY) { CAM.x = 0; CAM.z = -10; CAM.yaw = 0; CAM.k = 0.62; CAM.pitch = +(Q.get('pitch') || 0.7); }   // 測試用圖鑑：鏡頭固定在心魔前面
   const sh = (G.shake || 0) * 1.6;
   placeCam(CAM.x, CAM.z, CAM.k, CAM.pitch, CAM.yaw, rand(-sh, sh), rand(-sh, sh));
   camQ.copy(cam.quaternion);
@@ -1647,7 +1649,7 @@ function render(now, rdt) {
   if (play && G.t > RUN - 30 && !G.won) _sky.lerp(SKY.doom, clamp((G.t - RUN + 30) / 30, 0, 1) * (0.75 + Math.sin(now * 2) * 0.15));
   if (U && U.k === 2 && U.t > 0.6) _sky.lerp(SKY.star, 0.8);
   if (G.won) _sky.lerp(SKY.gold, 0.8);
-  scene.background.copy(_sky); scene.fog.color.copy(_sky);
+  if (CUT) { scene.background = null; ground.visible = false; } else scene.background.copy(_sky); scene.fog.color.copy(_sky);
   ground.position.set(Math.round(CAM.x / 512) * 512, 0, Math.round(CAM.z / 512) * 512);
   heroLight.position.set(P.x, 80, P.y); heroLight.intensity = play ? 2.6 : 0;
   fxLight.position.set(P.x, 420, P.y); fxLight.intensity = G.flash * 2.5;
@@ -1676,8 +1678,8 @@ function render(now, rdt) {
       ep.body.put(e.x, hop, e.y, _q, ms, ms, ms, tint);
       _p.set(0, M.fy * ms, M.fz * ms).applyQuaternion(_q);
       if (!(ET[e.type].blink && !GALLERY && Math.sin(now * 9 + e.ph) > 0.6)) ep.face.put(e.x + _p.x, hop + _p.y, e.y + _p.z, _q, M.fw * ms, M.fh * ms, 1, e.flash > 0 ? [1.6, 1.6, 1.6] : C_.one);
-      P_GLOWF.flat(e.x, e.y, 1.5, e.r * 3.6, e.r * 3.6, 0, ep.rgb, 0.35);
-      P_SHADOW.flat(e.x, e.y, 0.8, e.r * 2.3, e.r * 1.7, 0, C_.one);
+      if (!CUT) P_GLOWF.flat(e.x, e.y, 1.5, e.r * 3.6, e.r * 3.6, 0, ep.rgb, 0.35);
+      if (!CUT) P_SHADOW.flat(e.x, e.y, 0.8, e.r * 2.3, e.r * 1.7, 0, C_.one);
       if (e.elite) P_RING.flat(e.x, e.y, 2, e.r * 3.2, e.r * 3.2, now, C_.gold, 0.7);
       if (e.gift) P_RING.flat(e.x, e.y, 2.2, e.r * 2.8, e.r * 2.8, -now, C_.pink, 1);
       continue;
@@ -2887,7 +2889,9 @@ startDemo();
 if (GALLERY) {
   newRun(); G.state = 'title'; enemies = []; P.x = 0; P.y = 330;
   const row = (ts, y, gap) => ts.forEach((t, i) => { const e = makeEnemy(t, (i - (ts.length - 1) / 2) * gap, y); e.ox = e.x; e.oy = e.y; e.ph = 0; if (e.boss) e.r *= 0.55; });   // 魔王縮小才排得進同一個畫面
-  row(['se', 'lan', 'qi', 'jiu'], -170, 95); row(['yi', 'cai', 'ao'], -70, 110); row(['kao', 'jie'], 70, 190);
+  const solo = Q.get('gallery');   // ?gallery=se：只擺一隻，放在正中間（印海報用）
+  if (ET[solo]) { const vs = (MODEL[solo] && MODEL[solo].vs) || 1, e = makeEnemy(solo, 0, +(Q.get('gy') || 10)); e.ox = e.x; e.oy = e.y; e.ph = 0; e.r = +(Q.get('gr') || 34) / vs; }   // ?gallery=empty：只有地板（印海報時拿來去背）
+  else if (solo !== 'empty') { row(['se', 'lan', 'qi', 'jiu'], -170, 95); row(['yi', 'cai', 'ao'], -70, 110); row(['kao', 'jie'], 70, 190); }
   titleTick = () => { $('soundHint').hidden = true; }; document.querySelectorAll('.scr').forEach((el) => { el.hidden = true; }); G.clean = true;
 }
 // 從群島點進來、或直接打開：先把聲音引擎準備好（瀏覽器通常還不讓出聲）→ 試著自動恢復；不行就顯示「點一下畫面就有聲音」，點任何地方就開始（靜心配樂＋展示畫面的音效）
