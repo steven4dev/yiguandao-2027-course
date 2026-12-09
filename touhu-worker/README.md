@@ -57,3 +57,16 @@ node test/touhu.test.mjs     # 約 45 項檢查：1v1 同場／輪流、2v2 各�
 4. 打開 `https://steven4dev.github.io/yiguandao-2027-course/islands/touhu-game/`，首頁出現「👥 多人對戰」就是連上了。
 
 > 費用與額度：Durable Objects 與 Worker 有免費方案，但額度與條件會變動，部署前請到 Cloudflare 官方說明確認目前的規定（本專案開發時無法連上官方文件，未能核對）。
+
+## 單人投影（solo）
+單人模式也能投影：玩家的手機按「📺 投影到電腦」建一個**單人投影房**，筆電打開 `?watch=房號` 即時看。
+- 建房：`POST /api/create`，body `{ "solo": true }` → `{ code, hk }`（`hk` 是投影金鑰，只給玩家的手機）。`GET /api/room/房號` 的 `/info` 會帶 `solo: true`。
+- 玩家手機：以觀戰身分加入並帶 `hk`（`{t:'join', watch:true, hk}`），之後送 `{t:'solo', st, ev}`：`st`＝目前進度（`name, round, n, score(十分之一分), ins, ears, hist[輪][矢]=[kind, pts, b], end, title, mode`），`ev`＝這一矢的結果與重播（`r, n, kind, pts, b, rep`，可省略）。
+- 伺服器只做兩件事：清洗欄位（限制範圍、去掉怪字元、重播資料最多 1500 個數）、把 `{t:'solo', st, ev}` 轉給其他觀戰者；晚到的觀戰者先收到最近一次的 `st`（`late: true`，不含重播）。不計分、不存重播。
+- 單人房不收玩家（`join` 回 `error: solo`）；觀戰者不能冒充投影者（沒有 `hk` 的 `solo` 訊息一律忽略）；觀戰人數上限同對戰（`MAX_WATCHERS = 8`）。
+
+## 大螢幕先開的單人房（kind: `solo`）
+電腦／平板先開「🖥️ 我是大螢幕」（`/api/create` 帶 `host:true`，主持人送 `{t:'set', kind:'solo'}`），玩家用手機掃 QR code 加入（座位只有 1 個）。
+- 玩家在自己的手機上玩單人三輪十二矢（不經過大廳的「準備」，`ready` 在單人房不會開局）；每一矢出手與每次換輪，玩家送 `{t:'solo', st, ev}`，伺服器清洗欄位後轉給所有觀戰者（含大螢幕）。
+- 大螢幕重新整理會先收到最近一次進度（`late:true`）；玩家離開（離線超過寬限）大螢幕回到等人加入的畫面。
+- 玩家先玩再找投影裝置的單人投影房（`solo:true` 建房）：投影者會收到 `{t:'solo-n', n}`，告知目前有幾台觀戰者。

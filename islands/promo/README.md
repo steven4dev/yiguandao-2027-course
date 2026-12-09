@@ -55,7 +55,11 @@
 | 2026-10 | 登島懶人包（怎麼玩？） | `2026-10-登島懶人包.png`，宣傳連結 `islands/guide/`，點進去會跳出操作說明 |
 | 2026-11 | 拂塵淨心島（11/11 正式開放，雷擊拂塵海報） | `islands/fuchen-game/og-fuchen.png`（換圖時 `?v=` 要在 `fuchen-game/index.html` 與 `fuchen/index.html` 兩邊一起加一），宣傳連結 `islands/fuchen/`，點進去直接到拂塵淨心島 |
 | 2026-11 | 濟世靈山島（新島上岸，11/10 正式開放） | `islands/jishi/og-jishi.png`，宣傳連結 `islands/jishi/?v=2`，點進去直接飛到濟世靈山島 |
+| 2026-11 | 真心話冒險島（新島上岸，匿名說真心話；白天版，天燈畫在天空上） | `2026-11-真心話冒險島.png`＝`islands/truth/og-truth.png`（設計稿 `poster-truth.html`、島嶼截圖 `art-truth.png`），宣傳連結 `islands/truth/`，點進去直接飛到真心話冒險島 |
+| 2026-11 | 心聲分析頁（幹部專用；版面照 `signup/og-signup.png`：橘色膠囊＋襯線體標題＋綠色小膠囊＋兩行說明，右邊白色卡片放示意圖表，底下綠色色帶） | `2026-11-心聲分析.png`＝`islands/truth/analysis/og-analysis.png`（設計稿 `poster-analysis.html`），連結 `islands/truth/analysis/` |
 | 2026-11 | 徽章牆（你解鎖了幾枚？，不比較的正能量問法；LINE 登入・保存紀錄） | `2026-11-徽章牆.png`＝`islands/badges/og-badges.png`（設計稿 `poster-badges.html`），宣傳連結 `islands/badges/`，點進去直接打開徽章牆 |
+| 2026-12 | 投壺島（正式開放；白天版，島嶼全景＋四張小卡：入壺 2 分、越快越加分、找朋友對戰、電腦投影觀戰） | `2026-12-投壺島.png`＝`islands/touhu/og-touhu.png`＝`islands/touhu-game/og-touhu.png`（設計稿 `poster-touhu.html`、島嶼截圖 `art-touhu.png`），宣傳連結 `islands/touhu/`，點進去直接飛到投壺島；文案見 `line-touhu.md` |
+| 2026-12 | 玄關錄（新島上岸；白天版，島嶼全景＋四張小卡：凡塵打怪、聖業奉茶、渡劫三道天雷、LINE 存檔） | `2026-12-玄關錄.png`＝`islands/xuanguan/og-xuanguan.png`＝`islands/xuan-guan-rpg/og-xuanguan.png`（設計稿 `poster-xuanguan.html`、島嶼截圖 `art-xuanguan.png`），宣傳連結 `islands/xuanguan/`，點進去直接飛到玄關錄島；文案見 `line-xuanguan.md` |
 
 ## LINE 貼文文案的規則（作者指定，每次都照做）
 - **單行最多 12 個中文字**，盡量不要被 LINE 自動斷行；表情符號算約 2 字。
