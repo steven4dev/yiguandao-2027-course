@@ -183,6 +183,14 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .shelf figure{margin:0;text-align:center;font-size:11.5px;color:var(--muted)}
 .shelf img{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:4px;box-shadow:0 5px 12px rgba(0,0,0,.2);display:block;background:#e9dccb}
 .shelf .empty{grid-column:1/-1;text-align:center;padding:30px 0;color:var(--muted)}
+.shelf figure{position:relative}
+.shelf .acts{display:flex;justify-content:center;gap:6px;margin-top:4px}
+.shelf .acts button{border:1px solid rgba(43,29,20,.15);background:#fffaf2;border-radius:999px;font-size:13px;padding:3px 9px;cursor:pointer;line-height:1.2}
+.shelf .acts button.on{background:#ffe7a8;border-color:#e8b23a}
+.shelf .fav{position:absolute;top:4px;right:4px;font-size:16px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
+.shelfTabs{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:0 0 12px;max-width:440px}
+.shelfTabs button{border:1px solid rgba(43,29,20,.18);background:#fffaf2;border-radius:999px;padding:5px 11px;font:700 13px var(--sans,sans-serif);color:#5a4030;cursor:pointer}
+.shelfTabs button.on{background:#e8802a;border-color:#e8802a;color:#fff}
 #scrShare{background:rgba(20,13,8,.94);justify-content:center;gap:12px;overflow-y:auto;touch-action:pan-y}
 #scrShare img{max-width:100%;max-height:68vh;border-radius:6px}
 #scrShare p{color:#f3e3cf;text-align:center;margin:0;font-size:14px}
@@ -289,6 +297,7 @@ body.clean .iconbtn{display:none}
 <section class="scr" id="scrShelf" hidden>
   <h2>📚 我的雜誌架</h2>
   <p class="sub" id="shelfSub"></p>
+  <div class="shelfTabs" id="shelfTabs"></div>
   <div class="shelf" id="shelf"></div>
   <div style="width:100%;max-width:440px;margin-top:16px"><button class="btn ghost" id="btnShelfBack" type="button">← 回到廚房</button></div>
 </section>
@@ -317,7 +326,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-const VER = 'v261209.06';
+const VER = 'v261209.07';
 const $ = (q) => document.querySelector(q);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -2108,7 +2117,7 @@ async function goCover() {
   $('#chefName').value = SAVE.name || '';
   SAVE.issue = (SAVE.issue || 0) + 1; G.issue = SAVE.issue; G.coverDate = new Date();
   const d = G.dishDef, sc = total(); if (!SAVE.best[d.id] || sc > SAVE.best[d.id]) SAVE.best[d.id] = sc;
-  await buildCover(); storeCover(); save();
+  await buildCover(); await storeCover(); save();
 }
 let nameT = 0;
 $('#chefName').addEventListener('input', () => { clearTimeout(nameT); nameT = setTimeout(async () => { SAVE.name = $('#chefName').value.trim(); await buildCover(); storeCover(true); save(); }, 450); });
@@ -2160,11 +2169,31 @@ async function buildCover() {
 function fitFont(c, t, fam, w, maxW, start) { let s = start; for (; s > 20; s -= 4) { c.font = `${w} ${s}px ${fam}`; if (c.measureText(t).width <= maxW) break; } return s; }
 function roundRect(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
 // 雜誌架只存小縮圖（360×450），最多 12 本
-function storeCover(replace) {
+/* —— 雜誌架：封面存在這支手機的 IndexedDB（空間比 localStorage 大很多，也不會擠到其他島嶼的存檔），不設上限；
+   可以「⭐ 收藏」「🗑️ 刪除」、依菜色篩選。瀏覽器不支援 IndexedDB（少數無痕模式）時，退回 localStorage：收藏的永遠保留，其他留最近 12 本 —— */
+let COVERS = [], cvDB = null;
+const cvReady = (async () => {
+  try {
+    cvDB = await new Promise((ok, no) => { const r = indexedDB.open('islands-chef-covers', 1); r.onupgradeneeded = () => r.result.createObjectStore('covers', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); setTimeout(() => no(new Error('timeout')), 4000); });
+    const tx = (mode) => cvDB.transaction('covers', mode).objectStore('covers');
+    COVERS = await new Promise((ok, no) => { const r = tx('readonly').getAll(); r.onsuccess = () => ok(r.result || []); r.onerror = () => no(r.error); });
+    if (SAVE.covers && SAVE.covers.length) {   // 舊版存在 localStorage 的封面：搬進 IndexedDB 後清掉
+      const st = tx('readwrite'); for (const c of SAVE.covers) if (!COVERS.some((x) => x.id === c.id)) { st.put(c); COVERS.push(c); }
+      await new Promise((ok) => { st.transaction.oncomplete = ok; st.transaction.onerror = ok; }); SAVE.covers = []; save();
+    }
+  } catch (e) { cvDB = null; COVERS = (SAVE.covers || []).slice(); }
+  COVERS.sort((a, b) => b.id - a.id);
+})();
+function cvPersist(item, del) {
+  if (cvDB) { try { const st = cvDB.transaction('covers', 'readwrite').objectStore('covers'); del ? st.delete(item.id) : st.put(item); } catch (e) {} return; }
+  const rest = COVERS.filter((c) => !c.fav).slice(0, 12); SAVE.covers = COVERS.filter((c) => c.fav || rest.includes(c)); save();
+}
+async function storeCover(replace) {
+  await cvReady;
   const t = document.createElement('canvas'); t.width = 360; t.height = 450; t.getContext('2d').drawImage(G.cover, 0, 0, 360, 450);
-  const item = { id: G.issue, dish: G.dishDef.id, score: total(), date: G.coverDate.toISOString().slice(0, 10), img: t.toDataURL('image/jpeg', 0.78) };
-  if (replace && SAVE.covers[0] && SAVE.covers[0].id === item.id) SAVE.covers[0] = item; else SAVE.covers.unshift(item);
-  SAVE.covers = SAVE.covers.slice(0, 12);
+  const item = { id: G.issue, dish: G.dishDef.id, score: total(), date: G.coverDate.toISOString().slice(0, 10), img: t.toDataURL('image/jpeg', 0.8), fav: false };
+  const i = COVERS.findIndex((c) => c.id === item.id); if (i >= 0) { item.fav = !!COVERS[i].fav; COVERS[i] = item; } else COVERS.unshift(item);
+  cvPersist(item);
 }
 function shareText() { const sc = total(), rank = RANKS.find(([m]) => sc >= m)[1]; return `🍳 廚神養成島・全真蔬食 VEGGIE\n我做了一${G.dishDef.unit}${G.dishDef.name}，拿到 ${sc} 分（${rank}）！\n登上雜誌封面了 📸\n你也來當封面主廚 👇\n${SHARE_URL}`; }
 const lineUrl = () => 'https://line.me/R/msg/text/?' + encodeURIComponent(shareText());
@@ -2198,15 +2227,25 @@ if (IN_LINE) $('#btnShare').textContent = '💾 儲存封面';
 $('#btnShareBack').addEventListener('click', () => only('#scrCover'));
 $('#btnReshoot').addEventListener('click', () => { sfx.click(); goShoot(); });
 $('#btnAgain').addEventListener('click', () => { sfx.click(); goTitle(); });
-function openShelf(from) {
-  G.shelfFrom = from; only('#scrShelf'); show('#vf', false);
-  $('#shelfSub').textContent = SAVE.covers.length ? `一共 ${SAVE.covers.length} 本（最多保留最近 12 本，存在這支手機上）` : '';
-  $('#shelf').innerHTML = SAVE.covers.length ? SAVE.covers.map((c, i) => `<figure><img src="${c.img}" data-i="${i}" alt="第 ${c.id} 期封面"><figcaption>No.${String(c.id).padStart(3, '0')}・${c.score} 分<br>${c.date.slice(5).replace('-', '/')}</figcaption></figure>`).join('') : '<div class="empty">還沒有封面喔！<br>做一道菜、拍一張照，就能登上《全真蔬食 VEGGIE》。</div>';
+async function openShelf(from) {
+  if (from) G.shelfFrom = from; only('#scrShelf'); show('#vf', false); await cvReady;
+  const f = G.shelfF || 'all', favN = COVERS.filter((c) => c.fav).length, dishes = DISHES.filter((d) => COVERS.some((c) => c.dish === d.id));
+  $('#shelfSub').textContent = COVERS.length ? `一共 ${COVERS.length} 本・收藏 ${favN} 本（存在這支手機上，換手機或清除瀏覽器資料會不見）${cvDB ? '' : '・這個瀏覽器只能保留收藏＋最近 12 本'}` : '';
+  const tabs = [['all', '全部'], ['fav', '⭐ 收藏'], ...dishes.map((d) => [d.id, d.em + ' ' + d.name])];
+  $('#shelfTabs').innerHTML = COVERS.length ? tabs.map(([k, t]) => `<button type="button" data-f="${k}" class="${k === f ? 'on' : ''}">${t}</button>`).join('') : '';
+  const list = COVERS.filter((c) => f === 'all' || (f === 'fav' ? c.fav : c.dish === f));
+  $('#shelf').innerHTML = list.length ? list.map((c) => `<figure>${c.fav ? '<span class="fav">⭐</span>' : ''}<img src="${c.img}" data-id="${c.id}" loading="lazy" alt="第 ${c.id} 期封面"><figcaption>No.${String(c.id).padStart(3, '0')}・${c.score} 分<br>${c.date.slice(5).replace('-', '/')}</figcaption><div class="acts"><button type="button" data-fav="${c.id}" class="${c.fav ? 'on' : ''}" aria-label="收藏">⭐</button><button type="button" data-del="${c.id}" aria-label="刪除">🗑️</button></div></figure>`).join('')
+    : COVERS.length ? '<div class="empty">這一類還沒有封面喔！</div>' : '<div class="empty">還沒有封面喔！<br>做一道菜、拍一張照，就能登上《全真蔬食 VEGGIE》。</div>';
 }
+$('#shelfTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (!b) return; sfx.click(); G.shelfF = b.dataset.f; openShelf(); });
 $('#btnShelf').addEventListener('click', () => { sfx.click(); openShelf('title'); });
 $('#btnShelf2').addEventListener('click', () => { sfx.click(); openShelf('cover'); });
 $('#btnShelfBack').addEventListener('click', () => { sfx.click(); G.shelfFrom === 'cover' ? only('#scrCover') : goTitle(); });
-$('#shelf').addEventListener('click', (e) => { const im = e.target.closest('img'); if (!im) return; $('#bigImg').src = im.src; only('#scrBig'); });
+$('#shelf').addEventListener('click', (e) => {
+  const fv = e.target.closest('[data-fav]'), dl = e.target.closest('[data-del]');
+  if (fv) { const c = COVERS.find((x) => x.id === +fv.dataset.fav); if (c) { c.fav = !c.fav; cvPersist(c); sfx.click(); toast(c.fav ? '⭐ 收藏了，這本會一直留著' : '取消收藏'); openShelf(); } return; }
+  if (dl) { const c = COVERS.find((x) => x.id === +dl.dataset.del); if (c && confirm(`要刪掉 No.${String(c.id).padStart(3, '0')} 這本封面嗎？刪掉就找不回來了。`)) { COVERS = COVERS.filter((x) => x !== c); cvPersist(c, true); toast('🗑️ 刪掉了'); openShelf(); } return; }
+  const im = e.target.closest('img'); if (!im) return; $('#bigImg').src = im.src; only('#scrBig'); });
 $('#btnBigBack').addEventListener('click', () => only('#scrShelf'));
 // 回島、登島報名
 const leave = () => { if (EMBED) { try { window.parent.postMessage({ chef: 'leave' }, location.origin); return; } catch (e) {} } location.href = '../#chef'; };
@@ -2225,7 +2264,8 @@ function frame(now) {
   // 鏡頭補間
   if (cam.to) { const k = Math.min(1, (now - cam.t0) / 1000 / cam.dur), e = ease(k); camera.position.lerpVectors(cam.from.p, cam.to.p, e); cam.tgt.lerpVectors(cam.from.t, cam.to.t, e); if (k >= 1) cam.to = null; }
   if (G.phase === 'shoot') {
-    if (orbit.hand && ori && orbit.base) { orbit.az = orbit.base.az + (ori.g - orbit.base.g) * 0.03; orbit.pol = clamp(orbit.base.pol + (ori.b - orbit.base.b) * 0.022, 0.05, 1.32);   // 手機就是相機：手機往下壓平＝鏡頭往上抬成俯拍；手機往哪邊轉，畫面就往哪邊看 }
+    // 手持模式：手機就是相機——手機往下壓平＝鏡頭往上抬成俯拍；手機往哪邊轉，畫面就往哪邊看
+    if (orbit.hand && ori && orbit.base) { orbit.az = orbit.base.az + (ori.g - orbit.base.g) * 0.03; orbit.pol = clamp(orbit.base.pol + (ori.b - orbit.base.b) * 0.022, 0.05, 1.32); }
     const want = { az: orbit.az, pol: orbit.pol, dist: orbit.dist }; if (!orbit.cur) orbit.cur = { ...want };
     for (const k of ['az', 'pol', 'dist']) orbit.cur[k] = lerp(orbit.cur[k], want[k], 1 - Math.pow(0.0001, dt));
     const { az, pol, dist } = orbit.cur; camera.position.set(orbit.tgt.x + Math.sin(az) * Math.sin(pol) * dist, orbit.tgt.y + Math.cos(pol) * dist, orbit.tgt.z + Math.cos(az) * Math.sin(pol) * dist); cam.tgt.copy(orbit.tgt);
