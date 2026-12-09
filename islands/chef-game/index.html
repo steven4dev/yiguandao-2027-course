@@ -317,7 +317,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-const VER = 'v261125.02';
+const VER = 'v261209.02';
 const $ = (q) => document.querySelector(q);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -684,16 +684,17 @@ function makeKingOyster(len = MUSH.L, planes = null) {
 }
 // 滾刀塊：圓柱切下來的一塊，兩個切面斜斜的（斜刀、滾一下、再斜刀）
 const chunkCache = new Map();
-function mushChunkGeo(slant) {
-  const k = slant > 0 ? 'p' : 'n'; if (chunkCache.has(k)) return chunkCache.get(k);
-  const g = new THREE.CylinderGeometry(0.3, 0.3, MUSH.STEP + 0.04, 20, 1), p = g.attributes.position, v = new THREE.Vector3();
-  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); v.y += (v.y > 0 ? 1 : -1) * slant * v.x * 0.5; p.setXYZ(i, v.x, v.y, v.z); }
+// lo／hi＝左、右兩個切面的斜率（tan，沿 z 方向），跟刀面同一個角度：切面是「水平方向斜的」，就像刀斜斜地從上往下切
+function mushChunkGeo(lo, hi = -lo) {
+  const k = lo.toFixed(3) + '|' + hi.toFixed(3); if (chunkCache.has(k)) return chunkCache.get(k);
+  const g = new THREE.CylinderGeometry(0.3, 0.3, MUSH.STEP + 0.02, 20, 1), p = g.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); v.y += (v.y > 0 ? hi : lo) * v.z; p.setXYZ(i, v.x, v.y, v.z); }
   g.computeVertexNormals(); g.rotateZ(-Math.PI / 2); chunkCache.set(k, g); return g;
 }
 const rawSide = std('#fff', { map: stemTex, roughness: 0.7, envMapIntensity: 0.4 }), rawFace = std('#f6efdd', { roughness: 0.6, envMapIntensity: 0.4 });
 const friedSide = std('#8a4c22', { roughness: 0.42 }), friedCap = std('#b8703a', { roughness: 0.5 });
 const panSide = std('#efe6d2', { roughness: 0.55, envMapIntensity: 0.4 }), panCap = std('#f6efdd', { roughness: 0.55, envMapIntensity: 0.4 });   // 炒鍋裡的塊：顏色會隨「裹醬」一路變深
-function makeMushChunk(slant, mats = [rawSide, rawFace, rawFace]) { const m = new THREE.Mesh(mushChunkGeo(slant), mats); m.castShadow = m.receiveShadow = true; return m; }
+function makeMushChunk(slant, mats = [rawSide, rawFace, rawFace], hi) { const m = new THREE.Mesh(hi === undefined ? mushChunkGeo(slant * 0.5) : mushChunkGeo(slant, hi), mats); m.castShadow = m.receiveShadow = true; return m; }
 // 菜刀（跟南瓜那把同一款）
 function makeKnifeMesh() {
   const kn = new THREE.Group(), bs = new THREE.Shape(); bs.moveTo(0, 0); bs.lineTo(2.0, 0); bs.quadraticCurveTo(2.3, 0.04, 2.45, 0.42); bs.lineTo(0, 0.62); bs.closePath();
@@ -718,8 +719,9 @@ const wokPivot = new THREE.Group(); wokPivot.position.set(0, 0.78, 0); wokSet.ad
 const ironMat = std('#2e2d30', { roughness: 0.45, metalness: 0.7 });
 M(new THREE.CylinderGeometry(1.1, 1.25, 0.5, 28, 1, true), new THREE.MeshStandardMaterial({ color: '#3a393d', metalness: 0.6, roughness: 0.5, side: THREE.DoubleSide }), 0, 0.52, 0, wokSet);
 M(new THREE.LatheGeometry([[0.001, 0], [0.55, 0.02], [1.05, 0.12], [1.55, 0.38], [1.88, 0.78], [1.96, 0.88], [1.9, 0.9], [1.82, 0.78], [1.46, 0.4], [0.98, 0.16], [0.001, 0.1]].map(([x, y]) => new THREE.Vector2(x, y)), 56), new THREE.MeshStandardMaterial({ color: '#2e2d30', roughness: 0.45, metalness: 0.7, side: THREE.DoubleSide }), 0, 0, 0, wokPivot);
-{ const h = M(new THREE.CylinderGeometry(0.07, 0.09, 2.0, 10), ironMat, 2.85, 1.0, 0, wokPivot); h.rotation.z = -Math.PI / 2 + 0.12; const gr = M(new THREE.CylinderGeometry(0.13, 0.12, 1.1, 12), std('#6b4428', { roughness: 0.6 }), 4.2, 1.2, 0, wokPivot); gr.rotation.z = -Math.PI / 2 + 0.12;
-  const ear = M(new THREE.TorusGeometry(0.16, 0.05, 8, 14, Math.PI), ironMat, -1.98, 0.86, 0, wokPivot); ear.rotation.set(0, 0, Math.PI / 2); }
+{ const hg = new THREE.Group(); hg.rotation.y = -Math.PI / 2; wokPivot.add(hg);   // 鍋柄朝向玩家（螢幕下方），像自己握著鍋柄在甩鍋
+  const h = M(new THREE.CylinderGeometry(0.07, 0.09, 2.0, 10), ironMat, 2.85, 1.0, 0, hg); h.rotation.z = -Math.PI / 2 + 0.12; const gr = M(new THREE.CylinderGeometry(0.13, 0.12, 1.1, 12), std('#6b4428', { roughness: 0.6 }), 4.2, 1.2, 0, hg); gr.rotation.z = -Math.PI / 2 + 0.12;
+  const ear = M(new THREE.TorusGeometry(0.16, 0.05, 8, 14, Math.PI), ironMat, -1.98, 0.86, 0, hg); ear.rotation.set(0, 0, Math.PI / 2); }
 const oilMat = new THREE.MeshPhysicalMaterial({ color: '#d99a2b', roughness: 0.18, clearcoat: 0.6, transparent: true, opacity: 0.6, envMapIntensity: 0.6 });
 const wokOil = M(new THREE.CircleGeometry(1.42, 44), oilMat, 0, 0.145, 0, wokPivot, false); wokOil.rotation.x = -Math.PI / 2;
 const gingerMat = std('#f3e0a6', { roughness: 0.5 }), gSlices = [];
@@ -1080,9 +1082,9 @@ function nextStep() {
   if (s.id === 'blend') { setSets('pot'); camTo(new THREE.Vector3(0, 7.4, 3.6), new THREE.Vector3(0, 1.2, 0)); }
   if (s.id === 'cool') { temp = 92; blowing = false; setSets('table'); G.plate = Object.assign({ bowl: 'cream', top: 'none', table: 'wood' }); setBowl('cream'); setTopping('none'); setTable('wood'); props.visible = styleGrp.visible = false; platterGrp.visible = false; bowlGrp.visible = true; camTo(new THREE.Vector3(0, 5.2, 5.6), new THREE.Vector3(0, 0.9, 0)); }
   if (s.id === 'mcut') { setSets('mcut'); prepMcut(); camTo(new THREE.Vector3(0, 8.4, 5.4), new THREE.Vector3(0.2, 0.4, 0.2)); }
-  if (s.id === 'ginger') { setSets('wok'); prepGinger(); camTo(new THREE.Vector3(0, 7.9, 5.6), new THREE.Vector3(0.4, 0.95, 0.3)); }
-  if (s.id === 'toss') { setSets('wok'); prepToss(); camTo(new THREE.Vector3(0, 7.9, 5.6), new THREE.Vector3(0.4, 0.95, 0.3)); }
-  if (s.id === 'basil') { setSets('wok'); prepBasil(); camTo(new THREE.Vector3(0, 7.9, 5.6), new THREE.Vector3(0.4, 0.95, 0.3)); }
+  if (s.id === 'ginger') { setSets('wok'); prepGinger(); camTo(new THREE.Vector3(0, 7.9, 5.6), new THREE.Vector3(0, 0.95, 0.6)); }
+  if (s.id === 'toss') { setSets('wok'); prepToss(); camTo(new THREE.Vector3(0, 7.9, 5.6), new THREE.Vector3(0, 0.95, 0.6)); }
+  if (s.id === 'basil') { setSets('wok'); prepBasil(); camTo(new THREE.Vector3(0, 7.9, 5.6), new THREE.Vector3(0, 0.95, 0.6)); }
 }
 $('#inBtns').addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (!b) return; audioInit(); sfx.click(); beginStep(b.dataset.go); });
 
@@ -1364,7 +1366,7 @@ function prepMcut() {
   mrReset(); MC.plane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 99);
   MC.mush = makeKingOyster(MUSH.L, [MC.plane]); MC.mush.position.set(0, BT + 0.32, 0.1); mcutSet.add(MC.mush);
   MC.face = new THREE.Mesh(new THREE.CircleGeometry(0.3, 28), mFaceMat); MC.face.rotation.y = Math.PI / 2; MC.face.visible = false; mcutSet.add(MC.face);
-  MC.cutX = MUSH.L / 2; MC.n = 0; MC.accs = []; MC.tick = 0; MC.rot = 0; MC.lastTap = -9;
+  MC.cutX = MUSH.L / 2; MC.sl = 0; MC.n = 0; MC.accs = []; MC.tick = 0; MC.rot = 0; MC.lastTap = -9;
 }
 function startMcut() { mrActive = 'mcut'; mrFin = false; MC.t0 = performance.now(); $('#ctl').innerHTML = ''; show('#ctl', false); }
 function mcTap(now) {
@@ -1374,13 +1376,15 @@ function mcTap(now) {
   mcChop(acc, label, col);
 }
 function mcChop(acc, label, col) {
-  const prev = MC.cutX; MC.cutX = prev - MUSH.STEP; MC.plane.constant = MC.cutX; MC.n++; MC.accs.push(acc);
-  MC.face.visible = true; MC.face.position.set(MC.cutX + 0.002, BT + 0.32, 0.1); MC.face.scale.setScalar(MC.cutX < -MUSH.L / 2 ? 1.7 : 1);
-  const piece = makeMushChunk(MC.n % 2 ? 0.4 : -0.4); piece.position.set((prev + MC.cutX) / 2, BT + 0.32, 0.1); piece.rotation.x = MC.rot; mcutSet.add(piece); MC.chunks.push(piece);
+  // 斜斜的一刀（滾刀切：每一刀換個斜向）。裁切平面、切面、切下來那塊的斜面，全部跟刀面同一個角度
+  const prev = MC.cutX, sp = MC.sl; MC.n++; MC.cutX = prev - MUSH.STEP; const sl = MC.n % 2 ? 0.45 : -0.45; MC.sl = sl; MC.accs.push(acc);
+  const cs = Math.cos(sl), sn = Math.sin(sl), Z0 = 0.1; MC.plane.normal.set(-cs, 0, sn); MC.plane.constant = cs * MC.cutX - sn * Z0;   // 平面通過 (cutX, *, Z0)，法向量＝刀面的法向量
+  MC.face.visible = true; MC.face.position.set(MC.cutX + 0.003 * cs, BT + 0.32, Z0 - 0.003 * sn); MC.face.rotation.set(0, Math.PI / 2 + sl, 0); const fs = MC.cutX < -MUSH.L / 2 ? 1.7 : 1; MC.face.scale.set(fs / cs, fs, 1);   // 斜切圓柱的切面是橢圓
+  const piece = makeMushChunk(Math.tan(sl), undefined, Math.tan(sp)); piece.position.set((prev + MC.cutX) / 2, BT + 0.32, Z0); mcutSet.add(piece); MC.chunks.push(piece);
   const k = MC.n - 1, p0 = piece.position.clone(), p1 = new THREE.Vector3(1.95 + (k % 2) * 0.5, BT + 0.19, -1.0 + Math.floor(k / 2) * 0.62), spin = 1.6 + k;
-  tween(0.35, (e) => { const t = ease(e); piece.position.lerpVectors(p0, p1, t); piece.position.y += Math.sin(e * Math.PI) * 0.5; piece.rotation.x = MC.rot + t * spin; });
-  // 斜斜的一刀（滾刀切：每一刀換個斜向），切完杏鮑菇滾四分之一圈
-  const sl = MC.n % 2 ? 0.45 : -0.45; mKnife.visible = true; mKnife.rotation.set(0, -Math.PI / 2 + sl, 0); const kx = MC.cutX + 0.02 - 1.2 * Math.sin(sl), kz = 0.1 - 1.2 * Math.cos(sl);
+  tween(0.35, (e) => { const t = ease(e); piece.position.lerpVectors(p0, p1, t); piece.position.y += Math.sin(e * Math.PI) * 0.5; piece.rotation.x = t * spin; });
+  // 刀：刀刃沿 (sin sl, 0, cos sl)，刀刃上離刀跟 1.2 的那一點剛好落在切點；切完杏鮑菇滾四分之一圈
+  mKnife.visible = true; mKnife.rotation.set(0, -Math.PI / 2 + sl, 0); const kx = MC.cutX - 1.2 * sn, kz = Z0 - 1.2 * cs;
   tween(0.22, (e) => { mKnife.position.set(kx, lerp(BT + 1.4, BT + 0.06, Math.min(1, e * 1.4)), kz); }, () => { mKnife.visible = false; });
   const r0 = MC.mush.rotation.x; MC.rot = r0 + Math.PI / 2; tween(0.22, (e) => { MC.mush.rotation.x = r0 + ease(e) * Math.PI / 2; });
   sfx.chop(); buzz(15); shake = 0.1; MC.pops.push({ text: label, t: performance.now(), col }); setProg(MC.n / MUSH.N);
@@ -1418,7 +1422,7 @@ function tsToss() {
   if (TS.cd > 0 || G.done || mrActive !== 'toss' || TS.n >= NEED_TOSS) return;
   TS.cd = 0.6; TS.n++; TS.glaze = TS.n / NEED_TOSS; setProg(TS.glaze); sfx.whoosh(); sfx.sizzle(); buzz(25); $('#hudTip').textContent = TS.n >= NEED_TOSS ? '漂亮！每一塊都裹滿醬汁了' : `甩！（${TS.n}／${NEED_TOSS}）`;
   seed = 50 + TS.n; TS.chunks.forEach((c) => { c.userData.v = new THREE.Vector3((rnd() - 0.5) * 1.2, 5.2 + rnd() * 2.4, (rnd() - 0.5) * 1.2); c.userData.sp = new THREE.Vector3((rnd() - 0.5) * 12, 0, (rnd() - 0.5) * 12); });
-  tween(0.5, (k) => { wokPivot.rotation.z = Math.sin(k * Math.PI) * 0.22; });
+  tween(0.5, (k) => { wokPivot.rotation.x = -Math.sin(k * Math.PI) * 0.22; });   // 握柄往上一提，鍋口往前翻
   if (TS.n >= NEED_TOSS) { mrFin = true; const t = (performance.now() - G.stepT0) / 1000; setTimeout(() => finishStep(100 - Math.max(0, t - 12) * 3, `甩了 ${NEED_TOSS} 次，每一塊都裹滿醬汁`), 900); }
 }
 function tsUpdate(dt) {
