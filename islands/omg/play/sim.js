@@ -44,7 +44,7 @@ export function createSim(G, o) {
   // 畫面效果（全部交給 emit）
   const ringFx = (...a) => emit('r', ...a), discFx = (...a) => emit('d', ...a), beamFx = (...a) => emit('b', ...a), burst = (...a) => emit('u', ...a);
   const pop = (...a) => emit('p', ...a), say = (...a) => emit('s', ...a), big = (...a) => emit('g', ...a);
-  const sfx = (k, i) => { if (!G.demo) emit('x', k, i); };
+  const sfx = (k, i) => { if (!G.demo || G.mvd) emit('x', k, i); };   // G.mvd：招式表示範，要有音效
   const shk = (v, c) => emit('k', v, c ? c.idx : -1);
   const splash = (x, z) => { ringFx(x, z, .5, 3.2, 0xffffff, .7, -2.3); burst(x, z, 0xbff4ff, 10, -2.3, 4); };
   let own = null;   // 現在正在跑誰的大招（大招裡排的計時、場地效果都記在他名下，畫面才知道大招什麼時候放完）
