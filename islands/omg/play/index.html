@@ -678,7 +678,7 @@ function babble(ac, dest, t0, o) {
   return t;
 }
 
-// 吶喊：不快轉。每個字短促有力、字頭有子音，最後一個字乾脆收尾往下落（不拖長、不顫音，避免變成鬼片的哀嚎）
+// 吶喊／吼叫：不快轉。每個字短促有力、字頭有子音，最後一個字乾脆收尾往下落（不拖長、不顫音，避免變成鬼片的哀嚎）
 // o: f0 基本音高, v 每個字的母音[F1,F2], d 每個字長度, up 每個字的音高倍率, c 每個字的子音(0 無,'s' 嘶聲,'k' 爆破), gap 字後停頓, echo 回音, vol 音量
 function holler(ac, dest, t0, o) {
   const f0 = o.f0 || 380, vol = o.vol ?? .5, n = o.v.length;
@@ -688,7 +688,7 @@ function holler(ac, dest, t0, o) {
     dl.delayTime.value = .24; f.gain.value = .18; l.type = 'lowpass'; l.frequency.value = 2400; w.gain.value = .28;
     out.connect(dl); dl.connect(l); l.connect(f); f.connect(dl); l.connect(w); w.connect(dest);
   }
-  const sh = ac.createWaveShaper(), cv = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; cv[i] = Math.tanh(x * 2.6) / Math.tanh(2.6); } sh.curve = cv; sh.connect(out);   // 扯開喉嚨的破音感
+  const sh = ac.createWaveShaper(), cv = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; cv[i] = Math.tanh(x * (o.drive || 2.6)) / Math.tanh(o.drive || 2.6); } sh.curve = cv; sh.connect(out);   // 扯開喉嚨的破音感
   let nb = null; const noise = () => { if (!nb) { nb = ac.createBuffer(1, ac.sampleRate * .2, ac.sampleRate); const a = nb.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1; } const s = ac.createBufferSource(); s.buffer = nb; return s; };
   let t = t0;
   for (let i = 0; i < n; i++) {
@@ -702,9 +702,15 @@ function holler(ac, dest, t0, o) {
     src.frequency.setValueAtTime(p * .9, t); src.frequency.linearRampToValueAtTime(p, t + .04);
     if (last) { src.frequency.setValueAtTime(p, t + d * .45); src.frequency.linearRampToValueAtTime(p * .78, t + d); }   // 驚嘆號：乾脆往下落
     else src.frequency.linearRampToValueAtTime(p * .97, t + d);
+    let vsrc = src;
+    if (o.growl) {   // 男生吼叫的沙啞：聲帶粗糙抖動（快速忽大忽小）＋混一點氣聲
+      const am = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain(); am.gain.value = .7; lfo.type = 'square'; lfo.frequency.value = p / 2; lg.gain.value = o.growl;
+      lfo.connect(lg); lg.connect(am.gain); src.connect(am); lfo.start(t); lfo.stop(t + d + .02);
+      const z = noise(); z.loop = true; const zg = ac.createGain(); zg.gain.value = .35; z.connect(zg); zg.connect(am); z.start(t); z.stop(t + d + .02); vsrc = am;
+    }
     const env = ac.createGain(), a = .8 + .2 * i / (n - 1);
     env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(a, t + .015); env.gain.linearRampToValueAtTime(a * .75, t + d * .8); env.gain.linearRampToValueAtTime(0, t + d);
-    for (const [F, q, g] of [[F1, 3.5, 1], [F2, 5, .7], [F2 * 1.6, 6, .35], [3000, 4, .2]]) { const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = F; bp.Q.value = q; const gg = ac.createGain(); gg.gain.value = g; src.connect(bp); bp.connect(gg); gg.connect(env); }
+    for (const [F, q, g] of [[F1, 3.5, 1], [F2, 5, .7], [F2 * 1.6, 6, .35], [3000, 4, .2]]) { const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = F; bp.Q.value = q; const gg = ac.createGain(); gg.gain.value = g; vsrc.connect(bp); bp.connect(gg); gg.connect(env); }
     env.connect(sh); src.start(t); src.stop(t + d + .02);
     t += d + ((o.gap && o.gap[i]) || .03);
   }
@@ -719,7 +725,7 @@ const VOX = {
   },
   pinky: {
     atk: (ac, D, t) => babble(ac, D, t, { n: 11, f0: 400, rate: 10, whisper: true, form: 1.35, vol: .18, end: '.' }),   // 悄悄話：刻意壓到其他人聲的一半
-    ult: (ac, D, t) => holler(ac, D, t, { f0: 390, vol: .22, echo: true, v: [[520, 900], [480, 1500], [380, 1700], [330, 1900], [780, 1200], [520, 1450]], c: [0, 0, 's', 's', 'k', 0], d: [.16, .16, .2, .2, .22, .5], up: [1.08, 1, 1.04, 1.16, 1.1, 1.22], gap: [.02, .03, .1, .02, .02, 0] })   // 我們是修道人：有力的吶喊，一次短回音
+    ult: (ac, D, t) => holler(ac, D, t, { f0: 145, vol: .22, drive: 4.5, growl: .45, v: [[460, 800], [430, 1300], [340, 1500], [300, 1700], [700, 1080], [460, 1280]], c: [0, 0, 's', 's', 'k', 0], d: [.15, .15, .19, .19, .21, .42], up: [1.06, 1, 1.04, 1.12, 1.08, 1.16], gap: [.02, .03, .08, .02, .02, 0] })   // 我們是修道人：男生吼叫，不加回音
   },
   grandma: {
     ult: (ac, D, t) => { const e = babble(ac, D, t, { n: 4, f0: 390, rate: 10, form: 1.15, jit: .25, vol: .55, end: '.' }); return babble(ac, D, e + .16, { n: 8, f0: 400, rate: 11, form: 1.15, jit: .25, vol: .55, end: '?' }); }
