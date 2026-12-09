@@ -47,7 +47,8 @@ export function createSim(G, o) {
   const sfx = (k, i) => { if (!G.demo) emit('x', k, i); };
   const shk = (v, c) => emit('k', v, c ? c.idx : -1);
   const splash = (x, z) => { ringFx(x, z, .5, 3.2, 0xffffff, .7, -2.3); burst(x, z, 0xbff4ff, 10, -2.3, 4); };
-  const after = (s, fn) => G.timers.push({ t: s, fn });
+  let own = null;   // 現在正在跑誰的大招（大招裡排的計時、場地效果都記在他名下，畫面才知道大招什麼時候放完）
+  const after = (s, fn) => G.timers.push({ t: s, fn, own });
 
   function ground(x, z) {
     if (hexD(x, z) > APO) return false;
@@ -145,20 +146,20 @@ export function createSim(G, o) {
     hud();
   }
   function proj(c, p) {
-    G.projs.push({ id: G.pid = (G.pid || 0) + 1, col: p.col, size: p.size, len: p.len || 0, x: c.x + c.fx * 1.1, z: c.z + c.fz * 1.1, dx: c.fx, dz: c.fz, sp: p.speed, life: p.life, r: p.r, owner: c, onHit: p.onHit, pierce: !!p.pierce });
+    G.projs.push({ id: G.pid = (G.pid || 0) + 1, col: p.col, size: p.size, len: p.len || 0, x: c.x + c.fx * 1.1, z: c.z + c.fz * 1.1, dx: c.fx, dz: c.fz, sp: p.speed, life: p.life, r: p.r, owner: c, ult: own === c, onHit: p.onHit, pierce: !!p.pierce });
   }
   function doAttack(c) {
     const d = c.def; c.cd.atk = d.acd * 1.3; aim(c, d.range);
     P.attack(c, K);
   }
   // 會移動的判定範圍（醬油海嘯往外擴、長輩海嘯橫掃）：畫面那邊另外演，時間軸一樣
-  function field(life, upd) { const f = { life, max: life, upd }; G.fields.push(f); return f; }
+  function field(life, upd) { const f = { life, max: life, upd, own }; G.fields.push(f); return f; }
   // 角色包的招式能用的工具
   const K = { G, S, HEXV, R2, rnd, emit, ringFx, discFx, beamFx, burst, pop, say, sfx, shk, after, field, hurt, proj, aim, nearest, foes, ground, solid };
   function doUlt(c) {
     const d = c.def, es = foes(c); if (!es.length) return;
     c.energy = 0; c.cast = .9; G.ults = (G.ults || 0) + 1; c.ults++; say(d.shout, d.color); sfx('ult'); shk(1); pop(d.ult, c.x, c.z, '#ff5ad2', 2.6);
-    P.ult(c, es, K);
+    own = c; P.ult(c, es, K); own = null;
   }
 
   /* ───────── 下沉 ───────── */
@@ -298,7 +299,7 @@ export function createSim(G, o) {
 
   /* ───────── 主更新 ───────── */
   function step(dt) {
-    for (let i = G.timers.length - 1; i >= 0; i--) { const tm = G.timers[i]; tm.t -= dt; if (tm.t <= 0) { G.timers.splice(i, 1); tm.fn(); } }
+    for (let i = G.timers.length - 1; i >= 0; i--) { const tm = G.timers[i]; tm.t -= dt; if (tm.t <= 0) { G.timers.splice(i, 1); own = tm.own; tm.fn(); own = null; } }
     G.rt += dt; sinkTick(dt); G.mt = (G.mt || 0) + dt;   // mt：整場比賽打了多久
     for (const c of G.chars) { if (c.alive && !c.fall) c.live += dt;   // 存活時間：每回合還站在島上的秒數加總
       if (c.ctl === 'ai') think(c, dt); updChar(c, dt); }
@@ -322,7 +323,7 @@ export function createSim(G, o) {
       if (!gone) for (const e of G.chars) if (e !== p.owner && e.alive && Math.hypot(e.x - p.x, e.z - p.z) < p.r + .65) { if (e.dashT > 0) continue; if (p.pierce) { p.hit = p.hit || new Set(); if (!p.hit.has(e)) { p.hit.add(e); p.onHit(e); } continue; } p.onHit(e); gone = true; break; }   // pierce：穿過去繼續飛，每人只打一次
       if (gone) G.projs.splice(i, 1);
     }
-    for (let i = G.fields.length - 1; i >= 0; i--) { const f = G.fields[i]; f.life -= dt; f.upd(Math.min(1, 1 - Math.max(0, f.life) / f.max)); if (f.life <= 0) G.fields.splice(i, 1); }
+    for (let i = G.fields.length - 1; i >= 0; i--) { const f = G.fields[i]; f.life -= dt; own = f.own; f.upd(Math.min(1, 1 - Math.max(0, f.life) / f.max)); own = null; if (f.life <= 0) G.fields.splice(i, 1); }
     // 回合結束判斷
     const alive = G.chars.filter(c => c.alive);
     if (alive.length <= 1 || G.rt > 170) endRound(alive.length === 1 ? alive[0] : null);

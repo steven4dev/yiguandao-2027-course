@@ -39,8 +39,9 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 .bar.full i{background:#ff5ad2;animation:pulse .5s infinite alternate}
 @keyframes pulse{to{filter:brightness(1.6)}}
 /* 直式手機：排成格子，4 人以下一排，5 人以上分兩排（5→3+2、6→3+3、7→4+3）；分數放在愛心那一行，不跟名字搶位置 */
-@media (max-width:600px){#hud{display:grid;grid-template-columns:repeat(var(--cols,4),minmax(0,1fr));gap:3px;padding-right:52px;padding-left:4px}.chip{min-width:0;padding:3px 4px 4px 7px;font-size:10px}.chip::before{width:3px}.chip b{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chip .pn{display:none}.chip .sc{position:absolute;right:4px;top:19px;font-size:10px;float:none;margin:0}.chip .hp{font-size:10px;letter-spacing:0}.bar{height:4px;margin-top:1px}#warn{top:64px}#hud.two~#warn{top:100px}}
+@media (max-width:600px){#hud{display:grid;grid-template-columns:repeat(var(--cols,4),minmax(0,1fr));gap:3px;padding-right:52px;padding-left:4px}.chip{min-width:0;padding:3px 4px 4px 7px;font-size:10px}.chip::before{width:3px}.chip b{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chip .pn{display:none}.chip .sc{position:absolute;right:4px;bottom:3px;font-size:10px;line-height:1;float:none;margin:0}.chip .hp{font-size:10px;letter-spacing:0;white-space:nowrap;overflow:hidden}.bar{height:4px;margin:2px 22px 1px 0}#warn{top:64px}#hud.two~#warn{top:100px}}
 /* 平板、窄一點的電腦：一排放不下就整齊分兩排 */
+@media (max-width:360px){.chip{padding-left:6px;padding-right:3px}.chip b{font-size:10.5px;letter-spacing:-.05em}.chip .hp{font-size:9px;letter-spacing:-.05em}}
 @media (min-width:601px) and (max-width:1100px) and (min-height:521px){#hud.two{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,150px));justify-content:center}#hud.two .chip{min-width:0}#hud.two .chip b{white-space:nowrap}}
 /* 橫式手機：左右兩欄貼邊，一半在左、一半在右，中間留給戰場 */
 @media (orientation:landscape) and (max-height:520px){#hud{flex-direction:column;flex-wrap:wrap;height:calc(var(--rows,3) * 52px + 10px);align-content:space-between;justify-content:flex-start;padding:max(6px,env(safe-area-inset-top)) 56px 0 max(6px,env(safe-area-inset-left));gap:4px}.chip{min-width:0;width:122px;padding:3px 7px 4px 9px;font-size:11px}.chip b{font-size:13px}.chip .pn{display:none}.bar{height:4px}#warn{top:8px}}
@@ -252,16 +253,16 @@ body.touch #info,body:has(#lobby.on) #info,body:has(#menu.on) #info,body:has(#lo
 </script>
 <script type="module">
 import * as THREE from 'three';
-import { S, SPD, APO, HEXV, CR0, ZANG, ZN, hexD, zoneAt, STK, ZS, ZSN, ISLAND_SEED, createSim, MAXF } from './sim.js?v=61';
+import { S, SPD, APO, HEXV, CR0, ZANG, ZN, hexD, zoneAt, STK, ZS, ZSN, ISLAND_SEED, createSim, MAXF } from './sim.js?v=62';
 // 角色包：網址 ?pack= 選哪一包（預設基本款；龍選要加 ?pack=longxuan）。規則（伺服器也用同一份）＋畫面（人偶、布景、特效）
 const PACK_IDS = ['longxuan', 'base'], PK = PACK_IDS.includes(new URLSearchParams(location.search).get('pack')) ? new URLSearchParams(location.search).get('pack') : 'base';   // 沒指定就是基本款
-const PACK = (await import(`./packs/${PK}/rules.js?v=61`)).default;
+const PACK = (await import(`./packs/${PK}/rules.js?v=62`)).default;
 document.title = { longxuan: '荒誕派對・龍選' }[PK] || '荒誕派對';   // 分頁標題：基本款「荒誕派對」，其他角色包加上名字
-const LOOK = await import(`./packs/${PK}/look.js?v=61`);
+const LOOK = await import(`./packs/${PK}/look.js?v=62`);
 const ROSTER = PACK.roster, OBS_DATA = PACK.obs;   // 比賽規則（單機在這裡跑，連線在 Cloudflare 的島上跑，同一份）
 
 /* ───────── 參數與網址測試開關 ───────── */
-const VER = 'v261208.61';   // 格式：v年月日.當天第幾版（每次更新都要改）
+const VER = 'v261208.62';   // 格式：v年月日.當天第幾版（每次更新都要改）
 document.getElementById('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
 const FF = Math.max(1, +Q.get('ff') || 1);      // 快轉倍率（測試用）
@@ -1098,11 +1099,11 @@ function render(dt) {
     }
     const cf = camFollow, sl = SLOW.t > 0 ? Math.min(.05, SLOW.rdt) * 2.6 : dt; cf.k += (k - cf.k) * Math.min(1, sl * 1.8); cf.x += ((dir ? tx : tx * (1 - cf.k) * 1.6) - cf.x) * Math.min(1, sl * 3); cf.z += ((dir ? tz : tz * (1 - cf.k) * 1.6) - cf.z) * Math.min(1, sl * 3);
     camera.position.set(camBase.x * cf.k + cf.x + (Math.random() - .5) * shake * .6, camBase.y * cf.k + (Math.random() - .5) * shake * .6, camBase.z * cf.k + cf.z + 1 * (1 - cf.k)); camera.lookAt(cf.x, 0, cf.z + 1.0 * cf.k);
-    if (SLOW.t > 0 && SLOW.dur && G.me && G.me.mesh) {   // 子彈時間：鏡頭降到角色的高度，繞著你轉一大圈（只是移動鏡頭，不多畫東西，不吃效能）
-      const me = G.me, el = SLOW.dur - SLOW.t, p = clamp(el / SLOW.dur, 0, 1), e = p * p * (3 - 2 * p);
+    if (SLOW.t > 0 && SLOW.el >= 0 && G.me && G.me.mesh) {   // 子彈時間：鏡頭降到角色的高度，繞著你轉（只是移動鏡頭，不多畫東西，不吃效能）
+      const me = G.me, el = SLOW.el;
       const w0 = clamp(Math.min(el / .35, SLOW.t / .55), 0, 1), w = w0 * w0 * (3 - 2 * w0);   // 進場、退場都滑順
-      const a = Math.atan2(camBase.x, camBase.z) + SLOW.dir * (.35 + 2.3 * e), r = (6.2 - 1.2 * Math.sin(p * Math.PI)) * (camera.aspect < 1 ? 1.35 : 1), my = me.mesh.position.y;
-      const ox = me.x + Math.sin(a) * r, oz = me.z + Math.cos(a) * r, oy = my + 2.6 + 1.6 * (1 - Math.sin(p * Math.PI));
+      const a = Math.atan2(camBase.x, camBase.z) + SLOW.dir * (.35 + 1.0 * el), r = (6.2 - 1.1 * w) * (camera.aspect < 1 ? 1.35 : 1), my = me.mesh.position.y;   // 一秒繞約 57 度，招放多久就繞多久
+      const ox = me.x + Math.sin(a) * r, oz = me.z + Math.cos(a) * r, oy = my + 2.6 + 1.6 * (1 - w);
       const lx = cf.x, ly = 0, lz = cf.z + 1.0 * cf.k, tx2 = me.x, ty2 = my + 1.1, tz2 = me.z;
       camera.position.set(camera.position.x + (ox - camera.position.x) * w, camera.position.y + (oy - camera.position.y) * w, camera.position.z + (oz - camera.position.z) * w);
       camera.lookAt(lx + (tx2 - lx) * w, ly + (ty2 - ly) * w, lz + (tz2 - lz) * w);
@@ -1125,15 +1126,25 @@ const sndBtn = $('snd'); const sndUpd = () => { for (const b of [sndBtn, $('sndM
 sndBtn.addEventListener('click', e => { e.stopPropagation(); try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume(); music.start(); } catch (e2) { } music.toggle(); sndUpd(); });
 sndBtn.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
 // 單機模式：你的大招放出去的那一刻，時間放慢、鏡頭靠近你（約 1.8 秒，最後 0.5 秒慢慢回到正常速度）
-const SLOW = { t: 0, who: null, n: 0, rdt: 0, k: 1 }; G.slow = SLOW;
+const SLOW = { t: 0, who: null, n: 0, rdt: 0, k: 1, el: -1 }; G.slow = SLOW;
 let GT = 0;   // 遊戲時鐘（秒）：畫面上的動畫都用它，慢動作時一起變慢
+const ultBusy = c => c.cast > 0 || G.timers.some(t => t.own === c) || G.fields.some(f => f.own === c) || G.projs.some(p => p.ult && p.owner === c);   // 這個人的大招還在放嗎
 function slowMo(dt) {
   const me = G.me; SLOW.rdt = dt;
-  if (!me || me !== SLOW.who) { SLOW.who = me; SLOW.n = me ? me.ults : 0; SLOW.t = 0; }
-  else if (me.ults > SLOW.n) { SLOW.n = me.ults; if (!NET.code && !G.demo && G.phase === 'play') { SLOW.t = SLOW.dur = 2.2; SLOW.dir = -(SLOW.dir || -1); beep(70, 1, 'sine', .14, -35); } }   // 開始慢動作：低沉的「咚——」
+  if (!me || me !== SLOW.who) { SLOW.who = me; SLOW.n = me ? me.ults : 0; SLOW.t = 0; SLOW.el = -1; }
+  else if (me.ults > SLOW.n) { SLOW.n = me.ults; if (!NET.code && !G.demo && G.phase === 'play') { SLOW.el = 0; SLOW.t = .55; SLOW.dir = -(SLOW.dir || -1); beep(70, 1, 'sine', .14, -35); } }   // 開始慢動作：低沉的「咚——」
   let k = 1;
-  if (SLOW.t > 0 && G.phase === 'play') { k = SLOW.t > .5 ? .25 : .25 + .75 * (1 - SLOW.t / .5); SLOW.t -= dt; } else SLOW.t = 0;
-  const on = SLOW.t > .35; if (on !== document.body.classList.contains('slowmo')) document.body.classList.toggle('slowmo', on);   // 上下黑邊：電影感
+  if (SLOW.el >= 0 && G.phase === 'play') {
+    SLOW.el += dt;
+    const busy = SLOW.el < 8 && ultBusy(me);
+    if (SLOW.el < 1.2 || busy) {   // 大招還沒放完就一直慢：短招放慢到 1/4，長招（像醬油海嘯）放慢少一點，整段最多約 6 秒就演完
+      SLOW.t = .55; let L = me.cast; for (const t of G.timers) if (t.own === me) L = Math.max(L, t.t); for (const f of G.fields) if (f.own === me) L = Math.max(L, f.life);
+      SLOW.kb = clamp(L / Math.max(.4, 6 - SLOW.el), .25, 1); k = SLOW.kb;
+    } else {   // 放完了：最後 0.55 秒慢慢回到正常速度
+      SLOW.t -= dt; if (SLOW.t <= 0) { SLOW.t = 0; SLOW.el = -1; } else k = SLOW.kb + (1 - SLOW.kb) * (1 - SLOW.t / .55);
+    }
+  } else { SLOW.t = 0; SLOW.el = -1; }
+  const on = SLOW.t > .3; if (on !== document.body.classList.contains('slowmo')) document.body.classList.toggle('slowmo', on);   // 上下黑邊：電影感
   if (k !== 1 || SLOW.k !== 1) { for (const a of document.getAnimations()) if (!a.effect || !a.effect.target || !a.effect.target.closest || !a.effect.target.closest('#cine')) a.playbackRate = k; }   // 跳出來的字、喊招也一起變慢
   SLOW.k = k; return k;
 }
