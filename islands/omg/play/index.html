@@ -676,9 +676,22 @@ function stopDemo() {
 }
 // 招式表的示範場：選的角色站在島中間，對著三個不會動的對手，先示範普攻、再示範大招，一直輪流
 const MVD = { on: false, id: '', kind: 'n', t: 0, fired: false, done: -1 };
-const MVD_SPOT = [[-2.2, .4], [.8, .4], [2.4, -1.4], [2.4, 2.1]].map(([x, z]) => [x * S, z * S]);
+let MVD_SPOT = [[-4, .4], [0, .4], [2, -1.2], [2, 1.6]];
+// 依示範角色的射程排站位：第一個對手站在他習慣出手的距離，另外兩個在後面左右；再在中央區找一個最空曠、中間沒有石頭擋路的地方
+function mvdLayout(def) {
+  const D = clamp(Math.min(def.pref || 3, (def.range || 4) - .6), 1.6, 7.5), rel = [[0, 0], [D, 0], [D + 1.7, -1.25], [D + 1.7, 1.25]];
+  const segs = [[0, 1], [0, 2], [0, 3]], obs = SIM.OBS.map(b => SIM.obsNow(b)).filter(Boolean);
+  let best = null, bs = -1e9;
+  for (let z0 = -6; z0 <= 6; z0 += .5) for (let x0 = -12; x0 <= 2; x0 += .5) {
+    const pts = rel.map(([x, z]) => [x0 + x, z0 + z]); if (pts.some(([x, z]) => Math.hypot(x, z) > CR0 - 1.6)) continue;
+    let cl = 9; for (const [ox, oz, r] of obs) {
+      for (const [x, z] of pts) cl = Math.min(cl, Math.hypot(x - ox, z - oz) - r - .8);
+      for (const [i, j] of segs) { const [ax, az] = pts[i], [bx, bz] = pts[j], dx = bx - ax, dz = bz - az, t = clamp(((ox - ax) * dx + (oz - az) * dz) / (dx * dx + dz * dz), 0, 1); cl = Math.min(cl, Math.hypot(ax + dx * t - ox, az + dz * t - oz) - r - .3); } }
+    const sc = Math.min(cl, 2.5) - Math.hypot(x0 + D / 2, z0) * .05; if (sc > bs) { bs = sc; best = pts; } }
+  MVD_SPOT = best || rel.map(([x, z]) => [x - D / 2, z]);
+}
 const mvdList = () => { const h = G.chars.find(c => c.def.id === MVD.id) || G.chars[0]; return [h, ...G.chars.filter(c => c !== h)]; };   // 模擬會照區號重排，示範的人不一定是第一個
-function mvdPlace() { mvdList().forEach((c, i) => { const [x, z] = MVD_SPOT[i] || [0, 0]; c.x = x; c.z = z; c.vx = c.vz = c.kx = c.kz = 0; c.fx = i ? -1 : 1; c.fz = 0; c.alive = true; c.fall = false; c.y = 0; c.face = MAXF; for (const k in c.st) c.st[k] = 0; c.cd.atk = 0; c.input.atk = c.input.ult = false; }); }
+function mvdPlace() { mvdList().forEach((c, i) => { const [x, z] = MVD_SPOT[i] || [0, 0]; c.x = x; c.z = z; c.vx = c.vz = c.kx = c.kz = 0; c.fx = i ? -1 : 1; c.fz = 0; c.alive = true; c.fall = false; c.y = 0; c.face = MAXF; c.hitT = -9; c.hitBy = null; for (const k in c.st) c.st[k] = 0; c.cd.atk = 0; c.input.atk = c.input.ult = false; }); }
 function mvdCycle(kind) {
   if (!MVD.on) return; SIM.startRound(); G.cnt = 0; $('big').innerHTML = ''; mvdPlace(); MVD.kind = kind; MVD.t = 0; MVD.fired = false; MVD.done = -1;
   document.querySelectorAll('#help .mvc').forEach(e => e.classList.toggle('play', e.dataset.k === kind));
@@ -687,7 +700,7 @@ function mvdStart(id) {
   if (MVD.on && MVD.id === id) return;
   if (G.demo) stopDemo(); clearChars(); G.demo = true; document.body.classList.add('demo', 'mvd'); MVD.on = true; MVD.id = id;
   const hero = ROSTER.find(r => r.id === id) || ROSTER[0], others = ROSTER.filter(r => r !== hero).slice(0, 3);
-  SIM.newMatch([{ def: hero, ctl: 'none' }, ...others.map(def => ({ def, ctl: 'none' }))]); mvdCycle('n');
+  SIM.newMatch([{ def: hero, ctl: 'none' }, ...others.map(def => ({ def, ctl: 'none' }))]); mvdLayout(hero); mvdCycle('n');
 }
 function mvdStop() { if (!MVD.on) return; MVD.on = false; document.body.classList.remove('mvd'); stopDemo(); if ($('menu').classList.contains('on')) startDemo(); }
 function mvdTick(dt) {
@@ -990,15 +1003,16 @@ function showMenu() {
   const hpFit = () => { if (!hp.classList.contains('show')) return; const pgs = [...hp.querySelectorAll('.hpg')], keep = [mvBox.innerHTML, pgs.map(g => g.hidden), document.body.classList.contains('mvd')], bc = document.body.classList;
     hp.style.height = ''; const room = innerHeight - 16; let m = 0;
     for (const z of [1, .94, .88, .82, .76]) {   // 放不下就整框字一起縮一點（矮的橫式手機）
-      hp.style.setProperty('--hz', z); pgs.forEach(g => g.hidden = g.dataset.p !== 'rule'); bc.remove('mvd'); m = hp.offsetHeight;
+      hp.style.setProperty('--hz', z); pgs.forEach(g => g.hidden = g.dataset.p !== 'rule'); bc.remove('mvd'); const mr = hp.offsetHeight; m = 0;
       pgs.forEach(g => g.hidden = g.dataset.p !== 'mv'); bc.add('mvd'); for (const r of ROSTER) { mvBox.innerHTML = mvHtml(r); m = Math.max(m, hp.offsetHeight); }
-      if (m <= room) break; }
-    mvBox.innerHTML = keep[0]; pgs.forEach((g, i) => g.hidden = keep[1][i]); bc.toggle('mvd', keep[2]); mvWire(); hp.style.height = Math.min(m, room) + 'px'; VO.v = -1; };
+      if (m <= room && mr <= room) break; }
+    mvBox.innerHTML = keep[0]; pgs.forEach((g, i) => g.hidden = keep[1][i]); bc.toggle('mvd', keep[2]); mvWire(); hpH = Math.min(m, room); hpLock(); VO.v = -1; };
+  let hpH = 0; const hpLock = () => hp.style.height = hpH && !hp.querySelector('[data-p=mv]').hidden ? hpH + 'px' : '';   // 只鎖招式表；玩法照自己的內容高度
   addEventListener('resize', () => requestAnimationFrame(hpFit)); document.fonts && document.fonts.ready.then(hpFit);
   const mvShow = id => { const r = ROSTER.find(x => x.id === id) || ROSTER[0];
     hp.querySelectorAll('.mvpick button').forEach(b => b.classList.toggle('on', b.dataset.id === r.id));
     mvBox.innerHTML = mvHtml(r); mvWire(); if (hp.querySelector('[data-p=mv]').hidden === false) mvdStart(r.id); else MVD.id = r.id; };
-  const hpTab = t => { hp.querySelectorAll('.htabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); hp.querySelectorAll('.hpg').forEach(g => g.hidden = g.dataset.p !== t); if (t === 'mv') { const id = hp.querySelector('.mvpick .on')?.dataset.id || G.pick; MVD.id = ''; mvdStart(id); } else mvdStop(); };
+  const hpTab = t => { hp.querySelectorAll('.htabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); hp.querySelectorAll('.hpg').forEach(g => g.hidden = g.dataset.p !== t); hpLock(); if (t === 'mv') { const id = hp.querySelector('.mvpick .on')?.dataset.id || G.pick; MVD.id = ''; mvdStart(id); } else mvdStop(); };
   $('qq').onclick = () => { mvShow(G.pick); hpTab('rule'); hp.classList.add('show'); hpFit(); };
   hp.querySelector('.hx').onclick = e => { e.stopPropagation(); hp.classList.remove('show'); mvdStop(); };
   hp.querySelectorAll('.htabs button').forEach(b => b.onclick = () => hpTab(b.dataset.t));
@@ -1130,7 +1144,7 @@ function render(dt) {
     if (live.length && (G.phase === 'play' || G.phase === 'count' || G.phase === 'end')) {
       const me = G.me && G.me.alive ? G.me : null;
       if (MVD.on) {   // 招式表示範：拉近看示範的人和三個對手
-        let sx = 0, sz = 0; G.chars.forEach((c, i) => { const [x, z] = MVD_SPOT[i] || [0, 0]; sx += x; sz += z; }); dir = true; tx = sx / G.chars.length + .4; tz = sz / G.chars.length; k = camera.aspect > 1 ? .34 : clamp(.2 / (camera.aspect + .25), .19, .34);
+        let sx = 0, sz = 0; G.chars.forEach((c, i) => { const [x, z] = MVD_SPOT[i] || [0, 0]; sx += x; sz += z; }); dir = true; tx = sx / G.chars.length; tz = sz / G.chars.length; const sp = MVD_SPOT[3][0] - MVD_SPOT[0][0]; k = clamp((sp + 3) / (camera.aspect > 1 ? 26 : 15 * (camera.aspect + .25)), .2, .5);
       } else if (G.demo) {   // 開始畫面的示範：拉近，盯著打鬥最熱鬧的地方，島邊緣可以出畫面
         let sx = 0, sz = 0; for (const c of live) { sx += c.x; sz += c.z; } dir = true; tx = sx / live.length * .8; tz = sz / live.length * .8; k = .6;
       } else if (G.phase === 'count') { tx = tz = 0; k = 1; }   // 開打前：鏡頭拉高看全島
@@ -1146,6 +1160,7 @@ function render(dt) {
     }
     const cf = camFollow, sl = SLOW.t > 0 ? Math.min(.05, SLOW.rdt) * 2.6 : dt; cf.k += (k - cf.k) * Math.min(1, sl * 1.8); cf.x += ((dir ? tx : tx * (1 - cf.k) * 1.6) - cf.x) * Math.min(1, sl * 3); cf.z += ((dir ? tz : tz * (1 - cf.k) * 1.6) - cf.z) * Math.min(1, sl * 3);
     camera.position.set(camBase.x * cf.k + cf.x + (Math.random() - .5) * shake * .6, camBase.y * cf.k + (Math.random() - .5) * shake * .6, camBase.z * cf.k + cf.z + 1 * (1 - cf.k)); camera.lookAt(cf.x, 0, cf.z + 1.0 * cf.k);
+    if (MVD.on) { const L = far * cf.k, a = .58; camera.position.set(cf.x, L * Math.sin(a), cf.z + L * Math.cos(a)); camera.lookAt(cf.x, .7, cf.z); }   // 招式表示範：鏡頭壓低成側面，看得到臉和招式，不是只看到頭頂
     if (SLOW.t > 0 && SLOW.el >= 0 && G.me && G.me.mesh) {   // 子彈時間：鏡頭降到角色的高度，繞著你轉（只是移動鏡頭，不多畫東西，不吃效能）
       const me = G.me, el = SLOW.el;
       const w0 = clamp(Math.min(el / .35, SLOW.t / .55), 0, 1), w = w0 * w0 * (3 - 2 * w0);   // 進場、退場都滑順
