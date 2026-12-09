@@ -678,6 +678,38 @@ function babble(ac, dest, t0, o) {
   return t;
 }
 
+// 登高一呼：不快轉。每個字拉長、音高一路往上推，最後一個字撐住帶顫音，再加山谷回音
+// o: f0 基本音高, v 每個字的母音[F1,F2], d 每個字長度(秒), up 每個字的音高倍率, vol 音量
+function holler(ac, dest, t0, o) {
+  const f0 = o.f0 || 470, vol = o.vol ?? .5, n = o.v.length;
+  const out = ac.createGain(); out.gain.value = vol;
+  // 回音：直達聲＋兩道延遲（越遠越悶），像對著山谷喊
+  const dry = ac.createGain(); dry.gain.value = 1; out.connect(dry); dry.connect(dest);
+  for (const [dt, fb, lp, g] of [[.33, .42, 1900, .55], [.51, .3, 1300, .35]]) {
+    const dl = ac.createDelay(1.5), f = ac.createGain(), l = ac.createBiquadFilter(), w = ac.createGain();
+    dl.delayTime.value = dt; f.gain.value = fb; l.type = 'lowpass'; l.frequency.value = lp; w.gain.value = g;
+    out.connect(dl); dl.connect(l); l.connect(f); f.connect(dl); l.connect(w); w.connect(dest);
+  }
+  // 喊到聲音有點破：輕微飽和
+  const sh = ac.createWaveShaper(), cv = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; cv[i] = Math.tanh(x * 2.2) / Math.tanh(2.2); } sh.curve = cv; sh.connect(out);
+  let t = t0;
+  for (let i = 0; i < n; i++) {
+    const d = o.d[i], last = i === n - 1, p = f0 * o.up[i], [F1, F2] = o.v[i];
+    const src = ac.createOscillator(); src.type = 'sawtooth';
+    src.frequency.setValueAtTime(p * .93, t); src.frequency.linearRampToValueAtTime(p, t + .06);          // 每個字先往上「推」上去
+    if (last) {                                                                                               // 最後一個字：撐住＋顫音，尾巴往下掉
+      const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = 5.6; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(p * .03, t + d * .5);
+      lfo.connect(lg); lg.connect(src.frequency); lfo.start(t); lfo.stop(t + d);
+      src.frequency.setValueAtTime(p, t + d * .7); src.frequency.linearRampToValueAtTime(p * .82, t + d);
+    } else src.frequency.linearRampToValueAtTime(p * 1.02, t + d);
+    const env = ac.createGain(), a = (.75 + .25 * i / (n - 1));                                              // 一個字比一個字大聲
+    env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(a, t + .03); env.gain.setValueAtTime(a, t + d * (last ? .75 : .8)); env.gain.linearRampToValueAtTime(0, t + d);
+    for (const [F, q, g] of [[F1, 5, 1], [F2, 7, .6], [F2 * 1.7, 8, .3], [3200, 6, .15]]) { const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = F; bp.Q.value = q; const gg = ac.createGain(); gg.gain.value = g; src.connect(bp); bp.connect(gg); gg.connect(env); }
+    env.connect(sh); src.start(t); src.stop(t + d + .02);
+    t += d + .035;
+  }
+  return t + 1.6;   // 含回音尾巴
+}
 // 各角色的碎念人聲：不念出真正的字，只有快轉錄音帶的語氣。音節數跟台詞字數走
 const VOX = {
   judge: {
@@ -687,7 +719,7 @@ const VOX = {
   },
   pinky: {
     atk: (ac, D, t) => babble(ac, D, t, { n: 11, f0: 400, rate: 10, whisper: true, form: 1.35, vol: .18, end: '.' }),   // 悄悄話：刻意壓到其他人聲的一半
-    ult: (ac, D, t) => babble(ac, D, t, { n: 6, f0: 430, rate: 9, end: '!', form: 1.35, vol: .55, jit: .12 })
+    ult: (ac, D, t) => holler(ac, D, t, { f0: 470, vol: .22, v: [[520, 900], [480, 1500], [380, 1700], [330, 1900], [780, 1200], [520, 1450]], d: [.2, .19, .24, .3, .32, 1.15], up: [1, 1.04, 1.08, 1.16, 1.24, 1.32] })   // 我們是修道人：登高一呼，不快轉，帶回音
   },
   grandma: {
     ult: (ac, D, t) => { const e = babble(ac, D, t, { n: 4, f0: 390, rate: 10, form: 1.15, jit: .25, vol: .55, end: '.' }); return babble(ac, D, e + .16, { n: 8, f0: 400, rate: 11, form: 1.15, jit: .25, vol: .55, end: '?' }); }
