@@ -444,7 +444,7 @@ body.kid .evoFold{display:none}body.kid .cdsc{font-size:15px;line-height:1.45}bo
 <script src="../../game/qrcode.js"></script>
 <script type="module">
 'use strict';
-const VER = 'v261209.02';
+const VER = 'v261209.05';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
@@ -498,7 +498,8 @@ function audio() {
   const C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
   const ac = A.ac = new C();
   unlockAudio(ac);
-  ac.addEventListener('statechange', () => { syncSoundHint(); if (ac.state !== 'running' && !document.hidden && !SAVE.muted) armWake(); });   // 被來電、Siri、別的 App 打斷：等下一次點畫面再恢復
+  A.gen = (A.gen || 0) + 1;
+  ac.addEventListener('statechange', () => { if (ac !== A.ac) return; syncSoundHint(); if (ac.state !== 'running' && !document.hidden && !SAVE.muted) armWake(); });   // 被來電、Siri、別的 App 打斷：等下一次點畫面再恢復
   A.out = ac.createGain(); A.out.gain.value = SAVE.muted ? 0 : 0.85;
   const comp = ac.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 5; comp.attack.value = 0.004;
   A.out.connect(comp); comp.connect(ac.destination);
@@ -910,12 +911,13 @@ const fistsFace = () => faceCanvas(288, 192, (g, K) => {
   g.beginPath(); g.moveTo(150, 10); g.lineTo(130, 80); g.lineTo(152, 84); g.lineTo(128, 180); g.lineTo(164, 92); g.lineTo(142, 88); g.lineTo(164, 10); g.closePath(); g.fill();
 });
 const MODEL = PACK === 'shoushi' ? {
-  se: { geo: makePhoneGeo, face: phoneScreenTex, fw: PHONE.w + 0.02, fh: PHONE.h + 0.02, fz: PHONE.d / 2 + PHONE.bevel + 0.004, fy: PHONE.y0 + PHONE.h / 2 },
+  // vs：外觀再放大的倍率（只放大外觀，碰撞範圍不變）；手機、手把本身體型最小，放大最多
+  se: { vs: 1.5, geo: makePhoneGeo, face: phoneScreenTex, fw: PHONE.w + 0.02, fh: PHONE.h + 0.02, fz: PHONE.d / 2 + PHONE.bevel + 0.004, fy: PHONE.y0 + PHONE.h / 2 },
   lan: { geo: makePillowGeo, face: pillowFace, fw: 0.9, fh: 0.9, fz: 0.33, fy: 0.42, at: true },
-  qi: { geo: makePadGeo, face: padFace, fw: 0.72, fh: 0.54, fz: 0.2, fy: 0.62, at: true },
+  qi: { vs: 1.4, geo: makePadGeo, face: padFace, fw: 0.72, fh: 0.54, fz: 0.2, fy: 0.62, at: true },
   jiu: { geo: makeSnailGeo, face: snailFace, fw: 0.5, fh: 0.42, fz: 0.6, fy: 0.52, at: true },
-  yi: { geo: makeBubbleGeo, face: bubbleFace, fw: 0.72, fh: 0.63, fz: 0.32, fy: 0.6, at: true },
-  cai: { geo: makeCandyGeo, face: candyFace, fw: 0.7, fh: 0.6, fz: 0.34, fy: 0.47, at: true },
+  yi: { vs: 1.2, geo: makeBubbleGeo, face: bubbleFace, fw: 0.72, fh: 0.63, fz: 0.32, fy: 0.6, at: true },
+  cai: { vs: 1.2, geo: makeCandyGeo, face: candyFace, fw: 0.7, fh: 0.6, fz: 0.34, fy: 0.47, at: true },
   ao: { geo: makeCrowdGeo, face: crowdFace, fw: 1.05, fh: 0.52, fz: 0.34, fy: 0.53, at: true },
   kao: { geo: makeAlarmGeo, face: alarmFace, fw: 0.8, fh: 0.8, fz: 0.19, fy: 0.62, at: true },
   jie: { geo: makeFistsGeo, face: fistsFace, fw: 0.95, fh: 0.63, fz: 0.25, fy: 0.55, at: true },
@@ -1100,6 +1102,7 @@ if (SS) {
   const set = (sel, html) => { const el = document.querySelector(sel); if (el) el.innerHTML = html; };
   set('#title h1', '心魔島<small style="display:block;font-size:.42em;letter-spacing:.3em;margin-top:2px">守時篇</small>');
   set('#title .sub', SUBT);
+  set('#lvup .mt', '時間存摺滿了・升級');
   set('#title .story', '滑手機、賴床、拖延化成心魔排山倒海湧來，<br>守時武器自動出手，集滿寶珠施展大招！');
   set('#howBox .endmsg', '約好的時間快到了，滑手機、賴床、拖延化成心魔，<br>排山倒海湧來。你只管移動，武器會自己出手；<br>集滿寶珠，施展大招。撐過十分鐘，迎戰失信大魔。');
   set('#howBox .how', '⌨️ 電腦：WASD／方向鍵移動<br>📱 左下是搖桿，也可以在畫面任一處按住拖曳；右下是大招按鈕<br>大招分別收集：鈴鐺珠（打倒心魔掉落）、翡翠珠（連擊）、集合珠（菁英與魔王掉落），集滿就能施展（電腦按 1、2、3）');
@@ -1582,7 +1585,7 @@ function update(rdt) {
       picks[i] = picks[picks.length - 1]; picks.pop();
       if (p.k === 'coin') { G.coins++; SFX.coin(); }
       else if (p.k === 'bento') { heal(35); burst(P.x, P.y, '#5af0c0', 16, 200); SFX.gem(); nums.push({ x: P.x, y: P.y - 30, v: '+35', life: 1, heal: true }); }
-      else if (p.k === 'magnet') { for (const g of gems) g.m = true; for (const q of picks) if (q.k.startsWith('bao')) q.m = true; banner('一線牽', '功德全部吸過來', ''); SFX.ready(); }
+      else if (p.k === 'magnet') { for (const g of gems) g.m = true; for (const q of picks) if (q.k.startsWith('bao')) q.m = true; banner('一線牽', T('功德全部吸過來', '經驗值全部吸過來'), ''); SFX.ready(); }
       else if (p.k === 'chest') openChest(p.n);
       else if (p.k.startsWith('bao')) gainBao(+p.k[3]);
     }
@@ -1667,7 +1670,7 @@ function render(now, rdt) {
     if (e.dead || !near(e.x, e.y, e.r * 2)) continue;
     const ep = EP[e.type], s = e.r * 1.12, y = e.r * 0.28 + Math.sin(now * 5 + e.ph) * e.r * 0.12;
     if (ep.model) {   // 角色包模型：小跳步走路、左右搖擺，正面（螢幕）朝向主角
-      const M = ep.model, ms = e.r * 2.6, a = Math.atan2(P.x - e.x, P.y - e.y), hop = Math.abs(Math.sin(now * 7 + e.ph)) * e.r * 0.35;
+      const M = ep.model, ms = e.r * 3 * (M.vs || 1), a = Math.atan2(P.x - e.x, P.y - e.y), hop = Math.abs(Math.sin(now * 7 + e.ph)) * e.r * 0.35;
       _q2.setFromAxisAngle(Y_AXIS, a); _q.setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.sin(now * 7 + e.ph) * 0.14); _q.premultiply(_q2);
       const tint = e.flash > 0 ? [1.9, 1.9, 1.9] : e.elite ? [1.25, 1.05, 0.55] : C_.one;
       ep.body.put(e.x, hop, e.y, _q, ms, ms, ms, tint);
@@ -1922,7 +1925,7 @@ function cardHTML(o) {
     return `<div class="ci">${d.ch}</div><div><div class="cn">${d.name}${w ? `<span class="tag">Lv ${w.lv} → ${w.lv + 1}</span>` : '<span class="tag new">NEW</span>'}${own ? `<span class="tag pair">🔗 已有${p.name}</span>` : ''}</div><div class="cdsc">${d.desc}<br><span style="color:#ffd9a8">${own ? `再升到 Lv5 就能進化成「${d.evoName}」` : `滿級＋${p.ic}${p.name} → ${d.evoName}`}</span></div></div>`;
   }
   const d = PAS[o.id], p = P.pas.find((x) => x.id === o.id), pw = pairWep(o.id), full = false;   // 修持八種都收得齊，不會沒格子
-  const hint = pw ? `<br><span style="color:#ffd9a8">配 ${WEP[pw.id].ch}${WEP[pw.id].name}（Lv${pw.lv}）→ ${WEP[pw.id].evoName}</span>` : full ? `<br><span style="color:#ff9a8a">⚠ 修持格子${P.pas.length >= MAXP - 1 ? '只剩最後一格' : '快滿了'}，這個不配身上任何武器</span>` : '';
+  const hint = pw ? `<br><span style="color:#ffd9a8">配 ${WEP[pw.id].ch}${WEP[pw.id].name}（Lv${pw.lv}）→ ${WEP[pw.id].evoName}</span>` : full ? `<br><span style="color:#ff9a8a">⚠ ${T('修持', '好習慣')}格子${P.pas.length >= MAXP - 1 ? '只剩最後一格' : '快滿了'}，這個不配身上任何武器</span>` : '';
   return `<div class="ci p">${d.ic}</div><div><div class="cn">${d.name}${p ? `<span class="tag">Lv ${p.lv} → ${p.lv + 1}</span>` : '<span class="tag new">NEW</span>'}${pw ? `<span class="tag pair">🔗 配${WEP[pw.id].ch}</span>` : ''}</div><div class="cdsc">${d.desc}${hint}</div></div>`;
 }
 // 進化圖鑑：八組「武器 Lv5 ＋ 修持 → 進化」，依狀態排序（可進化 → 差一樣 → 進行中 → 未開始 → 已進化）
@@ -1938,7 +1941,7 @@ function evoGuideHTML() {
   });
   rows.sort((a, b) => a.order - b.order);
   const free = MAXP - P.pas.length;
-  return `<div class="egHead">📜 進化圖鑑<small>武器練到 Lv5、又帶著配對的修持，就能進化　修持格子剩 ${free} 格</small></div>` + rows.map((r) => r.html).join('');
+  return `<div class="egHead">📜 進化圖鑑<small>武器練到 Lv5、又帶著配對的${T('修持', '好習慣')}，就能進化　${T('修持', '好習慣')}格子剩 ${free} 格</small></div>` + rows.map((r) => r.html).join('');
 }
 function apply(o) {
   if (o.k === 'heal') heal(50);
@@ -2151,6 +2154,9 @@ const wakeEvs = () => ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown
 function wake(e) {
   if (SAVE.muted || !A.ac) return;
   if (e && e.type === 'pointerdown' && e.pointerType !== 'mouse') return;
+  // 從別的 App 切回來後的第一次點擊：把舊的聲音引擎整個換新。
+  // iPhone 有個已知問題：切回來時聲音引擎回報「正在播放」，實際上卻是無聲的，單純 resume() 救不回來，只有重建才會恢復
+  if (A.stale) { A.stale = false; const old = A.ac; A.ac = null; A.mus = null; try { old.close().catch(() => {}); } catch (err) {} }
   audio();
   const done = () => { if (A.ac && A.ac.state === 'running') { wakeEvs().forEach((ev) => removeEventListener(ev, wake, true)); wakeArmed = false; syncSoundHint(); } };
   if (A.ac.state === 'running') done(); else A.ac.resume().then(done, () => {});
@@ -2168,12 +2174,12 @@ function resumeAudio() {
   syncSoundHint();
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { if (!G.mp) pauseGame(); if (A.ac) A.ac.suspend().catch(() => {}); }
-  else resumeAudio();
+  if (document.hidden) { if (!G.mp) pauseGame(); if (A.ac) { A.ac.suspend().catch(() => {}); A.stale = true; } }
+  else { resumeAudio(); if (A.stale && !SAVE.muted) { wakeArmed = false; armWake(); } }   // 就算回報「正在播放」也等下一次點擊重建一次
 });
 addEventListener('pageshow', resumeAudio);   // 從上一頁返回（瀏覽器快取的頁面）
 addEventListener('focus', resumeAudio);
-window.__audioState = () => (A.ac ? A.ac.state : 'none');
+window.__audioState = () => (A.ac ? A.ac.state + '#' + A.gen : 'none');
 
 // 測試用自動駕駛（網址加 ?bot）：躲開心魔、撿功德
 function botMove() {
