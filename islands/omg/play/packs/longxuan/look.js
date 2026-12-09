@@ -1,7 +1,7 @@
 /* 角色包：龍選的畫面（人偶配件、七區布景、大招特效、選角說明）
    規則在同資料夾的 rules.js；共用的人偶身形、島嶼、特效工具在 ../../index.html */
 import * as THREE from 'three';
-import { CR0 } from '../../sim.js?v=66';
+import { CR0 } from '../../sim.js?v=67';
 
 /* ───────── 島嶼 ───────── */
 export const zoneCol = [0x6b4a34, 0x5d8ad8, 0xf2a6c6, 0x7fbf5a, 0xd96a54, 0xd9b04a, 0x8f6ad6];   // 七區地面的代表色（中央以外跟草地混色）
@@ -158,9 +158,9 @@ export function dress(id, D) {
 // 配件的待機小動作
 export function pose(u, walk, t) {
   if (u.tipToe) {   // 惡婆婆踮腳比高：身體往上拉、腳伸直墊起來、下巴抬高（俯視對方）
-    const e = u.tip ? performance.now() / 1000 - u.tip : 9, k = e < .1 ? e / .1 : e < .5 ? 1 : e < .65 ? 1 - (e - .5) / .15 : 0, lift = .11 * k;
-    u.g.rotation.order = 'YXZ'; u.g.rotation.y = Math.PI / 2 * k; u.g.rotation.x = -.12 * k;   // 側身、下巴抬高
-    u.g.position.y += lift; u.legs.forEach(h => h.scale.y = 1 + lift / u.g.scale.y / .3);   // 只踮一點點，腳尖還踩在地上
+    const e = u.tip ? performance.now() / 1000 - u.tip : 9, k = e < .12 ? e / .12 : e < .9 ? 1 : e < 1.1 ? 1 - (e - .9) / .2 : 0, lift = .26 * k;
+    u.g.rotation.order = 'YXZ'; u.g.rotation.y = Math.PI / 2 * k; u.g.rotation.x = -.16 * k; u.g.rotation.z = Math.sin(e * 34) * .045 * k;   // 側身、下巴抬高、踮到發抖
+    u.g.position.y += lift; u.legs.forEach(h => h.scale.y = 1 + lift / u.g.scale.y / .3);   // 用力踮高，腳伸長，腳尖還踩在地上
   }
   if (u.hairs) u.hairs.forEach(h => { h.rotation.z = h.userData.sx * 0.35 + Math.sin(t * 9 + h.userData.sx) * 0.25; h.rotation.x = 0.4 + (walk ? 0.4 : 0); });
   if (u.halo) u.halo.position.y = 1.74 + Math.sin(t * 3) * 0.03;
