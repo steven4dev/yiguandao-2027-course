@@ -685,7 +685,7 @@ function holler(ac, dest, t0, o) {
   const out = ac.createGain(); out.gain.value = vol;
   // 回音：直達聲＋兩道延遲（越遠越悶），像對著山谷喊
   const dry = ac.createGain(); dry.gain.value = 1; out.connect(dry); dry.connect(dest);
-  for (const [dt, fb, lp, g] of [[.33, .42, 1900, .55], [.51, .3, 1300, .35]]) {
+  if (o.echo !== false) for (const [dt, fb, lp, g] of [[.33, .42, 1900, .55], [.51, .3, 1300, .35]]) {
     const dl = ac.createDelay(1.5), f = ac.createGain(), l = ac.createBiquadFilter(), w = ac.createGain();
     dl.delayTime.value = dt; f.gain.value = fb; l.type = 'lowpass'; l.frequency.value = lp; w.gain.value = g;
     out.connect(dl); dl.connect(l); l.connect(f); f.connect(dl); l.connect(w); w.connect(dest);
@@ -708,13 +708,13 @@ function holler(ac, dest, t0, o) {
     env.connect(sh); src.start(t); src.stop(t + d + .02);
     t += d + .035;
   }
-  return t + 1.6;   // 含回音尾巴
+  return o.echo === false ? t : t + 1.6;   // 有回音的話含回音尾巴
 }
 // 各角色的碎念人聲：不念出真正的字，只有快轉錄音帶的語氣。音節數跟台詞字數走
 const VOX = {
   judge: {
     atk: (ac, D, t) => babble(ac, D, t, { n: 5, f0: 300, rate: 12, end: '!', form: 1.3, vol: .55 }),
-    ult: (ac, D, t) => { const e = babble(ac, D, t, { n: 3, f0: 320, rate: 9, end: '!', form: 1.3, vol: .6 }); let m = e;
+    ult: (ac, D, t) => { const e = holler(ac, D, t, { f0: 270, vol: .24, echo: false, v: [[500, 900], [520, 1400], [800, 1250]], d: [.24, .28, .8], up: [1, 1.12, 1.3] }); let m = e;   // 公審他！！：吶喊（攝影棚，不加回音），喊完群眾開始碎念
       for (let v = 0; v < 7; v++) m = Math.max(m, babble(ac, D, e + .05 + v * .22 + Math.random() * .15, { n: 9 + Math.floor(Math.random() * 8), f0: 200 + Math.random() * 260, rate: 10 + Math.random() * 5, form: 1.1 + Math.random() * .35, vol: .2, end: Math.random() < .5 ? '!' : '?' })); return m; }
   },
   pinky: {
