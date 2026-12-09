@@ -1,7 +1,7 @@
 /* 角色包：龍選的畫面（人偶配件、七區布景、大招特效、選角說明）
    規則在同資料夾的 rules.js；共用的人偶身形、島嶼、特效工具在 ../../index.html */
 import * as THREE from 'three';
-import { CR0 } from '../../sim.js?v=62';
+import { CR0 } from '../../sim.js?v=63';
 
 /* ───────── 島嶼 ───────── */
 export const zoneCol = [0x6b4a34, 0x5d8ad8, 0xf2a6c6, 0x7fbf5a, 0xd96a54, 0xd9b04a, 0x8f6ad6];   // 七區地面的代表色（中央以外跟草地混色）
