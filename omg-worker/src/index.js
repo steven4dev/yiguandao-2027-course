@@ -44,6 +44,16 @@ export default {
       let body = {}; try { body = await req.json(); } catch (e) {}
       return samePass(body.pass, env.PASS) ? json({ ok: true }, 200, c) : json({ ok: false }, 403, c);
     }
+    if (url.pathname === '/api/stats') {   // 上島人次：每款各自累計（只存數字，不存任何人的資料）
+      const stub = env.ROOMS.get(env.ROOMS.idFromName('#stats'));
+      let r;
+      if (req.method === 'POST') {
+        if (!allowed(env, req.headers.get('Origin'))) return json({ error: 'forbidden' }, 403, c);
+        let body = {}; try { body = await req.json(); } catch (e) {}
+        r = await stub.fetch('https://room/stat-add?pack=' + (PACKS[body.pack] ? body.pack : DEF_PACK), { method: 'POST' });
+      } else r = await stub.fetch('https://room/stat');
+      return new Response(r.body, { status: r.status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...c } });
+    }
     const m = url.pathname.match(/^\/api\/room\/([A-Za-z0-9]{3,8})(\/ws)?$/);
     if (m) {
       const code = normCode(m[1]); if (code.length !== CODE_LEN) return json({ error: 'bad_code' }, 400, c);
@@ -86,6 +96,8 @@ export class Room extends DurableObject {
 
   async fetch(req) {
     const url = new URL(req.url);
+    if (url.pathname === '/stat') return json((await this.ctx.storage.get('stats')) || {});
+    if (url.pathname === '/stat-add') { const k = url.searchParams.get('pack'), st = (await this.ctx.storage.get('stats')) || {}; st[k] = (st[k] || 0) + 1; await this.ctx.storage.put('stats', st); return json(st); }
     if (url.pathname === '/init') { if (this.s) return new Response('exists', { status: 409 }); this.s = this.newState(url.searchParams.get('pack')); await this.save(); return new Response('ok'); }
     if (!this.s) return json({ exists: false }, 404);
     if (url.pathname === '/info') { const n = this.list().length; return json({ exists: true, pack: this.s.pack || DEF_PACK, phase: this.s.phase, players: n, full: n >= MAXP }); }
