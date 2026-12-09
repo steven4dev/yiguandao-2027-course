@@ -101,7 +101,7 @@ body.demo #info,body.demo #hud,body.demo #labels,body.demo #warn,body.demo #touc
 .logo small{display:block;font-size:clamp(15px,4vw,22px);-webkit-text-stroke:5px var(--ink);margin-top:clamp(6px,1.6vh,14px);color:#fff;letter-spacing:.12em}
 @keyframes ttl{from{transform:rotate(-3deg) scale(1)}to{transform:rotate(-1.5deg) scale(1.04)}}
 .stage{flex:1;min-height:0;width:min(100%,520px);display:flex;flex-direction:column;align-items:center;gap:clamp(6px,1.4vh,12px)}
-#ring{position:relative;flex:1;min-height:120px;width:100%;touch-action:pan-y;cursor:grab}
+#ring{position:relative;isolation:isolate;flex:1;min-height:120px;width:100%;touch-action:pan-y;cursor:grab}
 #ring:active{cursor:grabbing}
 .cd{position:absolute;left:50%;bottom:4%;width:var(--cw,150px);transform-origin:50% 100%;will-change:transform;user-select:none;-webkit-user-select:none}
 .cd img,.cd canvas{width:100%;height:auto;aspect-ratio:1;display:block;pointer-events:none;filter:drop-shadow(0 8px 6px rgba(30,40,80,.35))}
@@ -114,7 +114,7 @@ body.demo #info,body.demo #hud,body.demo #labels,body.demo #warn,body.demo #touc
 #pinfo .mv i{font-style:normal;color:#ffd24a;font-size:12px;margin-right:5px;font-weight:800}
 #pinfo p{margin:2px 0 0;font-size:13px;line-height:1.6;color:rgba(255,255,255,.88);text-shadow:0 1px 3px rgba(20,14,50,.6);word-break:keep-all}
 .ctas{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%}
-.help{display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(88vw,420px);background:var(--glass2);border:1px solid var(--line);color:#fff;border-radius:var(--r);padding:18px 20px;font-size:14px;line-height:1.75;text-align:left;box-shadow:0 12px 40px rgba(20,14,50,.45);z-index:25;cursor:pointer;word-break:keep-all}
+.help{display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(88vw,420px);background:var(--glass2);border:1px solid var(--line);color:#fff;border-radius:var(--r);padding:18px 20px;font-size:14px;line-height:1.75;text-align:left;box-shadow:0 12px 40px rgba(20,14,50,.45);z-index:400;cursor:pointer;background:rgba(34,28,66,.95);word-break:keep-all}
 .help.show{display:block!important}.help b{display:block;font-family:var(--big);font-size:20px;margin-bottom:6px;color:#fff7c2}.help small{display:block;margin-top:8px;color:var(--sub);font-size:12px}
 @media (orientation:portrait) and (max-height:700px){#pinfo p{display:none}.sheet{gap:10px;padding:12px 14px 14px}}
 /* 橫式：左邊整個留給島嶼示範＋標題，右邊一塊完整的選角面板 */
@@ -245,16 +245,16 @@ body.touch #info,body:has(#lobby.on) #info,body:has(#menu.on) #info,body:has(#lo
 </script>
 <script type="module">
 import * as THREE from 'three';
-import { S, SPD, APO, HEXV, CR0, ZANG, ZN, hexD, zoneAt, STK, ZS, ZSN, ISLAND_SEED, createSim, MAXF } from './sim.js?v=58';
+import { S, SPD, APO, HEXV, CR0, ZANG, ZN, hexD, zoneAt, STK, ZS, ZSN, ISLAND_SEED, createSim, MAXF } from './sim.js?v=59';
 // 角色包：網址 ?pack= 選哪一包（預設基本款；龍選要加 ?pack=longxuan）。規則（伺服器也用同一份）＋畫面（人偶、布景、特效）
 const PACK_IDS = ['longxuan', 'base'], PK = PACK_IDS.includes(new URLSearchParams(location.search).get('pack')) ? new URLSearchParams(location.search).get('pack') : 'base';   // 沒指定就是基本款
-const PACK = (await import(`./packs/${PK}/rules.js?v=58`)).default;
+const PACK = (await import(`./packs/${PK}/rules.js?v=59`)).default;
 document.title = { longxuan: '荒誕派對・龍選' }[PK] || '荒誕派對';   // 分頁標題：基本款「荒誕派對」，其他角色包加上名字
-const LOOK = await import(`./packs/${PK}/look.js?v=58`);
+const LOOK = await import(`./packs/${PK}/look.js?v=59`);
 const ROSTER = PACK.roster, OBS_DATA = PACK.obs;   // 比賽規則（單機在這裡跑，連線在 Cloudflare 的島上跑，同一份）
 
 /* ───────── 參數與網址測試開關 ───────── */
-const VER = 'v261208.58';   // 格式：v年月日.當天第幾版（每次更新都要改）
+const VER = 'v261208.59';   // 格式：v年月日.當天第幾版（每次更新都要改）
 document.getElementById('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
 const FF = Math.max(1, +Q.get('ff') || 1);      // 快轉倍率（測試用）
@@ -1167,11 +1167,11 @@ const LINE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="curren
 const packLink = () => `${location.origin}${location.pathname.replace(/[^/]*$/, '')}${PK}/?openExternalBrowser=1`;
 const packName = () => ({ longxuan: '荒誕派對・龍選' })[PK] || '荒誕派對';
 /* 上島人次：每個玩家每開一場算一次（觀戰、投影、測試都不算），兩款各自累計 */
-const STAT = { n: 0, no: 0, sent: -1 };
+const STAT = { n: 0, no: 0, ok: false };
 const fmtN = n => Number(n).toLocaleString('zh-TW');
-const statTxt = () => STAT.n > 0 ? `🏝️ 已有 <b>${fmtN(STAT.n)}</b> 人次登島大亂鬥` : '';
+const statTxt = () => STAT.n > 0 ? `🏝️ 已有 <b>${fmtN(STAT.n)}</b> 人次登島大亂鬥` : STAT.ok ? '🏝️ 搶頭香！成為第 <b>1</b> 位登島的勇者' : '';   // 讀到人次才顯示；還沒人玩就邀你搶頭香
 function statShow() { const e = document.querySelector('#menu .plays'); if (e) e.innerHTML = statTxt(); if (!$('soundHint').hidden) syncSoundHint(); }   // 牌子長出來後，聲音提示要跟著往下挪
-async function statLoad() { try { const r = await fetch(MP_API + '/api/stats', { cache: 'no-store' }); const j = await r.json(); STAT.n = +j[PK] || 0; statShow(); } catch (e) { } }
+async function statLoad() { try { const r = await fetch(MP_API + '/api/stats', { cache: 'no-store' }); const j = await r.json(); if (!r.ok) return; STAT.n = +j[PK] || 0; STAT.ok = true; statShow(); } catch (e) { } }
 async function statAdd() {
   if (navigator.webdriver || Q.has('start') || Q.has('god') || Q.has('bot') || Q.has('ff')) return;
   try { const r = await fetch(MP_API + '/api/stats', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pack: PK }) }); const j = await r.json(); STAT.n = +j[PK] || STAT.n; STAT.no = STAT.n; } catch (e) { }
