@@ -15,9 +15,9 @@ import { DurableObject } from 'cloudflare:workers';
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // 去掉容易看錯的 I、O、0、1
 const CODE_LEN = 5, MAX_WATCHERS = 8, IDLE_MS = 30 * 60 * 1000;
 const PER_ROUND = 4, ROUNDS = 3, SUDDEN_MAX = 3;
-const SEATS = { '1v1': [0, 1], '2v2': [0, 2, 1, 3] }, MAXP = { '1v1': 2, '2v2': 4 };
+const SEATS = { '1v1': [0, 1], '2v2': [0, 2, 1, 3], solo: [0] }, MAXP = { '1v1': 2, '2v2': 4, solo: 1 };   // solo＝單人（大螢幕先開，玩家掃碼加入後在自己手機上玩，伺服器只轉送進度給大螢幕）
 const INPUTS = ['touch', 'motion', 'tap'];   // 各人的操作方式（只供顯示）
-const KINDS = ['1v1', '2v2'], PACES = ['sync', 'turn'], RULES = ['sum'], PTS = { in: 2, ear: 3, miss: 0 };
+const KINDS = ['solo', '1v1', '2v2'], PACES = ['sync', 'turn'], RULES = ['sum'], PTS = { in: 2, ear: 3, miss: 0 };
 const MAX_MSG = 14000;
 const CFG = (env) => ({
   COUNTDOWN: +env.COUNTDOWN_MS || 4000, REVEAL: +env.REVEAL_MS || 9000, TURN_REVEAL: +env.TURN_REVEAL_MS || 4000, ACK_WAIT: +env.ACK_WAIT_MS || 9000,
@@ -33,6 +33,19 @@ const cleanName = (s) => String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim(
 const need = (r) => (r < ROUNDS ? (r + 1) * PER_ROUND : ROUNDS * PER_ROUND + (r - ROUNDS + 1));
 const startOf = (r) => (r === 0 ? 0 : need(r - 1));
 
+// 單人投影：只收固定欄位、固定型別，其他一律丟掉
+const int = (x, lo, hi) => Math.max(lo, Math.min(hi, Math.round(+x) || 0));
+function cleanSolo(st) {
+  if (!st || typeof st !== 'object') return null;
+  const hist = Array.isArray(st.hist) ? st.hist.slice(0, 4).map((r) => (Array.isArray(r) ? r.slice(0, 8).map((h) => [['in', 'ear', 'miss'].includes(h && h[0]) ? h[0] : 'miss', int(h && h[1], 0, 3), int(h && h[2], 0, 5)]) : [])) : [];
+  return { name: cleanName(st.name), round: int(st.round, 0, 2), n: int(st.n, 0, 4), score: int(st.score, 0, 9999), ins: int(st.ins, 0, 99), ears: int(st.ears, 0, 99), hist, end: !!st.end, title: String(st.title || '').replace(/[\u0000-\u001f<>]/g, '').slice(0, 12), mode: ['touch', 'motion', 'tap'].includes(st.mode) ? st.mode : 'tap' };
+}
+function cleanEv(ev) {
+  if (!ev || typeof ev !== 'object' || !['in', 'ear', 'miss'].includes(ev.kind)) return null;
+  const rep = Array.isArray(ev.rep) && ev.rep.length >= 10 && ev.rep.length <= 1500 + 3 && ev.rep.every((x) => Number.isFinite(x)) ? ev.rep.map((x) => Math.round(x)) : null;
+  return { r: int(ev.r, 0, 2), n: int(ev.n, 0, 3), kind: ev.kind, pts: int(ev.pts, 0, 3), b: int(ev.b, 0, 5), rep };
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url), c = cors(env, req);
@@ -41,9 +54,9 @@ export default {
     if (url.pathname === '/api/create' && req.method === 'POST') {
       // 電腦建房（host:true）：多給一把「主持金鑰」，拿著它的觀戰畫面可以設定對戰選項；這種房間的玩家沒有房主
       let body = {}; try { const t = await req.text(); if (t && t.length < 500) body = JSON.parse(t) || {}; } catch (e) {}
-      const hk = body.host === true ? [...crypto.getRandomValues(new Uint8Array(12))].map((x) => ALPHABET[x % ALPHABET.length]).join('') : null;
+      const hk = body.host === true || body.solo === true ? [...crypto.getRandomValues(new Uint8Array(12))].map((x) => ALPHABET[x % ALPHABET.length]).join('') : null;
       for (let i = 0; i < 8; i++) {
-        const code = genCode(), stub = env.ROOMS.get(env.ROOMS.idFromName(code)), r = await stub.fetch('https://room/init', { method: 'POST', body: JSON.stringify({ hk }) });
+        const code = genCode(), stub = env.ROOMS.get(env.ROOMS.idFromName(code)), r = await stub.fetch('https://room/init', { method: 'POST', body: JSON.stringify({ hk, solo: body.solo === true }) });
         if (r.status === 200) return json(hk ? { code, hk } : { code }, 200, c);
       }
       return json({ error: 'busy' }, 503, c);
@@ -66,7 +79,7 @@ export default {
 export class Room extends DurableObject {
   constructor(ctx, env) { super(ctx, env); this.s = null; this.cfg = CFG(env); ctx.blockConcurrencyWhile(async () => { this.s = (await ctx.storage.get('s')) || null; }); }
   async save() { await this.ctx.storage.put('s', this.s); await this.schedule(); }
-  newState(hk) { return { hk: hk || null, kind: '1v1', pace: 'sync', rule: 'sum', phase: 'lobby', host: null, seed: 0, startAt: 0, g: null, result: null, players: {}, touched: Date.now() }; }
+  newState(hk, solo) { return { solo: solo ? { cur: null, ev: null } : null, hk: hk || null, kind: '1v1', pace: 'sync', rule: 'sum', phase: 'lobby', host: null, seed: 0, startAt: 0, g: null, result: null, players: {}, touched: Date.now() }; }
 
   // —— 小工具 ——
   maxP() { return MAXP[this.s.kind]; }
@@ -101,9 +114,9 @@ export class Room extends DurableObject {
 
   async fetch(req) {
     const url = new URL(req.url);
-    if (url.pathname === '/init') { if (this.s) return new Response('exists', { status: 409 }); let b = {}; try { b = await req.json(); } catch (e) {} this.s = this.newState(typeof b.hk === 'string' ? b.hk.slice(0, 24) : null); await this.save(); return new Response('ok'); }
+    if (url.pathname === '/init') { if (this.s) return new Response('exists', { status: 409 }); let b = {}; try { b = await req.json(); } catch (e) {} this.s = this.newState(typeof b.hk === 'string' ? b.hk.slice(0, 24) : null, b.solo === true); await this.save(); return new Response('ok'); }
     if (!this.s) return json({ exists: false }, 404);
-    if (url.pathname === '/info') { const n = Object.keys(this.s.players).length; return json({ exists: true, phase: this.s.phase, players: n, cx: !!this.s.hk, kind: this.s.kind, pace: this.s.pace, rule: this.s.rule, full: n >= this.maxP() }); }
+    if (url.pathname === '/info') { const n = Object.keys(this.s.players).length; return json({ exists: true, phase: this.s.phase, players: n, cx: !!this.s.hk, kind: this.s.kind, pace: this.s.pace, rule: this.s.rule, solo: !!this.s.solo, full: n >= this.maxP() }); }
     if (url.pathname === '/ws') { const pair = new WebSocketPair(); this.ctx.acceptWebSocket(pair[1]); return new Response(null, { status: 101, webSocket: pair[0] }); }
     return new Response('not found', { status: 404 });
   }
@@ -112,7 +125,7 @@ export class Room extends DurableObject {
   snapshot(forPid) {
     const s = this.s, me = this.byPid(forPid), g = s.g, now = Date.now();
     const out = {
-      t: 'state', cx: !!s.hk, kind: s.kind, pace: s.pace, rule: s.rule, phase: s.phase, seed: s.seed, startIn: Math.max(0, s.startAt - now),
+      t: 'state', solo: !!s.solo, cx: !!s.hk, kind: s.kind, pace: s.pace, rule: s.rule, phase: s.phase, seed: s.seed, startIn: Math.max(0, s.startAt - now),
       you: me ? me.slot : -1, host: s.host ? (this.byPid(s.host) || {}).slot ?? -1 : -1,
       players: Array.from({ length: this.maxP() }, (_, i) => i).map((i) => { const p = this.bySlot(i); return p ? { slot: i, team: s.kind === '2v2' ? i >> 1 : i, name: p.name, avatar: p.avatar, ready: p.ready, online: this.isConnected(p.pid), gone: !!p.gone, input: p.input } : null; }),
       teams: this.teamScores(), result: s.result,
@@ -182,8 +195,12 @@ export class Room extends DurableObject {
     if (m.t === 'join' && m.watch) {   // 觀戰（大螢幕）：不佔位置、不能操作，只收廣播；持有主持金鑰的就是電腦主持人
       if (this.watchers().filter((w) => w !== ws).length >= MAX_WATCHERS) { this.sendWs(ws, { t: 'error', code: 'watch_full' }); return; }
       const ctl = !!(s.hk && typeof m.hk === 'string' && m.hk === s.hk);
-      ws.serializeAttachment({ watch: true, ctl }); this.sendWs(ws, { t: 'welcome', watch: true, ctl }); this.sendWs(ws, this.snapshot(null)); this.broadcast(); return;
+      ws.serializeAttachment({ watch: true, ctl }); this.sendWs(ws, { t: 'welcome', watch: true, ctl, solo: !!s.solo }); this.sendWs(ws, this.snapshot(null));
+      if (s.solo && !ctl) this.sendWs(ws, { t: 'solo', st: s.solo.cur, ev: null, late: true });   // 單人投影房：晚到的觀戰者先拿到目前進度
+      if (s.kind === 'solo' && s.sd && s.players[s.sd.pid]) this.sendWs(ws, { t: 'solo', st: s.sd.cur, ev: null, late: true });   // 大螢幕先開的單人房：重新整理的大螢幕也拿得到目前進度
+      this.tellN(); this.broadcast(); return;
     }
+    if (m.t === 'join' && s.solo) { this.sendWs(ws, { t: 'error', code: 'solo' }); return; }   // 單人投影房不收玩家
     if (m.t === 'join') {
       let p = m.pid && s.players[m.pid] ? s.players[m.pid] : null;   // 斷線重連：用舊的通行碼拿回原本的位置
       if (!p) {
@@ -204,19 +221,30 @@ export class Room extends DurableObject {
     if (m.t === 'set' && s.phase === 'lobby' && isHost) {
       const ps = Object.values(s.players);
       if (KINDS.includes(m.kind) && m.kind !== s.kind) {
-        if (m.kind === '1v1' && ps.length > 2) { this.sendWs(ws, { t: 'error', code: 'too_many' }); }
-        else { s.kind = m.kind; ps.forEach((q, i) => { q.slot = SEATS[s.kind][i]; }); }
+        if (m.kind === 'solo' && ps.length > 1 || m.kind === '1v1' && ps.length > 2) { this.sendWs(ws, { t: 'error', code: 'too_many' }); }
+        else { s.kind = m.kind; s.sd = null; ps.forEach((q, i) => { q.slot = SEATS[s.kind][i]; }); }
       }
       if (PACES.includes(m.pace)) s.pace = m.pace;
       if (RULES.includes(m.rule)) s.rule = m.rule;
       ps.forEach((q) => { q.ready = false; });
       await this.save(); this.broadcast(); return;
     }
+    if (m.t === 'solo' && s.solo && a.watch && a.ctl) {   // 單人投影：玩家的手機（持金鑰）送來進度與每一矢的結果，伺服器只轉給觀戰的筆電
+      const st = cleanSolo(m.st), ev = cleanEv(m.ev); if (!st) return;
+      s.solo.cur = st; if (ev) s.solo.ev = { r: ev.r, n: ev.n, kind: ev.kind };   // 重播資料不存（一矢 1～3 KB），晚到的人只看到進度
+      const out = JSON.stringify({ t: 'solo', st, ev }); for (const w of this.watchers()) if (!this.att(w).ctl) { try { w.send(out); } catch (e) {} }
+      await this.save(); return;
+    }
     if (a.watch) return;   // 觀戰者送來的其他訊息一律忽略
     const me = this.byPid(a.pid); if (!me) return;
+    if (m.t === 'solo' && s.kind === 'solo') {   // 大螢幕先開的單人房：玩家手機送來進度與每一矢，轉給所有觀戰者（含大螢幕）
+      const st = cleanSolo(m.st), ev = cleanEv(m.ev); if (!st) return;
+      s.sd = { pid: me.pid, cur: st }; const out = JSON.stringify({ t: 'solo', st, ev }); for (const w of this.watchers()) { try { w.send(out); } catch (e) {} }
+      await this.save(); return;
+    }
     if (m.t === 'profile') { if (m.name) me.name = cleanName(m.name); if (m.avatar) me.avatar = String(m.avatar).slice(0, 24); if (m.input) me.input = INPUTS.includes(m.input) ? m.input : 'touch'; await this.save(); this.broadcast(); return; }
     if (m.t === 'leave') { if (s.phase === 'lobby') { delete s.players[me.pid]; if (s.host === me.pid) s.host = Object.keys(s.players)[0] || null; } else { me.gone = true; me.dc = Date.now(); this.autoSkip(); } try { ws.close(1000, 'bye'); } catch (e) {} await this.save(); this.broadcast(); return; }
-    if (m.t === 'ready' && s.phase === 'lobby') { me.ready = !!m.ready; if (this.allReady()) this.startGame(); await this.save(); this.broadcast(); return; }
+    if (m.t === 'ready' && s.phase === 'lobby' && s.kind !== 'solo') { me.ready = !!m.ready; if (this.allReady()) this.startGame(); await this.save(); this.broadcast(); return; }
     if (m.t === 'rematch' && s.phase === 'end') {
       s.phase = 'lobby'; s.g = null; s.result = null; s.startAt = 0;
       for (const [pid, q] of Object.entries(s.players)) { q.ready = false; if (q.gone || !this.isConnected(pid)) delete s.players[pid]; }
@@ -246,13 +274,17 @@ export class Room extends DurableObject {
   }
   toWatchers(obj) { const t = JSON.stringify(obj); for (const w of this.watchers()) { try { w.send(t); } catch (e) {} } }
 
+  tellN() {   // 單人投影房（玩家先玩）：告訴投影者現在有幾台在看
+    const s = this.s; if (!s || !s.solo) return; const n = this.watchers().filter((w) => w !== this.closing && !this.att(w).ctl).length, out = JSON.stringify({ t: 'solo-n', n });
+    for (const w of this.watchers()) if (this.att(w).ctl) { try { w.send(out); } catch (e) {} }
+  }
   async webSocketClose(ws) {
     if (!this.s) return; const a = this.att(ws); this.closing = ws;
     if (a.pid && this.byPid(a.pid)) {
       const p = this.byPid(a.pid);
       if (this.s.phase === 'lobby') { if (!this.isConnected(p.pid)) { p.dc = Date.now(); } } else if (!this.isConnected(p.pid)) p.dc = Date.now();
     }
-    await this.save(); this.broadcast(); this.closing = null;
+    this.tellN(); await this.save(); this.broadcast(); this.closing = null;
   }
   async webSocketError(ws) { await this.webSocketClose(ws); }
 
