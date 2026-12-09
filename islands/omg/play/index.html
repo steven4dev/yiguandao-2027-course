@@ -119,6 +119,10 @@ body.demo #info,body.demo #hud,body.demo #labels,body.demo #warn,body.demo #touc
 .help.show{display:block!important}
 .htabs{display:flex;gap:6px;margin:0 44px 10px 0}.htabs button{font:inherit;font-family:var(--big);font-size:18px;letter-spacing:.06em;padding:4px 14px;border-radius:999px;border:2px solid rgba(255,255,255,.35);background:transparent;color:rgba(255,255,255,.75);cursor:pointer}.htabs button.on{background:#fff7c2;border-color:#fff7c2;color:var(--ink)}
 .mvpick{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-bottom:8px}.mvpick button{padding:0;border:3px solid transparent;border-radius:50%;background:rgba(255,255,255,.12);aspect-ratio:1;cursor:pointer;overflow:hidden;display:grid;place-items:center}.mvpick button.on{border-color:var(--k);background:rgba(255,255,255,.25)}.mvpick img{width:100%;height:100%;object-fit:contain;display:block}
+.mvc{display:block;width:100%;text-align:left;font:inherit;color:#fff;border:2px solid transparent;cursor:pointer}.mvc.play{border-color:#ffd24a;background:rgba(255,210,74,.14)}.mvc.u.play{border-color:#ff8fd8;background:rgba(255,143,216,.14)}.mvnm span{float:right;font-family:inherit;font-size:11px;-webkit-text-stroke:0;color:var(--sub);margin-top:6px;letter-spacing:.04em}
+body.mvd #menu{background:none}body.mvd #menu>:not(#help),body.mvd #soundHint{visibility:hidden}
+body.mvd .help{background:#221c42;top:auto;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%)}
+@media (min-aspect-ratio:11/10){body.mvd .help{left:auto;right:max(12px,env(safe-area-inset-right));top:50%;bottom:auto;transform:translateY(-50%);width:min(46vw,420px)}}
 .mvnm{font-family:var(--big);font-size:20px;color:var(--k);-webkit-text-stroke:4px var(--ink);paint-order:stroke fill;margin-bottom:6px}
 .mvc{background:rgba(255,255,255,.08);border-radius:12px;padding:6px 10px 7px;margin-top:6px;line-height:1.45}.mvc small{font-size:11px;font-weight:800;color:#ffd24a;margin-right:6px;letter-spacing:.1em}.mvc.u small{color:#ff8fd8}.mvc b{font-size:16px}.mvc p{margin:2px 0 0;font-size:13.5px;color:#e8e6f7}
 .help .hx{position:absolute;top:12px;right:12px;width:34px;height:34px;padding:0;border-radius:50%;border:3px solid #fff;background:#ff7a90;color:#fff;box-shadow:0 3px 0 #c94a62;display:grid;place-items:center;cursor:pointer;transform:rotate(-8deg);transition:transform .15s}.help .hx svg{width:18px;height:18px;display:block}.help .hx:active{transform:rotate(-8deg) scale(.9);box-shadow:0 1px 0 #c94a62}
@@ -253,16 +257,16 @@ body.touch #info,body:has(#lobby.on) #info,body:has(#menu.on) #info,body:has(#lo
 </script>
 <script type="module">
 import * as THREE from 'three';
-import { S, SPD, APO, HEXV, CR0, ZANG, ZN, hexD, zoneAt, STK, ZS, ZSN, ISLAND_SEED, createSim, MAXF } from './sim.js?v=62';
+import { S, SPD, APO, HEXV, CR0, ZANG, ZN, hexD, zoneAt, STK, ZS, ZSN, ISLAND_SEED, createSim, MAXF } from './sim.js?v=63';
 // 角色包：網址 ?pack= 選哪一包（預設基本款；龍選要加 ?pack=longxuan）。規則（伺服器也用同一份）＋畫面（人偶、布景、特效）
 const PACK_IDS = ['longxuan', 'base'], PK = PACK_IDS.includes(new URLSearchParams(location.search).get('pack')) ? new URLSearchParams(location.search).get('pack') : 'base';   // 沒指定就是基本款
-const PACK = (await import(`./packs/${PK}/rules.js?v=62`)).default;
+const PACK = (await import(`./packs/${PK}/rules.js?v=63`)).default;
 document.title = { longxuan: '荒誕派對・龍選' }[PK] || '荒誕派對';   // 分頁標題：基本款「荒誕派對」，其他角色包加上名字
-const LOOK = await import(`./packs/${PK}/look.js?v=62`);
+const LOOK = await import(`./packs/${PK}/look.js?v=63`);
 const ROSTER = PACK.roster, OBS_DATA = PACK.obs;   // 比賽規則（單機在這裡跑，連線在 Cloudflare 的島上跑，同一份）
 
 /* ───────── 參數與網址測試開關 ───────── */
-const VER = 'v261208.62';   // 格式：v年月日.當天第幾版（每次更新都要改）
+const VER = 'v261208.63';   // 格式：v年月日.當天第幾版（每次更新都要改）
 document.getElementById('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
 const FF = Math.max(1, +Q.get('ff') || 1);      // 快轉倍率（測試用）
@@ -666,9 +670,33 @@ function onRound() {
 }
 // 開始畫面的背景示範：六個電腦角色在島上大亂鬥，打完自動再來一回
 function stopDemo() {
-  if (!G.demo) return; G.demo = false; document.body.classList.remove('demo');
+  if (!G.demo) return; G.demo = false; MVD.on = false; document.body.classList.remove('demo', 'mvd');
   clearChars(); projClear(); G.projs = []; G.fx.forEach(f => scene.remove(f.mesh)); G.fx = []; G.timers = []; G.fields = [];
   zones.forEach(zoneReset); G.centerR = CR0; zoneVis(0); G.phase = 'menu';
+}
+// 招式表的示範場：選的角色站在島中間，對著三個不會動的對手，先示範普攻、再示範大招，一直輪流
+const MVD = { on: false, id: '', kind: 'n', t: 0, fired: false, done: -1 };
+const MVD_SPOT = [[-2.2, .4], [.8, .4], [2.4, -1.4], [2.4, 2.1]].map(([x, z]) => [x * S, z * S]);
+const mvdList = () => { const h = G.chars.find(c => c.def.id === MVD.id) || G.chars[0]; return [h, ...G.chars.filter(c => c !== h)]; };   // 模擬會照區號重排，示範的人不一定是第一個
+function mvdPlace() { mvdList().forEach((c, i) => { const [x, z] = MVD_SPOT[i] || [0, 0]; c.x = x; c.z = z; c.vx = c.vz = c.kx = c.kz = 0; c.fx = i ? -1 : 1; c.fz = 0; c.alive = true; c.fall = false; c.y = 0; c.face = MAXF; for (const k in c.st) c.st[k] = 0; c.cd.atk = 0; c.input.atk = c.input.ult = false; }); }
+function mvdCycle(kind) {
+  if (!MVD.on) return; SIM.startRound(); G.cnt = 0; $('big').innerHTML = ''; mvdPlace(); MVD.kind = kind; MVD.t = 0; MVD.fired = false; MVD.done = -1;
+  document.querySelectorAll('#help .mvc').forEach(e => e.classList.toggle('play', e.dataset.k === kind));
+}
+function mvdStart(id) {
+  if (MVD.on && MVD.id === id) return;
+  if (G.demo) stopDemo(); clearChars(); G.demo = true; document.body.classList.add('demo', 'mvd'); MVD.on = true; MVD.id = id;
+  const hero = ROSTER.find(r => r.id === id) || ROSTER[0], others = ROSTER.filter(r => r !== hero).slice(0, 3);
+  SIM.newMatch([{ def: hero, ctl: 'none' }, ...others.map(def => ({ def, ctl: 'none' }))]); mvdCycle('n');
+}
+function mvdStop() { if (!MVD.on) return; MVD.on = false; document.body.classList.remove('mvd'); stopDemo(); if ($('menu').classList.contains('on')) startDemo(); }
+function mvdTick(dt) {
+  const h = mvdList()[0]; if (!h || G.phase !== 'play') return; MVD.t += dt;
+  for (const c of G.chars) if (c.alive) c.face = MAXF;   // 示範用：誰都不會被打到社死
+  if (!MVD.fired && MVD.t > .45) { MVD.fired = true; if (MVD.kind === 'n') { h.cd.atk = 0; h.input.atk = true; } else { h.energy = 100; h.input.ult = true; } }
+  if (MVD.kind === 'n') { if (MVD.t > .6) h.input.atk = false; if (MVD.t > 2.6) mvdCycle('u'); return; }
+  if (MVD.t > 1.2 && MVD.done < 0 && !ultBusy(h)) MVD.done = MVD.t;   // 大招放完了，停一下再換回普攻
+  if ((MVD.done >= 0 && MVD.t > MVD.done + 1.2) || MVD.t > 8) mvdCycle('n');
 }
 function startDemo() {
   clearChars(); G.demo = true; document.body.classList.add('demo');
@@ -958,10 +986,11 @@ function showMenu() {
   // 說明：玩法／招式表兩頁，右上角的叉叉關閉
   const hp = $('help'), mvShow = id => { const r = ROSTER.find(x => x.id === id) || ROSTER[0], mv = (LOOK.moves || {})[r.id] || ['', ''];
     hp.querySelectorAll('.mvpick button').forEach(b => b.classList.toggle('on', b.dataset.id === r.id));
-    hp.querySelector('.mvbox').innerHTML = `<div class="mvnm" style="--k:${hex(r.color)}">${r.name}</div><div class="mvc"><small>普攻</small><b>${r.atk}</b><p>${mv[0]}</p></div><div class="mvc u"><small>大招</small><b>${r.ult}</b><p>${mv[1]}</p></div>`; };
-  const hpTab = t => { hp.querySelectorAll('.htabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); hp.querySelectorAll('.hpg').forEach(g => g.hidden = g.dataset.p !== t); };
-  $('qq').onclick = () => { hpTab('rule'); mvShow(G.pick); hp.classList.add('show'); };
-  hp.querySelector('.hx').onclick = e => { e.stopPropagation(); hp.classList.remove('show'); };
+    hp.querySelector('.mvbox').innerHTML = `<div class="mvnm" style="--k:${hex(r.color)}">${r.name}<span>點招式再看一次</span></div><button class="mvc" data-k="n"><small>普攻</small><b>${r.atk}</b><p>${mv[0]}</p></button><button class="mvc u" data-k="u"><small>大招</small><b>${r.ult}</b><p>${mv[1]}</p></button>`;
+    hp.querySelectorAll('.mvc').forEach(b => b.onclick = () => mvdCycle(b.dataset.k)); if (hp.querySelector('[data-p=mv]').hidden === false) mvdStart(r.id); else MVD.id = r.id; };
+  const hpTab = t => { hp.querySelectorAll('.htabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); hp.querySelectorAll('.hpg').forEach(g => g.hidden = g.dataset.p !== t); if (t === 'mv') { const id = hp.querySelector('.mvpick .on')?.dataset.id || G.pick; MVD.id = ''; mvdStart(id); } else mvdStop(); };
+  $('qq').onclick = () => { mvShow(G.pick); hpTab('rule'); hp.classList.add('show'); };
+  hp.querySelector('.hx').onclick = e => { e.stopPropagation(); hp.classList.remove('show'); mvdStop(); };
   hp.querySelectorAll('.htabs button').forEach(b => b.onclick = () => hpTab(b.dataset.t));
   hp.querySelectorAll('.mvpick button').forEach(b => b.onclick = () => mvShow(b.dataset.id));
   tick();
@@ -1035,8 +1064,14 @@ function lockHint(c) {
 function render(dt) {
   fadeTall(dt);
   if (!CER.on) {   // 橫式的開始畫面：島嶼放在左邊（右邊是選角面板）
+    const hb = MVD.on && $('help') ? $('help').getBoundingClientRect() : null;
+    if (hb && hb.width) {   // 招式表示範：島的畫面讓到說明框以外的地方（直式在上面、橫式在左邊）
+      const land = innerWidth / innerHeight > 1.1, ox = land ? Math.round((innerWidth - hb.left) / 2) : 0, oy = land ? 0 : Math.round((innerHeight - hb.top) / 2), key = 'm' + ox + ',' + oy;
+      if (VO.v !== key) { VO.v = key; camera.zoom = 1; camera.setViewOffset(innerWidth, innerHeight, ox, oy, innerWidth, innerHeight); }
+    } else {
     const off = $('menu').classList.contains('on') && innerWidth / innerHeight > 1.1 ? Math.round(Math.min(innerWidth * .52, 560) / 2) : 0;
     if (off !== VO.v) { VO.v = off; camera.zoom = off ? clamp((innerWidth - off * 2) / (.98 * innerHeight), .85, 1.2) : 1; if (off) camera.setViewOffset(innerWidth, innerHeight, off, Math.round(innerHeight * .06), innerWidth, innerHeight); else camera.clearViewOffset(); }
+    }
   }
   const T = GT;   // 遊戲時鐘：慢動作時跟著變慢（人偶的走路、旋轉、閃爍都一起慢下來）
   for (const c of G.chars) {
@@ -1084,7 +1119,9 @@ function render(dt) {
     let tx = 0, tz = 0, k = 1, dir = false;
     if (live.length && (G.phase === 'play' || G.phase === 'count' || G.phase === 'end')) {
       const me = G.me && G.me.alive ? G.me : null;
-      if (G.demo) {   // 開始畫面的示範：拉近，盯著打鬥最熱鬧的地方，島邊緣可以出畫面
+      if (MVD.on) {   // 招式表示範：拉近看示範的人和三個對手
+        let sx = 0, sz = 0; G.chars.forEach((c, i) => { const [x, z] = MVD_SPOT[i] || [0, 0]; sx += x; sz += z; }); dir = true; tx = sx / G.chars.length + .4; tz = sz / G.chars.length; k = camera.aspect > 1 ? .34 : clamp(.2 / (camera.aspect + .25), .19, .34);
+      } else if (G.demo) {   // 開始畫面的示範：拉近，盯著打鬥最熱鬧的地方，島邊緣可以出畫面
         let sx = 0, sz = 0; for (const c of live) { sx += c.x; sz += c.z; } dir = true; tx = sx / live.length * .8; tz = sz / live.length * .8; k = .6;
       } else if (G.phase === 'count') { tx = tz = 0; k = 1; }   // 開打前：鏡頭拉高看全島
       else if (me && G.phase === 'play') {   // 開打後：以你為中心，遠近由玩家的鏡頭倍數決定
@@ -1154,6 +1191,7 @@ function loop(now) {
   if (NET.role !== 'client') dt *= slowMo(raw);   // 慢動作的長短用真實經過的時間算，手機卡卡的也不會拖長
   GT += dt;
   readKeys(); music.fast(G.phase === 'play' && G.sinkIdx >= 6);
+  if (MVD.on) mvdTick(dt);
   for (let s = 0; s < FF; s++) {
     if (NET.role === 'client') { if (s === 0) netTick(dt); continue; }
     const ph0 = G.phase; SIM.tick(dt);
