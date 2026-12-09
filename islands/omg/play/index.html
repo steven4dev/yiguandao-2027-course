@@ -268,16 +268,16 @@ body.touch #info,body:has(#lobby.on) #info,body:has(#menu.on) #info,body:has(#lo
 </script>
 <script type="module">
 import * as THREE from 'three';
-import { S, SPD, APO, HEXV, CR0, ZANG, ZN, hexD, zoneAt, STK, ZS, ZSN, ISLAND_SEED, createSim, MAXF } from './sim.js?v=69';
+import { S, SPD, APO, HEXV, CR0, ZANG, ZN, hexD, zoneAt, STK, ZS, ZSN, ISLAND_SEED, createSim, MAXF } from './sim.js?v=70';
 // 角色包：網址 ?pack= 選哪一包（預設基本款；龍選要加 ?pack=longxuan）。規則（伺服器也用同一份）＋畫面（人偶、布景、特效）
 const PACK_IDS = ['longxuan', 'base'], PK = PACK_IDS.includes(new URLSearchParams(location.search).get('pack')) ? new URLSearchParams(location.search).get('pack') : 'base';   // 沒指定就是基本款
-const PACK = (await import(`./packs/${PK}/rules.js?v=69`)).default;
+const PACK = (await import(`./packs/${PK}/rules.js?v=70`)).default;
 document.title = { longxuan: '荒誕派對・龍選' }[PK] || '荒誕派對';   // 分頁標題：基本款「荒誕派對」，其他角色包加上名字
-const LOOK = await import(`./packs/${PK}/look.js?v=69`);
+const LOOK = await import(`./packs/${PK}/look.js?v=70`);
 const ROSTER = PACK.roster, OBS_DATA = PACK.obs;   // 比賽規則（單機在這裡跑，連線在 Cloudflare 的島上跑，同一份）
 
 /* ───────── 參數與網址測試開關 ───────── */
-const VER = 'v261208.69';   // 格式：v年月日.當天第幾版（每次更新都要改）
+const VER = 'v261208.70';   // 格式：v年月日.當天第幾版（每次更新都要改）
 document.getElementById('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
 const FF = Math.max(1, +Q.get('ff') || 1);      // 快轉倍率（測試用）
@@ -648,7 +648,65 @@ const music = (() => {
     get muted() { return muted; }
   };
 })();
-const sfx0 = { hit: () => beep(180, .1, 'square', .08, -80), ult: () => { beep(120, .5, 'sawtooth', .08, 300); }, warn: () => beep(660, .2, 'square', .05), sink: () => beep(90, .6, 'sawtooth', .08, -50), win: () => { beep(523, .15); setTimeout(() => beep(784, .25), 150); }, dash: i => { const c = i == null ? null : G.chars[i]; whoosh(!c ? .7 : c.human ? 1 : .35); } };
+// 嘰哩咕嚕人聲合成：每個字一個假音節（母音共鳴＋偶爾的子音氣聲），速度快、音高高，像錄音帶快轉
+// opts: n 音節數, f0 基本音高, rate 每秒音節數, end 結尾語氣 '!' '?' '.', whisper 氣音, vol 音量, form 共鳴倍率（越大越尖）, jit 音高起伏
+function babble(ac, dest, t0, o) {
+  const V = [[800, 1200], [300, 2300], [350, 800], [450, 2000], [500, 900], [650, 1700]];   // 啊 咿 嗚 欸 喔 ㄚ偏
+  const n = o.n, rate = o.rate || 11, f0 = o.f0 || 330, form = o.form || 1.25, vol = o.vol ?? .5, jit = o.jit ?? .18;
+  const out = ac.createGain(); out.gain.value = vol; out.connect(dest);
+  let noiseBuf = null; const noise = () => { if (!noiseBuf) { noiseBuf = ac.createBuffer(1, ac.sampleRate * .5, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } const s = ac.createBufferSource(); s.buffer = noiseBuf; return s; };
+  let t = t0, last = -1;
+  for (let i = 0; i < n; i++) {
+    const dur = (1 / rate) * (.75 + Math.random() * .5) * (i === n - 1 ? 1.6 : 1);
+    let vi; do { vi = Math.floor(Math.random() * V.length); } while (vi === last); last = vi;
+    const [F1, F2] = V[vi].map(f => f * form * (.92 + Math.random() * .16));
+    const k = i / Math.max(1, n - 1);
+    let p = f0 * (1 + (Math.random() * 2 - 1) * jit) * (1 - .12 * k);                 // 講話會慢慢往下掉
+    if (i === n - 1 && o.end === '!') p *= 1.25; if (i === n - 1 && o.end === '?') p *= 1.1;
+    const src = o.whisper ? noise() : ac.createOscillator();
+    if (!o.whisper) { src.type = 'sawtooth'; src.frequency.setValueAtTime(p, t); if (i === n - 1 && o.end === '?') src.frequency.linearRampToValueAtTime(p * 1.45, t + dur); else src.frequency.linearRampToValueAtTime(p * (o.end === '!' && i === n - 1 ? .85 : .96), t + dur); }
+    const env = ac.createGain(); env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(1, t + .008); env.gain.setValueAtTime(1, t + dur * .6); env.gain.linearRampToValueAtTime(0, t + dur * .95);
+    const mix = ac.createGain(); mix.gain.value = o.whisper ? 1.6 : .55;
+    for (const [F, q, g] of [[F1, 7, 1], [F2, 9, .55], [F2 * 1.9, 10, .2]]) { const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = F; bp.Q.value = q; const gg = ac.createGain(); gg.gain.value = g; src.connect(bp); bp.connect(gg); gg.connect(env); }
+    env.connect(mix); mix.connect(out); src.start(t); src.stop(t + dur);
+    if (Math.random() < .45) {   // 子音：音節開頭一點點氣聲（ㄙ、ㄘ、ㄏ 的感覺）
+      const c = noise(), hp = ac.createBiquadFilter(), ce = ac.createGain(); hp.type = 'highpass'; hp.frequency.value = 2500 + Math.random() * 3000;
+      ce.gain.setValueAtTime(o.whisper ? .5 : .25, t); ce.gain.exponentialRampToValueAtTime(.001, t + .03); c.connect(hp); hp.connect(ce); ce.connect(out); c.start(t); c.stop(t + .04);
+    }
+    t += dur + (Math.random() < .12 ? .05 : 0);
+  }
+  return t;
+}
+
+// 各角色的碎念人聲：不念出真正的字，只有快轉錄音帶的語氣。音節數跟台詞字數走
+const VOX = {
+  judge: {
+    atk: (ac, D, t) => babble(ac, D, t, { n: 5, f0: 300, rate: 12, end: '!', form: 1.3, vol: .55 }),
+    ult: (ac, D, t) => { const e = babble(ac, D, t, { n: 3, f0: 320, rate: 9, end: '!', form: 1.3, vol: .6 }); let m = e;
+      for (let v = 0; v < 7; v++) m = Math.max(m, babble(ac, D, e + .05 + v * .22 + Math.random() * .15, { n: 9 + Math.floor(Math.random() * 8), f0: 200 + Math.random() * 260, rate: 10 + Math.random() * 5, form: 1.1 + Math.random() * .35, vol: .2, end: Math.random() < .5 ? '!' : '?' })); return m; }
+  },
+  pinky: {
+    atk: (ac, D, t) => babble(ac, D, t, { n: 11, f0: 400, rate: 10, whisper: true, form: 1.35, vol: .18, end: '.' }),   // 悄悄話：刻意壓到其他人聲的一半
+    ult: (ac, D, t) => babble(ac, D, t, { n: 6, f0: 430, rate: 9, end: '!', form: 1.35, vol: .55, jit: .12 })
+  },
+  grandma: {
+    ult: (ac, D, t) => { const e = babble(ac, D, t, { n: 4, f0: 390, rate: 10, form: 1.15, jit: .25, vol: .55, end: '.' }); return babble(ac, D, e + .16, { n: 8, f0: 400, rate: 11, form: 1.15, jit: .25, vol: .55, end: '?' }); }
+  },
+  elder: {
+    ult: (ac, D, t) => babble(ac, D, t, { n: 16, f0: 165, rate: 8, form: 1.0, jit: .15, vol: .6, end: '.' })
+  }
+};
+const voxBusy = {};
+function vox(k, i) {
+  const c = i == null ? null : G.chars[i], f = c && VOX[c.def.id] && VOX[c.def.id][k]; if (!f) return;
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const now = AC.currentTime;
+    if (k === 'atk' && (voxBusy[i] || 0) > now) return;          // 上一句還沒講完就不疊上去
+    const bus = AC.createGain(); bus.gain.value = (c.human || G.mvd) ? 1.1 : .55; bus.connect(AC.destination);   // 電腦角色小聲一點
+    voxBusy[i] = f(AC, bus, now + (k === 'ult' ? .12 : .02)); G.voxN = (G.voxN || 0) + 1;
+  } catch (e) { }
+}
+const sfx0 = { atk: i => vox('atk', i), hit: () => beep(180, .1, 'square', .08, -80), ult: i => { beep(120, .5, 'sawtooth', .08, 300); vox('ult', i); }, warn: () => beep(660, .2, 'square', .05), sink: () => beep(90, .6, 'sawtooth', .08, -50), win: () => { beep(523, .15); setTimeout(() => beep(784, .25), 150); }, dash: i => { const c = i == null ? null : G.chars[i]; whoosh(!c ? .7 : c.human ? 1 : .35); } };
 // 衝刺的「咻」：一小段雜訊，濾波從高頻滑到低頻，聽起來像風切過去
 let WN = null;
 function whoosh(v = 1) {

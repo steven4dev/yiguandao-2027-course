@@ -149,7 +149,7 @@ export function createSim(G, o) {
     G.projs.push({ id: G.pid = (G.pid || 0) + 1, col: p.col, size: p.size, len: p.len || 0, x: c.x + c.fx * 1.1, z: c.z + c.fz * 1.1, dx: c.fx, dz: c.fz, sp: p.speed, life: p.life, r: p.r, owner: c, ult: own === c, onHit: p.onHit, pierce: !!p.pierce });
   }
   function doAttack(c) {
-    const d = c.def; c.cd.atk = d.acd * 1.3; aim(c, d.range);
+    const d = c.def; c.cd.atk = d.acd * 1.3; aim(c, d.range); sfx('atk', c.idx);
     P.attack(c, K);
   }
   // 會移動的判定範圍（醬油海嘯往外擴、長輩海嘯橫掃）：畫面那邊另外演，時間軸一樣
@@ -158,7 +158,7 @@ export function createSim(G, o) {
   const K = { G, S, HEXV, R2, rnd, emit, ringFx, discFx, beamFx, burst, pop, say, sfx, shk, after, field, hurt, proj, aim, nearest, foes, ground, solid };
   function doUlt(c) {
     const d = c.def, es = foes(c); if (!es.length) return;
-    c.energy = 0; c.cast = .9; G.ults = (G.ults || 0) + 1; c.ults++; say(d.shout, d.color); sfx('ult'); shk(1); pop(d.ult, c.x, c.z, '#ff5ad2', 2.6);
+    c.energy = 0; c.cast = .9; G.ults = (G.ults || 0) + 1; c.ults++; say(d.shout, d.color); sfx('ult', c.idx); shk(1); pop(d.ult, c.x, c.z, '#ff5ad2', 2.6);
     own = c; P.ult(c, es, K); own = null;
   }
 
