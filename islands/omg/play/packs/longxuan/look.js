@@ -88,7 +88,6 @@ export function dress(id, D) {
     const jug = new THREE.Group(); jug.position.set(0.38, 0.38, 0.12); jug.rotation.z = -0.2; g.add(jug);
     mesh(new THREE.SphereGeometry(0.15, 14, 10), lam('#3a2216'), 0, 0, 0, jug).scale.set(1, 1.2, 1); mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.12, 10), lam('#3a2216'), 0, 0.2, 0, jug);
     mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.04, 10), lam('#c0392b'), 0, 0.27, 0, jug); mesh(new THREE.BoxGeometry(0.14, 0.12, 0.02), lam('#fff0c0'), 0, 0, 0.14, jug);
-    band(0.62, 0.02, lam('#8a5a3c'), 0.68, Math.PI / 2);   // 斜背帶，貼著身體
   }
   if (id === 'judge') {   // 公審員：厚底黑框眼鏡、右手大聲公
     for (const sx of [-1, 1]) mesh(new THREE.TorusGeometry(0.1, 0.028, 8, 16), inkMat, sx * 0.15, 0.99, 0.5).rotation.y = sx * 0.3;

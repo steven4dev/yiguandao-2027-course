@@ -55,6 +55,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 @keyframes up{from{opacity:1;margin-top:0}to{opacity:0;margin-top:-50px}}
 #shout{position:fixed;left:50%;width:max-content;max-width:none;white-space:nowrap;top:26%;transform:translate(-50%,-50%);font-size:min(clamp(24px,5.5vw,52px),calc((100vw - 40px) / var(--n,1)));font-weight:900;text-align:center;pointer-events:none;opacity:0;color:#fff;-webkit-text-stroke:8px var(--c,#3a3550);paint-order:stroke fill;text-shadow:0 5px 0 rgba(40,30,80,.45);padding:0 12px}
 #shout.on{animation:sh 1.6s ease-out}
+@media (min-aspect-ratio:11/10){body.mvd #shout{left:calc((100vw - min(54vw,420px) - 12px) / 2);font-size:min(clamp(22px,4vw,44px),calc((100vw - min(54vw,420px) - 60px) / var(--n,1)))}}   /* 招式表橫式：喊話置中在說明框左邊的空位 */
 @keyframes sh{0%{opacity:0;transform:translate(-50%,-50%) scale(2)}12%{opacity:1;transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0}}
 #lock{position:fixed;left:50%;bottom:calc(78px + env(safe-area-inset-bottom));transform:translateX(-50%);display:none;flex-direction:column;align-items:center;gap:3px;pointer-events:none;z-index:13;white-space:nowrap}
 #lock b{font-family:var(--big);font-size:20px;color:#fff;-webkit-text-stroke:5px var(--ink);paint-order:stroke fill;letter-spacing:.04em}#lock span{font-size:12px;font-weight:800;color:#fff;text-shadow:0 1px 3px rgba(20,14,50,.9)}
@@ -652,7 +653,7 @@ function whoosh(v = 1) {
     src.connect(bp); bp.connect(g); g.connect(AC.destination); src.start(t); src.stop(t + d + .02);
   } catch (e) { }
 }
-const sfx = (k, i) => { if (!G.demo && sfx0[k]) sfx0[k](i); };
+const sfx = (k, i) => { if ((!G.demo || G.mvd) && sfx0[k]) sfx0[k](i); };   // 開始畫面的示範靜音；招式表示範要有招式音效
 
 /* ───────── 比賽（規則在 sim.js；這裡只管人偶、標籤、畫面） ───────── */
 const SIM = createSim(G, {
@@ -673,7 +674,7 @@ function onRound() {
 }
 // 開始畫面的背景示範：六個電腦角色在島上大亂鬥，打完自動再來一回
 function stopDemo() {
-  if (!G.demo) return; G.demo = false; MVD.on = false; document.body.classList.remove('demo', 'mvd');
+  if (!G.demo) return; G.demo = false; MVD.on = false; G.mvd = false; document.body.classList.remove('demo', 'mvd');
   clearChars(); projClear(); G.projs = []; G.fx.forEach(f => scene.remove(f.mesh)); G.fx = []; G.timers = []; G.fields = [];
   zones.forEach(zoneReset); G.centerR = CR0; zoneVis(0); G.phase = 'menu';
 }
@@ -682,31 +683,35 @@ const MVD = { on: false, id: '', kind: 'n', t: 0, fired: false, done: -1, z: 1 }
 try { const v = +localStorage.getItem('omg-mvlens'); if ([.5, 1, 2].includes(v)) MVD.z = v; } catch (e) { }
 let MVD_SPOT = [[-4, .4], [0, .4], [2, -1.2], [2, 1.6]];
 // 依示範角色的射程排站位：第一個對手站在他習慣出手的距離，另外兩個在後面左右；再在中央區找一個最空曠、中間沒有石頭擋路的地方
-function mvdLayout(def) {
-  const D = clamp(Math.min(def.pref || 3, (def.range || 4) - .6), 1.6, 7.5), rel = [[0, 0], [D, 0], [D + 1.7, -1.25], [D + 1.7, 1.25]];
-  const segs = [[0, 1], [0, 2], [0, 3]], obs = SIM.OBS.map(b => SIM.obsNow(b)).filter(Boolean);
+// 有些招式打的不是正前方（例如巨型回力鏢只打繞圈路線上的人），對手就要站在那一招打得到的位置
+const MVD_ALT = {
+  boom: { u: () => { const R = 5.5 * S; return [[0, 0], ...[38, -38, 75].map(t => [R * (1 - Math.cos(t * Math.PI / 180)), R * Math.sin(t * Math.PI / 180)])]; } },
+};
+function mvdLayout(def, kind) {
+  const D = clamp(Math.min(def.pref || 3, (def.range || 4) - .6), 1.6, 7.5), alt = MVD_ALT[def.id] && MVD_ALT[def.id][kind], rel = alt ? alt() : [[0, 0], [D, 0], [D + 2.2, -2], [D + 2.2, 2]];
+  const segs = alt ? [] : [[0, 1], [0, 2], [0, 3]], obs = SIM.OBS.map(b => SIM.obsNow(b)).filter(Boolean);
   let best = null, bs = -1e9;
   for (let z0 = -6; z0 <= 6; z0 += .5) for (let x0 = -12; x0 <= 2; x0 += .5) {
-    const pts = rel.map(([x, z]) => [x0 + x, z0 + z]); if (pts.some(([x, z]) => Math.hypot(x, z) > CR0 - 1.6)) continue;
+    const pts = rel.map(([x, z]) => [x0 + x, z0 + z]); if (pts.some(([x, z]) => alt ? !SIM.ground(x, z) : Math.hypot(x, z) > CR0 - 1.6)) continue;
     let cl = 9; for (const [ox, oz, r] of obs) {
       for (const [x, z] of pts) cl = Math.min(cl, Math.hypot(x - ox, z - oz) - r - .8);
       for (const [i, j] of segs) { const [ax, az] = pts[i], [bx, bz] = pts[j], dx = bx - ax, dz = bz - az, t = clamp(((ox - ax) * dx + (oz - az) * dz) / (dx * dx + dz * dz), 0, 1); cl = Math.min(cl, Math.hypot(ax + dx * t - ox, az + dz * t - oz) - r - .3); } }
     const sc = Math.min(cl, 2.5) - Math.hypot(x0 + D / 2, z0) * .05; if (sc > bs) { bs = sc; best = pts; } }
-  MVD_SPOT = best || rel.map(([x, z]) => [x - D / 2, z]);
+  MVD_SPOT = best || rel.map(([x, z]) => [x - D / 2, z]); MVD.lay = def.id + kind;
 }
 const mvdList = () => { const h = G.chars.find(c => c.def.id === MVD.id) || G.chars[0]; return [h, ...G.chars.filter(c => c !== h)]; };   // 模擬會照區號重排，示範的人不一定是第一個
 function mvdPlace() { mvdList().forEach((c, i) => { const [x, z] = MVD_SPOT[i] || [0, 0]; c.x = x; c.z = z; c.vx = c.vz = c.kx = c.kz = 0; c.fx = i ? -1 : 1; c.fz = 0; c.alive = true; c.fall = false; c.y = 0; c.face = MAXF; c.hitT = -9; c.hitBy = null; for (const k in c.st) c.st[k] = 0; c.cd.atk = 0; c.input.atk = c.input.ult = false; }); }
 function mvdCycle(kind) {
-  if (!MVD.on) return; SIM.startRound(); G.cnt = 0; $('big').innerHTML = ''; mvdPlace(); MVD.kind = kind; MVD.t = 0; MVD.fired = false; MVD.done = -1;
+  if (!MVD.on) return; const hd = (ROSTER.find(r => r.id === MVD.id) || ROSTER[0]); if (MVD.lay !== hd.id + kind) mvdLayout(hd, kind); SIM.startRound(); G.cnt = 0; $('big').innerHTML = ''; mvdPlace(); MVD.kind = kind; MVD.t = 0; MVD.fired = false; MVD.done = -1;
   document.querySelectorAll('#help .mvc').forEach(e => e.classList.toggle('play', e.dataset.k === kind));
 }
 function mvdStart(id) {
   if (MVD.on && MVD.id === id) return;
-  if (G.demo) stopDemo(); clearChars(); G.demo = true; document.body.classList.add('demo', 'mvd'); MVD.on = true; MVD.id = id;
+  if (G.demo) stopDemo(); clearChars(); G.demo = true; document.body.classList.add('demo', 'mvd'); MVD.on = true; G.mvd = true; MVD.id = id;
   const hero = ROSTER.find(r => r.id === id) || ROSTER[0], others = ROSTER.filter(r => r !== hero).slice(0, 3);
-  SIM.newMatch([{ def: hero, ctl: 'none' }, ...others.map(def => ({ def, ctl: 'none' }))]); mvdLayout(hero); mvdCycle('n');
+  SIM.newMatch([{ def: hero, ctl: 'none' }, ...others.map(def => ({ def, ctl: 'none' }))]); MVD.lay = ''; mvdCycle('n');
 }
-function mvdStop() { if (!MVD.on) return; MVD.on = false; document.body.classList.remove('mvd'); stopDemo(); if ($('menu').classList.contains('on')) startDemo(); }
+function mvdStop() { if (!MVD.on) return; MVD.on = false; G.mvd = false; document.body.classList.remove('mvd'); stopDemo(); if ($('menu').classList.contains('on')) startDemo(); }
 function mvdTick(dt) {
   const h = mvdList()[0]; if (!h || G.phase !== 'play') return; MVD.t += dt;
   for (const c of G.chars) if (c.alive) c.face = MAXF;   // 示範用：誰都不會被打到社死
@@ -773,7 +778,8 @@ function pop(text, x, z, col = '#fff', y = 2.8) {
   d.style.left = ((v.x + 1) / 2 * innerWidth) + 'px'; d.style.top = ((1 - v.y) / 2 * innerHeight) + 'px'; d.style.transform = 'translate(-50%,-50%)';
   document.body.appendChild(d); setTimeout(() => d.remove(), 950);
 }
-function say(text, col) { if (G.demo) return; const s = $('shout'); s.textContent = text; s.style.setProperty('--n', [...text].length); /* 吶喊一律一行：字多就自動縮小 */ s.style.setProperty('--c', '#' + col.toString(16).padStart(6, '0')); s.classList.remove('on'); void s.offsetWidth; s.classList.add('on'); }
+function say(text, col) { if (G.demo && !MVD.on) return;   // 開始畫面的示範不喊；招式表示範要喊，玩家才知道台詞
+  const s = $('shout'); s.textContent = text; s.style.setProperty('--n', [...text].length); /* 吶喊一律一行：字多就自動縮小 */ s.style.setProperty('--c', '#' + col.toString(16).padStart(6, '0')); s.classList.remove('on'); void s.offsetWidth; s.classList.add('on'); }
 function big(html, ms) { if (G.demo) return; const b = $('big'); b.innerHTML = html; if (ms) setTimeout(() => { if (b.innerHTML === html) b.innerHTML = ''; }, ms); }
 // 特效代號（sim.js 用 emit 丟出來；連線時跟著快照送來）
 const bigRaw = big;
@@ -1176,7 +1182,7 @@ function render(dt) {
       camera.position.set(camera.position.x + (ox - camera.position.x) * w, camera.position.y + (oy - camera.position.y) * w, camera.position.z + (oz - camera.position.z) * w);
       camera.lookAt(lx + (tx2 - lx) * w, ly + (ty2 - ly) * w, lz + (tz2 - lz) * w);
     }
-    if (G.demo) {   // 開始畫面的背景示範：空拍機微環繞——繞著島中心緩慢左右擺動、高度輕輕起伏
+    if (G.demo && !MVD.on) {   // 開始畫面的背景示範：空拍機微環繞（招式表示範不要，鏡頭要固定在側面）——繞著島中心緩慢左右擺動、高度輕輕起伏
       const ang = Math.sin(T * .22) * .5, ca = Math.cos(ang), sa = Math.sin(ang), px = camera.position.x - cf.x, pz = camera.position.z - cf.z;
       camera.position.set(cf.x + px * ca + pz * sa, camera.position.y * (1 + Math.sin(T * .31) * .06), cf.z - px * sa + pz * ca); camera.lookAt(cf.x, 0, cf.z + 1.0 * cf.k);
     }
