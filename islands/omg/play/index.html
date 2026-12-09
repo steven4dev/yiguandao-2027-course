@@ -209,6 +209,7 @@ body.play #lens{display:flex}body.demo #lens{display:none!important}
 body.play #soundHint{top:calc(62px + env(safe-area-inset-top))}
 @media (max-width:1100px){body.play:has(#hud.two) #soundHint{top:calc(118px + env(safe-area-inset-top))}}@media (max-width:600px){body.play:has(#hud.two) #soundHint{top:calc(96px + env(safe-area-inset-top))}}   /* 計分板兩排時往下讓 */
 @media (orientation:landscape) and (max-height:520px){body.play #soundHint{top:calc(10px + env(safe-area-inset-top))}}
+#cine{position:fixed;inset:0;pointer-events:none}#cine::before,#cine::after{content:'';position:absolute;left:0;right:0;height:11vh;background:#000;transition:transform .28s ease-out}#cine::before{top:0;transform:translateY(-100%)}#cine::after{bottom:0;transform:translateY(100%)}body.slowmo #cine::before,body.slowmo #cine::after{transform:none}
 #netBar{position:fixed;right:calc(max(10px,env(safe-area-inset-right)) - 7px);top:calc(max(10px,env(safe-area-inset-top)) + 40px);width:48px;padding:3px 0 4px;border-radius:10px;background:rgba(34,28,66,.6);color:#fff;text-align:center;line-height:1.15;pointer-events:none;display:none;z-index:15}#netBar small{display:block;font-size:10px;letter-spacing:.1em;color:#ffd24a}#netBar b{display:block;font-size:12px;letter-spacing:.02em;font-weight:400}#netBar i{display:block;font-style:normal;font-size:10px;color:var(--sub,#cfd3ef)}
 #ver{position:fixed;right:8px;bottom:calc(4px + env(safe-area-inset-bottom));font-size:11px;color:#fff;opacity:.55;text-shadow:0 1px 2px rgba(0,0,0,.5);pointer-events:none;font-variant-numeric:tabular-nums;z-index:40}body.touch #ver{right:auto;left:50%;transform:translateX(-50%);bottom:calc(2px + env(safe-area-inset-bottom))}
 #info{position:fixed;left:0;right:0;bottom:4px;text-align:center;font-size:11px;color:#ffffffcc;text-shadow:0 1px 2px rgba(0,0,0,.4);pointer-events:none}
@@ -217,6 +218,7 @@ body.touch #info,body:has(#lobby.on) #info,body:has(#menu.on) #info,body:has(#lo
 </head>
 <body>
 <canvas id="cv"></canvas>
+<div id="cine"></div>
 <div id="hud"></div>
 <div id="labels"></div>
 <div id="warn"></div>
@@ -245,16 +247,16 @@ body.touch #info,body:has(#lobby.on) #info,body:has(#menu.on) #info,body:has(#lo
 </script>
 <script type="module">
 import * as THREE from 'three';
-import { S, SPD, APO, HEXV, CR0, ZANG, ZN, hexD, zoneAt, STK, ZS, ZSN, ISLAND_SEED, createSim, MAXF } from './sim.js?v=59';
+import { S, SPD, APO, HEXV, CR0, ZANG, ZN, hexD, zoneAt, STK, ZS, ZSN, ISLAND_SEED, createSim, MAXF } from './sim.js?v=60';
 // 角色包：網址 ?pack= 選哪一包（預設基本款；龍選要加 ?pack=longxuan）。規則（伺服器也用同一份）＋畫面（人偶、布景、特效）
 const PACK_IDS = ['longxuan', 'base'], PK = PACK_IDS.includes(new URLSearchParams(location.search).get('pack')) ? new URLSearchParams(location.search).get('pack') : 'base';   // 沒指定就是基本款
-const PACK = (await import(`./packs/${PK}/rules.js?v=59`)).default;
+const PACK = (await import(`./packs/${PK}/rules.js?v=60`)).default;
 document.title = { longxuan: '荒誕派對・龍選' }[PK] || '荒誕派對';   // 分頁標題：基本款「荒誕派對」，其他角色包加上名字
-const LOOK = await import(`./packs/${PK}/look.js?v=59`);
+const LOOK = await import(`./packs/${PK}/look.js?v=60`);
 const ROSTER = PACK.roster, OBS_DATA = PACK.obs;   // 比賽規則（單機在這裡跑，連線在 Cloudflare 的島上跑，同一份）
 
 /* ───────── 參數與網址測試開關 ───────── */
-const VER = 'v261208.59';   // 格式：v年月日.當天第幾版（每次更新都要改）
+const VER = 'v261208.60';   // 格式：v年月日.當天第幾版（每次更新都要改）
 document.getElementById('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
 const FF = Math.max(1, +Q.get('ff') || 1);      // 快轉倍率（測試用）
@@ -1018,7 +1020,7 @@ function render(dt) {
     const off = $('menu').classList.contains('on') && innerWidth / innerHeight > 1.1 ? Math.round(Math.min(innerWidth * .52, 560) / 2) : 0;
     if (off !== VO.v) { VO.v = off; camera.zoom = off ? clamp((innerWidth - off * 2) / (.98 * innerHeight), .85, 1.2) : 1; if (off) camera.setViewOffset(innerWidth, innerHeight, off, Math.round(innerHeight * .06), innerWidth, innerHeight); else camera.clearViewOffset(); }
   }
-  const T = performance.now() / 1000;
+  const T = GT;   // 遊戲時鐘：慢動作時跟著變慢（人偶的走路、旋轉、閃爍都一起慢下來）
   for (const c of G.chars) {
     const m = c.mesh, u = m.userData, st = c.st;
     m.position.set(c.x, c.y + (c.jump > 0 ? Math.sin(c.jump * Math.PI) * 5 : 0), c.z); m.rotation.y = Math.atan2(c.fx, c.fz); if (c.alive) { m.rotation.x = 0; m.rotation.z = 0; unGhost(u); } if (c.alive && c.jump > 0 && c.st.stun > 0) m.rotation.x = (1 - c.jump) * 9;   /* 被打上天的人在空中翻滾 */
@@ -1077,7 +1079,7 @@ function render(dt) {
         k = clamp(span / (HEXV * 2 + 2), .4, 1);
       }
     }
-    const cf = camFollow, sl = SLOW.t > 0 ? SLOW.rdt * 2.6 : dt; cf.k += (k - cf.k) * Math.min(1, sl * 1.8); cf.x += ((dir ? tx : tx * (1 - cf.k) * 1.6) - cf.x) * Math.min(1, sl * 3); cf.z += ((dir ? tz : tz * (1 - cf.k) * 1.6) - cf.z) * Math.min(1, sl * 3);
+    const cf = camFollow, sl = SLOW.t > 0 ? Math.min(.05, SLOW.rdt) * 2.6 : dt; cf.k += (k - cf.k) * Math.min(1, sl * 1.8); cf.x += ((dir ? tx : tx * (1 - cf.k) * 1.6) - cf.x) * Math.min(1, sl * 3); cf.z += ((dir ? tz : tz * (1 - cf.k) * 1.6) - cf.z) * Math.min(1, sl * 3);
     camera.position.set(camBase.x * cf.k + cf.x + (Math.random() - .5) * shake * .6, camBase.y * cf.k + (Math.random() - .5) * shake * .6, camBase.z * cf.k + cf.z + 1 * (1 - cf.k)); camera.lookAt(cf.x, 0, cf.z + 1.0 * cf.k);
     if (G.demo) {   // 開始畫面的背景示範：空拍機微環繞——繞著島中心緩慢左右擺動、高度輕輕起伏
       const ang = Math.sin(T * .22) * .5, ca = Math.cos(ang), sa = Math.sin(ang), px = camera.position.x - cf.x, pz = camera.position.z - cf.z;
@@ -1097,18 +1099,23 @@ const sndBtn = $('snd'); const sndUpd = () => { for (const b of [sndBtn, $('sndM
 sndBtn.addEventListener('click', e => { e.stopPropagation(); try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume(); music.start(); } catch (e2) { } music.toggle(); sndUpd(); });
 sndBtn.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
 // 單機模式：你的大招放出去的那一刻，時間放慢、鏡頭靠近你（約 1.8 秒，最後 0.5 秒慢慢回到正常速度）
-const SLOW = { t: 0, who: null, n: 0, rdt: 0 }; G.slow = SLOW;
+const SLOW = { t: 0, who: null, n: 0, rdt: 0, k: 1 }; G.slow = SLOW;
+let GT = 0;   // 遊戲時鐘（秒）：畫面上的動畫都用它，慢動作時一起變慢
 function slowMo(dt) {
   const me = G.me; SLOW.rdt = dt;
   if (!me || me !== SLOW.who) { SLOW.who = me; SLOW.n = me ? me.ults : 0; SLOW.t = 0; }
-  else if (me.ults > SLOW.n) { SLOW.n = me.ults; if (!NET.code && !G.demo && G.phase === 'play') SLOW.t = 1.8; }
-  if (SLOW.t <= 0 || G.phase !== 'play') { SLOW.t = 0; return 1; }
-  const k = SLOW.t > .5 ? .3 : .3 + .7 * (1 - SLOW.t / .5); SLOW.t -= dt; return k;
+  else if (me.ults > SLOW.n) { SLOW.n = me.ults; if (!NET.code && !G.demo && G.phase === 'play') { SLOW.t = 2; beep(70, 1, 'sine', .14, -35); } }   // 開始慢動作：低沉的「咚——」
+  let k = 1;
+  if (SLOW.t > 0 && G.phase === 'play') { k = SLOW.t > .5 ? .25 : .25 + .75 * (1 - SLOW.t / .5); SLOW.t -= dt; } else SLOW.t = 0;
+  const on = SLOW.t > .35; if (on !== document.body.classList.contains('slowmo')) document.body.classList.toggle('slowmo', on);   // 上下黑邊：電影感
+  if (k !== 1 || SLOW.k !== 1) { for (const a of document.getAnimations()) if (!a.effect || !a.effect.target || !a.effect.target.closest || !a.effect.target.closest('#cine')) a.playbackRate = k; }   // 跳出來的字、喊招也一起變慢
+  SLOW.k = k; return k;
 }
 function loop(now) {
   requestAnimationFrame(loop);
-  let dt = Math.min(.05, (now - last) / 1000); last = now;
-  if (NET.role !== 'client') dt *= slowMo(dt);
+  const raw = Math.min(.25, (now - last) / 1000); let dt = Math.min(.05, raw); last = now;
+  if (NET.role !== 'client') dt *= slowMo(raw);   // 慢動作的長短用真實經過的時間算，手機卡卡的也不會拖長
+  GT += dt;
   readKeys(); music.fast(G.phase === 'play' && G.sinkIdx >= 6);
   for (let s = 0; s < FF; s++) {
     if (NET.role === 'client') { if (s === 0) netTick(dt); continue; }
