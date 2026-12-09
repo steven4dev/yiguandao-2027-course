@@ -67,7 +67,7 @@ export default {
         c.jump = 1; const pts = es.map(e => [e.x, e.z]);
         for (let k = 0; k < 4; k++) { let x, z, n = 0; do { const a = rnd(0, 6.28), r = rnd(0, 11 * S); x = Math.cos(a) * r; z = Math.sin(a) * r; n++; } while (!ground(x, z) && n < 20); pts.push([x, z]); }
         emit('nu', ...pts.flat().map(R2));
-        after(1.4, () => { shk(1.2); for (const [x, z] of pts) { ringFx(x, z, 1, 2.8, 0xffffff, .4); for (const e of foes(c)) { const dx = e.x - x, dz = e.z - z, dist = Math.hypot(dx, dz); if (dist < 2.7) hurt(e, 2, c, { kx: dx / (dist || 1) * 8, kz: dz / (dist || 1) * 8 }); } } });
+        after(1.4, () => { shk(1.2); const once = new Set(); for (const [x, z] of pts) { ringFx(x, z, 1, 2.8, 0xffffff, .4); for (const e of foes(c)) { const dx = e.x - x, dz = e.z - z, dist = Math.hypot(dx, dz); if (dist < 2.7 && !once.has(e)) { once.add(e); hurt(e, 2, c, { kx: dx / (dist || 1) * 8, kz: dz / (dist || 1) * 8 }); } } } });   // 同一人站在兩個落點中間也只吃一次（大招會無視無敵時間）
       }
       if (id === 'soy') {
         emit('sw'); const hit = new Set();

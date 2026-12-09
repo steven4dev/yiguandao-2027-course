@@ -125,7 +125,7 @@ export function createSim(G, o) {
   function hurt(t, dmg, src, h = {}) {
     if (!t.alive || G.phase !== 'play') return false;
     if (t.dashT > 0) { pop('閃!', t.x, t.z, '#9ff'); return false; }
-    if (t.inv > 0 && !h.unblock) return false;
+    if (t.inv > 0 && !h.unblock && !(own && own === src)) return false;   // 大招（own 是出招的人）無視被打後的無敵時間，不然剛打完普攻接大招會整招落空
     if (P.guard && !P.guard(t, src, h, K)) return false;   // 角色包自己的防禦（例如舉盾擋下、蓄力不被擊退）
     if (o.god && t.human) dmg = 0;
     if (t.st.fear > 0) dmg *= 2;
@@ -320,7 +320,7 @@ export function createSim(G, o) {
       const p = G.projs[i]; p.x += p.dx * p.sp * dt; p.z += p.dz * p.sp * dt; p.life -= dt;
       let gone = p.life <= 0;
       if (!gone) for (const b of OBS) { const w = obsNow(b); if (w && Math.hypot(p.x - w[0], p.z - w[1]) < w[2]) { gone = true; ringFx(R2(p.x), R2(p.z), .2, .9, 0xffffff, .25, 1); break; } }
-      if (!gone) for (const e of G.chars) if (e !== p.owner && e.alive && Math.hypot(e.x - p.x, e.z - p.z) < p.r + .65) { if (e.dashT > 0) continue; if (p.pierce) { p.hit = p.hit || new Set(); if (!p.hit.has(e)) { p.hit.add(e); p.onHit(e); } continue; } p.onHit(e); gone = true; break; }   // pierce：穿過去繼續飛，每人只打一次
+      if (!gone) for (const e of G.chars) if (e !== p.owner && e.alive && Math.hypot(e.x - p.x, e.z - p.z) < p.r + .65) { if (e.dashT > 0) continue; if (p.pierce) { p.hit = p.hit || new Set(); if (!p.hit.has(e)) { p.hit.add(e); own = p.ult ? p.owner : null; p.onHit(e); own = null; } continue; } own = p.ult ? p.owner : null; p.onHit(e); own = null; gone = true; break; }   // pierce：穿過去繼續飛，每人只打一次
       if (gone) G.projs.splice(i, 1);
     }
     for (let i = G.fields.length - 1; i >= 0; i--) { const f = G.fields[i]; f.life -= dt; own = f.own; f.upd(Math.min(1, 1 - Math.max(0, f.life) / f.max)); own = null; if (f.life <= 0) G.fields.splice(i, 1); }
