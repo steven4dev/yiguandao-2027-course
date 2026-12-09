@@ -444,7 +444,7 @@ body.kid .evoFold{display:none}body.kid .cdsc{font-size:15px;line-height:1.45}bo
 <script src="../../game/qrcode.js"></script>
 <script type="module">
 'use strict';
-const VER = 'v261204.41';
+const VER = 'v261209.01';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
@@ -712,10 +712,225 @@ function faceTex(d) {
   g.font = `900 70px ${SERIF}`; g.lineWidth = 9; g.strokeStyle = '#12061c'; g.strokeText(d.ch, 64, 84); g.fillStyle = d.col; g.fillText(d.ch, 64, 84);
   return texOf(c);
 }
+/* ───────── 角色包（試做中）：?pack=shoushi 守時篇 ─────────
+   目前只試做「滑手機魔」（取代 se 的外觀）；其他心魔、武器、文字之後再換。沒加參數就是原版 */
+const PACK = Q.get('pack') === 'shoushi' ? 'shoushi' : 'base';
+// 把好幾塊幾何體合成一塊（各自帶頂點顏色），整隻心魔一次畫完，幾百隻也不卡
+function mergeColored(parts) {
+  let n = 0; const gs = parts.map(([g, col]) => { const ng = g.index ? g.toNonIndexed() : g; n += ng.attributes.position.count; return [ng, new THREE.Color(col)]; });
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), colr = new Float32Array(n * 3); let o = 0;
+  for (const [g, c] of gs) { const P_ = g.attributes.position, N_ = g.attributes.normal; for (let i = 0; i < P_.count; i++, o++) { pos.set([P_.getX(i), P_.getY(i), P_.getZ(i)], o * 3); nor.set([N_.getX(i), N_.getY(i), N_.getZ(i)], o * 3); colr.set([c.r, c.g, c.b], o * 3); } }
+  const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); out.setAttribute('color', new THREE.BufferAttribute(colr, 3)); return out;
+}
+const rrShape = (w, h, r) => { const s = new THREE.Shape(), x = -w / 2, y = -h / 2; s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r); s.lineTo(x + w, y + h - r); s.quadraticCurveTo(x + w, y + h, x + w - r, y + h); s.lineTo(x + r, y + h); s.quadraticCurveTo(x, y + h, x, y + h - r); s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y); return s; };
+// 📱 滑手機魔：直立的桃紅色手機，螢幕是它的臉（黑底壞笑），短手短腳；背面有鏡頭，從背後看也認得出是手機
+// 尺寸以原本鬼影為準：高約 1.2、腳踩在 y=0；正面朝 +Z（畫的時候轉向主角）
+const PHONE = { w: 0.7, h: 0.98, d: 0.14, bevel: 0.06, y0: 0.2 };
+function makePhoneGeo() {
+  const { w, h, d, bevel, y0 } = PHONE, cy = y0 + h / 2, pink = '#ff4fa8', deep = '#d6307f', ink = '#24122e';
+  const body = new THREE.ExtrudeGeometry(rrShape(w, h, 0.17), { depth: d, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 4, curveSegments: 10 });
+  body.translate(0, cy, -d / 2);
+  const leg = (sx) => { const g = new THREE.CapsuleGeometry(0.085, 0.1, 4, 10); g.translate(sx * 0.17, 0.12, 0); return g; };
+  const foot = (sx) => { const g = new THREE.SphereGeometry(0.1, 12, 8); g.scale(1, 0.6, 1.25); g.translate(sx * 0.17, 0.05, 0.04); return g; };
+  const arm = (sx) => { const g = new THREE.CapsuleGeometry(0.065, 0.16, 4, 10); g.rotateZ(sx * 0.55); g.translate(sx * (w / 2 + bevel + 0.06), cy - 0.08, 0.02); return g; };
+  const lens = new THREE.CylinderGeometry(0.075, 0.075, 0.05, 16); lens.rotateX(Math.PI / 2); lens.translate(-0.16, cy + 0.3, -d / 2 - bevel - 0.012);
+  const lens2 = lens.clone(); lens2.translate(0, -0.17, 0);
+  const bump = new THREE.ExtrudeGeometry(rrShape(0.26, 0.42, 0.1), { depth: 0.02, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.015, bevelSegments: 2 }); bump.translate(-0.16, cy + 0.215, -d / 2 - bevel - 0.03);
+  return mergeColored([[body, pink], [leg(-1), deep], [leg(1), deep], [foot(-1), deep], [foot(1), deep], [arm(-1), pink], [arm(1), pink], [bump, deep], [lens, ink], [lens2, ink]]);
+}
+// 螢幕：黑底、微微發光的壞笑臉（自己發光，夜裡也看得清楚）
+function phoneScreenTex() {
+  const W_ = 160, H_ = 224, c = mk(W_, H_), g = c.getContext('2d');
+  const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+  const bg = g.createLinearGradient(0, 0, W_, H_); bg.addColorStop(0, '#3a2a5a'); bg.addColorStop(0.5, '#171024'); bg.addColorStop(1, '#0c0814');
+  rr(0, 0, W_, H_, 26); g.fillStyle = bg; g.fill();
+  g.fillStyle = 'rgba(0,0,0,.8)'; rr(W_ / 2 - 22, 10, 44, 11, 6); g.fill();   // 瀏海
+  g.fillStyle = 'rgba(255,255,255,.07)'; g.beginPath(); g.moveTo(0, 40); g.lineTo(W_, 0); g.lineTo(W_, 30); g.lineTo(0, 92); g.fill();   // 玻璃反光
+  g.fillStyle = '#fff'; g.shadowColor = '#ff7ad0'; g.shadowBlur = 10;
+  for (const sx of [-1, 1]) {   // 斜斜往下壓的壞眼睛
+    g.beginPath(); const ex = W_ / 2 + sx * 32, ey = 96;
+    g.moveTo(ex - sx * 26, ey - 16); g.quadraticCurveTo(ex + sx * 22, ey - 4, ex + sx * 24, ey + 4); g.quadraticCurveTo(ex + sx * 4, ey + 22, ex - sx * 20, ey + 4); g.closePath(); g.fill();
+  }
+  g.shadowBlur = 0; g.fillStyle = '#1a0f26'; for (const sx of [-1, 1]) { g.beginPath(); g.arc(W_ / 2 + sx * 28, 101, 7, 0, TAU); g.fill(); }
+  g.shadowBlur = 10; g.fillStyle = '#fff';   // 咧嘴壞笑，露出一排牙
+  g.beginPath(); g.moveTo(W_ / 2 - 40, 140); g.quadraticCurveTo(W_ / 2, 152, W_ / 2 + 40, 136); g.quadraticCurveTo(W_ / 2 + 12, 186, W_ / 2 - 40, 140); g.fill();
+  g.shadowBlur = 0; g.strokeStyle = '#1a0f26'; g.lineWidth = 3; for (const x of [-18, 0, 18]) { g.beginPath(); g.moveTo(W_ / 2 + x, 140); g.lineTo(W_ / 2 + x, 166); g.stroke(); }
+  g.fillStyle = '#ffd36b'; g.shadowColor = '#ffd36b'; g.shadowBlur = 8; const st = (x, y, r) => { g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r * 0.3, y - r * 0.3); g.lineTo(x + r, y); g.lineTo(x + r * 0.3, y + r * 0.3); g.lineTo(x, y + r); g.lineTo(x - r * 0.3, y + r * 0.3); g.lineTo(x - r, y); g.lineTo(x - r * 0.3, y - r * 0.3); g.fill(); };
+  st(W_ - 30, 42, 11); st(W_ - 50, 62, 6);
+  return texOf(c);
+}
+// ── 其他八隻：共用的小工具（尺寸單位同上：寬約 1、腳踩 y=0、正面朝 +Z）──
+const at = (g, x, y, z) => { g.translate(x, y, z); return g; };
+const SPH = (r, sx, sy, sz, x, y, z, seg = 16) => { const g = new THREE.SphereGeometry(r, seg, Math.round(seg * 0.75)); g.scale(sx, sy, sz); return at(g, x, y, z); };
+const CAP = (r, len, x, y, z, rz = 0, rx = 0) => { const g = new THREE.CapsuleGeometry(r, len, 4, 10); g.rotateZ(rz); g.rotateX(rx); return at(g, x, y, z); };
+const CYL = (r0, r1, h, x, y, z, rx = 0, seg = 20) => { const g = new THREE.CylinderGeometry(r0, r1, h, seg); g.rotateX(rx); return at(g, x, y, z); };
+const BOX = (w, h, d, x, y, z, rz = 0) => { const g = new THREE.BoxGeometry(w, h, d); g.rotateZ(rz); return at(g, x, y, z); };
+const feet = (col, dx = 0.2, z = 0.02, r = 0.11) => [[SPH(r, 1, 0.75, 1.2, -dx, r * 0.75, z), col], [SPH(r, 1, 0.75, 1.2, dx, r * 0.75, z), col]];
+// 臉的貼圖：透明底，畫眼睛、嘴巴（不受燈光影響，夜裡也看得清楚）
+function faceCanvas(w, h, draw) {
+  const c = mk(w, h), g = c.getContext('2d'); g.lineCap = 'round'; g.lineJoin = 'round';
+  const K = {
+    eye(x, y, r, px = 0, py = 0, lid = 0, ang = 0) {   // 白眼球＋黑眼珠；lid：上眼皮蓋住的比例（壞、懶的眼神），ang：眼皮的斜度
+      g.save(); g.beginPath(); g.arc(x, y, r, 0, TAU); g.fillStyle = '#fff'; g.fill(); g.lineWidth = r * 0.12; g.strokeStyle = '#1a1020'; g.stroke(); g.clip();
+      g.beginPath(); g.arc(x + px * r * 0.45, y + py * r * 0.45, r * 0.55, 0, TAU); g.fillStyle = '#1a1020'; g.fill();
+      g.beginPath(); g.arc(x + px * r * 0.45 - r * 0.18, y + py * r * 0.45 - r * 0.2, r * 0.16, 0, TAU); g.fillStyle = '#fff'; g.fill();
+      if (lid > 0) { g.translate(x, y); g.rotate(ang); g.fillStyle = K.lidCol || '#1a1020'; g.fillRect(-r * 1.2, -r * 1.2, r * 2.4, r * 2.4 * lid); }
+      g.restore();
+    },
+    brow(x, y, len, ang, wdt = 7) { g.save(); g.translate(x, y); g.rotate(ang); g.strokeStyle = '#1a1020'; g.lineWidth = wdt; g.beginPath(); g.moveTo(-len / 2, 0); g.lineTo(len / 2, 0); g.stroke(); g.restore(); },
+    arc(x, y, r, a0, a1, wdt = 6, col = '#1a1020') { g.beginPath(); g.arc(x, y, r, a0, a1); g.strokeStyle = col; g.lineWidth = wdt; g.stroke(); },
+    mouth(x, y, w, h, tongue) {   // 張開的嘴（深色）＋可有可無的舌頭
+      g.save(); g.beginPath(); g.moveTo(x - w / 2, y); g.quadraticCurveTo(x, y + h * 2, x + w / 2, y); g.closePath(); g.fillStyle = '#3a0f1e'; g.fill(); g.clip();
+      if (tongue) { g.beginPath(); g.ellipse(x, y + h * 1.1, w * 0.3, h * 0.6, 0, 0, TAU); g.fillStyle = '#ff6f8a'; g.fill(); }
+      g.restore();
+    },
+    tongue(x, y, w, h) { g.beginPath(); g.moveTo(x - w / 2, y); g.lineTo(x - w / 2, y + h - w / 2); g.arc(x, y + h - w / 2, w / 2, Math.PI, 0, true); g.lineTo(x + w / 2, y); g.fillStyle = '#ff6f8a'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#c23a5a'; g.beginPath(); g.moveTo(x, y + 4); g.lineTo(x, y + h * 0.55); g.stroke(); },
+    blush(x, y, r) { g.beginPath(); g.ellipse(x, y, r, r * 0.6, 0, 0, TAU); g.fillStyle = 'rgba(255,110,140,.45)'; g.fill(); },
+    text(t, x, y, size, col, rot = 0) { g.save(); g.translate(x, y); g.rotate(rot); g.font = `900 ${size}px ${SANS}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = size * 0.16; g.strokeStyle = '#fff'; g.strokeText(t, 0, 0); g.fillStyle = col; g.fillText(t, 0, 0); g.restore(); },
+  };
+  draw(g, K); return texOf(c);
+}
+// 😴 貪睡魔：胖胖的枕頭，四角翹起，閉眼打呼、頭上飄 Zzz
+function makePillowGeo() {
+  const c = '#9fb2c8', d = '#7a8ea6', body = new THREE.ExtrudeGeometry(rrShape(0.84, 0.46, 0.2), { depth: 0.36, bevelEnabled: true, bevelThickness: 0.14, bevelSize: 0.1, bevelSegments: 6, curveSegments: 10 });
+  body.translate(0, 0.36, -0.18); const parts = [[body, c]];
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) { const k = new THREE.ConeGeometry(0.08, 0.16, 10); k.rotateZ(-sx * (Math.PI / 2 + sy * 0.6)); k.translate(sx * 0.54, 0.36 + sy * 0.27, 0); parts.push([k, c]); }   // 四個角翹起來
+  return mergeColored([...parts, ...feet(d, 0.26, 0.06, 0.08)]);
+}
+const pillowFace = () => faceCanvas(256, 256, (g, K) => {
+  K.arc(92, 150, 22, 0.15 * Math.PI, 0.85 * Math.PI, 7); K.arc(164, 150, 22, 0.15 * Math.PI, 0.85 * Math.PI, 7);   // 閉眼
+  g.beginPath(); g.ellipse(128, 196, 14, 18, 0, 0, TAU); g.fillStyle = '#3a0f1e'; g.fill();   // 打呼的 o 嘴
+  g.beginPath(); g.arc(160, 200, 13, 0, TAU); g.fillStyle = 'rgba(200,235,255,.85)'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke();   // 鼻涕泡泡
+  K.blush(70, 178, 14); K.blush(186, 178, 14);
+  K.text('Z', 186, 60, 46, '#6a5ad8', -0.2); K.text('z', 222, 30, 32, '#6a5ad8', -0.2);
+});
+// 🎮 貪玩魔：直立的紅色遊戲手把，左邊十字鍵、右邊四顆彩色按鈕，中間一雙興奮的大眼睛
+function makePadGeo() {
+  const c = '#ff4d3d', d = '#d6302a', cy = 0.55, ext = (sh, z) => { const g = new THREE.ExtrudeGeometry(sh, { depth: 0.22, bevelEnabled: true, bevelThickness: 0.07, bevelSize: 0.07, bevelSegments: 4, curveSegments: 10 }); return at(g, 0, 0, z); };
+  const grip = (sx) => { const s_ = new THREE.Shape(); s_.absellipse(sx * 0.33, cy - 0.17, 0.2, 0.26, 0, TAU); return ext(s_, -0.11); };
+  const body = new THREE.ExtrudeGeometry(rrShape(0.96, 0.4, 0.18), { depth: 0.22, bevelEnabled: true, bevelThickness: 0.07, bevelSize: 0.07, bevelSegments: 4, curveSegments: 10 }); body.translate(0, cy + 0.04, -0.11);
+  const fz = 0.11 + 0.07 + 0.02, bt = [['#ffd23d', 0, 0.07], ['#4cc26a', 0.07, 0], ['#3a9cff', -0.07, 0], ['#ff7ab0', 0, -0.07]];
+  return mergeColored([[body, c], [grip(-1), c], [grip(1), c],
+    [BOX(0.2, 0.065, 0.05, -0.33, cy + 0.06, fz), '#2a2230'], [BOX(0.065, 0.2, 0.05, -0.33, cy + 0.06, fz), '#2a2230'],
+    ...bt.map(([col, x, y]) => [SPH(0.042, 1, 1, 0.7, 0.33 + x, cy + 0.06 + y, fz), col]),
+    [CAP(0.07, 0.08, -0.33, 0.13, 0), d], [CAP(0.07, 0.08, 0.33, 0.13, 0), d], ...feet(d, 0.33, 0.04, 0.09)]);
+}
+const padFace = () => faceCanvas(256, 192, (g, K) => {
+  K.eye(98, 80, 31, 0.2, -0.1); K.eye(158, 80, 31, -0.2, -0.1);
+  K.mouth(128, 128, 56, 18, true);
+});
+// 🐌 拖延魔：紫色蝸牛，背上的殼是一個時鐘（鐘面朝上，從上面也看得到），半睜著眼懶洋洋
+function makeSnailGeo() {
+  const c = '#c4a2ff', sh = '#8a4ff0', parts = [[SPH(0.3, 1.1, 0.5, 1.8, 0, 0.13, 0), c], [SPH(0.25, 1, 1.05, 0.95, 0, 0.5, 0.36), c]];
+  const tilt = -0.95, shell = new THREE.CylinderGeometry(0.4, 0.4, 0.3, 28); shell.rotateX(Math.PI / 2 + tilt); shell.translate(0, 0.5, -0.28);
+  parts.push([shell, sh]);
+  // 鐘面、指針：沿著鐘面的法線往外放一點
+  const nrm = new THREE.Vector3(0, 0, 1).applyAxisAngle(X_AXIS, tilt), base = new THREE.Vector3(0, 0.5, -0.28).addScaledVector(nrm, 0.16);
+  const onDial = (g, lift) => { g.rotateX(tilt); const p = base.clone().addScaledVector(nrm, lift); g.translate(p.x, p.y, p.z); return g; };
+  const face = new THREE.CylinderGeometry(0.29, 0.29, 0.02, 28); face.rotateX(Math.PI / 2);
+  const hh = new THREE.BoxGeometry(0.04, 0.17, 0.02); hh.translate(0, 0.085, 0); hh.rotateZ(-2.2);
+  const mh = new THREE.BoxGeometry(0.03, 0.24, 0.02); mh.translate(0, 0.12, 0);
+  parts.push([onDial(face, 0), '#fff3e0'], [onDial(hh, 0.02), '#3a2a50'], [onDial(mh, 0.02), '#3a2a50']);
+  for (let i = 0; i < 12; i += 3) { const t = new THREE.BoxGeometry(0.03, 0.06, 0.02); t.translate(0, 0.23, 0); t.rotateZ(i / 12 * TAU); parts.push([onDial(t, 0.015), '#3a2a50']); }
+  for (const sx of [-1, 1]) parts.push([CAP(0.035, 0.12, sx * 0.1, 0.78, 0.36, sx * -0.3), c], [SPH(0.06, 1, 1, 1, sx * 0.13, 0.88, 0.36), c]);   // 觸角
+  return mergeColored(parts);
+}
+const snailFace = () => faceCanvas(192, 160, (g, K) => {
+  K.lidCol = '#c4a2ff'; K.eye(68, 64, 24, 0, 0.3, 0.55, 0); K.eye(124, 64, 24, 0, 0.3, 0.55, 0); K.lidCol = null;
+  K.arc(68, 64, 24, 1.15 * Math.PI, 1.85 * Math.PI, 0); g.strokeStyle = '#1a1020'; g.lineWidth = 6; for (const x of [68, 124]) { g.beginPath(); g.moveTo(x - 26, 58); g.lineTo(x + 26, 58); g.stroke(); }   // 半垂的眼皮線
+  g.lineWidth = 5; g.beginPath(); g.moveTo(84, 120); g.quadraticCurveTo(96, 112, 110, 120); g.stroke();   // 撇嘴
+});
+// 🙊 藉口魔：青綠色的對話泡泡，左下有小尾巴；眼睛往上飄、吐舌頭
+function makeBubbleGeo() {
+  const c = '#40d8c8', d = '#2bb0a3', tail = new THREE.ConeGeometry(0.13, 0.3, 12); tail.rotateZ(-2.5); tail.translate(-0.3, 0.2, 0.05);
+  return mergeColored([[SPH(0.5, 1, 0.82, 0.62, 0, 0.6, 0, 24), c], [tail, c], ...feet(d, 0.2, 0.02, 0.1)]);
+}
+const bubbleFace = () => faceCanvas(256, 224, (g, K) => {
+  K.eye(96, 86, 30, 0.4, -0.75); K.eye(164, 86, 30, 0.4, -0.75);
+  K.mouth(128, 140, 40, 10); K.tongue(128, 146, 26, 40);
+  K.blush(64, 128, 12); K.blush(196, 128, 12);
+});
+// 🍬 零食魔：金黃色糖果，兩端包裝紙扭轉；斜眼、舔嘴唇
+function makeCandyGeo() {
+  const c = '#ffc23d', w = '#ffe07a', d = '#e0a020', cy = 0.45, wrap = (sx) => { const g = new THREE.ConeGeometry(0.24, 0.3, 14); g.rotateZ(sx * Math.PI / 2); g.translate(sx * 0.55, cy, 0); return g; };
+  const knot = (sx) => SPH(0.07, 1, 1, 1, sx * 0.4, cy, 0);
+  return mergeColored([[SPH(0.42, 1, 0.78, 0.8, 0, cy, 0, 22), c], [wrap(-1), w], [wrap(1), w], [knot(-1), w], [knot(1), w], ...feet(d, 0.17, 0.02, 0.09)]);
+}
+const candyFace = () => faceCanvas(224, 192, (g, K) => {
+  K.lidCol = '#ffc23d'; K.eye(82, 80, 22, 0.35, 0.2, 0.45, 0.15); K.eye(142, 80, 22, 0.35, 0.2, 0.45, -0.15); K.lidCol = null;
+  g.strokeStyle = '#1a1020'; g.lineWidth = 6; g.beginPath(); g.moveTo(86, 130); g.quadraticCurveTo(112, 146, 140, 128); g.stroke();   // 得意的笑
+  K.tongue(132, 130, 20, 24);
+});
+// 👥 從眾魔：三顆橘色小圓頭排排站（中間的往前一點），一樣的表情、一起皺眉跟風
+function makeCrowdGeo() {
+  const c = '#ff8a2a', d = '#d9680f', parts = [];
+  for (const [x, z, r] of [[-0.33, -0.04, 0.24], [0.33, -0.04, 0.24], [0, 0.06, 0.28]]) parts.push([SPH(r, 1, 0.95, 1, x, r + 0.1, z, 18), c], [SPH(0.06, 1, 0.7, 1.2, x - 0.09, 0.05, z + 0.05), d], [SPH(0.06, 1, 0.7, 1.2, x + 0.09, 0.05, z + 0.05), d]);
+  return mergeColored(parts);
+}
+const crowdFace = () => faceCanvas(320, 160, (g, K) => {
+  for (const [x, y, k] of [[56, 82, 0.85], [264, 82, 0.85], [160, 92, 1]]) {
+    K.eye(x - 20 * k, y, 15 * k, 0, 0.2); K.eye(x + 20 * k, y, 15 * k, 0, 0.2);
+    K.brow(x - 20 * k, y - 18 * k, 24 * k, 0.4, 5); K.brow(x + 20 * k, y - 18 * k, 24 * k, -0.4, 5);
+    K.mouth(x, y + 26 * k, 22 * k, 7 * k);
+  }
+});
+// 👑 失約大魔王：兇巴巴的紅色大鬧鐘，頭頂兩顆金色鈴鐺、小皇冠，握著拳頭；鐘面就是它的臉（指針歪掉）
+function makeAlarmGeo() {
+  const c = '#ff3355', d = '#c81e3e', gold = '#ffcf5a', cy = 0.62, parts = [[CYL(0.46, 0.46, 0.34, 0, cy, 0, Math.PI / 2, 32), c], [CYL(0.4, 0.4, 0.36, 0, cy, 0, Math.PI / 2, 32), '#fff3e6']];
+  for (const sx of [-1, 1]) { const b = new THREE.SphereGeometry(0.17, 16, 10, 0, TAU, 0, Math.PI / 2); b.rotateZ(sx * 0.55); b.translate(sx * 0.3, cy + 0.42, 0); parts.push([b, gold], [CAP(0.025, 0.12, sx * 0.24, cy + 0.38, 0, sx * 0.55), '#3a2a50']); }
+  parts.push([CYL(0.13, 0.15, 0.08, 0, cy + 0.5, 0), gold]);
+  for (let i = 0; i < 5; i++) { const sp = new THREE.ConeGeometry(0.035, 0.1, 6); sp.translate((i - 2) * 0.05, cy + 0.59, 0); parts.push([sp, gold]); }   // 皇冠尖
+  for (const sx of [-1, 1]) parts.push([CAP(0.07, 0.14, sx * 0.53, cy - 0.05, 0.03, sx * 0.9), c], [SPH(0.11, 1, 1, 1, sx * 0.62, cy - 0.15, 0.08), c]);   // 手臂＋拳頭
+  parts.push([CAP(0.07, 0.06, -0.22, 0.12, 0), d], [CAP(0.07, 0.06, 0.22, 0.12, 0), d], ...feet(d, 0.22, 0.05, 0.1));
+  return mergeColored(parts);
+}
+const alarmFace = () => faceCanvas(256, 256, (g, K) => {
+  g.fillStyle = '#3a2a50'; for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU, r0 = i % 3 ? 104 : 96; g.save(); g.translate(128 + Math.sin(a) * r0, 128 - Math.cos(a) * r0); g.rotate(a); g.fillRect(-3, -8, 6, i % 3 ? 10 : 16); g.restore(); }
+  K.eye(92, 104, 26, 0.2, 0.25); K.eye(164, 104, 26, -0.2, 0.25);
+  K.brow(90, 72, 52, 0.45, 12); K.brow(166, 72, 52, -0.45, 12);
+  g.strokeStyle = '#2a1a3a'; g.lineWidth = 9; g.beginPath(); g.moveTo(128, 140); g.lineTo(92, 196); g.moveTo(128, 140); g.lineTo(176, 168); g.stroke();   // 歪掉的指針
+  g.beginPath(); g.arc(128, 140, 10, 0, TAU); g.fillStyle = '#ff3355'; g.fill();
+});
+// 💔 失信大魔：兩隻兇巴巴的大拳頭碰在一起，中間一道發光的裂痕（約定被撕裂）
+function makeFistsGeo() {
+  const parts = [];
+  for (const [sx, c, d] of [[-1, '#8a2440', '#6a1a32'], [1, '#ff2a44', '#c81a34']]) {
+    const f = new THREE.ExtrudeGeometry(rrShape(0.4, 0.44, 0.14), { depth: 0.3, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.07, bevelSegments: 4, curveSegments: 8 });
+    f.translate(sx * 0.27, 0.5, -0.15); parts.push([f, c]);   // 拳頭
+    for (let k = 0; k < 4; k++) parts.push([SPH(0.07, 0.8, 1, 1.5, sx * 0.05, 0.66 - k * 0.11, 0), c]);   // 指節朝中間，碰在一起
+    parts.push([CAP(0.065, 0.16, sx * 0.2, 0.33, 0.2, Math.PI / 2), d]);   // 大拇指橫在前面下方
+    { const cf = new THREE.CylinderGeometry(0.2, 0.22, 0.16, 18); cf.rotateZ(sx * Math.PI / 2); cf.translate(sx * 0.6, 0.5, 0); parts.push([cf, d]); }   // 袖口
+    parts.push([SPH(0.09, 1, 0.75, 1.2, sx * 0.27, 0.07, 0.03), d]);   // 腳
+  }
+  return mergeColored(parts);
+}
+const fistsFace = () => faceCanvas(288, 192, (g, K) => {
+  for (const sx of [-1, 1]) { const x = 144 + sx * 82; K.eye(x - 18, 92, 17, -sx * 0.5, 0.2); K.eye(x + 18, 92, 17, -sx * 0.5, 0.2); K.brow(x - 18, 70, 26, 0.45, 6); K.brow(x + 18, 70, 26, -0.45, 6); }
+  g.shadowColor = '#ffd36b'; g.shadowBlur = 16; g.fillStyle = '#fff3b0';   // 中間發光的裂痕（閃電形）
+  g.beginPath(); g.moveTo(150, 10); g.lineTo(130, 80); g.lineTo(152, 84); g.lineTo(128, 180); g.lineTo(164, 92); g.lineTo(142, 88); g.lineTo(164, 10); g.closePath(); g.fill();
+});
+const MODEL = PACK === 'shoushi' ? {
+  se: { geo: makePhoneGeo, face: phoneScreenTex, fw: PHONE.w + 0.02, fh: PHONE.h + 0.02, fz: PHONE.d / 2 + PHONE.bevel + 0.004, fy: PHONE.y0 + PHONE.h / 2 },
+  lan: { geo: makePillowGeo, face: pillowFace, fw: 0.9, fh: 0.9, fz: 0.33, fy: 0.42, at: true },
+  qi: { geo: makePadGeo, face: padFace, fw: 0.72, fh: 0.54, fz: 0.2, fy: 0.62, at: true },
+  jiu: { geo: makeSnailGeo, face: snailFace, fw: 0.5, fh: 0.42, fz: 0.6, fy: 0.52, at: true },
+  yi: { geo: makeBubbleGeo, face: bubbleFace, fw: 0.72, fh: 0.63, fz: 0.32, fy: 0.6, at: true },
+  cai: { geo: makeCandyGeo, face: candyFace, fw: 0.7, fh: 0.6, fz: 0.34, fy: 0.47, at: true },
+  ao: { geo: makeCrowdGeo, face: crowdFace, fw: 1.05, fh: 0.52, fz: 0.34, fy: 0.53, at: true },
+  kao: { geo: makeAlarmGeo, face: alarmFace, fw: 0.8, fh: 0.8, fz: 0.19, fy: 0.62, at: true },
+  jie: { geo: makeFistsGeo, face: fistsFace, fw: 0.95, fh: 0.63, fz: 0.25, fy: 0.55, at: true },
+} : {};
 const EP = {};
 function buildEnemyMeshes() {
   for (const t in ET) {
-    const d = ET[t], max = d.boss ? 3 : 950;
+    const d = ET[t], max = d.boss ? 3 : 950, M = MODEL[t];
+    if (M) {   // 角色包的立體模型：本體帶自己的顏色（頂點色），螢幕／臉是一張跟著身體轉的貼圖
+      EP[t] = { model: M,
+        body: new Pool(M.geo(), new THREE.MeshLambertMaterial({ color: '#ffffff', vertexColors: true, emissive: new THREE.Color(d.col).multiplyScalar(0.12) }), max, 1),
+        face: new Pool(PLANE, new THREE.MeshBasicMaterial(M.at ? { map: M.face(), alphaTest: 0.35, fog: false } : { map: M.face(), transparent: true, fog: false }), max, 1),
+        rgb: RGB(d.col) };
+      continue;
+    }
     EP[t] = {
       body: new Pool(GHOST, new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: new THREE.Color(d.col).multiplyScalar(0.3), side: THREE.DoubleSide }), max, 1),
       face: new Pool(PLANE, new THREE.MeshBasicMaterial({ map: faceTex(d), transparent: true, depthWrite: false, fog: false }), max, 6),
@@ -729,8 +944,9 @@ const crown = new THREE.Group(); scene.add(crown); crown.visible = false;
 // 金龍的頭
 const dragonHead = new THREE.Group(); scene.add(dragonHead); dragonHead.visible = false;   // 舊的龍頭（已改用 dragon.js，保留不用）
 const { makeDragon } = await import('../dragon.js');
+const { makeNaga } = PACK === 'shoushi' ? await import('../naga.js') : {};   // 守時篇：大招的金龍換成泰國那伽（三頭蛇神）
 const DRAGONS = [];
-function getDragon(i) { if (!DRAGONS[i]) { const D = makeDragon(THREE, { r: 36, N: 110, glow: 1.1 }); D.sp = []; D.setOpacity(0); scene.add(D.group); DRAGONS[i] = D; } return DRAGONS[i]; }
+function getDragon(i) { if (!DRAGONS[i]) { const D = (makeNaga || makeDragon)(THREE, { r: 36, N: 110, glow: 1.1 }); D.sp = []; D.setOpacity(0); scene.add(D.group); DRAGONS[i] = D; } return DRAGONS[i]; }
 {
   const gold = new THREE.MeshLambertMaterial({ color: '#ffcf5a', emissive: '#a85a00' }), red = new THREE.MeshLambertMaterial({ color: '#ff5a2a', emissive: '#7a1a00' }), eye = new THREE.MeshBasicMaterial({ color: '#ff2a2a' }), cream = new THREE.MeshLambertMaterial({ color: '#fff3c4', emissive: '#806030' });
   const head = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 14), gold); head.scale.set(1, 0.8, 1.5); dragonHead.add(head);
@@ -921,7 +1137,10 @@ function edgePos(a, pad = 1.12) {
   const [x, y] = groundAt((cx / m) * pad, Math.min(1.05, (cy / m) * pad)), dx = x - P.x, dy = y - P.y, d = Math.hypot(dx, dy) || 1, lim = Math.min(d, 1100);
   return [P.x + (dx / d) * lim, P.y + (dy / d) * lim];
 }
+const GALLERY = Q.has('gallery');   // 測試用：心魔圖鑑（見檔案最後）
+const ONLY = ET[Q.get('only')] && !ET[Q.get('only')].boss ? Q.get('only') : null;   // 測試用：?only=se 只出這一種心魔（看角色包模型）
 function pickType() {
+  if (ONLY) return ONLY;
   const t = G.t, pool = [['qi', 10]];
   if (t > 25) pool.push(['se', 8]); if (t > 80) pool.push(['jiu', 6]); if (t > 140) pool.push(['cai', 6]);
   if (t > 200) pool.push(['yi', 5]); if (t > 260) pool.push(['ao', 4]); if (t > 330) pool.push(['lan', 2.5]);
@@ -1368,6 +1587,7 @@ function render(now, rdt) {
   CAM.k += (CAM.kT - CAM.k) * l; CAM.pitch += (CAM.pT - CAM.pitch) * l;
   CAM.yaw = play ? CAM.yaw * (1 - l) : now * 0.06;
   CAM.x += (P.x - CAM.x) * Math.min(1, rdt * 10); CAM.z += (P.y - CAM.z) * Math.min(1, rdt * 10);
+  if (GALLERY) { CAM.x = 0; CAM.z = -10; CAM.yaw = 0; CAM.k = 0.62; CAM.pitch = 0.7; }   // 測試用圖鑑：鏡頭固定在心魔前面
   const sh = (G.shake || 0) * 1.6;
   placeCam(CAM.x, CAM.z, CAM.k, CAM.pitch, CAM.yaw, rand(-sh, sh), rand(-sh, sh));
   camQ.copy(cam.quaternion);
@@ -1402,6 +1622,19 @@ function render(now, rdt) {
   for (const e of enemies) {
     if (e.dead || !near(e.x, e.y, e.r * 2)) continue;
     const ep = EP[e.type], s = e.r * 1.12, y = e.r * 0.28 + Math.sin(now * 5 + e.ph) * e.r * 0.12;
+    if (ep.model) {   // 角色包模型：小跳步走路、左右搖擺，正面（螢幕）朝向主角
+      const M = ep.model, ms = e.r * 2.1, a = Math.atan2(P.x - e.x, P.y - e.y), hop = Math.abs(Math.sin(now * 7 + e.ph)) * e.r * 0.35;
+      _q2.setFromAxisAngle(Y_AXIS, a); _q.setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.sin(now * 7 + e.ph) * 0.14); _q.premultiply(_q2);
+      const tint = e.flash > 0 ? [1.9, 1.9, 1.9] : e.elite ? [1.25, 1.05, 0.55] : C_.one;
+      ep.body.put(e.x, hop, e.y, _q, ms, ms, ms, tint);
+      _p.set(0, M.fy * ms, M.fz * ms).applyQuaternion(_q);
+      if (!(ET[e.type].blink && !GALLERY && Math.sin(now * 9 + e.ph) > 0.6)) ep.face.put(e.x + _p.x, hop + _p.y, e.y + _p.z, _q, M.fw * ms, M.fh * ms, 1, e.flash > 0 ? [1.6, 1.6, 1.6] : C_.one);
+      P_GLOWF.flat(e.x, e.y, 1.5, e.r * 3.6, e.r * 3.6, 0, ep.rgb, 0.35);
+      P_SHADOW.flat(e.x, e.y, 0.8, e.r * 2.3, e.r * 1.7, 0, C_.one);
+      if (e.elite) P_RING.flat(e.x, e.y, 2, e.r * 3.2, e.r * 3.2, now, C_.gold, 0.7);
+      if (e.gift) P_RING.flat(e.x, e.y, 2.2, e.r * 2.8, e.r * 2.8, -now, C_.pink, 1);
+      continue;
+    }
     _q.setFromAxisAngle(Y_AXIS, Math.atan2(P.x - e.x, P.y - e.y));
     ep.body.put(e.x, y, e.y, _q, s, s, s, e.flash > 0 ? C_.one : e.elite ? C_.elite : C_.dark);
     const hid = ET[e.type].blink && Math.sin(now * 9 + e.ph) > 0.6;
@@ -2578,7 +2811,7 @@ function frame(nowMs) {
 }
 // 標題畫面：心魔在遠方徘徊，鏡頭慢慢繞
 function titleMobs() { enemies = []; for (let i = 0; i < 46; i++) { const a = rand(0, TAU), R = rand(160, 700); const e = makeEnemy(['qi', 'se', 'jiu', 'cai', 'yi', 'ao', 'lan'][i % 7], Math.cos(a) * R, Math.sin(a) * R); e.ox = e.x; e.oy = e.y; } }
-function titleTick(t) { for (const e of enemies) { e.x = e.ox + Math.cos(t * 0.4 + e.ph) * 50; e.y = e.oy + Math.sin(t * 0.5 + e.ph) * 40; } }
+let titleTick = function (t) { for (const e of enemies) { e.x = e.ox + Math.cos(t * 0.4 + e.ph) * 50; e.y = e.oy + Math.sin(t * 0.5 + e.ph) * 40; } }
 
 window.__xm = () => ({ state: G.state, t: +G.t.toFixed(1), lv: P.lv, hp: Math.round(P.hp), kills: G.kills, e: enemies.length, tb: (G.tb || []).join('/'), casts: (G.ultN || []).join('/'), weps: P.weps && P.weps.map((w) => w.id + w.lv + (w.evo ? '*' : '')).join(','), fps: Math.round(1000 / ema), won: G.won, dpr: DPR });
 window.__xmDbg = () => ({ cam: cam.position.toArray().map(Math.round), CAM: { ...CAM }, gr: ground.position.toArray(), vr: curVR, P: [P.x, P.y] });
@@ -2600,6 +2833,13 @@ resize(); placeJoy();
 paintGender();
 setHero(myGen()); buildPreview(myGen());
 startDemo();
+// 測試用：?gallery 心魔圖鑑，九種心魔排排站（看角色包模型用，搭配 ?pack=shoushi）
+if (GALLERY) {
+  newRun(); G.state = 'title'; enemies = []; P.x = 0; P.y = 330;
+  const row = (ts, y, gap) => ts.forEach((t, i) => { const e = makeEnemy(t, (i - (ts.length - 1) / 2) * gap, y); e.ox = e.x; e.oy = e.y; e.ph = 0; if (e.boss) e.r *= 0.55; });   // 魔王縮小才排得進同一個畫面
+  row(['se', 'lan', 'qi', 'jiu'], -170, 95); row(['yi', 'cai', 'ao'], -70, 110); row(['kao', 'jie'], 70, 190);
+  titleTick = () => { $('soundHint').hidden = true; }; document.querySelectorAll('.scr').forEach((el) => { el.hidden = true; }); G.clean = true;
+}
 // 從群島點進來、或直接打開：先把聲音引擎準備好（瀏覽器通常還不讓出聲）→ 試著自動恢復；不行就顯示「點一下畫面就有聲音」，點任何地方就開始（靜心配樂＋展示畫面的音效）
 if (!SAVE.muted && !NORENDER) { audio(); BGM.on = true; try { A.ac.resume().then(syncSoundHint, () => {}); } catch (e) {} if (A.ac.state !== 'running') armWake(); }
 $('loading').hidden = true;
