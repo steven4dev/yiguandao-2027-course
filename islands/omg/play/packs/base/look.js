@@ -1,8 +1,8 @@
 /* 角色包：基本款的畫面（人偶配件、七區布景、招式特效、選角說明）
    規則在同資料夾的 rules.js；共用的人偶身形、島嶼、特效工具在 ../../index.html */
 import * as THREE from 'three';
-import { CR0 } from '../../sim.js?v=59';
-import { boomPath, bigBoomPath } from './rules.js?v=59';
+import { CR0 } from '../../sim.js?v=61';
+import { boomPath, bigBoomPath } from './rules.js?v=61';
 
 /* ───────── 島嶼 ───────── */
 // 0 道場擂台、1 竹林、2 摔角場、3 冰原、4 大草原、5 城堡、6 火山口
@@ -162,6 +162,16 @@ export function pose(u, walk, t) {
 }
 
 /* ───────── 選角說明 ───────── */
+// 招式表（？說明裡的「招式表」）：每個角色 [普攻說明, 大招說明]，跟著規則改
+export const moves = {
+  fist: ['雙手一收一推，射出拖著速度線的氣功彈，射程遠、收招快，還會穿過去打中後面的人。', '衝上前捲著螺旋火焰垂直升空，起跳瞬間無敵，把貼臉的人打上天。'],
+  ninja: ['往前短衝刺一刀，從背後砍中傷害加倍。', '目標腳下先亮紅圈預警，瞬移到他背後連斬，最後一刀擊飛。'],
+  brute: ['蓄力後揮出重拳，蓄力時不會被打退、打暈，把人水平轟飛。', '一拳擊地，新月形能量刃貼地往前竄，打到的人腳下噴出光柱被掀上天。'],
+  ice: ['在前方落下一陣冰錐，打中的人移動變慢。', '以自己為中心展開冰陣，範圍內全部凍住 1.4 秒（凍住時不會被擊飛）。'],
+  boom: ['射出回力鏢再飛回手上，去程、回程都能打中。', '丟出巨大回力鏢繞場一圈，沿路的人全部打飛。'],
+  shield: ['舉盾往前一撞把人撞暈，之後 1 秒內正面打來的攻擊全部擋掉。', '前方製造黑洞，把附近的人全吸到中心，再一口氣炸開。'],
+  fire: ['一拳打出 4 團往前推進的火焰，一團比一團大；最後一團在地上燒一下，火還能把冰融掉。', '先讓火焰旋渦捲住全身，再往前炸出扇形烈焰大浪，把前方一片的人推出去。'],
+};
 export const desc = {
   fist: '均衡型・新手首選。遠可放氣功波消耗，近有無敵升空斬反殺，沒有明顯弱點。',
   ninja: '突進刺客型。速度最快，突刺從背後砍中傷害加倍；大招瞬移到人背後連斬。',
@@ -169,7 +179,7 @@ export const desc = {
   ice: '控場型。冰錐讓人變慢，大招冰凍領域把周圍的人全部凍住；怕被貼身。',
   boom: '遠程型。回力鏢飛出去還會飛回來，去回都能打；大招巨型回力鏢繞一大圈。',
   shield: '坦克型・防守反擊。盾擊時正面打不動；大招引力黑洞把人吸過來再炸開。',
-  fire: '火焰型・近戰壓制。火焰拳打過的地面會燒一下，火還能把冰融掉；大招烈焰大波往前橫掃。'
+  fire: '火焰型・中距離壓制。火焰拳一拳打出四團往前推進、越燒越大的火焰，最後一團會在地上燒一下，火還能把冰融掉；大招烈焰大波往前橫掃。'
 };
 
 /* ───────── 招式特效（sim.js 用 emit 丟出代號；K：共用的特效工具） ───────── */
@@ -241,6 +251,19 @@ export function makeFx(K) {
     addFx(s, .35, (f, k) => { s.material.opacity = .9 * (1 - k); s.position.set(x + fx * (.8 + k * 1.5), 1, z + fz * (.8 + k * 1.5)); });
   }
   // 炎拳：地面燒起來
+  // 火焰拳：一團往前推進的火焰（r 越大火越大、越高）
+  function fxFireChain(x, z, r) {
+    discFx(x, z, r * 1.1, 0xff5a1a, .5, .5);
+    const core = new THREE.Mesh(sphG, basic(0xffa53a, { opacity: .95 })), hot = new THREE.Mesh(sphG, basic(0xffe36b, { opacity: .95 }));   // 中間一團火球：外橘內黃，往上鼓起再散掉
+    core.position.set(x, 0, z); hot.position.set(x, 0, z);
+    addFx(core, .42, (o, k) => { const s = r * (.55 + k * .5); core.scale.set(s, s * 1.25, s); core.position.y = .35 + k * 1.1 * r; core.material.opacity = .95 * (1 - k); });
+    addFx(hot, .3, (o, k) => { const s = r * (.35 + k * .3); hot.scale.set(s, s * 1.3, s); hot.position.y = .4 + k * 1.1 * r; hot.material.opacity = .95 * (1 - k); });
+    const n = Math.round(5 + r * 4), H = .9 + r * 1.3;   // 一圈火舌：越後面的那團越寬、越高
+    for (let i = 0; i < n; i++) { const f = new THREE.Mesh(coneG, basic(i % 2 ? 0xffc23a : 0xff6a1a, { opacity: .95 })), a = i * 6.28 / n + rnd(-.2, .2), rr = r * rnd(.35, .8), w = .26 + r * .16, hm = H * rnd(.7, 1);
+      f.position.set(x + Math.cos(a) * rr, 0, z + Math.sin(a) * rr);
+      addFx(f, .45, (o, k) => { const h = Math.sin(Math.min(1, k * 1.25) * Math.PI) * hm; f.scale.set(w, Math.max(.05, h), w); f.position.y = h / 2; f.material.opacity = .95 * (1 - k * .6); }); }
+    burst(x, z, 0xffa53a, 6, 1, 4);
+  }
   function fxFireFloor(x, z, life) { discFx(x, z, 1.3, 0xff5a1a, life, .35); flames(x, z, 7, 1.1, life, 1.4); }
   // 升空無敵斬：螺旋火焰往上捲＋金色光柱
   function fxFistUlt(x, z, i) {
@@ -302,6 +325,6 @@ export function makeFx(K) {
       for (let i = 0; i < 4; i++) { const a = base + (Math.random() - .5) * 1.3, fl = new THREE.Mesh(coneG, basic(Math.random() < .5 ? 0xff6a1a : 0xffd23a, { opacity: 1 })); fl.position.set(x + Math.cos(a) * R, .5, z + Math.sin(a) * R);
         addFx(fl, .45, (o, kk) => { fl.scale.set(.4, 1.8 * (1 - kk) + .1, .4); fl.position.y = .9 * (1 - kk) + .05; fl.material.opacity = 1 - kk; }); } });
   }
-  return { an: fxAct, ns: fxNinjaSlash, bh: fxBruteHit, ic: fxIceCone, bo: fxBoom, bu: fxBigBoom, sb: fxShieldBash, ff: fxFireFloor, fu: fxFistUlt,
+  return { an: fxAct, ns: fxNinjaSlash, bh: fxBruteHit, ic: fxIceCone, bo: fxBoom, bu: fxBigBoom, sb: fxShieldBash, ff: fxFireFloor, fc: fxFireChain, fu: fxFistUlt,
     nw: fxNinjaWarn, nv: fxNinjaVanish, nk: fxNinjaCuts, bw: fxBruteWave, bp: fxBrutePillar, iu: fxIceField, bk: fxBlackHole, fv: fxFireVortex, fw: fxFireWave };
 }

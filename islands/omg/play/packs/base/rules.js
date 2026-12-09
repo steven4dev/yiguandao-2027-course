@@ -9,7 +9,7 @@ const ROSTER = [
   { id: 'ice',    name: '冰晶法師', color: 0x3fb0e0, zone: 3, atk: '冰錐',     ult: '冰凍領域',   shout: '全部給我凍住！', spd: 5.6, range: 7.5, pref: 5.8, acd: 1.3 },
   { id: 'boom',   name: '回力鏢手', color: 0x58b947, zone: 4, atk: '回力鏢',   ult: '巨型回力鏢', shout: '巨型回力鏢～！', spd: 5.5, range: 9,   pref: 6.5,   acd: 1.4 },
   { id: 'shield', name: '盾衛',     color: 0x6f86b0, zone: 5, atk: '盾擊',     ult: '引力黑洞',   shout: '通通吸過來！！', spd: 5.2, range: 2.9, pref: 2.1, acd: 1.1 },
-  { id: 'fire',   name: '炎拳',     color: 0xff6a1a, zone: 6, atk: '火焰拳',   ult: '烈焰大波',   shout: '燒起來吧！！！', spd: 5.4, range: 2.8, pref: 2,   acd: 1.2 },
+  { id: 'fire',   name: '炎拳',     color: 0xff6a1a, zone: 6, atk: '火焰拳',   ult: '烈焰大波',   shout: '燒起來吧！！！', spd: 5.4, range: 4.5, pref: 2,   acd: 1.2 },
 ];
 const ZONE_NAME = ['熱血拳士的道場擂台', '影忍的竹林', '大力士的摔角場', '冰法師的冰原', '回力鏢手的大草原', '盾衛的城堡', '炎拳的火山口'];
 
@@ -66,11 +66,14 @@ export default {
       c.block = G.rt + 1.0; c.kx += c.fx * 9; c.kz += c.fz * 9; emit('sb', R2(c.x), R2(c.z), R2(c.fx), R2(c.fz));
       after(.12, () => { if (!c.alive) return; for (const e of inFront(c, foes(c), d.range, 1.5)) hurt(e, 1, c, { st: { stun: .4 }, kx: c.fx * 10, kz: c.fz * 10 }); });
     }
-    if (id === 'fire') {   // 火焰拳：帶火的一拳，打中的位置地面燒 1.5 秒；火能把冰融掉
-      c.kx += c.fx * 5; c.kz += c.fz * 5; const x = c.x + c.fx * 2, z = c.z + c.fz * 2;
-      const burnt = new Set(); for (const e of inFront(c, foes(c), d.range, 1.4)) { hurt(e, 1, c, { kx: c.fx * 8, kz: c.fz * 8 }); e.st.ice = 0; e.st.slow = 0; burnt.add(e); }
-      if (ground(x, z)) { emit('ff', R2(x), R2(z), 1.5); field(1.5, () => { for (const e of foes(c)) if (!burnt.has(e) && Math.hypot(e.x - x, e.z - z) < 1.3) { burnt.add(e); hurt(e, 1, c, {}); } }); }   // 地上的火每個人只燒一次
-      burst(x, z, 0xff7a1a, 10);
+    if (id === 'fire') {   // 火焰拳：一拳打出 4 團往前推進的火焰，一團比一團遠、一團比一團大；最後一團在地上燒 1.5 秒；火能把冰融掉
+      c.kx += c.fx * 5; c.kz += c.fz * 5; const x0 = c.x, z0 = c.z, fx = c.fx, fz = c.fz, burnt = new Set();
+      [[1.6, .9], [2.6, 1.05], [3.7, 1.2], [4.9, 1.35]].forEach(([dd, r], i) => after(i * .12, () => {
+        const x = x0 + fx * dd, z = z0 + fz * dd; if (!ground(x, z)) return;   // 火只在地上燒，飛出島外的那團就不出現
+        emit('fc', R2(x), R2(z), r);
+        for (const e of foes(c)) if (!burnt.has(e) && Math.hypot(e.x - x, e.z - z) < r + .3) { burnt.add(e); hurt(e, 1, c, { kx: fx * 8, kz: fz * 8 }); e.st.ice = 0; e.st.slow = 0; }   // 每個人一拳最多被燒一次
+        if (i === 3) { emit('ff', R2(x), R2(z), 1.5); field(1.5, () => { for (const e of foes(c)) if (!burnt.has(e) && Math.hypot(e.x - x, e.z - z) < 1.3) { burnt.add(e); hurt(e, 1, c, {}); } }); }
+      }));
     }
   },
   // 大招（能量歸零、喊話、音效已經由本體做好）；es：場上其他還活著的人
