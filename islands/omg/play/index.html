@@ -268,16 +268,16 @@ body.touch #info,body:has(#lobby.on) #info,body:has(#menu.on) #info,body:has(#lo
 </script>
 <script type="module">
 import * as THREE from 'three';
-import { S, SPD, APO, HEXV, CR0, ZANG, ZN, hexD, zoneAt, STK, ZS, ZSN, ISLAND_SEED, createSim, MAXF } from './sim.js?v=70';
+import { S, SPD, APO, HEXV, CR0, ZANG, ZN, hexD, zoneAt, STK, ZS, ZSN, ISLAND_SEED, createSim, MAXF } from './sim.js?v=71';
 // 角色包：網址 ?pack= 選哪一包（預設基本款；龍選要加 ?pack=longxuan）。規則（伺服器也用同一份）＋畫面（人偶、布景、特效）
 const PACK_IDS = ['longxuan', 'base'], PK = PACK_IDS.includes(new URLSearchParams(location.search).get('pack')) ? new URLSearchParams(location.search).get('pack') : 'base';   // 沒指定就是基本款
-const PACK = (await import(`./packs/${PK}/rules.js?v=70`)).default;
+const PACK = (await import(`./packs/${PK}/rules.js?v=71`)).default;
 document.title = { longxuan: '荒誕派對・龍選' }[PK] || '荒誕派對';   // 分頁標題：基本款「荒誕派對」，其他角色包加上名字
-const LOOK = await import(`./packs/${PK}/look.js?v=70`);
+const LOOK = await import(`./packs/${PK}/look.js?v=71`);
 const ROSTER = PACK.roster, OBS_DATA = PACK.obs;   // 比賽規則（單機在這裡跑，連線在 Cloudflare 的島上跑，同一份）
 
 /* ───────── 參數與網址測試開關 ───────── */
-const VER = 'v261208.70';   // 格式：v年月日.當天第幾版（每次更新都要改）
+const VER = 'v261208.71';   // 格式：v年月日.當天第幾版（每次更新都要改）
 document.getElementById('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
 const FF = Math.max(1, +Q.get('ff') || 1);      // 快轉倍率（測試用）
@@ -678,48 +678,48 @@ function babble(ac, dest, t0, o) {
   return t;
 }
 
-// 登高一呼：不快轉。每個字拉長、音高一路往上推，最後一個字撐住帶顫音，再加山谷回音
-// o: f0 基本音高, v 每個字的母音[F1,F2], d 每個字長度(秒), up 每個字的音高倍率, vol 音量
+// 吶喊：不快轉。每個字短促有力、字頭有子音，最後一個字乾脆收尾往下落（不拖長、不顫音，避免變成鬼片的哀嚎）
+// o: f0 基本音高, v 每個字的母音[F1,F2], d 每個字長度, up 每個字的音高倍率, c 每個字的子音(0 無,'s' 嘶聲,'k' 爆破), gap 字後停頓, echo 回音, vol 音量
 function holler(ac, dest, t0, o) {
-  const f0 = o.f0 || 470, vol = o.vol ?? .5, n = o.v.length;
-  const out = ac.createGain(); out.gain.value = vol;
-  // 回音：直達聲＋兩道延遲（越遠越悶），像對著山谷喊
-  const dry = ac.createGain(); dry.gain.value = 1; out.connect(dry); dry.connect(dest);
-  if (o.echo !== false) for (const [dt, fb, lp, g] of [[.33, .42, 1900, .55], [.51, .3, 1300, .35]]) {
-    const dl = ac.createDelay(1.5), f = ac.createGain(), l = ac.createBiquadFilter(), w = ac.createGain();
-    dl.delayTime.value = dt; f.gain.value = fb; l.type = 'lowpass'; l.frequency.value = lp; w.gain.value = g;
+  const f0 = o.f0 || 380, vol = o.vol ?? .5, n = o.v.length;
+  const out = ac.createGain(); out.gain.value = vol; out.connect(dest);
+  if (o.echo) {   // 短短一次回音就好：拉太長會陰森
+    const dl = ac.createDelay(1), f = ac.createGain(), l = ac.createBiquadFilter(), w = ac.createGain();
+    dl.delayTime.value = .24; f.gain.value = .18; l.type = 'lowpass'; l.frequency.value = 2400; w.gain.value = .28;
     out.connect(dl); dl.connect(l); l.connect(f); f.connect(dl); l.connect(w); w.connect(dest);
   }
-  // 喊到聲音有點破：輕微飽和
-  const sh = ac.createWaveShaper(), cv = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; cv[i] = Math.tanh(x * 2.2) / Math.tanh(2.2); } sh.curve = cv; sh.connect(out);
+  const sh = ac.createWaveShaper(), cv = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; cv[i] = Math.tanh(x * 2.6) / Math.tanh(2.6); } sh.curve = cv; sh.connect(out);   // 扯開喉嚨的破音感
+  let nb = null; const noise = () => { if (!nb) { nb = ac.createBuffer(1, ac.sampleRate * .2, ac.sampleRate); const a = nb.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1; } const s = ac.createBufferSource(); s.buffer = nb; return s; };
   let t = t0;
   for (let i = 0; i < n; i++) {
-    const d = o.d[i], last = i === n - 1, p = f0 * o.up[i], [F1, F2] = o.v[i];
+    const d = o.d[i], last = i === n - 1, p = f0 * o.up[i], [F1, F2] = o.v[i], cs = o.c && o.c[i];
+    if (cs) {   // 子音：ㄕㄒ 的嘶聲，或ㄉㄍ 的爆破
+      const z = noise(), hp = ac.createBiquadFilter(), g = ac.createGain(), L = cs === 's' ? .07 : .02;
+      hp.type = cs === 's' ? 'highpass' : 'bandpass'; hp.frequency.value = cs === 's' ? 3500 : 1800; g.gain.setValueAtTime(cs === 's' ? .5 : .9, t); g.gain.exponentialRampToValueAtTime(.001, t + L);
+      z.connect(hp); hp.connect(g); g.connect(out); z.start(t); z.stop(t + L + .01); t += cs === 's' ? .05 : .012;
+    }
     const src = ac.createOscillator(); src.type = 'sawtooth';
-    src.frequency.setValueAtTime(p * .93, t); src.frequency.linearRampToValueAtTime(p, t + .06);          // 每個字先往上「推」上去
-    if (last) {                                                                                               // 最後一個字：撐住＋顫音，尾巴往下掉
-      const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = 5.6; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(p * .03, t + d * .5);
-      lfo.connect(lg); lg.connect(src.frequency); lfo.start(t); lfo.stop(t + d);
-      src.frequency.setValueAtTime(p, t + d * .7); src.frequency.linearRampToValueAtTime(p * .82, t + d);
-    } else src.frequency.linearRampToValueAtTime(p * 1.02, t + d);
-    const env = ac.createGain(), a = (.75 + .25 * i / (n - 1));                                              // 一個字比一個字大聲
-    env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(a, t + .03); env.gain.setValueAtTime(a, t + d * (last ? .75 : .8)); env.gain.linearRampToValueAtTime(0, t + d);
-    for (const [F, q, g] of [[F1, 5, 1], [F2, 7, .6], [F2 * 1.7, 8, .3], [3200, 6, .15]]) { const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = F; bp.Q.value = q; const gg = ac.createGain(); gg.gain.value = g; src.connect(bp); bp.connect(gg); gg.connect(env); }
+    src.frequency.setValueAtTime(p * .9, t); src.frequency.linearRampToValueAtTime(p, t + .04);
+    if (last) { src.frequency.setValueAtTime(p, t + d * .45); src.frequency.linearRampToValueAtTime(p * .78, t + d); }   // 驚嘆號：乾脆往下落
+    else src.frequency.linearRampToValueAtTime(p * .97, t + d);
+    const env = ac.createGain(), a = .8 + .2 * i / (n - 1);
+    env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(a, t + .015); env.gain.linearRampToValueAtTime(a * .75, t + d * .8); env.gain.linearRampToValueAtTime(0, t + d);
+    for (const [F, q, g] of [[F1, 3.5, 1], [F2, 5, .7], [F2 * 1.6, 6, .35], [3000, 4, .2]]) { const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = F; bp.Q.value = q; const gg = ac.createGain(); gg.gain.value = g; src.connect(bp); bp.connect(gg); gg.connect(env); }
     env.connect(sh); src.start(t); src.stop(t + d + .02);
-    t += d + .035;
+    t += d + ((o.gap && o.gap[i]) || .03);
   }
-  return o.echo === false ? t : t + 1.6;   // 有回音的話含回音尾巴
+  return o.echo ? t + .6 : t;
 }
 // 各角色的碎念人聲：不念出真正的字，只有快轉錄音帶的語氣。音節數跟台詞字數走
 const VOX = {
   judge: {
     atk: (ac, D, t) => babble(ac, D, t, { n: 5, f0: 300, rate: 12, end: '!', form: 1.3, vol: .55 }),
-    ult: (ac, D, t) => { const e = holler(ac, D, t, { f0: 270, vol: .24, echo: false, v: [[500, 900], [520, 1400], [800, 1250]], d: [.24, .28, .8], up: [1, 1.12, 1.3] }); let m = e;   // 公審他！！：吶喊（攝影棚，不加回音），喊完群眾開始碎念
+    ult: (ac, D, t) => { const e = holler(ac, D, t, { f0: 270, vol: .24, v: [[500, 900], [520, 1400], [800, 1250]], c: ['k', 's', 'k'], d: [.2, .24, .45], up: [1, 1.1, 1.2], gap: [.03, .03, 0] }); let m = e;   // 公審他！！：吶喊（攝影棚，不加回音），喊完群眾開始碎念
       for (let v = 0; v < 7; v++) m = Math.max(m, babble(ac, D, e + .05 + v * .22 + Math.random() * .15, { n: 9 + Math.floor(Math.random() * 8), f0: 200 + Math.random() * 260, rate: 10 + Math.random() * 5, form: 1.1 + Math.random() * .35, vol: .2, end: Math.random() < .5 ? '!' : '?' })); return m; }
   },
   pinky: {
     atk: (ac, D, t) => babble(ac, D, t, { n: 11, f0: 400, rate: 10, whisper: true, form: 1.35, vol: .18, end: '.' }),   // 悄悄話：刻意壓到其他人聲的一半
-    ult: (ac, D, t) => holler(ac, D, t, { f0: 470, vol: .22, v: [[520, 900], [480, 1500], [380, 1700], [330, 1900], [780, 1200], [520, 1450]], d: [.2, .19, .24, .3, .32, 1.15], up: [1, 1.04, 1.08, 1.16, 1.24, 1.32] })   // 我們是修道人：登高一呼，不快轉，帶回音
+    ult: (ac, D, t) => holler(ac, D, t, { f0: 390, vol: .22, echo: true, v: [[520, 900], [480, 1500], [380, 1700], [330, 1900], [780, 1200], [520, 1450]], c: [0, 0, 's', 's', 'k', 0], d: [.16, .16, .2, .2, .22, .5], up: [1.08, 1, 1.04, 1.16, 1.1, 1.22], gap: [.02, .03, .1, .02, .02, 0] })   // 我們是修道人：有力的吶喊，一次短回音
   },
   grandma: {
     ult: (ac, D, t) => { const e = babble(ac, D, t, { n: 4, f0: 390, rate: 10, form: 1.15, jit: .25, vol: .55, end: '.' }); return babble(ac, D, e + .16, { n: 8, f0: 400, rate: 11, form: 1.15, jit: .25, vol: .55, end: '?' }); }
