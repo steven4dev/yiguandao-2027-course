@@ -71,7 +71,6 @@ body.touch #stickbase{display:block}#stickbase.float{transition:none}
 .qq{flex:none;display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:50%;border:2px solid rgba(255,255,255,.75);background:rgba(34,28,66,.45);color:#fff;font-family:var(--big);font-size:20px;cursor:pointer}
 #qbtn{position:fixed;right:max(10px,env(safe-area-inset-right));top:calc(max(10px,env(safe-area-inset-top)) + 52px);width:36px;height:36px;font-size:17px}
 body.menu #hud,body.menu #lens,body.menu #act,body.menu #hand,body.menu #stickbase,body.menu #labels,body.menu #qbtn,body.menu #say{display:none!important}
-body.lineup #labels{display:block!important}
 .help{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(88vw,400px);max-height:84vh;overflow:auto;background:rgba(34,28,66,.95);border:1px solid rgba(255,255,255,.16);color:#fff;border-radius:22px;padding:18px 20px;font-size:15px;line-height:1.7;text-align:left;box-shadow:0 12px 40px rgba(20,14,50,.45);z-index:40}
 .help[hidden]{display:none}
 .help h2{margin:0 0 8px;font-family:var(--big);font-weight:400;font-size:22px;letter-spacing:.08em}
@@ -824,7 +823,8 @@ function loop(now) {
     if (running && !paused) update(dt);
     else { const u = ME.userData; poseDoll(u, false, 0, now / 1000, false); springDoll(u, dt); if (!running) ME.rotation.y = YAW + Math.sin(now / 1400) * .35; }
     camStep(dt); fadeTall(dt);
-    if (LINEUP && LCAM) { camera.position.set(LCAM[0], LCAM[1], LCAM[2]); camera.lookAt(0, LCAM[3], 12.6); }
+    if (LTICK) LTICK(now / 1000);
+    if (LINEUP && LCAM) { camera.position.set(LCAM[0], LCAM[1], LCAM[2]); camera.lookAt(0, LCAM[3], LCAM[4]); }
     renderer.render(scene, camera); drawLabels();
   } catch (e) { console.error(e); }
 }
@@ -847,25 +847,48 @@ $('#help').addEventListener('click', closeHelp);
 document.addEventListener('visibilitychange', () => { if (document.hidden && running && !paused) { paused = true; $('#pause').hidden = false; } });
 $('#pause').addEventListener('click', () => { paused = false; last = 0; $('#pause').hidden = true; ac(); });
 // 造型預覽：網址加 ?lineup，六位新道親排成一排
-const LINEUP = new URLSearchParams(location.search).has('lineup'); let LCAM = null;
+const LINEUP = new URLSearchParams(location.search).has('lineup'); let LCAM = null, LTICK = null;
 if (LINEUP) {
-  $('#menu').classList.remove('on'); ME.visible = false; P.x = 0; P.z = 12.6; FR.visible = false;
-  // 一次看一組：手機直式三位、電腦六位，點畫面換下一組；腳下標髮型名稱
-  const LU = FRIEND_LOOKS.map(L => makeFriend(L)), N = LU.length, hint = document.createElement('div');
-  hint.style.cssText = 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);padding:8px 16px;border-radius:99px;background:rgba(20,24,40,.62);color:#fff;font:15px var(--big,sans-serif);z-index:30;pointer-events:none';
-  document.body.appendChild(hint);
-  let page = 0, per = 3, shown = new Set();
-  document.body.classList.add('lineup'); for (const o of LBL) o.getPos = () => [0, 0, 1e5];   // 預覽時只留髮型名稱
-  LU.forEach((f, i) => label(FRIEND_LOOKS[i].name, 'st', () => shown.has(i) ? [f.position.x, -.05, f.position.z + .3] : [0, 0, 1e5], '#4a5a78'));
-  const lay = () => {
-    const tall = innerWidth < innerHeight; per = tall ? 3 : 6; const pages = Math.ceil(N / per); page %= pages;
-    const ids = [...Array(N).keys()].slice(page * per, page * per + per), gx = tall ? 1.4 : 1.45; shown = new Set(ids);
-    LU.forEach((f, i) => { f.visible = shown.has(i); const k = ids.indexOf(i); f.position.set((k - (ids.length - 1) / 2) * gx, 0, 12.6); f.rotation.y = tall ? .08 : .15; });
-    LCAM = tall ? [.3, 4.6, 27.4, 1.6] : [1.2, 3.4, 21.6, .9];
-    hint.textContent = `點畫面看下一組　${page + 1} / ${pages}`;
+  // 造型預覽：參考荒誕派對的環形選角。13 位新朋友圍成一圈，左右滑動轉圈、點左右兩側切換，
+  // 轉到正前方的那位會跳一下、轉過來面向你，下方顯示髮型名稱；一陣子沒碰就自己慢慢轉
+  $('#menu').classList.remove('on'); ME.visible = false; FR.visible = false; document.body.classList.add('lineup');
+  const LU = FRIEND_LOOKS.map(L => makeFriend(L)), N = LU.length, CZ = 10.5, hop = LU.map(() => 1);
+  const ui = document.createElement('div');
+  ui.innerHTML = `<button class="lnav" data-d="-1" aria-label="上一位">‹</button><div class="lnm"><b></b><small></small></div><button class="lnav" data-d="1" aria-label="下一位">›</button>`;
+  ui.style.cssText = 'position:fixed;left:0;right:0;bottom:max(22px,env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:center;gap:14px;z-index:30;pointer-events:none';
+  const st = document.createElement('style');
+  st.textContent = `.lnav{pointer-events:auto;width:52px;height:52px;border-radius:50%;border:3px solid #fff;background:rgba(34,28,66,.7);color:#fff;font:32px/1 sans-serif;cursor:pointer}
+  .lnm{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:200px}
+  .lnm b{font-family:var(--big);font-weight:400;font-size:30px;color:#fff;-webkit-text-stroke:7px #2a2350;paint-order:stroke fill;letter-spacing:.06em;white-space:nowrap}
+  .lnm small{font:13px var(--big,sans-serif);color:#fff;background:rgba(34,28,66,.6);padding:2px 10px;border-radius:99px}`;
+  document.head.appendChild(st); document.body.appendChild(ui);
+  let pos = 0, target = 0, drag = null, idle = performance.now(), last = -1, R = 3, lt = performance.now();
+  const sel = () => ((Math.round(target) % N) + N) % N;
+  ui.querySelectorAll('.lnav').forEach(bt => bt.addEventListener('pointerdown', e => { e.stopPropagation(); idle = performance.now(); target = Math.round(target) + +bt.dataset.d; }));
+  addEventListener('pointerdown', e => { if (e.target.closest && e.target.closest('.lnav')) return; idle = performance.now(); drag = { x: e.clientX, p0: pos, moved: 0, v: 0, lx: e.clientX }; });
+  addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x; drag.moved = Math.max(drag.moved, Math.abs(dx)); drag.v = (e.clientX - drag.lx) * .6 + drag.v * .4; drag.lx = e.clientX; pos = drag.p0 - dx / 110; target = pos; idle = performance.now(); });
+  addEventListener('pointerup', e => {
+    if (!drag) return; const d = drag; drag = null; idle = performance.now();
+    if (d.moved < 8) target = Math.round(pos) + (e.clientX < innerWidth * .35 ? -1 : e.clientX > innerWidth * .65 ? 1 : 0);   // 點左右兩側換人
+    else target = Math.round(pos - d.v / 90);
+  });
+  addEventListener('keydown', e => { if (e.code === 'ArrowLeft') target = Math.round(target) - 1; if (e.code === 'ArrowRight') target = Math.round(target) + 1; idle = performance.now(); });
+  LTICK = t => {
+    const now = performance.now(), dt = Math.min(.05, (now - lt) / 1000); lt = now;
+    const tall = innerWidth < innerHeight; R = tall ? 1.7 : 3.4;
+    if (!drag && now - idle > 4000) { target += dt * N / 40; pos = target; } else if (!drag) pos += (target - pos) * Math.min(1, dt * 10);
+    const si = sel();
+    LU.forEach((f, i) => {
+      let d = ((i - pos) % N + N) % N; if (d > N / 2) d -= N;
+      const th = d * .7, c = Math.cos(th), k = ((c + 1) / 2) ** 2;   // 和荒誕派對一樣：橫向攤開的橢圓轉盤，離中間越遠越小、越後面
+      f.visible = Math.abs(th) < 2.3;
+      f.position.set(Math.sin(th) * R, 0, CZ + c * 1.6); f.scale.setScalar(.45 + .55 * k);
+      f.rotation.y = Math.sin(th) * -.35;   // 大家都朝你這邊看
+      if (hop[i] < 1) { hop[i] = Math.min(1, hop[i] + dt * 1.9); f.userData.rig.position.y = Math.sin(Math.min(1, hop[i] / .6) * Math.PI) * .45; } else f.userData.rig.position.y = Math.abs(Math.sin(t * 2.2 + i)) * .03;
+    });
+    if (si !== last) { last = si; hop[si] = 0; ui.querySelector('b').textContent = FRIEND_LOOKS[si].name; ui.querySelector('small').textContent = `左右滑動看每一位　${si + 1} / ${N}`; }
+    LCAM = tall ? [0, 3.6, CZ + 1.6 + 10.5, 1.25, CZ + 1.6] : [0, 2.8, CZ + 1.6 + 7.4, 1.05, CZ + 1.2];
   };
-  addEventListener('pointerup', () => { page++; lay(); });
-  lay(); addEventListener('resize', lay);
 }
 if (location.hash === '#debug') Object.assign(window, { __P: P, __NPC: NPC, __near: () => near && near.id, __hearts: () => hearts, __cam: camera, __T: TARGETS, __goTo: goTo, __interact: interact, __choice: k => { $('#choice').hidden = true; onPick && onPick(k); } });
 </script>
