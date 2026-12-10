@@ -329,7 +329,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-const VER = 'v261210.02';
+const VER = 'v261210.03';
 const $ = (q) => document.querySelector(q);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -713,8 +713,14 @@ function mushChunkGeo(lo, hi = -lo) {
   g.computeVertexNormals(); g.rotateZ(-Math.PI / 2); chunkCache.set(k, g); return g;
 }
 const rawSide = std('#fff', { map: stemTex, roughness: 0.7, envMapIntensity: 0.4 }), rawFace = std('#f6efdd', { roughness: 0.6, envMapIntensity: 0.4 });
-const friedSide = std('#8a4c22', { roughness: 0.42 }), friedCap = std('#b8703a', { roughness: 0.5 });
-const panSide = std('#efe6d2', { roughness: 0.55, envMapIntensity: 0.4 }), panCap = std('#f6efdd', { roughness: 0.55, envMapIntensity: 0.4 });   // 炒鍋裡的塊：顏色會隨「裹醬」一路變深
+// 煎好、裹上三杯醬的杏鮑菇：切面是奶白的菇肉（邊緣才煎出金黃、焦糖色），外皮淺金棕、只有局部沾到深色醬汁，才不會整顆深紅褐色像香腸
+const friedFaceTex = tex(128, 128, (c, w, h) => { const g = c.createRadialGradient(w / 2, h / 2, 6, w / 2, h / 2, w / 2); g.addColorStop(0, '#f4e7c8'); g.addColorStop(0.55, '#ecd6a6'); g.addColorStop(0.82, '#d29a52'); g.addColorStop(1, '#9c5c24'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+  for (let i = 0; i < 70; i++) { const x = Math.random() * w; c.strokeStyle = `rgba(150,110,60,${0.06 + Math.random() * 0.12})`; c.lineWidth = 0.6 + Math.random(); c.beginPath(); c.moveTo(x, 0); c.lineTo(x + (Math.random() - 0.5) * 8, h); c.stroke(); } });
+const friedSideTex = tex(128, 256, (c, w, h) => { c.fillStyle = '#bd8546'; c.fillRect(0, 0, w, h);
+  for (let i = 0; i < 90; i++) { const x = Math.random() * w; c.strokeStyle = `rgba(${Math.random() < 0.5 ? '240,215,160' : '120,70,30'},${0.04 + Math.random() * 0.08})`; c.lineWidth = 0.6 + Math.random() * 1.8; c.beginPath(); c.moveTo(x, 0); c.lineTo(x + (Math.random() - 0.5) * 10, h); c.stroke(); }
+  for (let i = 0; i < 9; i++) { c.fillStyle = `rgba(120,62,22,${0.12 + Math.random() * 0.15})`; c.beginPath(); c.ellipse(Math.random() * w, Math.random() * h, 10 + Math.random() * 22, 16 + Math.random() * 40, 0, 0, 6.29); c.fill(); } });
+const friedSide = std('#fff', { map: friedSideTex, roughness: 0.42 }), friedCap = std('#fff', { map: friedFaceTex, roughness: 0.55 });
+const panSide = std('#efe6d2', { map: stemTex, roughness: 0.55, envMapIntensity: 0.4 }), panCap = std('#f6efdd', { roughness: 0.55, envMapIntensity: 0.4 });   // 炒鍋裡的塊：顏色會隨「裹醬」一路變深
 function makeMushChunk(slant, mats = [rawSide, rawFace, rawFace], hi) { const m = new THREE.Mesh(hi === undefined ? mushChunkGeo(slant * 0.5) : mushChunkGeo(slant, hi), mats); m.castShadow = m.receiveShadow = true; return m; }
 // 菜刀（跟南瓜那把同一款）
 function makeKnifeMesh() {
@@ -975,9 +981,11 @@ const VESSELS = {
   plate: { name: '奶白圓盤', e: '🍽️', y: 0.12, R: 1.2, pts: [[0.001, 0], [1.2, 0], [1.55, 0.05], [2.0, 0.22], [2.06, 0.28], [1.98, 0.29], [1.55, 0.13], [0.001, 0.11]], mk: () => ({ map: ceramicTex('#f2e9dc', 'rgba(130,100,70,A)', 260), rough: 0.3, cc: 0.35 }) },
   claypot: { name: '黑陶小砂鍋', e: '🍲', y: 0.2, R: 0.95, pts: [[0.001, 0], [1.0, 0], [1.35, 0.15], [1.6, 0.55], [1.68, 0.98], [1.76, 1.02], [1.76, 1.08], [1.67, 1.08], [1.58, 1.0], [1.5, 0.56], [1.25, 0.2], [0.001, 0.14]], mk: () => ({ map: ceramicTex('#4a2f20', 'rgba(210,170,120,A)', 500), rough: 0.4, cc: 0.5 }) },
   stone: { name: '斑點粗陶盤', e: '🏺', y: 0.12, R: 1.2, pts: [[0.001, 0], [1.2, 0], [1.55, 0.05], [2.0, 0.22], [2.06, 0.28], [1.98, 0.29], [1.55, 0.13], [0.001, 0.11]], mk: () => ({ map: ceramicTex('#d9c7ab', 'rgba(88,58,32,A)', 1700), rough: 0.5, cc: 0.2 }) },
+  earbowl: { name: '雙耳粗陶碗', e: '🥣', y: 0.16, R: 1.1, ears: true, pts: [[0.001, 0], [1.1, 0], [1.5, 0.12], [1.85, 0.45], [1.98, 0.72], [2.03, 0.77], [1.95, 0.78], [1.83, 0.5], [1.45, 0.21], [0.001, 0.15]], mk: () => ({ map: ceramicTex('#eee8dc', 'rgba(95,75,52,A)', 1400, '#c9b89a'), rough: 0.55, cc: 0.15 }) },
 };
-const TOPS_M = { basil: { name: '九層塔嫩葉', e: '🌿' }, sesame: { name: '白芝麻', e: '⚪' }, chili: { name: '紅辣椒圈', e: '🌶️' } };
-const RECOMMEND_M = { basil: 'herb', sesame: 'tavern', chili: 'tavern' };
+const TOPS_M = { basil: { name: '九層塔嫩葉', e: '🌿' }, sesame: { name: '白芝麻', e: '⚪' }, chili: { name: '紅辣椒圈', e: '🌶️' }, pepper: { name: '彩椒丁', e: '🫑' } };
+const RECOMMEND_M = { basil: 'herb', sesame: 'tavern', chili: 'tavern', pepper: 'raw' };
+const earGeo = new THREE.TorusGeometry(0.26, 0.08, 10, 24);
 const platterGrp = new THREE.Group(); tableSet.add(platterGrp); platterGrp.position.y = 0.11; platterGrp.visible = false;
 const platterMat = new THREE.MeshPhysicalMaterial({ roughness: 0.3, clearcoat: 0.35, clearcoatRoughness: 0.35, envMapIntensity: 0.45, side: THREE.DoubleSide });
 let platterMesh = null; const pileGrp = new THREE.Group(), mTopGrp = new THREE.Group(); platterGrp.add(pileGrp); platterGrp.add(mTopGrp);
@@ -990,13 +998,23 @@ function setVessel(kind) {
   const vs = curBowls(), v = vs[kind] || vs.plate; if (platterMesh) platterGrp.remove(platterMesh);
   v.geo = v.geo || new THREE.LatheGeometry(v.pts.map(([x, y]) => new THREE.Vector2(x, y)), 72);
   const o = v.cache || (v.cache = v.mk()); platterMat.map = o.map; platterMat.roughness = o.rough; platterMat.clearcoat = o.cc; platterMat.needsUpdate = true;
-  platterMesh = M(v.geo, platterMat, 0, 0, 0, platterGrp); buildPile(v); setToppingM(G.plate.top);
+  platterMesh = M(v.geo, platterMat, 0, 0, 0, platterGrp);
+  if (v.ears) { for (const sx of [-1, 1]) { const e = M(earGeo, platterMat, sx * 2.12, 0.7, 0, platterMesh); e.rotation.set(Math.PI / 2, 0, sx * 0.35); e.scale.set(1, 1.35, 1); } }   // 雙耳：碗口左右各一個橢圓把手
+  buildPile(v); setToppingM(G.plate.top);
 }
 // 盛盤：三層裹好醬汁的杏鮑菇塊堆成小丘，夾著薑片和九層塔葉
+const sauceMat = new THREE.MeshPhysicalMaterial({ color: '#6e3510', roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.1, transparent: true, opacity: 0.88, envMapIntensity: 0.6 });
+// 菇傘切下來的小塊：一片圓弧、外面深褐色
+const capPieceGeo = (() => { const g = new THREE.SphereGeometry(0.34, 14, 8, 0, 1.9, 0, 1.0); g.scale(1, 0.55, 1); return g; })(), capPieceMat = std('#7a4a26', { map: capTex, roughness: 0.45, side: THREE.DoubleSide });
 function buildPile(v) {
   while (pileGrp.children.length) pileGrp.remove(pileGrp.children[0]); seed = 21;
   if (G.dish === 'rice') { buildRicePile(v); return; }
-  [[9, 0.72, 0], [6, 0.45, 0.3], [3, 0.18, 0.6]].forEach(([n, rr, up], L) => { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + L * 0.7 + rnd() * 0.4, c = makeMushChunk(i % 2 ? 0.4 : -0.4, [friedSide, friedCap, friedCap]); c.position.set(Math.cos(a) * rr * v.R, v.y + 0.2 + up, Math.sin(a) * rr * v.R); c.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3); pileGrp.add(c); } });
+  // 盤底一攤三杯醬：深琥珀色、亮亮的，邊緣不規則
+  const sg = new THREE.CircleGeometry(1, 64), sq = sg.attributes.position; for (let i = 1; i < sq.count; i++) { const x = sq.getX(i), y = sq.getY(i), k = 1 + 0.12 * Math.sin(Math.atan2(y, x) * 5 + 1.3) + 0.06 * Math.sin(Math.atan2(y, x) * 11); sq.setXY(i, x * k, y * k); }
+  const sauce = M(sg, sauceMat, 0, v.y + 0.012, 0, pileGrp, false); sauce.rotation.x = -Math.PI / 2; sauce.scale.setScalar(v.R * 0.8); sauce.receiveShadow = true;
+  [[10, 0.72, 0], [7, 0.45, 0.28], [4, 0.2, 0.55]].forEach(([n, rr, up], L) => { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + L * 0.7 + rnd() * 0.4, lo = (rnd() < 0.5 ? 1 : -1) * (0.25 + rnd() * 0.35), hi = -lo * (0.5 + rnd() * 0.6), c = makeMushChunk(lo, [friedSide, friedCap, friedCap], hi);   // 滾刀塊：兩個斜面方向相反，像梯形楔子
+    c.scale.set(1.15 + rnd() * 0.5, 0.85 + rnd() * 0.3, 0.8 + rnd() * 0.3); c.position.set(Math.cos(a) * rr * v.R, v.y + 0.2 + up, Math.sin(a) * rr * v.R); c.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3); pileGrp.add(c); } });
+  for (let i = 0; i < 4; i++) { const a = rnd() * 6.28, r = (0.25 + rnd() * 0.5) * v.R, cp = M(capPieceGeo, capPieceMat, Math.cos(a) * r, v.y + 0.35 + rnd() * 0.3, Math.sin(a) * r, pileGrp); cp.rotation.set((rnd() - 0.5) * 1.2, rnd() * 6.28, (rnd() - 0.5) * 1.2); cp.scale.setScalar(0.8 + rnd() * 0.3); }
   const gm = std('#c98a2a', { roughness: 0.5 });
   for (let i = 0; i < 6; i++) { const a = rnd() * 6.28, r = (0.3 + rnd() * 0.6) * v.R, sl = M(new THREE.CylinderGeometry(0.22, 0.22, 0.03, 12), gm, Math.cos(a) * r, v.y + 0.42 + (i % 3) * 0.14, Math.sin(a) * r, pileGrp); sl.scale.set(1.25, 1, 0.85); sl.rotation.set((rnd() - 0.5) * 0.6, rnd() * 6, (rnd() - 0.5) * 0.6); }
   for (let i = 0; i < 13; i++) { const a = rnd() * 6.28, r = (0.15 + rnd() * 0.75) * v.R, l = basilLeaf(pileGrp, 0.7 + rnd() * 0.3); l.position.set(Math.cos(a) * r, v.y + 0.5 + (1 - r / v.R) * 0.5, Math.sin(a) * r); l.rotation.set(-Math.PI / 2 + (rnd() - 0.5) * 0.9, rnd() * 6.28, (rnd() - 0.5) * 0.5); }
@@ -1009,6 +1027,9 @@ function setToppingM(kind) {
   if (kind === 'basil') { for (let i = 0; i < 5; i++) { const l = basilLeaf(mTopGrp, 1.15); l.position.set(Math.cos(i * 1.26) * 0.12, Y + 0.02 * i, Math.sin(i * 1.26) * 0.12); l.rotation.set(-Math.PI / 2 + 0.55, i * 1.26 + Math.PI / 2, 0); } }
   if (kind === 'sesame') { const sm = std('#f3ead6', { roughness: 0.5 }); for (let i = 0; i < 44; i++) { const a = rnd() * 6.28, r = Math.sqrt(rnd()) * 0.85, sd = M(new THREE.SphereGeometry(0.03, 6, 4), sm, Math.cos(a) * r, Y - r * 0.55 + 0.03, Math.sin(a) * r, mTopGrp, false); sd.scale.set(1.4, 0.6, 1); } }
   if (kind === 'chili') { const cm = std('#d2331f', { roughness: 0.4 }); for (let i = 0; i < 9; i++) { const a = rnd() * 6.28, r = 0.15 + Math.sqrt(rnd()) * 0.65, t = M(new THREE.TorusGeometry(0.075, 0.02, 6, 12), cm, Math.cos(a) * r, Y - r * 0.5 + 0.05, Math.sin(a) * r, mTopGrp, false); t.rotation.set(-Math.PI / 2 + (rnd() - 0.5) * 0.6, 0, rnd() * 3); } }
+  // 彩椒丁：紅、黃兩色的小弧片（甜椒切塊，帶一點彎度），夾在菇塊之間
+  if (kind === 'pepper') { const pg = new THREE.CylinderGeometry(0.42, 0.42, 0.24, 8, 1, true, 0, 0.75), mats = [std('#d8341f', { roughness: 0.25, side: THREE.DoubleSide }), std('#f2b705', { roughness: 0.25, side: THREE.DoubleSide })];
+    for (let i = 0; i < 12; i++) { const a = i / 12 * 6.28 + rnd() * 0.4, r = 0.25 + rnd() * 0.7, t = M(pg, mats[i % 2], Math.cos(a) * r * v.R / 1.2, Y - r * 0.55 - 0.1, Math.sin(a) * r * v.R / 1.2, mTopGrp); t.rotation.set((rnd() - 0.5) * 1.4, rnd() * 6.28, (rnd() - 0.5) * 1.4); } }
 }
 // 背景食材（三杯杏鮑菇版）
 ING.kingOyster = (s = 1) => { const g = new THREE.Group(), m = makeKingOyster(2.0); m.scale.setScalar(s); m.position.y = 0.3 * s; g.add(m); g.userData.y = 0; return g; };
@@ -1518,7 +1539,7 @@ const BS = { n: 0, cd: 0, leaves: [], sway: 0, bunch: null };
 const NEED_TOSS = 6, NEED_LEAF = 14, BEAT0 = 1.4, PERIOD = 0.8, G_ZONE = [0.52, 0.70], G_BEST = 0.6;
 const GSTOPS = [[0, '#f3e0a6'], [0.35, '#e9c36a'], [0.6, '#d49a2c'], [0.85, '#8a4f1c'], [1, '#3a2310']].map(([t, c]) => [t, new THREE.Color(c)]), _gc = new THREE.Color();
 function gingerColor(g) { for (let i = 1; i < GSTOPS.length; i++) if (g <= GSTOPS[i][0]) { const [t0, c0] = GSTOPS[i - 1], [t1, c1] = GSTOPS[i]; return _gc.copy(c0).lerp(c1, (g - t0) / (t1 - t0)); } return _gc.copy(GSTOPS[GSTOPS.length - 1][1]); }
-const cRawSide = new THREE.Color('#efe6d2'), cGlzSide = new THREE.Color('#8a4c22'), cRawCap = new THREE.Color('#f6efdd'), cGlzCap = new THREE.Color('#b8703a'), cOil = new THREE.Color('#d99a2b'), cSauce = new THREE.Color('#6b3a14');
+const cRawSide = new THREE.Color('#ffffff'), cGlzSide = new THREE.Color('#b57a3c'), cRawCap = new THREE.Color('#f6efdd'), cGlzCap = new THREE.Color('#e3c48c'), cOil = new THREE.Color('#d99a2b'), cSauce = new THREE.Color('#6b3a14');
 function mrReset() {
   mrActive = ''; mrFin = false; if (MC.mush && MC.mush.parent) MC.mush.parent.remove(MC.mush); if (MC.face && MC.face.parent) MC.face.parent.remove(MC.face); MC.chunks.forEach((c) => c.parent && c.parent.remove(c));
   MC.mush = MC.face = null; MC.chunks = []; MC.pops = []; mKnife.visible = false; fryGrp.clear(); TS.chunks = []; BS.leaves.forEach((l) => l.parent && l.parent.remove(l)); BS.leaves = []; bunchGrp.clear(); BS.bunch = null;
@@ -2002,7 +2023,7 @@ function renderChips() {
   const chips = { bowl: curBowls(), top: curTops(), table: TABLES, style: curStyles() }, rec = curRec()[G.plate.top], k = G.tab || 'bowl';
   document.querySelectorAll('#plateTabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === k)); $('#plateTabs [data-t="bowl"]').textContent = isPlatter() ? '器皿' : '碗';
   $('#optHint').innerHTML = tabHint(k); $('#optHint').className = 'hint'; $('#btnWay').hidden = k !== 'style';
-  const el = $('#plateChips'); el.dataset.k = k; el.classList.toggle('c4', k === 'style');
+  const el = $('#plateChips'); el.dataset.k = k; el.classList.toggle('c4', k === 'style' || Object.keys(chips[k]).length === 4);
   el.innerHTML = Object.entries(chips[k]).map(([id, o]) => `<button class="chip ${G.plate[k] === id ? 'on' : ''}" data-v="${id}" type="button">${k === 'style' && id === rec ? '<span class="star">⭐</span>' : ''}<span class="e">${o.e}</span>${o.name}</button>`).join('');
 }
 $('#plateTabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; sfx.click(); G.tab = b.dataset.t; renderChips(); });
