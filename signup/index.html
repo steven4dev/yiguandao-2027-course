@@ -545,7 +545,7 @@
     <button type="button" class="live" id="live" data-state="loading" title="點一下立即重新讀取">
       <span class="dot" aria-hidden="true">…</span><span id="liveText">正在連線最新資料…</span>
     </button>
-    <div class="ver">版本 <span id="ver">v261210.10</span></div>
+    <div class="ver">版本 <span id="ver">v261210.11</span></div>
   </div>
 </header>
 
@@ -905,6 +905,8 @@
 
   // 測試用的報名（姓名含「測試」或 test）不列入任何計算
   const isTest = name => /測試|test/i.test(name);
+  // 只是想上島看看、實際無法參加課程的報名（姓名|生日），不列入任何計算
+  const WITHDRAWN = new Set(['楊琇婷|1992-08-18', '高芸蓁|2009-09-14']);
 
   // 同一人（姓名＋生日）只留最後一次；生日只留年齡後才交給畫面
   function summarize(table) {
@@ -916,6 +918,7 @@
     const byKey = new Map();
     const days = {};
     let total = 0, tests = 0;
+    const withdrawn = new Set();
     table.rows.forEach(r => {
       const cell = i => (i >= 0 && r.c[i]) ? r.c[i] : null;
       const get = i => { const x = cell(i); return x && x.v != null ? String(x.v).trim() : ''; };
@@ -925,10 +928,11 @@
       const time = toDate(getDate(c.time));
       if (!name || !time) return;
       if (isTest(name)) { tests++; return; }
-      total++;
-      days[ymd(time)] = (days[ymd(time)] || 0) + 1;
       const birth = toBirth(getDate(c.birth));
       const key = name + '|' + (birth ? ymd(birth) : '');
+      if (WITHDRAWN.has(key)) { withdrawn.add(key); return; }
+      total++;
+      days[ymd(time)] = (days[ymd(time)] || 0) + 1;
       const prev = byKey.get(key);
       if (prev && prev.time > time) { prev.times++; if (time < prev.first) prev.first = time; return; }
       byKey.set(key, { name, time, first: prev && prev.first < time ? prev.first : time, times: prev ? prev.times + 1 : 1, gender: get(c.gender), birth, area: get(c.area), unit: get(c.unit), intro: get(c.intro), kids: get(c.kids) });
@@ -936,6 +940,7 @@
     return {
       total,
       tests,
+      withdrawn: withdrawn.size,
       updated: now.toISOString(),
       people: [...byKey.values()].map(p => {
         const area = parseArea(p.area);
@@ -1572,6 +1577,7 @@
     if (notInList.length) notes.push(`${names(notInList)} 介紹人填「幹部」，但不在首頁「同行夥伴」名單裡，請確認名單是否要更新。`);
     const nameOnly = cadreRegs.filter(p => !p.selfCadre);
     if (nameOnly.length) notes.push(`${names(nameOnly)} 跟幹部名單同名，但介紹人沒有填「幹部」，目前視為幹部；如果是同名的新朋友，請再確認。`);
+    if (d.withdrawn) notes.push(`已排除 ${d.withdrawn} 位只是想上島看看、實際無法參加課程的報名，不列入任何計算。`);
     if (d.tests) notes.push(`已排除 ${d.tests} 筆測試填寫（姓名含「測試」或 test），不列入任何計算。`);
     if (repeat) notes.push(`${repeat} 位重複報名（姓名＋生日相同），以最後一次為準。`);
     notes.push('為了保護個資，網頁不讀取手機欄位，也不顯示完整生日；完整資料請到試算表查看。');
