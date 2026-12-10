@@ -56,7 +56,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(180deg
 <body>
 <canvas id="cv"></canvas>
 <div id="labels"></div>
-<div id="hud"><span class="chip proto">3D 試玩原型 v1</span><span class="chip" id="hearts">💗 溫暖值 0</span></div>
+<div id="hud"><span class="chip proto">3D 試玩原型 v2</span><span class="chip" id="hearts">💗 溫暖值 0</span></div>
 <div id="lens" role="group" aria-label="鏡頭倍數"><button type="button" data-z="0">.5</button><button type="button" data-z="1" class="on">×1</button><button type="button" data-z="2">×2</button></div>
 <div id="say"></div>
 <div id="stickHint">按住拖曳<br>走路</div>
@@ -76,7 +76,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(180deg
       <li>🥤 飲料要先到備品區拿紙杯，再去飲水機裝</li>
       <li>🔍 右上角切換鏡頭 .5／×1／×2</li>
     </ul>
-    <button class="btn" id="go" type="button">開始試玩</button>
+    <p style="margin-top:12px">選你的人偶，開始試玩：</p>
+    <button class="btn go" data-g="qian" type="button" style="background:#7FA9D6;box-shadow:0 4px 0 #5b86b3">乾道</button><button class="btn go" data-g="kun" type="button" style="background:#E895AA;box-shadow:0 4px 0 #c47088">坤道</button>
   </div>
 </div>
 <div class="ov" id="choice" hidden><div class="card"><h2 id="choiceTitle"></h2><div class="row" id="choiceRow"></div></div></div>
@@ -239,11 +240,11 @@ const vestGeo = new THREE.LatheGeometry([.26, .34, .44, .54, .64, .72].map(y => 
 const limbGeo = new THREE.CapsuleGeometry(.09, .16, 4, 10), legGeo = new THREE.CapsuleGeometry(.11, .12, 4, 10);
 const dotGeo = new THREE.SphereGeometry(1, 12, 8), smileGeo = new THREE.TorusGeometry(.12, .026, 6, 16, Math.PI);
 const inkMat = lam(0x1f1a1a), blushMat = lam(0xf4a9b5, { transparent: true, opacity: .75 });
-function makeDoll({ body, vest, hair, wings, scale = 1.15 }) {
+function makeDoll({ body, vest, hair, wings, scale = 1.15, outline = true, flower = false }) {
   const root = new THREE.Group(), rig = new THREE.Group(), g = new THREE.Group(); root.add(rig); rig.add(g); g.scale.setScalar(scale);
   const bm = lam(body), mesh = (geo, m, x, y, z, p = g) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; };
   mesh(personGeo, bm, 0, 0, 0);
-  const ol = mesh(personGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(body).multiplyScalar(.45), side: THREE.BackSide }), 0, -.01, 0); ol.scale.set(1.05, 1.03, 1.05); ol.castShadow = false;
+  if (outline) { const ol = mesh(personGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(body).multiplyScalar(.45), side: THREE.BackSide }), 0, -.01, 0); ol.scale.set(1.05, 1.03, 1.05); ol.castShadow = false; }
   if (vest) { mesh(vestGeo, lam(vest, { side: THREE.DoubleSide }), 0, 0, 0); mesh(new THREE.TorusGeometry(bodyR(.72) + .03, .025, 6, 30), lam(0xffffff), 0, .72, 0).rotation.x = Math.PI / 2; }
   if (hair) { const h = mesh(new THREE.SphereGeometry(.535, 24, 12, 0, Math.PI * 2, 0, Math.PI * .36), lam(hair), 0, .95, -.06); h.rotation.x = -.55; }
   const legs = [-1, 1].map(sx => { const hip = new THREE.Group(); hip.position.set(sx * .15, .26, .02); g.add(hip); const l = mesh(legGeo, bm, 0, -.13, 0, hip); l.rotation.z = sx * .2; return hip; });
@@ -254,6 +255,9 @@ function makeDoll({ body, vest, hair, wings, scale = 1.15 }) {
     const b = mesh(dotGeo, blushMat, sx * .3, .88, .41); b.scale.set(.06, .04, .02); b.rotation.y = sx * .6;
   }
   const smile = mesh(smileGeo, inkMat, 0, .88, .5); smile.rotation.set(-.15, 0, Math.PI); smile.scale.set(1.15, .85, 1);
+  // 坤道：頭上一朵小花髮夾（和全真群島的人偶一樣）
+  let fl = null;
+  if (flower) { fl = new THREE.Group(); fl.position.set(.33, 1.24, .14); g.add(fl); for (let i = 0; i < 5; i++) { const a = i * 1.257; mesh(dotGeo, lam(0xf6a5b8), Math.cos(a) * .08, Math.sin(a) * .08, 0, fl).scale.setScalar(.06); } mesh(dotGeo, lam(0xf4d35e), 0, 0, .02, fl).scale.setScalar(.045); }
   const wing = [];
   if (wings) for (const sx of [-1, 1]) {
     const pv = new THREE.Group(); pv.position.set(sx * .14, .66, -.36); g.add(pv);
@@ -263,7 +267,7 @@ function makeDoll({ body, vest, hair, wings, scale = 1.15 }) {
   }
   const sh = new THREE.Mesh(new THREE.CircleGeometry(.55, 18), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: .15, depthWrite: false }));
   sh.rotation.x = -Math.PI / 2; sh.position.y = .14; root.add(sh);
-  root.userData = { rig, g, legs, arms, eyes, wing, smile, scale, sq: 0, sqv: 0, tilt: 0, tv: 0, blink: 2, shut: 0, ph: 0, hop: 1 };
+  root.userData = { rig, g, legs, arms, eyes, wing, smile, scale, bm, flower: fl, sq: 0, sqv: 0, tilt: 0, tv: 0, blink: 2, shut: 0, ph: 0, hop: 1 };
   scene.add(root); return root;
 }
 // 軟 Q 彈簧：sq＝壓扁量、tilt＝左右晃
@@ -292,8 +296,12 @@ function poseDoll(u, walk, sp, t, carry) {
   for (const w of u.wing) w.rotation.y = w.userData.sx * (.35 + Math.sin(t * (walk ? 14 : 4)) * (walk ? .35 : .12));
 }
 
-/* 玩家：小天使（綠背心＋小翅膀），手上的杯子 */
-const ME = makeDoll({ body: 0xffe1c4, vest: 0x4E9A72, hair: 0x8a5a3c, wings: true });
+/* 玩家：全真群島的 Q 版人偶（乾道淡藍、坤道淡粉＋小花髮夾），手上的杯子 */
+const ME = makeDoll({ body: 0xb3d4f2, outline: false, flower: true });
+let GENDER = 'qian';
+try { if (localStorage.getItem('fahui3d-g') === 'kun') GENDER = 'kun'; } catch (e) { }
+function setGender(g) { GENDER = g; ME.userData.bm.color.set(g === 'kun' ? 0xf8cfd9 : 0xb3d4f2); ME.userData.flower.visible = g === 'kun'; try { localStorage.setItem('fahui3d-g', g); } catch (e) { } }
+setGender(GENDER);
 ME.position.set(3.5, 0, .6); ME.rotation.y = Math.PI;
 const P = { x: 3.5, z: .6, vx: 0, vz: 0, face: Math.PI, hand: null, path: [], onArrive: null, sloshX: 0, sloshZ: 0, svx: 0, svz: 0, steps: 0 };
 const CUP = new THREE.Group(); ME.userData.g.add(CUP); CUP.position.set(0, .56, .52); CUP.visible = false;
@@ -630,10 +638,10 @@ function loop(now) {
 requestAnimationFrame(loop);
 
 /* ───────── 開始／暫停 ───────── */
-$('#go').addEventListener('click', () => {
-  $('#intro').hidden = true; running = true; ac(); sfx('pick');
+document.querySelectorAll('#intro .go').forEach(b => b.addEventListener('click', () => {
+  setGender(b.dataset.g); $('#intro').hidden = true; running = true; ac(); sfx('pick');
   setTimeout(() => { newNeed(); say(null, '新朋友舉手了！看看他頭上的泡泡需要什麼。'); }, 700);
-});
+}));
 document.addEventListener('visibilitychange', () => { if (document.hidden && running && !paused) { paused = true; $('#pause').hidden = false; } });
 $('#pause').addEventListener('click', () => { paused = false; last = 0; $('#pause').hidden = true; ac(); });
 if (location.hash === '#debug') Object.assign(window, { __P: P, __NPC: NPC, __near: () => near && near.id, __hearts: () => hearts, __cam: camera, __T: TARGETS, __goTo: goTo, __interact: interact, __choice: k => { $('#choice').hidden = true; onPick && onPick(k); } });
