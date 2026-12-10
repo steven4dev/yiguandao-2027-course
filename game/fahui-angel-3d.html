@@ -71,6 +71,7 @@ body.touch #stickbase{display:block}#stickbase.float{transition:none}
 .qq{flex:none;display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:50%;border:2px solid rgba(255,255,255,.75);background:rgba(34,28,66,.45);color:#fff;font-family:var(--big);font-size:20px;cursor:pointer}
 #qbtn{position:fixed;right:max(10px,env(safe-area-inset-right));top:calc(max(10px,env(safe-area-inset-top)) + 52px);width:36px;height:36px;font-size:17px}
 body.menu #hud,body.menu #lens,body.menu #act,body.menu #hand,body.menu #stickbase,body.menu #labels,body.menu #qbtn,body.menu #say{display:none!important}
+body.lineup #labels{display:block!important}
 .help{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(88vw,400px);max-height:84vh;overflow:auto;background:rgba(34,28,66,.95);border:1px solid rgba(255,255,255,.16);color:#fff;border-radius:22px;padding:18px 20px;font-size:15px;line-height:1.7;text-align:left;box-shadow:0 12px 40px rgba(20,14,50,.45);z-index:40}
 .help[hidden]{display:none}
 .help h2{margin:0 0 8px;font-family:var(--big);font-weight:400;font-size:22px;letter-spacing:.08em}
@@ -353,37 +354,47 @@ const LIQ = put(new THREE.CircleGeometry(.122, 18), lam(0x8fd3ff), CUP, 0, .08, 
 const STEAM = [0, 1, 2].map(i => { const s = put(ico, lam(0xffffff, { transparent: true, opacity: .6 }), CUP, 0, .2, 0, .05, .05, .05, { cs: false }); s.userData.o = i / 3; return s; });
 
 /* 新道親：社青班的年紀（20～35 歲的上班族、大學生）。保留群島 Q 版人偶的比例，靠穿搭表現大人感：
-   襯衫領＋開襟外套、深色長褲、大人的髮型（油頭、短髮、及肩長髮、高馬尾、側馬尾、包頭，長輩灰白短髮／燙捲），部分戴細框眼鏡、背托特包，胸前貼法會報到的名牌 */
+   襯衫領＋開襟外套、深色長褲、大人的髮型（參考現在流行的男生、韓系女生髮型，長輩灰白短髮／燙捲），部分戴細框眼鏡、背托特包，胸前貼法會報到的名牌 */
 const band = (y0, y1, pad, phi0 = 0, phiL = Math.PI * 2) => new THREE.LatheGeometry([...Array(7)].map((_, i) => { const y = y0 + (y1 - y0) * i / 6; return new THREE.Vector2(bodyR(y) + pad, y); }), 32, phi0, phiL);
 // 髮型：貼著頭型長出來的一層髮殼。HAIR_LINE 是每種髮型的髮際線高度（前額／兩側／後腦，0＝頭頂、1＝下巴），
 // 邊緣厚度漸漸收到貼頭，看起來是頭髮自然長在頭上，不是一頂帽子；不做分線，也不做齊瀏海
 // 第五個值是瀏海的樣子：arch 自然弧形／curtain 中分八字／blunt 平齊空氣瀏海／sweep 斜側瀏海／back 全部往後梳／M 額角後退／tufts 碎短瀏海
-const HAIR_LINE = { quiff: [.25, .47, .58, 0, 'back'], short: [.31, .5, .6, 0, 'tufts'], long: [.4, .62, .74, 0, 'curtain'], pony: [.24, .5, .6, 0, 'back'], side: [.33, .55, .62, .16, 'sweep'], bun: [.41, .53, .62, 0, 'blunt'], elderM: [.22, .5, .62, 0, 'M'], perm: [.3, .54, .62, 0, 'arch'] };
-function hairCap([front, side, back, tilt, shape = 'arch']) {
+// 參考 2026 台灣美妝媒體整理的流行髮型：男生微分碎蓋、韓系中分、逗號頭、兩側推高；女生鎖骨髮＋輕薄空氣瀏海、雲朵 Bob＋公主切、公主頭蝴蝶結、千金捲、高馬尾
+// 第六個值是頭頂蓬度倍數
+const HAIR_LINE = {
+  crop: [.39, .5, .6, .05, 'tufts', 1.1], mpart: [.37, .47, .58, 0, 'curtain', 1.4], comma: [.36, .49, .6, -.06, 'sweep', 1.2], fade: [.25, .37, .5, 0, 'back', .8],
+  clav: [.42, .62, .74, 0, 'airy', 1], hime: [.41, .66, .7, 0, 'blunt', 1.5], halfup: [.38, .6, .7, 0, 'curtain', 1], wavy: [.38, .62, .74, .04, 'curtain', 1.1],
+  pony: [.24, .5, .6, 0, 'back', 1], elderM: [.22, .5, .62, 0, 'M', 1], perm: [.3, .54, .62, 0, 'arch', 1],
+};
+function hairCap([front, side, back, tilt, shape = 'arch', vol = 1]) {
   const geo = new THREE.SphereGeometry(1, 64, 22, 0, Math.PI * 2, 0, Math.PI * .999), pos = geo.attributes.position, uv = geo.attributes.uv, HC = .95, HR = .47;
   for (let k = 0; k < pos.count; k++) {
     const phi = uv.getX(k) * Math.PI * 2, t = 1 - uv.getY(k), fz = Math.sin(phi), fx = -Math.cos(phi);
     const ff = Math.max(0, fz), w = shape === 'blunt' ? Math.sqrt(ff) : ff * ff * ff;   // 平齊瀏海：前額整片同一高度，看起來是一條平順的橫線
     let lim = (fz > 0 ? side + (front - side) * w : side + (back - side) * fz * fz) + tilt * fx * ff;   // 前額、兩側到耳朵、後腦較低；tilt 讓一側較低＝斜瀏海
-    if (shape === 'curtain') lim -= .13 * Math.exp(-((fx / .2) ** 2)) * ff * ff;                       // 中分：正中間往上收，兩邊像窗簾往外垂
+    if (shape === 'curtain') lim -= (front > .37 ? .15 : .1) * Math.exp(-((fx / .2) ** 2)) * ff * ff;                       // 中分：正中間往上收，兩邊像窗簾往外垂
     if (shape === 'M') lim -= .06 * Math.exp(-(((Math.abs(fx) - .45) / .15) ** 2)) * ff;              // 額角後退
     if (shape === 'sweep') lim += .05 * Math.sin(fx * 3) * ff * ff;                                  // 斜瀏海帶一點弧度
-    if (shape === 'tufts') lim += .025 * Math.max(0, Math.sin(phi * 22)) * ff * ff;                  // 碎短瀏海：額前幾撮微微往下
+    if (shape === 'tufts') lim += .03 * (.5 + .5 * Math.sin(phi * 20)) * ff * ff;                  // 碎蓋：額前一撮一撮微微往下
+    if (shape === 'airy') lim += .03 * (.5 + .5 * Math.sin(phi * 30)) * ff * ff;      // 輕薄空氣瀏海：細細一絲一絲，透得到額頭
     const th = t * lim * Math.PI, y = HC + HR * Math.cos(th), edge = Math.min(1, (lim * Math.PI - th) / .35);
-    const hr = bodyR(Math.min(1.42, Math.max(.6, y))), st = Math.sin(th), ct = Math.cos(th), thick = .025 + (.012 + .035 * Math.max(0, ct)) * edge;
+    const hr = bodyR(Math.min(1.42, Math.max(.6, y))), st = Math.sin(th), ct = Math.cos(th), thick = .025 + (.012 + .035 * vol * Math.max(0, ct) + (vol - 1) * .03) * edge;
     pos.setXYZ(k, fx * (hr + st * thick), y + ct * thick, fz * (hr + st * thick));
   }
   geo.computeVertexNormals(); return geo;
 }
 const FRIEND_LOOKS = [
-  { skin: 0xf6dcc4, hair: 0x2b2522, style: 'quiff', jacket: 0x34466b, shirt: 0xffffff, pants: 0x3c3f48, tag: true },                  // 帥氣油頭男士
-  { skin: 0xf8e0cb, hair: 0x6b4430, style: 'long', jacket: 0xcdb48e, shirt: 0xf6efe2, pants: 0x34466b, bag: 0x8a6a4a },               // 及肩長髮
-  { skin: 0xf2d2b6, hair: 0x2b2522, style: 'short', jacket: 0x6f7d52, shirt: 0xcfe2f3, pants: 0xb9a582, glasses: true, tag: true },   // 短髮眼鏡男士
-  { skin: 0xf6dcc4, hair: 0x1f1b1c, style: 'pony', jacket: 0xb98585, shirt: 0xffffff, pants: 0x4f6f96, tag: true },                   // 高馬尾
-  { skin: 0xf2d2b6, hair: 0x5a3d2b, style: 'side', jacket: 0x5b7fa6, shirt: 0x9aa0a8, pants: 0x2f2f35, bag: 0x3d3d44 },               // 側馬尾垂在肩前
-  { skin: 0xf0d4bc, hair: 0xa9a6a1, style: 'elderM', jacket: 0x7d6450, shirt: 0xf2ecdc, pants: 0x5d564f, glasses: true, tag: true },  // 長輩：灰白短髮、開襟毛衣
-  { skin: 0xf4dac6, hair: 0xd2cfca, style: 'perm', jacket: 0x8a6f86, shirt: 0xf4eee6, pants: 0x4b4a52, bag: 0x6e4d3a, tag: true },    // 長輩：灰白燙捲髮
-  { skin: 0xf8e0cb, hair: 0x3a2a22, style: 'bun', jacket: 0x55565e, shirt: 0xcfe2f3, pants: 0x2f2f35, glasses: true, tag: true },     // 包頭
+  { skin: 0xf6dcc4, hair: 0x2b2522, style: 'crop', name: '微分碎蓋', jacket: 0x34466b, shirt: 0xffffff, pants: 0x3c3f48, tag: true },                   // 男：微分碎蓋
+  { skin: 0xf8e0cb, hair: 0x8a6248, style: 'clav', name: '鎖骨髮＋空氣瀏海', jacket: 0xcdb48e, shirt: 0xf6efe2, pants: 0x34466b, bag: 0x8a6a4a },                // 女：奶茶色鎖骨髮＋空氣瀏海
+  { skin: 0xf2d2b6, hair: 0x3a2c26, style: 'mpart', name: '韓系中分', jacket: 0x6f7d52, shirt: 0xcfe2f3, pants: 0xb9a582, glasses: true, tag: true },    // 男：韓系中分
+  { skin: 0xf6dcc4, hair: 0x1f1b1c, style: 'hime', name: '雲朵Bob＋公主切', jacket: 0xb98585, shirt: 0xffffff, pants: 0x4f6f96, tag: true },                    // 女：雲朵 Bob＋公主切
+  { skin: 0xf0d2b8, hair: 0x231e1c, style: 'fade', name: '兩側推高', jacket: 0x55565e, shirt: 0xffffff, pants: 0x2f2f35, tag: true },                    // 男：兩側推高、頭頂往上抓
+  { skin: 0xf8e0cb, hair: 0x5e4438, style: 'halfup', name: '公主頭蝴蝶結', jacket: 0x9fb4c8, shirt: 0xffffff, pants: 0x55565e, bow: 0x2b2b33, tag: true },   // 女：公主頭＋黑色蝴蝶結
+  { skin: 0xf2d2b6, hair: 0x4a3a30, style: 'comma', name: '逗號頭', jacket: 0x5b7fa6, shirt: 0x9aa0a8, pants: 0x2f2f35, bag: 0x3d3d44 },               // 男：逗號頭
+  { skin: 0xf6dcc4, hair: 0x6b4430, style: 'wavy', name: '千金捲', jacket: 0xe8dccb, shirt: 0xffffff, pants: 0x6b5a4c, bag: 0xb98a5e },                // 女：千金捲長髮
+  { skin: 0xf6dcc4, hair: 0x1f1b1c, style: 'pony', name: '高馬尾', jacket: 0xc98f8a, shirt: 0xffffff, pants: 0x4f6f96, tag: true },                    // 女：高馬尾
+  { skin: 0xf0d4bc, hair: 0xa9a6a1, style: 'elderM', name: '長輩・灰白短髮', jacket: 0x7d6450, shirt: 0xf2ecdc, pants: 0x5d564f, glasses: true, tag: true },   // 長輩：灰白短髮、開襟毛衣
+  { skin: 0xf4dac6, hair: 0xd2cfca, style: 'perm', name: '長輩・灰白燙捲', jacket: 0x8a6f86, shirt: 0xf4eee6, pants: 0x4b4a52, bag: 0x6e4d3a, tag: true },     // 長輩：灰白燙捲髮
 ];
 function dressFriend(L) {
   return (mesh, g) => {
@@ -404,11 +415,23 @@ function dressFriend(L) {
     const hm = lam(L.hair, { side: THREE.DoubleSide }), st = L.style;
     mesh(hairCap(HAIR_LINE[st]), hm, 0, 0, 0, g).castShadow = false;   // 不投影：薄髮殼投在臉上的陰影會變成鋸齒
     const blob = (x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0) => { const o = mesh(dotGeo, hm, x, y, z, g); o.scale.set(sx, sy, sz); o.rotation.set(rx, ry, rz); o.castShadow = false; return o; };
-    if (st === 'quiff') { blob(0, 1.36, .25, .3, .13, .17, -.7); blob(.05, 1.43, .1, .3, .12, .22, -.35); }       // 前額往上抓起的蓬度
-    if (st === 'long') {                                                                                         // 及肩長髮：後面一片垂過肩膀，兩側順著臉頰垂到肩前
-      blob(0, .8, -.26, .48, .44, .27);
-      for (const sx of [-1, 1]) blob(sx * .42, .72, .03, .14, .38, .2, 0, 0, sx * .08);
+    const tor = (r, t, x, y, z, rx, ry, rz, arc = Math.PI * 2, m = hm) => { const o = mesh(new THREE.TorusGeometry(r, t, 6, 16, arc), m, x, y, z, g); o.rotation.set(rx, ry, rz); o.castShadow = false; return o; };
+    const drape = (len, wave) => { for (const sx of [-1, 1]) for (let k = 0; k < (wave ? 4 : 2); k++) blob(sx * (.42 + (wave ? (k % 2) * .05 : 0)), .86 - k * (wave ? .12 : .2), .03, .13, wave ? .11 : .2, .19); blob(0, .86 - len / 2, -.26, .48, .3 + len / 2, .27); };
+    if (st === 'mpart') for (const sx of [-1, 1]) blob(sx * .2, 1.33, .24, .2, .1, .14, -.5, 0, sx * -.3);   // 中分兩邊各一片蓬起的弧度
+    if (st === 'comma') tor(.07, .025, -.17, 1.13, .47, 0, 0, .6, Math.PI * 1.4);                          // 逗號瀏海：額前一撮往內捲成逗號
+    if (st === 'fade') { blob(0, 1.31, .33, .3, .09, .15, -1.0); blob(.03, 1.4, .18, .3, .1, .2, -.6); }  // 兩側推短、頭頂往上抓
+    if (st === 'clav') { drape(.35); for (const sx of [-1, 1]) blob(sx * .45, .56, .1, .1, .05, .12, 0, 0, sx * .6); }   // 鎖骨髮：長度到鎖骨，髮尾微微外翹
+    if (st === 'hime') {                                                                                         // 雲朵 Bob：整圈蓬蓬到下巴；公主切：臉頰兩側一段齊平的髮片
+      blob(0, .9, -.12, .56, .22, .52);
+      for (const sx of [-1, 1]) blob(sx * .4, .96, .2, .07, .15, .16, 0, sx * .5);
     }
+    if (st === 'halfup') {                                                                                       // 公主頭：上半部往後綁，下半部披著；後腦一個大蝴蝶結
+      drape(.3);
+      for (const sx of [-1, 1]) { const w = mesh(dotGeo, lam(L.bow), sx * .24, 1.4, -.34, g); w.scale.set(.2, .12, .06); w.rotation.set(-.5, 0, sx * -.35); }
+      mesh(dotGeo, lam(L.bow), 0, 1.4, -.38, g).scale.setScalar(.08);
+      for (const sx of [-1, 1]) { const r = mesh(boxU, lam(L.bow), sx * .07, 1.02, -.5, g); r.scale.set(.05, .3, .02); r.rotation.z = sx * .25; }
+    }
+    if (st === 'wavy') drape(.45, true);                                                                         // 千金捲：大波浪一層一層垂下
     if (st === 'pony') {                                                                                         // 高馬尾：後腦高處綁起，往後往下垂
       blob(.06, 1.32, -.4, .12, .12, .12); mesh(new THREE.TorusGeometry(.1, .03, 6, 16), lam(0xc2577e), .08, 1.3, -.45, g).rotation.set(.9, 0, -.4);   // 粉色髮圈
       const tl = mesh(new THREE.CapsuleGeometry(.12, .5, 4, 10), hm, .44, 1.04, -.44, g); tl.rotation.set(.3, 0, .8);                 // 馬尾往一側甩，正面看得到
@@ -792,7 +815,7 @@ function loop(now) {
     if (running && !paused) update(dt);
     else { const u = ME.userData; poseDoll(u, false, 0, now / 1000, false); springDoll(u, dt); if (!running) ME.rotation.y = YAW + Math.sin(now / 1400) * .35; }
     camStep(dt); fadeTall(dt);
-    if (LINEUP) { if (camera.aspect < 1) { camera.position.set(.4, 11, 27.5); camera.lookAt(0, .5, 12.6); } else { camera.position.set(1.2, 4, 22.6); camera.lookAt(0, .75, 12.6); } }
+    if (LINEUP && LCAM) { camera.position.set(LCAM[0], LCAM[1], LCAM[2]); camera.lookAt(0, LCAM[3], 12.6); }
     renderer.render(scene, camera); drawLabels();
   } catch (e) { console.error(e); }
 }
@@ -815,13 +838,24 @@ $('#help').addEventListener('click', closeHelp);
 document.addEventListener('visibilitychange', () => { if (document.hidden && running && !paused) { paused = true; $('#pause').hidden = false; } });
 $('#pause').addEventListener('click', () => { paused = false; last = 0; $('#pause').hidden = true; ac(); });
 // 造型預覽：網址加 ?lineup，六位新道親排成一排
-const LINEUP = new URLSearchParams(location.search).has('lineup');
+const LINEUP = new URLSearchParams(location.search).has('lineup'); let LCAM = null;
 if (LINEUP) {
   $('#menu').classList.remove('on'); ME.visible = false; P.x = 0; P.z = 12.6; FR.visible = false;
-  const LU = FRIEND_LOOKS.map(L => makeFriend(L)), N = LU.length, lay = () => {   // 直式手機：每排三位；橫式／電腦：一長排
-    const tall = innerWidth < innerHeight;
-    LU.forEach((f, i) => { if (tall) f.position.set((i % 3 - (i >= N - N % 3 && N % 3 ? (N % 3 - 1) / 2 : 1)) * 1.45, 0, 10.2 + Math.floor(i / 3) * 2.4); else f.position.set((i - (N - 1) / 2) * 1.4, 0, 12.6); f.rotation.y = tall ? .08 : .15; });
+  // 一次看一組：手機直式三位、電腦六位，點畫面換下一組；腳下標髮型名稱
+  const LU = FRIEND_LOOKS.map(L => makeFriend(L)), N = LU.length, hint = document.createElement('div');
+  hint.style.cssText = 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);padding:8px 16px;border-radius:99px;background:rgba(20,24,40,.62);color:#fff;font:15px var(--big,sans-serif);z-index:30;pointer-events:none';
+  document.body.appendChild(hint);
+  let page = 0, per = 3, shown = new Set();
+  document.body.classList.add('lineup'); for (const o of LBL) o.getPos = () => [0, 0, 1e5];   // 預覽時只留髮型名稱
+  LU.forEach((f, i) => label(FRIEND_LOOKS[i].name, 'st', () => shown.has(i) ? [f.position.x, -.05, f.position.z + .3] : [0, 0, 1e5], '#4a5a78'));
+  const lay = () => {
+    const tall = innerWidth < innerHeight; per = tall ? 3 : 6; const pages = Math.ceil(N / per); page %= pages;
+    const ids = [...Array(N).keys()].slice(page * per, page * per + per), gx = tall ? 1.4 : 1.45; shown = new Set(ids);
+    LU.forEach((f, i) => { f.visible = shown.has(i); const k = ids.indexOf(i); f.position.set((k - (ids.length - 1) / 2) * gx, 0, 12.6); f.rotation.y = tall ? .08 : .15; });
+    LCAM = tall ? [.3, 4.6, 27.4, 1.6] : [1.2, 3.4, 21.6, .9];
+    hint.textContent = `點畫面看下一組　${page + 1} / ${pages}`;
   };
+  addEventListener('pointerup', () => { page++; lay(); });
   lay(); addEventListener('resize', lay);
 }
 if (location.hash === '#debug') Object.assign(window, { __P: P, __NPC: NPC, __near: () => near && near.id, __hearts: () => hearts, __cam: camera, __T: TARGETS, __goTo: goTo, __interact: interact, __choice: k => { $('#choice').hidden = true; onPick && onPick(k); } });
