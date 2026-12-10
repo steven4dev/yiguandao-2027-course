@@ -270,6 +270,7 @@
   .bar-row.expandable[aria-expanded="true"] .bar-name::before { transform: rotate(90deg); }
   .bar-detail { margin: -2px 6px 6px; padding: 10px 12px; border-radius: 8px; background: var(--bg-soft); display: flex; flex-wrap: wrap; gap: 6px 10px; font-size: 0.92rem; }
   .bar-detail[hidden] { display: none; }
+  @media (min-width: 761px) { #areaBars .bar-row { grid-template-columns: 9em 1fr 5.5em; } }
   .bar-detail .who { white-space: nowrap; }
   .bar-detail .who .badge { margin-left: 4px; }
   .axis-note { font-size: 0.82rem; color: var(--text-muted); margin-top: 12px; }
@@ -470,7 +471,7 @@
     <button type="button" class="live" id="live" data-state="loading" title="點一下立即重新讀取">
       <span class="dot" aria-hidden="true">…</span><span id="liveText">正在連線最新資料…</span>
     </button>
-    <div class="ver">版本 <span id="ver">v261210.01</span></div>
+    <div class="ver">版本 <span id="ver">v261210.02</span></div>
   </div>
 </header>
 
@@ -719,6 +720,21 @@
     '新北市': ['板橋', '三重', '中和', '永和', '新莊', '新店', '樹林', '鶯歌', '三峽', '淡水', '汐止', '瑞芳', '土城', '蘆洲', '五股', '泰山', '林口', '深坑', '石碇', '坪林', '三芝', '石門', '八里', '平溪', '雙溪', '貢寮', '金山', '萬里', '烏來'],
     '臺北市': ['中正', '大同', '中山', '松山', '大安', '萬華', '信義', '士林', '北投', '內湖', '南港', '文山'],
   };
+  // 各縣市、行政區的大約緯度：居住地區由北（上）往南（下）排列用
+  const CITY_LAT = { '連江縣': 26.16, '基隆市': 25.13, '臺北市': 25.05, '新北市': 25.01, '桃園市': 24.96, '新竹縣': 24.83, '新竹市': 24.80, '宜蘭縣': 24.70, '苗栗縣': 24.56, '金門縣': 24.43, '臺中市': 24.15, '彰化縣': 24.08, '花蓮縣': 23.99, '南投縣': 23.91, '雲林縣': 23.71, '澎湖縣': 23.57, '嘉義市': 23.48, '嘉義縣': 23.45, '臺南市': 23.00, '臺東縣': 22.76, '高雄市': 22.63, '屏東縣': 22.55 };
+  const DIST_LAT = {
+    '基隆市': { 中正: 25.14, 安樂: 25.13, 中山: 25.14, 仁愛: 25.13, 中區: 25.13, 信義: 25.12, 七堵: 25.10, 暖暖: 25.10 },
+    '臺北市': { 北投: 25.13, 士林: 25.09, 內湖: 25.07, 中山: 25.06, 大同: 25.06, 南港: 25.05, 松山: 25.05, 信義: 25.03, 大安: 25.03, 中正: 25.03, 萬華: 25.03, 文山: 24.99 },
+    '新北市': { 石門: 25.29, 三芝: 25.26, 金山: 25.22, 萬里: 25.18, 淡水: 25.17, 八里: 25.15, 瑞芳: 25.11, 五股: 25.08, 蘆洲: 25.08, 林口: 25.08, 汐止: 25.07, 三重: 25.06, 泰山: 25.05, 新莊: 25.04, 雙溪: 25.03, 平溪: 25.03, 貢寮: 25.02, 板橋: 25.01, 永和: 25.01, 中和: 25.00, 深坑: 25.00, 樹林: 24.99, 石碇: 24.99, 土城: 24.97, 新店: 24.97, 鶯歌: 24.95, 三峽: 24.93, 坪林: 24.93, 烏來: 24.87 },
+    '桃園市': { 大園: 25.06, 蘆竹: 25.05, 觀音: 25.03, 龜山: 25.00, 桃園: 24.99, 新屋: 24.97, 中壢: 24.96, 八德: 24.93, 平鎮: 24.92, 楊梅: 24.91, 大溪: 24.88, 龍潭: 24.86, 復興: 24.82 },
+  };
+  const latOf = p => {
+    const d = (p.dist || '').replace(/[區鄉鎮市]$/, '');
+    // 沒寫行政區的排在該縣市最後
+    return DIST_LAT[p.city]?.[d] ?? (d ? CITY_LAT[p.city] ?? -99 : -99);
+  };
+
+  const HSINCHU_COUNTY = ['竹北市', '竹東鎮', '新埔鎮', '關西鎮', '湖口鄉', '新豐鄉', '芎林鄉', '橫山鄉', '北埔鄉', '寶山鄉', '峨眉鄉', '尖石鄉', '五峰鄉'];
   // 只寫地標時換算成行政區
   const LANDMARKS = { '藝文特區': ['桃園市', '桃園'], '小檜溪': ['桃園市', '桃園'], '青埔': ['桃園市', '中壢'], '高鐵特區': ['桃園市', '中壢'], '內壢': ['桃園市', '中壢'], '埔心': ['桃園市', '楊梅'], '南崁': ['桃園市', '蘆竹'], '林口': ['新北市', '林口'], '長庚': ['桃園市', '龜山'], '迴龍': ['桃園市', '龜山'], '大華': ['桃園市', '龜山'] };
   function parseArea(raw) {
@@ -730,6 +746,12 @@
       if (s.startsWith(c)) { city = c; rest = s.slice(c.length); break; }
       if (s.startsWith(short) && !(DISTRICTS[c] || []).includes(short) && !s.startsWith(short + '區')) { city = c; rest = s.slice(2); break; }
       if (c === '桃園市' && s.startsWith('桃園')) { city = c; rest = s.slice(2); break; }
+    }
+    // 「新竹新豐」這類寫法：後面接的是新竹縣的鄉鎮市，就改判為新竹縣
+    if (city === '新竹市') {
+      const t = rest.replace(/^縣/, '');
+      const hit = HSINCHU_COUNTY.find(x => t.startsWith(x.slice(0, 2)));
+      if (hit) return { city: '新竹縣', dist: hit };
     }
     for (const [k, [c, d]] of Object.entries(LANDMARKS)) {
       if (s.includes(k) && (!city || city === c)) return { city: c, dist: d + '區' };
@@ -988,6 +1010,7 @@
   let people = [];
   let units = [];
   const openUnits = new Set(); // 已展開的單位，自動更新時保持展開
+  const openAreas = new Set();
   let current = '全部';
 
   function render(d) {
@@ -1043,13 +1066,15 @@
     units = groupBy(people, p => p.unit).map(g => g.label);
     drawBars($('unitBars'), groupBy(people, p => p.unit), { split: true, expand: openUnits });
 
-    // 居住地區：每個行政區各一列，桃園市排前面，外縣市以淺色標示
-    const isHome = a => a.list[0].city === HOME_CITY;
-    const areas = groupBy(people, areaLabel).sort((a, b) => isHome(b) - isHome(a));
-    drawBars($('areaBars'), areas.map(a => ({ ...a, cls: isHome(a) ? '' : 'out' })));
+    // 居住地區：每個行政區各一列，依緯度由北（上）往南（下）排列，顏色一致；點選可展開名單
+    const fullArea = p => CITY_LAT[p.city] ? p.city + (p.dist || '（未註明）') : areaLabel(p);
+    // 先依縣市由北往南，同一縣市內再依行政區由北往南
+    const cityLat = p => CITY_LAT[p.city] ?? -99;
+    const areas = groupBy(people, fullArea).sort((a, b) => cityLat(b.list[0]) - cityLat(a.list[0]) || latOf(b.list[0]) - latOf(a.list[0]) || a.label.localeCompare(b.label, 'zh-Hant'));
+    drawBars($('areaBars'), areas, { expand: openAreas });
     const local = people.filter(p => p.city === HOME_CITY).length;
     const farCities = new Set(people.filter(p => p.city !== HOME_CITY).map(p => p.city)).size;
-    $('areaSub').textContent = `${local} 位住在桃園市（${pct(local, n)}%）${n - local ? `，${n - local} 位住在其他 ${farCities} 個縣市` : ''}。每個行政區各一列，外縣市以淺色標示。`;
+    $('areaSub').textContent = `${local} 位住在桃園市（${pct(local, n)}%）${n - local ? `，${n - local} 位住在其他 ${farCities} 個縣市` : ''}。每個行政區各一列，由北往南排列，點選可展開名單。`;
 
     // 介紹人：一位報名者可能有多位介紹人，每位介紹人各算一次
     const introMap = new Map();
