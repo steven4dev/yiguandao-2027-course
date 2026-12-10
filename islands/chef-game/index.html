@@ -331,7 +331,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-const VER = 'v261210.06';
+const VER = 'v261210.07';
 const $ = (q) => document.querySelector(q);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -988,7 +988,10 @@ const VESSELS = {
 };
 const TOPS_M = { basil: { name: '九層塔嫩葉', e: '🌿' }, sesame: { name: '白芝麻', e: '⚪' }, chili: { name: '紅辣椒圈', e: '🌶️' }, pepper: { name: '彩椒丁', e: '🫑' } };
 const RECOMMEND_M = { basil: 'herb', sesame: 'tavern', chili: 'tavern', pepper: 'raw' };
-const earGeo = new THREE.TorusGeometry(0.26, 0.08, 10, 24);
+// 雙耳粗陶碗的耳朵：從碗口往外平平伸出去的一片圓弧耳片，中間挖一個橢圓孔（像照片裡的把手），不是立起來的圈圈
+const earGeo = (() => { const sh = new THREE.Shape(); sh.moveTo(-0.15, -0.5); sh.lineTo(0.22, -0.46); sh.quadraticCurveTo(0.62, -0.36, 0.62, 0); sh.quadraticCurveTo(0.62, 0.36, 0.22, 0.46); sh.lineTo(-0.15, 0.5); sh.lineTo(-0.15, -0.5);
+  const h = new THREE.Path(); h.absellipse(0.3, 0, 0.11, 0.24, 0, Math.PI * 2, true); sh.holes.push(h);
+  const g = new THREE.ExtrudeGeometry(sh, { depth: 0.06, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.025, bevelSegments: 2, curveSegments: 20 }); g.rotateX(-Math.PI / 2); return g; })();
 const platterGrp = new THREE.Group(); tableSet.add(platterGrp); platterGrp.position.y = 0.11; platterGrp.visible = false;
 const platterMat = new THREE.MeshPhysicalMaterial({ roughness: 0.3, clearcoat: 0.35, clearcoatRoughness: 0.35, envMapIntensity: 0.45, side: THREE.DoubleSide });
 let platterMesh = null; const pileGrp = new THREE.Group(), mTopGrp = new THREE.Group(); platterGrp.add(pileGrp); platterGrp.add(mTopGrp);
@@ -1002,7 +1005,8 @@ function setVessel(kind) {
   v.geo = v.geo || new THREE.LatheGeometry(v.pts.map(([x, y]) => new THREE.Vector2(x, y)), 72);
   const o = v.cache || (v.cache = v.mk()); platterMat.map = o.map; platterMat.roughness = o.rough; platterMat.clearcoat = o.cc; platterMat.needsUpdate = true;
   platterMesh = M(v.geo, platterMat, 0, 0, 0, platterGrp);
-  if (v.ears) { for (const sx of [-1, 1]) { const e = M(earGeo, platterMat, sx * 2.12, 0.7, 0, platterMesh); e.rotation.set(Math.PI / 2, 0, sx * 0.35); e.scale.set(1, 1.35, 1); } }   // 雙耳：碗口左右各一個橢圓把手
+  if (v.ears) { for (const sx of [-1, 1]) { const eg = new THREE.Group(); eg.rotation.y = sx > 0 ? 0 : Math.PI; platterMesh.add(eg); const e = M(earGeo, platterMat, 1.93, 0.69, 0, eg); e.rotation.z = 0.14; } }   // 雙耳：碗口左右各一片耳片，微微上翹
+  saucer.visible = !v.ears;   // 帶耳朵的碗直接放桌上，不墊大底盤
   buildPile(v); setToppingM(G.plate.top);
 }
 // 盛盤：三層裹好醬汁的杏鮑菇塊堆成小丘，夾著薑片和九層塔葉
@@ -1179,6 +1183,7 @@ function setTopping(kind) {
 }
 function setBowl(kind) {
   if (isPlatter()) { setVessel(kind); return; }
+  saucer.visible = true;
   const b = BOWLS[kind], o = b.cache || (b.cache = b.make()); bowlMat.map = o.map; bowlMat.roughness = o.rough; bowlMat.clearcoat = kind === 'wood' ? 0 : 0.35; bowlMat.needsUpdate = true;
 }
 function setTable(kind) { tableMat.map = TABLES[kind].tex || (TABLES[kind].tex = TABLES[kind].make()); tableMat.roughness = kind === 'marble' ? 0.4 : kind === 'oat' ? 0.95 : 0.78; tableMat.needsUpdate = true; backWall.material.color.set(TABLES[kind].wall); }
