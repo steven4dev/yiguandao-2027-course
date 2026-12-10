@@ -374,13 +374,15 @@ function hairCap([front, side, back, tilt, shape = 'arch', vol = 1]) {
     const ff = Math.max(0, fz), w = shape === 'blunt' ? Math.sqrt(ff) : shape === 'M' || shape === 'back' ? ff * ff * ff : Math.pow(ff, 1.4);   // 前額髮際線圓順，不在正中間收成尖角（看起來像中分）   // 平齊瀏海：前額整片同一高度，看起來是一條平順的橫線
     let lim = (fz > 0 ? side + (front - side) * w : side + (back - side) * fz * fz) + tilt * fx * ff;   // 前額、兩側到耳朵、後腦較低；tilt 讓一側較低＝斜瀏海
     if (shape === 'M') lim -= .06 * Math.exp(-(((Math.abs(fx) - .45) / .15) ** 2)) * ff;              // 額角後退
+    if (shape === 'slick') lim += .035 * Math.exp(-((fx / .09) ** 2)) * ff * ff;                       // 微微的美人尖：額前正中間髮際線往下一個小尖
     if (shape === 'sweep') lim += .05 * Math.sin(fx * 3) * ff * ff;                                  // 斜瀏海帶一點弧度
     if (shape === 'tufts') lim += .03 * (.5 + .5 * Math.sin(phi * 20)) * ff * ff;                  // 碎蓋：額前一撮一撮微微往下
     if (shape === 'airy') lim += .03 * (.5 + .5 * Math.sin(phi * 30)) * ff * ff;      // 輕薄空氣瀏海：細細一絲一絲，透得到額頭
     const th = t * lim * Math.PI, y = HC + HR * Math.cos(th), edge = Math.min(1, (lim * Math.PI - th) / .35);
     let mod = 0;
     if (shape === 'part') mod = (fx < .22 ? .035 * Math.min(1, (.22 - fx) * 3) : 0) - .02 * Math.exp(-(((fx - .26) / .05) ** 2)) * Math.max(0, Math.cos(th) - .3);   // 側分：分線那側壓平一道，另一側頭髮往旁邊梳出蓬度
-    if (shape === 'slick') { const X = fx * Math.sin(th), Z = fz * Math.sin(th); const r = .5 + .5 * Math.cos((X + .28 * Z) * 34), fade = edge * Math.min(1, Math.max(0, Math.cos(th) + .3) * 2); mod = .11 * ff * ff * Math.sin(th) - .012 * r * fade; const k = 1 + 1.3 * (1 - r) * fade; cols.push(k, k, k); }   // 油頭：額前往上蓬、整片刻出一道道往後（略偏一側）梳的梳痕
+    if (shape === 'slick') { const X = fx * Math.sin(th), Z = fz * Math.sin(th); const r = .5 + .5 * Math.cos((X + .28 * Z) * 34), fade = edge * Math.min(1, Math.max(0, Math.cos(th) + .3) * 2), pl = Math.exp(-(((X - .44) / .03) ** 2)) * Math.min(1, Math.max(0, Z + .35) * 3), low = X > .46 ? Math.min(1, (X - .46) * 8) : 0;
+      mod = .11 * ff * ff * Math.sin(th) * (1 - .6 * low) - .012 * r * fade - .06 * pl - .02 * low * fade; cols.push(1 + 1.6 * (1 - r) * fade, pl, 0); }   // 旁分：分線那道壓深、顏色暗下去；分線外側較短較平，另一側整片往後往旁邊梳   // 油頭：額前往上蓬、整片刻出一道道往後（略偏一側）梳的梳痕
     if (shape === 'wave') mod = .04 * Math.sin(phi * 5 + th * 4) * Math.sin(th * 3);                                  // 短捲：幾道大大的、平順的波紋，不做一顆一顆
     const hr = bodyR(Math.min(1.42, Math.max(.6, y))), st = Math.sin(th), ct = Math.cos(th), thick = .025 + (.012 + .035 * vol * Math.max(0, ct) + (vol - 1) * .03 + mod) * edge;
     pos.setXYZ(k, fx * (hr + st * thick), y + ct * thick, fz * (hr + st * thick));
@@ -463,8 +465,13 @@ function dressFriend(L) {
     }
     // 髮型：頭頂的髮片前高後低（不做齊瀏海），再依髮型加上分線瀏海、長髮、馬尾、包頭
     const hm = lam(L.hair, { side: THREE.DoubleSide }), st = L.style;
-    const gloss = st === 'slick' ? new THREE.MeshPhongMaterial({ color: L.hair, shininess: 30, specular: 0x383838, vertexColors: true, side: THREE.DoubleSide }) : hm;   // 油頭：頭頂髮片帶一點髮油光澤
-    mesh(hairCap(HAIR_LINE[st]), gloss, 0, 0, 0, g).castShadow = false;   // 不投影：薄髮殼投在臉上的陰影會變成鋸齒
+    const gloss = st === 'slick' ? new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 30, specular: 0x383838, vertexColors: true, side: THREE.DoubleSide }) : hm;   // 油頭：頭頂髮片帶一點髮油光澤
+    const hg = hairCap(HAIR_LINE[st]), ca = hg.attributes.color;
+    if (ca) {   // 油頭上色：梳痕凸起處亮一點；旁分線露出一點點頭皮色
+      const hc = new THREE.Color(L.hair), sc = new THREE.Color(L.skin).multiplyScalar(.85), c = new THREE.Color();
+      for (let k = 0; k < ca.count; k++) { c.copy(hc).multiplyScalar(ca.getX(k)).lerp(sc, Math.min(.85, ca.getY(k))); ca.setXYZ(k, c.r, c.g, c.b); }
+    }
+    mesh(hg, gloss, 0, 0, 0, g).castShadow = false;   // 不投影：薄髮殼投在臉上的陰影會變成鋸齒
     const blob = (x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0) => { const o = mesh(dotGeo, hm, x, y, z, g); o.scale.set(sx, sy, sz); o.rotation.set(rx, ry, rz); o.castShadow = false; return o; };
     const tor = (r, t, x, y, z, rx, ry, rz, arc = Math.PI * 2, m = hm) => { const o = mesh(new THREE.TorusGeometry(r, t, 6, 16, arc), m, x, y, z, g); o.rotation.set(rx, ry, rz); o.castShadow = false; return o; };
     const drape = (len, wave) => {
