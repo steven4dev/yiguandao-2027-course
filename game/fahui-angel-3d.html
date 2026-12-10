@@ -904,7 +904,7 @@ if (LINEUP) {
   $('#menu').classList.remove('on'); ME.visible = false; FR.visible = false; document.body.classList.add('lineup');
   const LU = FRIEND_LOOKS.map(L => makeFriend(L)), N = LU.length, CZ = 10.5, hop = LU.map(() => 1);
   const ui = document.createElement('div');
-  ui.innerHTML = `<button class="lnav" data-d="-1" aria-label="上一位">‹</button><div class="lnm"><button class="lfit" aria-label="換衣服">👕 換衣服</button><b></b><small></small></div><button class="lnav" data-d="1" aria-label="下一位">›</button>`;
+  ui.innerHTML = `<button class="lnav" data-d="-1" aria-label="上一位">‹</button><div class="lnm"><div class="lrow"><button class="lfit" aria-label="換衣服">👕 換衣服</button><button class="lfit lspin" aria-label="轉身看側面和後面" aria-pressed="false">🔄 轉身</button></div><b></b><small></small></div><button class="lnav" data-d="1" aria-label="下一位">›</button>`;
   // 焦距：和荒誕派對一樣的 iPhone 相機式快速切換 .5／×1／×2，放在換衣服上方；兩指捏合、滾輪可以微調
   const ZL = [0, .45, 1], zm = document.createElement('div'); zm.className = 'lzoom'; zm.setAttribute('role', 'group'); zm.setAttribute('aria-label', '鏡頭倍數');
   zm.innerHTML = ['.5', '×1', '×2'].map((t, k) => `<button type="button" data-k="${k}" aria-label="${['0.5 倍：看整圈', '1 倍：標準', '2 倍：特寫'][k]}">${t}</button>`).join('');
@@ -916,6 +916,9 @@ if (LINEUP) {
   .lnm b{font-family:var(--big);font-weight:400;font-size:30px;color:#fff;-webkit-text-stroke:7px #2a2350;paint-order:stroke fill;letter-spacing:.06em;white-space:nowrap}
   .lnm small{font:13px var(--big,sans-serif);color:#fff;background:rgba(34,28,66,.6);padding:2px 10px;border-radius:99px}
   .lfit{pointer-events:auto;margin-bottom:4px;padding:6px 14px;border-radius:99px;border:3px solid #fff;background:#ffd24a;color:#2a2350;font:16px var(--big,sans-serif);box-shadow:0 3px 0 #c99a1e;cursor:pointer}
+  .lrow{display:flex;gap:8px}
+  .lspin{background:#8fd3ff;box-shadow:0 3px 0 #4f8fbf}
+  .lspin[aria-pressed=true]{background:#ff9f7a;box-shadow:0 3px 0 #c9603a}
   .lzoom{pointer-events:auto;display:flex;align-items:center;gap:6px;padding:4px 6px;margin-bottom:8px;border-radius:999px;background:rgba(34,28,66,.55)}
   .lzoom button{width:34px;height:34px;border-radius:50%;border:0;padding:0;cursor:pointer;background:rgba(20,16,40,.6);color:#fff;font:400 13px/1 var(--big,sans-serif);transition:width .15s,height .15s}
   .lzoom button.on{width:42px;height:42px;color:#ffd24a;font-size:15px}`;
@@ -934,12 +937,16 @@ if (LINEUP) {
     e.stopPropagation(); const i = sel(); outfit[i] = (outfit[i] + 1) % (BRIGHT_OUTFITS.length + 1);
     const old = LU[i]; scene.remove(old); LU[i] = makeFriend(dressUp(FRIEND_LOOKS[i], BRIGHT_OUTFITS[outfit[i] - 1])); LU[i].position.copy(old.position); hop[i] = 0; last = -1; idle = performance.now();
   });
+  // 轉身：正前方那位原地慢慢轉一圈給你看側面、後面；轉身模式下左右拖曳改成用手指轉他，再按一次轉回正面
+  let spin = false, yaw = 0, spinHold = 0; const sb = ui.querySelector('.lspin');
+  const setSpin = on => { spin = on; sb.setAttribute('aria-pressed', on); sb.textContent = on ? '⏹ 轉回正面' : '🔄 轉身'; last = -1; idle = performance.now(); };
+  sb.addEventListener('pointerdown', e => { e.stopPropagation(); setSpin(!spin); });
   const sel = () => ((Math.round(target) % N) + N) % N;
-  ui.querySelectorAll('.lnav').forEach(bt => bt.addEventListener('pointerdown', e => { e.stopPropagation(); idle = performance.now(); target = Math.round(target) + +bt.dataset.d; }));
+  ui.querySelectorAll('.lnav').forEach(bt => bt.addEventListener('pointerdown', e => { e.stopPropagation(); idle = performance.now(); if (spin) setSpin(false); target = Math.round(target) + +bt.dataset.d; }));
   addEventListener('pointerdown', e => {
     if (e.target.closest && e.target.closest('.lnav,.lfit,.lzoom')) return; idle = performance.now(); touches.set(e.pointerId, [e.clientX, e.clientY]);
     if (touches.size === 2) { drag = null; const [a, b] = [...touches.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); return; }   // 兩指：捏合縮放
-    drag = { x: e.clientX, p0: pos, moved: 0, v: 0, lx: e.clientX };
+    drag = { x: e.clientX, p0: pos, moved: 0, v: 0, lx: e.clientX, y0: yaw };
   });
   addEventListener('pointermove', e => {
     if (!touches.has(e.pointerId)) return; touches.set(e.pointerId, [e.clientX, e.clientY]);
@@ -947,17 +954,18 @@ if (LINEUP) {
   });
   const lift = e => { touches.delete(e.pointerId); if (touches.size < 2) pinch = 0; };
   addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
-  addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x; drag.moved = Math.max(drag.moved, Math.abs(dx)); drag.v = (e.clientX - drag.lx) * .6 + drag.v * .4; drag.lx = e.clientX; pos = drag.p0 - dx / 110; target = pos; idle = performance.now(); });
+  addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x; drag.moved = Math.max(drag.moved, Math.abs(dx)); drag.v = (e.clientX - drag.lx) * .6 + drag.v * .4; drag.lx = e.clientX; idle = performance.now(); if (spin) { yaw = drag.y0 + dx / 70; spinHold = performance.now(); return; } pos = drag.p0 - dx / 110; target = pos; });
   addEventListener('pointerup', e => {
-    if (!drag) return; const d = drag; drag = null; idle = performance.now();
+    if (!drag) return; const d = drag; drag = null; idle = performance.now(); if (spin) return;   // 轉身模式：拖曳只轉人，不換人
     if (d.moved < 8) target = Math.round(pos) + (e.clientX < innerWidth * .35 ? -1 : e.clientX > innerWidth * .65 ? 1 : 0);   // 點左右兩側換人
     else target = Math.round(pos - d.v / 90);
   });
-  addEventListener('keydown', e => { if (e.code === 'ArrowLeft') target = Math.round(target) - 1; if (e.code === 'ArrowRight') target = Math.round(target) + 1; idle = performance.now(); });
+  addEventListener('keydown', e => { if (spin && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) { yaw += e.code === 'ArrowLeft' ? -.4 : .4; spinHold = performance.now(); idle = performance.now(); return; } if (e.code === 'ArrowLeft') target = Math.round(target) - 1; if (e.code === 'ArrowRight') target = Math.round(target) + 1; idle = performance.now(); });
   LTICK = t => {
     const now = performance.now(), dt = Math.min(.05, (now - lt) / 1000); lt = now;
     const tall = innerWidth < innerHeight; R = tall ? 1.7 : 3.4;
-    if (!drag && now - idle > 4000 && zoomT < .05) {   // 拉近看細節時不自己轉
+    if (spin) { if (!drag && now - spinHold > 1500) yaw += dt * 1.1; } else { yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw)); yaw -= yaw * Math.min(1, dt * 6); }   // 放手一下後繼續慢慢轉；關掉時從最近的方向轉回正面
+    if (!drag && now - idle > 4000 && zoomT < .05 && !spin) {   // 拉近看細節時不自己轉
       target += dt * N / 40; pos = target; } else if (!drag) { target = Math.round(target); pos += (target - pos) * Math.min(1, dt * 10); }   // 自動轉到一半被打斷：對準最近的那位
     const si = sel();
     LU.forEach((f, i) => {
@@ -965,10 +973,10 @@ if (LINEUP) {
       const th = d * .7, c = Math.cos(th), k = ((c + 1) / 2) ** 2;   // 和荒誕派對一樣：橫向攤開的橢圓轉盤，離中間越遠越小、越後面
       f.visible = Math.abs(th) < 2.3;
       f.position.set(Math.sin(th) * R, 0, CZ + c * 1.6); f.scale.setScalar(.45 + .55 * k);
-      f.rotation.y = Math.sin(th) * -.35;   // 大家都朝你這邊看
+      f.rotation.y = Math.sin(th) * -.35 + (i === si ? yaw : 0);   // 大家都朝你這邊看；正前方那位可以轉身
       if (hop[i] < 1) { hop[i] = Math.min(1, hop[i] + dt * 1.9); f.userData.rig.position.y = Math.sin(Math.min(1, hop[i] / .6) * Math.PI) * .45; } else f.userData.rig.position.y = Math.abs(Math.sin(t * 2.2 + i)) * .03;
     });
-    if (si !== last) { hop[si] = 0; last = si; const o = BRIGHT_OUTFITS[outfit[si] - 1]; ui.querySelector('b').textContent = FRIEND_LOOKS[si].name; ui.querySelector('small').textContent = `${o ? o.oname + '・' : ''}左右滑動看每一位　${si + 1} / ${N}`; }
+    if (si !== last) { hop[si] = 0; last = si; const o = BRIGHT_OUTFITS[outfit[si] - 1]; ui.querySelector('b').textContent = FRIEND_LOOKS[si].name; ui.querySelector('small').textContent = spin ? '轉身中・手指左右拖曳可以自己轉' : `${o ? o.oname + '・' : ''}左右滑動看每一位　${si + 1} / ${N}`; }
     zoom += (zoomT - zoom) * Math.min(1, dt * 8);
     const far = tall ? [0, 3.6, CZ + 1.6 + 10.5, 1.25, CZ + 1.6] : [0, 2.8, CZ + 1.6 + 7.4, 1.05, CZ + 1.2], near = [0, 1.9, CZ + 1.6 + (tall ? 6.4 : 3.6), 1.1, CZ + 1.6];   // 最近：正前方那位的臉部特寫
     LCAM = far.map((v, k) => v + (near[k] - v) * zoom);
