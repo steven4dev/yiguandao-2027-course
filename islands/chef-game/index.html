@@ -337,7 +337,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-const VER = 'v261210.09';
+const VER = 'v261210.10';
 const $ = (q) => document.querySelector(q);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -2023,8 +2023,12 @@ const eggGeo = new THREE.LatheGeometry(eggPts(0, Math.PI), 24), eggBotGeo = new 
 const crackGeo = (() => { const pts = []; for (let i = 0; i <= 40; i++) { const a = i / 40 * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(a) * 0.282, 0.03 + (i % 2 ? 0.035 : -0.035), Math.sin(a) * 0.282)); } return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 80, 0.011, 4, true); })();
 const chopGrp = new THREE.Group(); eggBowl.add(chopGrp); chopGrp.visible = false; { const wm = std('#c79a5e', { roughness: 0.5 }); for (const z of [-0.05, 0.05]) M(new THREE.CylinderGeometry(0.022, 0.013, 2.3, 6), wm, 0, 1.0, z, chopGrp); }
 // 炒鍋裡：滑蛋的蛋塊（同一組 InstancedMesh），番茄塊
-const curdGeo = (() => { const g = new THREE.IcosahedronGeometry(0.2, 2), p = g.attributes.position, v = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = 1 + 0.2 * Math.sin(v.x * 21 + 1) * Math.sin(v.z * 17) + 0.1 * Math.sin(v.y * 31); v.multiplyScalar(n); p.setXYZ(i, v.x * 1.4, v.y * 0.62, v.z * 1.12); } g.computeVertexNormals(); return g; })();
-const curdMat = new THREE.MeshPhysicalMaterial({ color: '#f7d24e', roughness: 0.5, clearcoat: 0.35, clearcoatRoughness: 0.4 }), N_CURD = 54;
+// 蛋塊：軟嫩、一層層折起來的圓滑塊（共用頂點的球再輕輕起伏，表面才是滑的，不會像積木一面一面）
+function softCurdGeo(k = 0) { const g = new THREE.SphereGeometry(0.2, 30, 20), p = g.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = 1 + 0.13 * Math.sin(v.x * 11 + k) * Math.cos(v.z * 9 - k * 1.7) + 0.06 * Math.sin((v.x + v.z) * 21 + k * 2.3) + 0.05 * Math.cos(v.y * 15 + k); v.multiplyScalar(n); if (v.y < 0) v.y *= 0.45; p.setXYZ(i, v.x * 1.45, v.y * 0.66, v.z * 1.2); }
+  g.computeVertexNormals(); return g; }
+const curdGeo = softCurdGeo(0), CURD_GEOS = [curdGeo, softCurdGeo(1.7), softCurdGeo(3.9)];
+const curdMat = new THREE.MeshPhysicalMaterial({ color: '#f7d24e', roughness: 0.32, clearcoat: 0.85, clearcoatRoughness: 0.2, envMapIntensity: 0.75 }), N_CURD = 54;
 const curdIM = new THREE.InstancedMesh(curdGeo, curdMat, N_CURD); curdIM.castShadow = curdIM.receiveShadow = true; curdIM.frustumCulled = false; wokPivot.add(curdIM); curdIM.visible = false;
 const tWokGrp = new THREE.Group(); wokPivot.add(tWokGrp);
 const cEggRaw = new THREE.Color('#f0a524'), cEggSet = new THREE.Color('#f8d655'), cEggOld = new THREE.Color('#c98b38'), cEggCoat = new THREE.Color('#f2a542'), cSauceT = new THREE.Color('#c9361a');
@@ -2197,7 +2201,7 @@ function foldSugar() {
   toast(TM.sugarEarly ? '先炒出汁再加糖，味道更融合' : '一小匙糖，酸甜剛好！', 1500); if (TM.juice >= 1) foldReady();
 }
 function foldReady() {
-  TM.sub = 'drop'; holdOn = false; show('#ctl', false); curdIM.visible = true; sfx.whoosh(); $('#hudTip').textContent = '滑蛋回鍋！'; setProg(0.5);
+  TM.sub = 'drop'; holdOn = false; show('#ctl', false); curdIM.visible = true; curdMat.color.copy(cEggSet).lerp(cEggCoat, 0.25); sfx.whoosh(); $('#hudTip').textContent = '滑蛋回鍋！'; setProg(0.5);
   for (let i = 0; i < 20; i++) { const a = i * 2.39996 + Math.random() * 0.4, r = 0.15 + Math.sqrt((i + 0.5) / 20) * 0.9; TM.curds.push({ p: new THREE.Vector3(Math.cos(a) * r, 2.6 + Math.random() * 0.8, Math.sin(a) * r), rest: wokY(r) + 0.26 + Math.random() * 0.1, rx: (Math.random() - 0.5) * 0.6, ry: Math.random() * 6, s: 0.8 + Math.random() * 0.35, v: 0 }); }   // 蛋塊均勻散在番茄之間，不要蓋住番茄
   setTimeout(() => { if (mrActive !== 'fold') return; TM.sub = 'fold'; spatula.visible = true; spatula.position.copy(SPAT_IDLE); $('#hudTip').textContent = `輕輕往上推，翻拌 ${NEED_FOLD} 次（別太用力！）`; }, 800);
 }
@@ -2208,7 +2212,7 @@ function foldDo(hard) {
   TM.curds.forEach((c) => { c.v = (hard ? 4.5 : 1.8) + Math.random() * 1.2; });
   if (hard) { TM.breaks++; sfx.chop(); sfx.splash(); buzz([20, 30, 20]); shake = 0.2; for (const c of TM.curds) if (Math.random() < 0.35) c.s = Math.max(0.35, c.s * 0.62);   // 蛋被炒碎：一些蛋塊變小
     toast('太用力了！蛋被炒碎了，輕輕翻', 1500); $('#hudTip').textContent = '輕一點⋯慢慢往上推'; return; }
-  TM.foldN++; sfx.whoosh(); buzz(15); setProg(0.5 + TM.foldN / NEED_FOLD * 0.5); curdMat.color.copy(cEggSet).lerp(cEggCoat, TM.foldN / NEED_FOLD * 0.6);
+  TM.foldN++; sfx.whoosh(); buzz(15); setProg(0.5 + TM.foldN / NEED_FOLD * 0.5); curdMat.color.copy(cEggSet).lerp(cEggCoat, 0.25 + TM.foldN / NEED_FOLD * 0.65);   // 每翻一次，蛋多吸一點番茄汁
   $('#hudTip').textContent = TM.foldN >= NEED_FOLD ? '酸甜出汁、蛋塊完整！' : `翻得好！（${TM.foldN}／${NEED_FOLD}）`;
   if (TM.foldN >= NEED_FOLD) { mrFin = true; const t = elapsed(); setTimeout(() => finishStep(Math.max(30, 100 - TM.breaks * 12 - Math.max(0, t - 18) * 1.5 - (TM.sugarEarly ? 6 : 0)), TM.breaks ? `翻了 ${NEED_FOLD} 次・炒碎 ${TM.breaks} 次` : '蛋塊完整，番茄汁裹得剛好'), 900); }
 }
@@ -2292,30 +2296,39 @@ window.__chefTom = () => ({ sub: TM.sub, xs: TM.xs.length, curl: +TM.curl.toFixe
 const VESSELS_T = { plate: VESSELS.plate, stone: VESSELS.stone, earbowl: VESSELS.earbowl };
 const TOPS_T = { celery: { name: '芹菜珠', e: '🌱' }, basil: { name: '九層塔嫩葉', e: '🌿' }, cilantro: { name: '香菜葉', e: '🌱' }, pepper: { name: '現磨黑胡椒', e: '⚫' } };
 const RECOMMEND_T = { celery: 'home', basil: 'garden', cilantro: 'home', pepper: 'raw' };
-const tSauceMat = new THREE.MeshPhysicalMaterial({ color: '#d9431a', roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.08, transparent: true, opacity: 0.92, envMapIntensity: 0.7 }), tGlazeMat = new THREE.MeshPhysicalMaterial({ color: '#e04a18', roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.05, transparent: true, opacity: 0.88, envMapIntensity: 0.7 });   // 參考照片：整盤裹著亮亮的橘紅番茄汁
-const pCurdMat = new THREE.MeshPhysicalMaterial({ color: '#f9c93c', roughness: 0.4, clearcoat: 0.5, clearcoatRoughness: 0.3 }), pCurdMat2 = new THREE.MeshPhysicalMaterial({ color: '#f2a531', roughness: 0.35, clearcoat: 0.7, clearcoatRoughness: 0.25 });   // 金黃蛋塊；沾到番茄汁的偏橘
-const pTomMat = new THREE.MeshPhysicalMaterial({ map: tomFleshTex, color: '#ff8f7a', roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.12, envMapIntensity: 0.6 }), pTomFace = new THREE.MeshPhysicalMaterial({ map: tomFaceTex, color: '#f4b0a0', roughness: 0.25, clearcoat: 0.9, side: THREE.DoubleSide });
+const tSauceMat = new THREE.MeshPhysicalMaterial({ color: '#d9431a', roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.08, transparent: true, opacity: 0.92, envMapIntensity: 0.7 }), tGlazeMat = new THREE.MeshPhysicalMaterial({ color: '#e5521c', roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.04, transparent: true, opacity: 0.62, envMapIntensity: 0.7 });   // 參考照片：整盤裹著亮亮的橘紅番茄汁
+// 盤上的蛋：金黃底、帶一絲絲蛋白的淺色紋、邊緣煎得微橘；亮面像剛起鍋還帶著湯汁
+const eggSoftTex = tex(256, 256, (c, w, h) => { c.fillStyle = '#f8c93e'; c.fillRect(0, 0, w, h);
+  for (let i = 0; i < 26; i++) { c.fillStyle = `rgba(255,${238 + Math.random() * 17 | 0},${170 + Math.random() * 60 | 0},${0.35 + Math.random() * 0.35})`; c.beginPath(); c.ellipse(Math.random() * w, Math.random() * h, 10 + Math.random() * 26, 4 + Math.random() * 9, Math.random() * 3, 0, 7); c.fill(); }
+  for (let i = 0; i < 18; i++) { c.fillStyle = `rgba(240,${150 + Math.random() * 40 | 0},40,${0.18 + Math.random() * 0.2})`; c.beginPath(); c.ellipse(Math.random() * w, Math.random() * h, 12 + Math.random() * 20, 8 + Math.random() * 12, Math.random() * 3, 0, 7); c.fill(); } });
+const pCurdMat = new THREE.MeshPhysicalMaterial({ map: eggSoftTex, roughness: 0.26, clearcoat: 1, clearcoatRoughness: 0.16, envMapIntensity: 0.85 }), pCurdMat2 = new THREE.MeshPhysicalMaterial({ map: eggSoftTex, color: '#ffc58e', roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.12, envMapIntensity: 0.85 });   // 第二種：吸了番茄汁、偏橘
+const pTomMat = new THREE.MeshPhysicalMaterial({ map: tomFleshTex, color: '#ff8f7a', roughness: 0.14, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 0.6 }), pTomFace = new THREE.MeshPhysicalMaterial({ map: tomFaceTex, color: '#f4b0a0', roughness: 0.25, clearcoat: 0.9, side: THREE.DoubleSide });
 // 盤子上的蛋塊：圓滑、蓬鬆的不規則塊（用有共用頂點的球，表面才是滑的，不會一面一面像紙）
-const pCurdGeo = (() => { const g = new THREE.SphereGeometry(0.2, 20, 14), p = g.attributes.position, v = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = 1 + 0.16 * Math.sin(v.x * 19 + 1) * Math.sin(v.z * 15) + 0.1 * Math.sin(v.y * 27 + v.x * 9); v.multiplyScalar(n); p.setXYZ(i, v.x * 1.4, v.y * 0.7, v.z * 1.15); } g.computeVertexNormals(); return g; })();
+const pCurdGeo = curdGeo;
+// 從上往下打一條線，找到菜堆表面的高度和朝向（醬汁、點綴才會貼在蛋和番茄上，不會埋進去或浮在空中）
+const _ptRay = new THREE.Raycaster(), _ptO = new THREE.Vector3(), _ptN = new THREE.Vector3(), _ptDown = new THREE.Vector3(0, -1, 0);
+function pileTop(x, z) { pileGrp.updateMatrixWorld(true); _ptO.set(x, 6, z); pileGrp.localToWorld(_ptO); _ptRay.set(_ptO, _ptDown); const h = _ptRay.intersectObjects(pileGrp.children, true)[0]; if (!h) return null;
+  const p = pileGrp.worldToLocal(h.point.clone()); _ptN.copy(h.face.normal).transformDirection(h.object.matrixWorld); return { p, n: _ptN.clone() }; }
 function buildTomatoPile(v) {
-  // 盤底一大攤番茄汁：亮亮的橘紅色，幾乎鋪滿盤心，邊緣不規則
-  const sg = new THREE.CircleGeometry(1, 64), sq = sg.attributes.position; for (let i = 1; i < sq.count; i++) { const x = sq.getX(i), y = sq.getY(i), k = 1 + 0.08 * Math.sin(Math.atan2(y, x) * 4 + 0.7) + 0.05 * Math.sin(Math.atan2(y, x) * 9); sq.setXY(i, x * k, y * k); }
-  const sauce = M(sg, tSauceMat, 0, v.y + 0.012, 0, pileGrp, false); sauce.rotation.x = -Math.PI / 2; sauce.scale.setScalar(v.R * 1.3); sauce.receiveShadow = true;
-  // 大片蓬鬆的金黃蛋塊和紅亮的番茄瓣交錯，鋪得開、微微隆起（照參考照片，不堆成尖塔）
-  [[15, 1.12, 0.02], [11, 0.78, 0.12], [6, 0.44, 0.22], [3, 0.14, 0.3]].forEach(([n, rr, up], L) => { for (let i = 0; i < n; i++) {
+  // 底下一池番茄汁：中間微微鼓起、往外攤平，蛋和番茄是泡在湯汁裡的
+  const pool = M(new THREE.LatheGeometry([[0.001, 0.15], [0.55, 0.145], [0.95, 0.11], [1.18, 0.05], [1.3, 0.012], [1.33, 0]].map(([x, y]) => new THREE.Vector2(x * v.R, y)), 64), tSauceMat, 0, v.y + 0.01, 0, pileGrp, false); pool.receiveShadow = true;
+  // 大片軟嫩的金黃蛋塊和紅亮的番茄瓣交錯，鋪滿盤心、微微隆起
+  [[15, 1.1, 0.04], [11, 0.76, 0.14], [6, 0.43, 0.24], [3, 0.14, 0.3]].forEach(([n, rr, up], L) => { for (let i = 0; i < n; i++) {
     const a = i / n * Math.PI * 2 + L * 0.6 + rnd() * 0.35, x = Math.cos(a) * rr * v.R, z = Math.sin(a) * rr * v.R;
-    if ((i + L) % 5 === 1 || (i + L) % 5 === 3) { const w = makeWedge(i % 6, 6, pTomMat, pTomFace); w.scale.setScalar(0.52 + rnd() * 0.1); w.position.set(x, v.y + 0.16 + up, z); w.rotation.set(Math.PI / 2 + (rnd() - 0.5) * 0.5, rnd() * 6.28, (rnd() - 0.5) * 0.5); pileGrp.add(w); }
-    else { const c = M(pCurdGeo, rnd() < 0.35 ? pCurdMat2 : pCurdMat, x, v.y + 0.14 + up, z, pileGrp); c.scale.set(1.8 + rnd() * 0.6, 1.2 + rnd() * 0.4, 1.7 + rnd() * 0.6); c.rotation.set((rnd() - 0.5) * 0.4, rnd() * 6.28, (rnd() - 0.5) * 0.4); } } });
-  // 淋在蛋塊上的番茄汁：一片片扁平、亮面的醬汁披在堆上
-  for (let i = 0; i < 36; i++) { const a = rnd() * 6.28, r = Math.sqrt(rnd()) * 1.15 * v.R, d = M(new THREE.SphereGeometry(0.22, 16, 8), tGlazeMat, Math.cos(a) * r, v.y + 0.4 + Math.max(0, 1 - r / v.R) * 0.26, Math.sin(a) * r, pileGrp, false); d.scale.set(1 + rnd() * 0.8, 0.16, 0.8 + rnd() * 0.6); d.rotation.y = rnd() * 6.28; }
+    if ((i + L) % 5 === 1 || (i + L) % 5 === 3) { const w = makeWedge(i % 6, 6, pTomMat, pTomFace), sc = 0.52 + rnd() * 0.1; w.scale.set(sc, sc * 0.86, sc); w.position.set(x, v.y + 0.16 + up, z); w.rotation.set(Math.PI / 2 + (rnd() - 0.5) * 0.5, rnd() * 6.28, (rnd() - 0.5) * 0.5); pileGrp.add(w); }   // 炒軟的番茄微微塌下來
+    else { const c = M(CURD_GEOS[(i + L) % 3], rnd() < 0.35 ? pCurdMat2 : pCurdMat, x, v.y + 0.15 + up, z, pileGrp); c.scale.set(1.9 + rnd() * 0.6, 1.35 + rnd() * 0.4, 1.8 + rnd() * 0.6); c.rotation.set((rnd() - 0.5) * 0.4, rnd() * 6.28, (rnd() - 0.5) * 0.4); } } });
+  // 淋在上面的番茄汁：貼著蛋和番茄的表面，一片片薄薄亮亮的
+  const glazeGeo = new THREE.SphereGeometry(0.2, 24, 8); glazeGeo.scale(1, 0.08, 1); const up = new THREE.Vector3(0, 1, 0);
+  for (let i = 0; i < 34; i++) { const a = rnd() * 6.28, r = Math.sqrt(rnd()) * 1.12 * v.R, t = pileTop(Math.cos(a) * r, Math.sin(a) * r); if (!t) continue;
+    const d = M(glazeGeo, tGlazeMat, t.p.x, t.p.y + 0.005, t.p.z, pileGrp, false); d.quaternion.setFromUnitVectors(up, t.n); d.scale.set(1.4 + rnd() * 1.2, 0.8, 1.2 + rnd() * 1.0); d.rotation.y += rnd() * 6.28; }
 }
 function setToppingT(kind) {
-  const v = VESSELS_T[G.plate.bowl] || VESSELS_T.plate, Y = v.y + 0.72; seed = 79;
+  const v = VESSELS_T[G.plate.bowl] || VESSELS_T.plate, c0 = pileTop(0, 0), Y = c0 ? c0.p.y + 0.02 : v.y + 0.72, on = (x, z, d = 0.03) => { const t = pileTop(x, z); return t ? t.p.y + d : null; }; seed = 79;
   if (kind === 'celery') { const cm = new THREE.MeshPhysicalMaterial({ color: '#5fb83a', roughness: 0.3, clearcoat: 0.6 }), cm2 = new THREE.MeshPhysicalMaterial({ color: '#8fd060', roughness: 0.3, clearcoat: 0.6 }), g = new THREE.CylinderGeometry(0.06, 0.06, 0.07, 10);   // 芹菜珠：亮綠的小圓段，撒在中間（代替蔥花，不放五辛）
-    for (let i = 0; i < 44; i++) { const a = rnd() * 6.28, r = Math.sqrt(rnd()) * 0.85 * v.R, c = M(g, i % 3 ? cm : cm2, Math.cos(a) * r, v.y + 0.74 - (r / v.R) * 0.24 + rnd() * 0.05, Math.sin(a) * r, mTopGrp); c.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3); } }
+    for (let i = 0; i < 44; i++) { const a = rnd() * 6.28, r = Math.sqrt(rnd()) * 0.9 * v.R, x = Math.cos(a) * r, z = Math.sin(a) * r, y = on(x, z); if (y === null) continue; const c = M(g, i % 3 ? cm : cm2, x, y, z, mTopGrp); c.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3); } }
   if (kind === 'basil') { for (let i = 0; i < 5; i++) { const l = basilLeaf(mTopGrp, 1.05); l.position.set(Math.cos(i * 1.26) * 0.12, Y + 0.02 * i, Math.sin(i * 1.26) * 0.12); l.rotation.set(-Math.PI / 2 + 0.55, i * 1.26 + Math.PI / 2, 0); } }
   if (kind === 'cilantro') { for (let i = 0; i < 6; i++) { const l = new THREE.Mesh(leafGeo, cilMat); l.castShadow = true; l.scale.setScalar(0.75); l.position.set(Math.cos(i * 1.05) * 0.14, Y + 0.02 * i, Math.sin(i * 1.05) * 0.14); l.rotation.set(-Math.PI / 2 + 0.5, i * 1.05 + Math.PI / 2, 0); mTopGrp.add(l); } }
-  if (kind === 'pepper') { for (let i = 0; i < 46; i++) { const a = i * 2.39996 + 0.3, r = Math.sqrt((i + 0.5) / 46) * 0.85 * v.R; M(new THREE.SphereGeometry(0.02 + (i % 3) * 0.007, 5, 4), pepperMat, Math.cos(a) * r, v.y + 0.66 - (r / v.R) * 0.3, Math.sin(a) * r, mTopGrp, false); } }
+  if (kind === 'pepper') { for (let i = 0; i < 46; i++) { const a = i * 2.39996 + 0.3, r = Math.sqrt((i + 0.5) / 46) * 0.85 * v.R; const x = Math.cos(a) * r, z = Math.sin(a) * r, y = on(x, z, 0.012); if (y !== null) M(new THREE.SphereGeometry(0.02 + (i % 3) * 0.007, 5, 4), pepperMat, x, y, z, mTopGrp, false); } }
 }
 // 背景食材：一顆番茄（帶綠色蒂頭）、一串藤上的番茄
 const tomWholeMat = new THREE.MeshPhysicalMaterial({ color: '#d92b1a', roughness: 0.24, clearcoat: 0.9, clearcoatRoughness: 0.15, envMapIntensity: 0.6 }), calyxMat = std('#4c7a2c', { roughness: 0.55, side: THREE.DoubleSide });
