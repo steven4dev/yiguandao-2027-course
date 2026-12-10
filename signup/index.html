@@ -331,6 +331,19 @@
   .tip.show { opacity: 1; }
   .tip strong { display: block; margin-bottom: 2px; }
 
+  /* 兒童班 */
+  .kc-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 6px 0 16px; }
+  .kc-stats div { background: var(--bg-soft); border-radius: 12px; padding: 10px 12px; }
+  .kc-stats b { display: block; font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+  .kc-stats span { font-size: 0.82rem; color: var(--text-muted); }
+  .kc-h { font-size: 0.98rem; margin: 14px 0 8px; }
+  .kc-h small { font-weight: 400; color: var(--text-muted); margin-left: 8px; font-size: 0.82rem; }
+  .kc-two { margin-top: 0; }
+  @media (min-width: 761px) { #kcAgeBars .bar-row { grid-template-columns: 11.5em 1fr 4em; } #kcUnitBars .bar-row, #kcAreaBars .bar-row { grid-template-columns: 8.5em 1fr 4em; } }
+  .kc-table td .fam { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+  .kc-tips { margin: 14px 0 4px; padding-left: 1.2em; font-size: 0.92rem; color: var(--text-secondary); }
+  .kc-tips li { margin: 4px 0; }
+  @media (max-width: 760px) { .kc-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   /* 孩童卡 */
   .kids { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
   .kid {
@@ -509,7 +522,7 @@
     <button type="button" class="live" id="live" data-state="loading" title="點一下立即重新讀取">
       <span class="dot" aria-hidden="true">…</span><span id="liveText">正在連線最新資料…</span>
     </button>
-    <div class="ver">版本 <span id="ver">v261210.06</span></div>
+    <div class="ver">版本 <span id="ver">v261210.08</span></div>
   </div>
 </header>
 
@@ -624,10 +637,31 @@
     <p class="axis-note">※ 介紹人欄填「幹部」代表本人是幹部；幹部名單依課程首頁「同行夥伴」（不含主班點傳師、帶班助理），身兼兩組的幹部兩組都會計入。</p>
   </section>
 
-  <section class="card">
-    <h2>攜帶孩童隨行<span class="auto">⚙ 自動計算</span></h2>
+  <section class="card" id="kidClass">
+    <h2>🧸 兒童班名單<span class="auto">⚙ 自動計算</span></h2>
     <p class="sub" id="kidSub">&nbsp;</p>
-    <div class="kids" id="kids"></div>
+    <div class="kc-stats" id="kcStats"></div>
+    <div class="two inner kc-two">
+      <div>
+        <h3 class="kc-h">年齡分組</h3>
+        <div class="bars" id="kcAgeBars"></div>
+      </div>
+      <div>
+        <h3 class="kc-h">家長的道場</h3>
+        <div class="bars" id="kcUnitBars"></div>
+        <h3 class="kc-h">居住地區</h3>
+        <div class="bars" id="kcAreaBars"></div>
+      </div>
+    </div>
+    <h3 class="kc-h">孩童名單<small>依年紀由小到大；同一家的手足以同色標示</small></h3>
+    <div class="table-wrap">
+      <table class="kc-table">
+        <thead><tr><th>年齡分組</th><th>年紀</th><th>家長</th><th>家長道場</th><th>居住地區</th><th>同行手足</th><th>備註</th></tr></thead>
+        <tbody id="kcBody"></tbody>
+      </table>
+    </div>
+    <ul class="kc-tips" id="kcTips"></ul>
+    <p class="axis-note">※ 依報名表「是否攜帶孩童隨行」整理；孩童姓名、性別表單沒有問，家長聯絡方式請到試算表查看。</p>
   </section>
 
   <section class="card">
@@ -830,7 +864,10 @@
     const ages = [...s.matchAll(/(\d+(?:\.\d+)?)\s*(歲|個月)/g)].map(m => m[2] === '個月' ? 0 : +m[1]);
     const cn = { 一: 1, 二: 2, 兩: 2, 三: 3, 四: 4, 五: 5 };
     const nm = s.match(/(\d+|[一二兩三四五])\s*[位個名人]/);
-    let n = nm ? (cn[nm[1]] || +nm[1]) : ages.length;
+    // 「2(10/11)」：前面是人數、括號裡是各自的年紀
+    const pm = !nm && s.match(/^(\d+)\s*[（(]([\d\s\/、,，]+)[)）]/);
+    if (pm && !ages.length) ages.push(...pm[2].split(/[\/、,，\s]+/).filter(Boolean).map(Number));
+    let n = nm ? (cn[nm[1]] || +nm[1]) : pm ? +pm[1] : ages.length;
     const unclear = !n;
     if (!n) n = 1;
     return { n, ages, unclear };
@@ -1362,17 +1399,59 @@
       labels.appendChild(lb);
     });
 
-    // 孩童隨行
-    const toddler = kidAges.filter(a => a < 3).length, preschool = kidAges.filter(a => a >= 3 && a < 6).length, school = kidAges.filter(a => a >= 6).length;
-    $('kidSub').textContent = withKids.length
-      ? `${withKids.length} 位報名者攜帶共 ${kidTotal} 位孩童${kidAges.length ? `：0–2 歲 ${toddler} 位、3–5 歲 ${preschool} 位、6 歲以上 ${school} 位` : ''}，可以提早安排兒童照顧與場地。`
+    // 兒童班：把每位孩子拆成一列，給兒童班師資看年齡、區域、家長
+    const KID_BANDS = [
+      { label: '幼幼（0–3 歲）', lo: 0, hi: 3 },
+      { label: '幼兒（4–6 歲）', lo: 4, hi: 6 },
+      { label: '國小低年級（7–9 歲）', lo: 7, hi: 9 },
+      { label: '國小中高年級（10–12 歲）', lo: 10, hi: 12 },
+      { label: '國中以上（13 歲＋）', lo: 13, hi: 99 },
+    ];
+    const FAM_COLORS = ['#FF7A90', '#FFD24A', '#7CC35A', '#A08AD6', '#4FB3E8', '#FF9A3A', '#2FBFA0', '#E26BC4'];
+    const kidArea = p => FINE_CITIES.includes(p.city) ? p.city + (p.dist || '') : p.city;
+    const kidsList = withKids.flatMap((p, fi) => Array.from({ length: p.kids }, (_, i) => {
+      const age = p.kidAges[i] ?? null;
+      const band = age == null ? '年齡未註明' : KID_BANDS.find(b => age >= b.lo && age <= b.hi).label;
+      return { parent: p, fam: fi, age, band, sibs: p.kids, name: `${p.name}的孩子${age != null ? `（${age} 歲）` : ''}`, gender: '' };
+    })).sort((a, b) => (a.age ?? 99) - (b.age ?? 99) || a.fam - b.fam);
+    const known = kidsList.filter(k => k.age != null);
+    const unknownKids = kidsList.length - known.length;
+    $('kidSub').textContent = kidsList.length
+      ? `${withKids.length} 個家庭、共 ${kidTotal} 位孩童會隨行，以下依年齡、家長的道場與居住地區整理，方便兒童班師資提早分組與準備教材。`
       : '目前沒有人攜帶孩童隨行。';
-    $('kids').innerHTML = withKids.map(p => `
-      <article class="kid">
-        <div class="who">${esc(p.name)}</div>
-        <div class="what">${p.kids} 位孩童${p.kidUnclear ? '（人數未註明）' : ''}</div>
-        <div class="chips">${p.kidAges.length ? p.kidAges.map(a => `<span class="pill">${a ? a + ' 歲' : '未滿 1 歲'}</span>`).join('') : '<span class="pill">年齡未註明</span>'}</div>
-      </article>`).join('') || '<p class="empty">—</p>';
+    $('kcStats').innerHTML = [
+      [kidTotal, '位孩童'],
+      [withKids.length, '個家庭'],
+      [known.length ? `${Math.min(...known.map(k => k.age))}–${Math.max(...known.map(k => k.age))}` : '–', '歲（年齡範圍）'],
+      [unknownKids, '位年齡待確認'],
+    ].map(([b, t]) => `<div><b>${b}</b><span>${t}</span></div>`).join('');
+    const bandRows = [...KID_BANDS.map(b => ({ label: b.label, list: kidsList.filter(k => k.band === b.label) })),
+      ...(unknownKids ? [{ label: '年齡未註明', list: kidsList.filter(k => k.age == null), cls: 'out' }] : [])];
+    drawBars($('kcAgeBars'), bandRows);
+    drawBars($('kcUnitBars'), groupBy(kidsList, k => k.parent.unit));
+    drawBars($('kcAreaBars'), groupBy(kidsList, k => kidArea(k.parent)).sort((a, b) => (CITY_LAT[b.list[0].parent.city] ?? 0) - (CITY_LAT[a.list[0].parent.city] ?? 0) || latOf(b.list[0].parent) - latOf(a.list[0].parent)));
+    $('kcBody').innerHTML = kidsList.map(k => `
+      <tr>
+        <td>${k.age == null ? '<span class="badge warn">年齡未註明</span>' : esc(k.band)}</td>
+        <td class="num">${k.age == null ? '—' : k.age + ' 歲'}</td>
+        <td><span class="fam" style="background:${FAM_COLORS[k.fam % FAM_COLORS.length]}"></span>${esc(k.parent.name)}${k.parent.isCadre ? ` <span class="badge role">${esc(k.parent.cadreTitle || '幹部')}</span>` : ''}</td>
+        <td>${esc(k.parent.unit)}</td>
+        <td>${esc(kidArea(k.parent))}</td>
+        <td class="num">${k.sibs > 1 ? `${k.sibs} 位同行` : '—'}</td>
+        <td>${k.parent.kidUnclear || k.age == null ? '<span class="badge warn">請向家長確認年齡</span>' : ''}</td>
+      </tr>`).join('') || '<tr><td colspan="7" class="empty">—</td></tr>';
+    const tips = [];
+    const little = known.filter(k => k.age <= 3).length;
+    if (little) tips.push(`有 ${little} 位 3 歲以下的幼幼，需要較多照顧人力與安全的活動空間（爬行墊、尿布台）。`);
+    const sibFams = withKids.filter(p => p.kids > 1).length;
+    if (sibFams) tips.push(`${sibFams} 個家庭有兩位以上手足同行，分組時可考慮讓手足同組或相鄰，孩子比較安心。`);
+    const maxBand = Math.max(0, ...bandRows.filter(r => r.label !== '年齡未註明').map(r => r.list.length));
+    const topBands = bandRows.filter(r => r.label !== '年齡未註明' && r.list.length === maxBand);
+    if (maxBand) tips.push(`人數最多的是${topBands.map(r => `「${r.label}」`).join('和')}各 ${maxBand} 位，主題活動可以先以${topBands.length > 1 ? '這兩個' : '這個'}年齡層設計，再為其他年齡準備延伸版。`);
+    if (unknownKids) tips.push(`${names(withKids.filter(p => p.kidUnclear || p.kidAges.length < p.kids))} 的孩子年齡還沒寫清楚，開班前請先向家長確認。`);
+    $('kcTips').innerHTML = tips.map(t => `<li>${t}</li>`).join('');
+    // 舊版孩童卡區塊已併入兒童班
+    const toddler = little;
 
     // 建議
     const advice = [];
@@ -1380,7 +1459,7 @@
     const bigIntro = introGroups.filter(g => g.list.length >= 3);
     if (bigIntro.length) advice.push(['🌱', '分擔陪伴人力', `${bigIntro.map(g => `${esc(g.label)}邀約了 ${g.list.length} 位`).join('、')}，一個人照顧不完，可以請同組或同單位的學長一起分攤關懷。`]);
     if (out.length) advice.push(['🧭', `關懷 ${AGE_MIN}–${AGE_MAX} 歲以外的報名者`, `${out.slice(0, 8).map(p => `${esc(p.name)}（${p.age} 歲）`).join('、')}${out.length > 8 ? ` 等 ${out.length} 位` : ''}不在社青班的年齡範圍，可以個別了解需求，或介紹更合適的班別。`]);
-    if (kidTotal) advice.push(['🧸', '安排兒童照顧', `共 ${kidTotal} 位孩童隨行${toddler ? `，其中 ${toddler} 位未滿 3 歲` : ''}，建議安排兒童班或照顧人力，讓父母可以安心上課。`]);
+    if (kidTotal) advice.push(['🧸', '安排兒童照顧', `共 ${kidTotal} 位孩童隨行${toddler ? `，其中 ${toddler} 位 3 歲以下` : ''}，建議安排兒童班或照顧人力，讓父母可以安心上課。`]);
     if (n >= 6 && Math.max(qian.length, kun.length) / n > 0.65) advice.push(['⚖️', '分組時留意乾坤比例', `${qian.length > kun.length ? '乾道' : '坤道'}佔 ${pct(Math.max(qian.length, kun.length), n)}%，分小組時可以平均分配，讓討論更多元。`]);
     const farList = people.filter(p => p.city !== HOME_CITY && p.city !== '未填寫');
     if (farList.length) advice.push(['🚗', '外縣市學員的交通', `${farList.length} 位住在桃園市以外（${[...new Set(farList.map(p => p.city))].join('、')}），可以協助安排共乘或提供交通資訊。`]);
