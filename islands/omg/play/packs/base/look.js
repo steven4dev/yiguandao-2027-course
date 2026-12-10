@@ -1,8 +1,8 @@
 /* 角色包：基本款的畫面（人偶配件、七區布景、招式特效、選角說明）
    規則在同資料夾的 rules.js；共用的人偶身形、島嶼、特效工具在 ../../index.html */
 import * as THREE from 'three';
-import { CR0 } from '../../sim.js?v=73';
-import { boomPath, bigBoomPath } from './rules.js?v=73';
+import { CR0 } from '../../sim.js?v=74';
+import { boomPath, bigBoomPath } from './rules.js?v=74';
 
 /* ───────── 島嶼 ───────── */
 // 0 道場擂台、1 竹林、2 摔角場、3 冰原、4 大草原、5 城堡、6 火山口
