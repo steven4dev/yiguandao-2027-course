@@ -60,6 +60,7 @@
 | 2026-11 | 徽章牆（你解鎖了幾枚？，不比較的正能量問法；LINE 登入・保存紀錄） | `2026-11-徽章牆.png`＝`islands/badges/og-badges.png`（設計稿 `poster-badges.html`），宣傳連結 `islands/badges/`，點進去直接打開徽章牆 |
 | 2026-12 | 投壺島（正式開放；白天版，島嶼全景＋四張小卡：入壺 2 分、越快越加分、找朋友對戰、電腦投影觀戰） | `2026-12-投壺島.png`＝`islands/touhu/og-touhu.png`＝`islands/touhu-game/og-touhu.png`（設計稿 `poster-touhu.html`、島嶼截圖 `art-touhu.png`），宣傳連結 `islands/touhu/`，點進去直接飛到投壺島；文案見 `line-touhu.md` |
 | 2026-12 | 玄關錄（新島上岸；白天版，島嶼全景＋四張小卡：凡塵打怪、聖業奉茶、渡劫三道天雷、LINE 存檔） | `2026-12-玄關錄.png`＝`islands/xuanguan/og-xuanguan.png`＝`islands/xuan-guan-rpg/og-xuanguan.png`（設計稿 `poster-xuanguan.html`、島嶼截圖 `art-xuanguan.png`），宣傳連結 `islands/xuanguan/`，點進去直接飛到玄關錄島；文案見 `line-xuanguan.md` |
+| 2026-12 | 廚神養成島（新島上岸；白天版，島嶼全景＋四張小卡：南瓜濃湯、三杯杏鮑菇、黑鐵鍋炒飯、登上雜誌封面） | `2026-12-廚神養成島.png`＝`islands/chef-game/og-chef.png`（設計稿 `poster-chef.html`、島嶼截圖 `art-chef.png`），宣傳連結 `islands/chef/?openExternalBrowser=1`，點進去直接飛到廚神養成島；文案見 `line-chef.md` |
 
 ## LINE 貼文文案的規則（作者指定，每次都照做）
 - **單行最多 12 個中文字**，盡量不要被 LINE 自動斷行；表情符號算約 2 字。
