@@ -357,12 +357,18 @@ const STEAM = [0, 1, 2].map(i => { const s = put(ico, lam(0xffffff, { transparen
 const band = (y0, y1, pad, phi0 = 0, phiL = Math.PI * 2) => new THREE.LatheGeometry([...Array(7)].map((_, i) => { const y = y0 + (y1 - y0) * i / 6; return new THREE.Vector2(bodyR(y) + pad, y); }), 32, phi0, phiL);
 // 髮型：貼著頭型長出來的一層髮殼。HAIR_LINE 是每種髮型的髮際線高度（前額／兩側／後腦，0＝頭頂、1＝下巴），
 // 邊緣厚度漸漸收到貼頭，看起來是頭髮自然長在頭上，不是一頂帽子；不做分線，也不做齊瀏海
-const HAIR_LINE = { quiff: [.27, .47, .58, 0], short: [.3, .5, .6, -.04], long: [.35, .62, .74, .05], pony: [.3, .52, .6, .03], side: [.32, .55, .62, -.05], bun: [.31, .53, .62, -.02], elderM: [.22, .5, .62, 0], perm: [.3, .54, .62, 0] };
-function hairCap([front, side, back, tilt]) {
+// 第五個值是瀏海的樣子：arch 自然弧形／curtain 中分八字／blunt 平齊空氣瀏海／sweep 斜側瀏海／back 全部往後梳／M 額角後退／tufts 碎短瀏海
+const HAIR_LINE = { quiff: [.25, .47, .58, 0, 'back'], short: [.31, .5, .6, 0, 'tufts'], long: [.4, .62, .74, 0, 'curtain'], pony: [.24, .5, .6, 0, 'back'], side: [.33, .55, .62, .16, 'sweep'], bun: [.41, .53, .62, 0, 'blunt'], elderM: [.22, .5, .62, 0, 'M'], perm: [.3, .54, .62, 0, 'arch'] };
+function hairCap([front, side, back, tilt, shape = 'arch']) {
   const geo = new THREE.SphereGeometry(1, 64, 22, 0, Math.PI * 2, 0, Math.PI * .999), pos = geo.attributes.position, uv = geo.attributes.uv, HC = .95, HR = .47;
   for (let k = 0; k < pos.count; k++) {
     const phi = uv.getX(k) * Math.PI * 2, t = 1 - uv.getY(k), fz = Math.sin(phi), fx = -Math.cos(phi);
-    const lim = (fz > 0 ? side + (front - side) * fz * fz * fz : side + (back - side) * fz * fz) + tilt * fx * Math.max(0, fz);   // 前額高、兩側到耳朵、後腦較低；tilt 讓前額一側略低，自然不對稱
+    const ff = Math.max(0, fz), w = shape === 'blunt' ? Math.sqrt(ff) : ff * ff * ff;   // 平齊瀏海：前額整片同一高度，看起來是一條平順的橫線
+    let lim = (fz > 0 ? side + (front - side) * w : side + (back - side) * fz * fz) + tilt * fx * ff;   // 前額、兩側到耳朵、後腦較低；tilt 讓一側較低＝斜瀏海
+    if (shape === 'curtain') lim -= .13 * Math.exp(-((fx / .2) ** 2)) * ff * ff;                       // 中分：正中間往上收，兩邊像窗簾往外垂
+    if (shape === 'M') lim -= .06 * Math.exp(-(((Math.abs(fx) - .45) / .15) ** 2)) * ff;              // 額角後退
+    if (shape === 'sweep') lim += .05 * Math.sin(fx * 3) * ff * ff;                                  // 斜瀏海帶一點弧度
+    if (shape === 'tufts') lim += .025 * Math.max(0, Math.sin(phi * 22)) * ff * ff;                  // 碎短瀏海：額前幾撮微微往下
     const th = t * lim * Math.PI, y = HC + HR * Math.cos(th), edge = Math.min(1, (lim * Math.PI - th) / .35);
     const hr = bodyR(Math.min(1.42, Math.max(.6, y))), st = Math.sin(th), ct = Math.cos(th), thick = .025 + (.012 + .035 * Math.max(0, ct)) * edge;
     pos.setXYZ(k, fx * (hr + st * thick), y + ct * thick, fz * (hr + st * thick));
@@ -415,6 +421,7 @@ function dressFriend(L) {
     if (st === 'perm') {                                                                                         // 燙捲：一圈小捲貼著頭
       for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; if (Math.sin(a) > .55) continue; blob(Math.cos(a) * .42, 1.2, Math.sin(a) * .42 - .03, .12, .12, .12); }
       for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2; blob(Math.cos(a) * .22, 1.43, Math.sin(a) * .22 - .04, .12, .1, .12); }
+      for (const x of [-.2, 0, .2]) blob(x, 1.28, .3 - Math.abs(x) * .3, .1, .09, .09);   // 額前小捲
     }
     if (L.glasses) {
       for (const sx of [-1, 1]) mesh(new THREE.TorusGeometry(.12, .014, 6, 24), inkMat, sx * .16, .99, .5, g).rotation.y = sx * .3;
