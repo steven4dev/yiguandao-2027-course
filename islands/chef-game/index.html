@@ -162,6 +162,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .shutter{width:74px;height:74px;border-radius:50%;background:#fff;box-shadow:0 0 0 5px rgba(255,255,255,.35);position:relative}
 .shutter::after{content:"";position:absolute;inset:7px;border-radius:50%;border:3px solid var(--ink)}
 .shutter:active{transform:scale(.94)}
+.sideDuo{display:flex;gap:6px}.sideDuo .sideBtn{flex:1;padding:9px 2px}
+.sideBtn.on{background:rgba(255,255,255,.28);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.55)}
 .sideBtn{font-size:13px;font-weight:700;color:#fff;background:rgba(255,255,255,.12);border-radius:12px;padding:9px 6px}
 #flash{position:fixed;inset:0;background:#fff;z-index:40;opacity:0;pointer-events:none;transition:opacity .35s}
 #flash.on{opacity:1;transition:none}
@@ -274,7 +276,7 @@ body.clean .iconbtn{display:none}
     <div class="shutterRow">
       <button class="sideBtn" id="btnRePlate" type="button">↩︎ 改擺盤</button>
       <button class="shutter" id="btnShutter" type="button" aria-label="按快門"></button>
-      <button class="sideBtn" id="btnGrid" type="button">＃ 格線</button>
+      <div class="sideDuo"><button class="sideBtn" id="btnGrid" type="button">＃ 格線</button><button class="sideBtn on" id="btnSteam" type="button" aria-pressed="true">♨️ 熱氣</button></div>
     </div>
   </div>
 </section>
@@ -329,7 +331,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-const VER = 'v261210.05';
+const VER = 'v261210.06';
 const $ = (q) => document.querySelector(q);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -2105,6 +2107,8 @@ function setAngle(a) { if (a === 'hand') { handMode(!orbit.hand); return; } hand
 $('#segAngle').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; sfx.click(); setAngle(b.dataset.a); });
 $('#segFilter').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; sfx.click(); setFilter(b.dataset.f); });
 $('#btnGrid').addEventListener('click', () => { sfx.click(); $('#vfGrid').hidden = !$('#vfGrid').hidden; });
+// 熱氣開關：預設開著（剛起鍋冒煙才好吃），想拍乾淨的畫面可以關掉
+$('#btnSteam').addEventListener('click', (e) => { sfx.click(); G.steamOff = !G.steamOff; e.currentTarget.classList.toggle('on', !G.steamOff); e.currentTarget.setAttribute('aria-pressed', String(!G.steamOff)); });
 $('#btnRePlate').addEventListener('click', () => { sfx.click(); exitShoot(); goPlate(); });
 // 手持模式：傾斜手機就像拿著相機繞著碗走
 let ori = null;
@@ -2380,8 +2384,14 @@ function frame(now) {
     if (temp <= 60) { const t = elapsed(); finishStep(100 - Math.max(0, t - 4.5) * 5, `${t.toFixed(1)} 秒吹到 60°`); }
   }
   if (tableSet.visible) {
-    const k = sid === 'cool' && G.phase !== 'plate' && G.phase !== 'shoot' && G.phase !== 'cover' ? clamp((temp - 58) / 34, 0, 1) : G.phase === 'shoot' || G.phase === 'plate' ? 0.06 : 0;   // 擺盤、拍照時只留淡淡一縷蒸氣，不要像一層霧罩在湯上
-    (isPlatter() ? platterSteam : bowlSteam).forEach((s) => { const u = s.userData; u.push = lerp(u.push || 0, blowing && playing ? 1 : 0, dt * 4); u.t += dt * u.sp * 0.45 * (1 + u.push); if (u.t > 1) u.t = 0;
+    const wisp = G.phase === 'plate' || G.phase === 'shoot', k = wisp ? (G.phase === 'shoot' && G.steamOff ? 0 : 0.9) : sid === 'cool' && G.phase !== 'cover' ? clamp((temp - 58) / 34, 0, 1) : 0;
+    const arr = isPlatter() ? platterSteam : bowlSteam;
+    if (wisp) {   // 擺盤、拍照：剛起鍋的熱氣——幾縷細細的白煙從食物頂端往上飄、慢慢捲，飄到約一個碗高就淡掉（不是一層霧）
+      const top = G.dish === 'rice' ? (VESSELS_R[G.plate.bowl] || VESSELS_R.plate).y + DOME.H + 0.05 : G.dish === 'mushroom' ? 1.3 : 1.15;
+      arr.forEach((s, i) => { const u = s.userData; if (i >= 5) { s.material.opacity = 0; return; } u.t += dt * (0.22 + u.sp * 0.12); if (u.t > 1) u.t = 0;
+        const ph = i * 1.7, bx = Math.cos(ph) * 0.38, bz = Math.sin(ph) * 0.3;
+        s.position.set(bx + Math.sin(u.t * 5 + ph) * 0.2 * u.t, top + u.t * 2.0, bz + Math.cos(u.t * 4 + ph) * 0.14 * u.t); s.material.opacity = Math.pow(Math.sin(u.t * Math.PI), 1.5) * k; s.scale.set(0.45 + u.t * 0.9, 0.8 + u.t * 1.4, 1); });
+    } else arr.forEach((s) => { const u = s.userData; u.push = lerp(u.push || 0, blowing && playing ? 1 : 0, dt * 4); u.t += dt * u.sp * 0.45 * (1 + u.push); if (u.t > 1) u.t = 0;
       s.position.set(u.x * (1 + u.t) - u.push * u.t * 2.5, u.y0 + u.t * 1.8, u.z * (1 + u.t) - u.push * u.t * 1.2); s.material.opacity = Math.sin(u.t * Math.PI) * k * 0.85; s.scale.setScalar(0.6 + u.t * 1.2); });
   }
 
