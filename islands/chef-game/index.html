@@ -337,7 +337,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-const VER = 'v261210.10';
+const VER = 'v261210.11';
 const $ = (q) => document.querySelector(q);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -2023,12 +2023,20 @@ const eggGeo = new THREE.LatheGeometry(eggPts(0, Math.PI), 24), eggBotGeo = new 
 const crackGeo = (() => { const pts = []; for (let i = 0; i <= 40; i++) { const a = i / 40 * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(a) * 0.282, 0.03 + (i % 2 ? 0.035 : -0.035), Math.sin(a) * 0.282)); } return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 80, 0.011, 4, true); })();
 const chopGrp = new THREE.Group(); eggBowl.add(chopGrp); chopGrp.visible = false; { const wm = std('#c79a5e', { roughness: 0.5 }); for (const z of [-0.05, 0.05]) M(new THREE.CylinderGeometry(0.022, 0.013, 2.3, 6), wm, 0, 1.0, z, chopGrp); }
 // 炒鍋裡：滑蛋的蛋塊（同一組 InstancedMesh），番茄塊
-// 蛋塊：軟嫩、一層層折起來的圓滑塊（共用頂點的球再輕輕起伏，表面才是滑的，不會像積木一面一面）
-function softCurdGeo(k = 0) { const g = new THREE.SphereGeometry(0.2, 30, 20), p = g.attributes.position, v = new THREE.Vector3();
-  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = 1 + 0.13 * Math.sin(v.x * 11 + k) * Math.cos(v.z * 9 - k * 1.7) + 0.06 * Math.sin((v.x + v.z) * 21 + k * 2.3) + 0.05 * Math.cos(v.y * 15 + k); v.multiplyScalar(n); if (v.y < 0) v.y *= 0.45; p.setXYZ(i, v.x * 1.45, v.y * 0.66, v.z * 1.2); }
+// 蛋塊：不規則、撕開的薄片——邊緣參差帶細絲、有破口，一片片皺皺地折起來（中間厚、邊緣薄），不是圓圓一坨
+function softCurdGeo(k = 0, long = 1) { const g = new THREE.SphereGeometry(0.2, 72, 18), p = g.attributes.position, v = new THREE.Vector3();
+  const nb = (a, f, o) => Math.sin(a * f + o), ph = [k, k * 1.7 + 1, k * 2.3 + 2, k * 3.1 + 3, k * 0.7 + 4];
+  const R = (a) => { let r = 1 + 0.18 * nb(a, 1, ph[3]) + 0.2 * nb(a, 2, ph[0]) + 0.14 * nb(a, 3, ph[1]) + 0.08 * nb(a, 7, ph[2]) + 0.05 * nb(a, 13, ph[3]) + 0.025 * nb(a, 29, ph[4]);
+    r += 0.16 * Math.pow(Math.max(0, nb(a, 11, ph[1] * 2)), 6) + 0.1 * Math.pow(Math.max(0, nb(a, 17, ph[2] * 3)), 8);   // 邊緣拉出來的細絲
+    for (let t = 0; t < 2; t++) { const c = ph[0] * 1.3 + t * 2.2, d = Math.atan2(Math.sin(a - c), Math.cos(a - c)); r -= (t ? 0.16 : 0.3) * Math.exp(-d * d / (t ? 0.008 : 0.02)); }   // 撕開的破口
+    return Math.max(0.28, r); };
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const a = Math.atan2(v.z, v.x), h = Math.hypot(v.x, v.z) / 0.2, y = v.y / 0.2, r = R(a) * 0.2, x = Math.cos(a) * h * r * 1.5 * long, z = Math.sin(a) * h * r * 1.2 / Math.sqrt(long);
+    let yy = y * 0.1 * (0.45 + 0.55 * Math.sqrt(Math.max(0, 1 - h * h * 0.6)));   // 薄片，中間略厚
+    yy += 0.1 * Math.sin(x * 9 + k) * Math.cos(z * 7 - k) + 0.04 * Math.sin((x - z) * 23 + k * 2) + 0.55 * x * x * Math.cos(k) - 0.35 * z * z;   // 皺褶和折起來的弧度
+    p.setXYZ(i, x, yy, z); }
   g.computeVertexNormals(); return g; }
-const curdGeo = softCurdGeo(0), CURD_GEOS = [curdGeo, softCurdGeo(1.7), softCurdGeo(3.9)];
-const curdMat = new THREE.MeshPhysicalMaterial({ color: '#f7d24e', roughness: 0.32, clearcoat: 0.85, clearcoatRoughness: 0.2, envMapIntensity: 0.75 }), N_CURD = 54;
+const curdGeo = softCurdGeo(0), CURD_GEOS = [curdGeo, softCurdGeo(1.7), softCurdGeo(3.9, 1.5), softCurdGeo(5.2, 0.8)];
+const curdMat = new THREE.MeshPhysicalMaterial({ color: '#f7d24e', roughness: 0.32, clearcoat: 0.85, clearcoatRoughness: 0.2, envMapIntensity: 0.75, side: THREE.DoubleSide }), N_CURD = 54;
 const curdIM = new THREE.InstancedMesh(curdGeo, curdMat, N_CURD); curdIM.castShadow = curdIM.receiveShadow = true; curdIM.frustumCulled = false; wokPivot.add(curdIM); curdIM.visible = false;
 const tWokGrp = new THREE.Group(); wokPivot.add(tWokGrp);
 const cEggRaw = new THREE.Color('#f0a524'), cEggSet = new THREE.Color('#f8d655'), cEggOld = new THREE.Color('#c98b38'), cEggCoat = new THREE.Color('#f2a542'), cSauceT = new THREE.Color('#c9361a');
@@ -2301,7 +2309,7 @@ const tSauceMat = new THREE.MeshPhysicalMaterial({ color: '#d9431a', roughness: 
 const eggSoftTex = tex(256, 256, (c, w, h) => { c.fillStyle = '#f8c93e'; c.fillRect(0, 0, w, h);
   for (let i = 0; i < 26; i++) { c.fillStyle = `rgba(255,${238 + Math.random() * 17 | 0},${170 + Math.random() * 60 | 0},${0.35 + Math.random() * 0.35})`; c.beginPath(); c.ellipse(Math.random() * w, Math.random() * h, 10 + Math.random() * 26, 4 + Math.random() * 9, Math.random() * 3, 0, 7); c.fill(); }
   for (let i = 0; i < 18; i++) { c.fillStyle = `rgba(240,${150 + Math.random() * 40 | 0},40,${0.18 + Math.random() * 0.2})`; c.beginPath(); c.ellipse(Math.random() * w, Math.random() * h, 12 + Math.random() * 20, 8 + Math.random() * 12, Math.random() * 3, 0, 7); c.fill(); } });
-const pCurdMat = new THREE.MeshPhysicalMaterial({ map: eggSoftTex, roughness: 0.26, clearcoat: 1, clearcoatRoughness: 0.16, envMapIntensity: 0.85 }), pCurdMat2 = new THREE.MeshPhysicalMaterial({ map: eggSoftTex, color: '#ffc58e', roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.12, envMapIntensity: 0.85 });   // 第二種：吸了番茄汁、偏橘
+const pCurdMat = new THREE.MeshPhysicalMaterial({ map: eggSoftTex, roughness: 0.26, clearcoat: 1, clearcoatRoughness: 0.16, envMapIntensity: 0.85, side: THREE.DoubleSide }), pCurdMat2 = new THREE.MeshPhysicalMaterial({ map: eggSoftTex, color: '#ffc58e', roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.12, envMapIntensity: 0.85, side: THREE.DoubleSide });   // 第二種：吸了番茄汁、偏橘
 const pTomMat = new THREE.MeshPhysicalMaterial({ map: tomFleshTex, color: '#ff8f7a', roughness: 0.14, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 0.6 }), pTomFace = new THREE.MeshPhysicalMaterial({ map: tomFaceTex, color: '#f4b0a0', roughness: 0.25, clearcoat: 0.9, side: THREE.DoubleSide });
 // 盤子上的蛋塊：圓滑、蓬鬆的不規則塊（用有共用頂點的球，表面才是滑的，不會一面一面像紙）
 const pCurdGeo = curdGeo;
@@ -2316,7 +2324,7 @@ function buildTomatoPile(v) {
   [[15, 1.1, 0.04], [11, 0.76, 0.14], [6, 0.43, 0.24], [3, 0.14, 0.3]].forEach(([n, rr, up], L) => { for (let i = 0; i < n; i++) {
     const a = i / n * Math.PI * 2 + L * 0.6 + rnd() * 0.35, x = Math.cos(a) * rr * v.R, z = Math.sin(a) * rr * v.R;
     if ((i + L) % 5 === 1 || (i + L) % 5 === 3) { const w = makeWedge(i % 6, 6, pTomMat, pTomFace), sc = 0.52 + rnd() * 0.1; w.scale.set(sc, sc * 0.86, sc); w.position.set(x, v.y + 0.16 + up, z); w.rotation.set(Math.PI / 2 + (rnd() - 0.5) * 0.5, rnd() * 6.28, (rnd() - 0.5) * 0.5); pileGrp.add(w); }   // 炒軟的番茄微微塌下來
-    else { const c = M(CURD_GEOS[(i + L) % 3], rnd() < 0.35 ? pCurdMat2 : pCurdMat, x, v.y + 0.15 + up, z, pileGrp); c.scale.set(1.9 + rnd() * 0.6, 1.35 + rnd() * 0.4, 1.8 + rnd() * 0.6); c.rotation.set((rnd() - 0.5) * 0.4, rnd() * 6.28, (rnd() - 0.5) * 0.4); } } });
+    else { const c = M(CURD_GEOS[(i + L) % 4], rnd() < 0.35 ? pCurdMat2 : pCurdMat, x, v.y + 0.15 + up, z, pileGrp); c.scale.set(1.9 + rnd() * 0.6, 1.35 + rnd() * 0.4, 1.8 + rnd() * 0.6); c.rotation.set((rnd() - 0.5) * 0.4, rnd() * 6.28, (rnd() - 0.5) * 0.4); } } });
   // 淋在上面的番茄汁：貼著蛋和番茄的表面，一片片薄薄亮亮的
   const glazeGeo = new THREE.SphereGeometry(0.2, 24, 8); glazeGeo.scale(1, 0.08, 1); const up = new THREE.Vector3(0, 1, 0);
   for (let i = 0; i < 34; i++) { const a = rnd() * 6.28, r = Math.sqrt(rnd()) * 1.12 * v.R, t = pileTop(Math.cos(a) * r, Math.sin(a) * r); if (!t) continue;
