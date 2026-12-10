@@ -401,6 +401,18 @@ const FRIEND_LOOKS = [
   { skin: 0xf0d4bc, hair: 0xa9a6a1, style: 'elderM', name: '長輩・灰白短髮', jacket: 0x7d6450, shirt: 0xf2ecdc, pants: 0x5d564f, glasses: true, tag: true },   // 長輩：灰白短髮、開襟毛衣
   { skin: 0xf4dac6, hair: 0xd2cfca, style: 'silver', name: '長輩・銀灰短髮', jacket: 0x8a6f86, shirt: 0xf4eee6, pants: 0x4b4a52, bag: 0x6e4d3a, tag: true },     // 長輩：灰白燙捲髮
 ];
+// 亮色穿搭：外套換成明亮的顏色，褲子配深色或米白，讓會場更有朝氣；遊戲裡新朋友一半機率穿亮色
+const BRIGHT_OUTFITS = [
+  { oname: '芥末黃', jacket: 0xf2b33d, shirt: 0xffffff, pants: 0x34466b },
+  { oname: '珊瑚橘紅', jacket: 0xff7f6e, shirt: 0xfff6ec, pants: 0xe9e2d6 },
+  { oname: '薄荷綠', jacket: 0x7fd6b5, shirt: 0xffffff, pants: 0x3c4a5e },
+  { oname: '天空藍', jacket: 0x6fb7f2, shirt: 0xffffff, pants: 0xf2efe6 },
+  { oname: '薰衣草紫', jacket: 0xb79cf0, shirt: 0xffffff, pants: 0x55565e },
+  { oname: '橘色', jacket: 0xff9b3d, shirt: 0xfff3df, pants: 0x2f3a52 },
+  { oname: '鈷藍', jacket: 0x3d6fe0, shirt: 0xffffff, pants: 0xe8e2d4 },
+  { oname: '櫻花粉', jacket: 0xff8fb8, shirt: 0xffffff, pants: 0x6b7a90 },
+];
+const dressUp = (L, o) => o ? { ...L, ...o } : L;
 function dressFriend(L) {
   return (mesh, g) => {
     const M = c => lam(c, { side: THREE.DoubleSide });
@@ -463,7 +475,7 @@ function dressFriend(L) {
 function makeFriend(L) { return makeDoll({ body: L.skin, outline: false, legCol: L.pants, armCol: L.jacket, dress: dressFriend(L) }); }
 
 /* 新朋友（坐在椅子上） */
-const FR = makeFriend(pick(FRIEND_LOOKS));
+const FR = makeFriend(dressUp(pick(FRIEND_LOOKS), Math.random() < .5 ? pick(BRIGHT_OUTFITS) : null));
 const FSEAT = [0, -.6];
 FR.position.set(FSEAT[0], .2, FSEAT[1] - .05);
 FR.userData.legs.forEach(l => { l.rotation.x = -1.35; });
@@ -854,18 +866,46 @@ if (LINEUP) {
   $('#menu').classList.remove('on'); ME.visible = false; FR.visible = false; document.body.classList.add('lineup');
   const LU = FRIEND_LOOKS.map(L => makeFriend(L)), N = LU.length, CZ = 10.5, hop = LU.map(() => 1);
   const ui = document.createElement('div');
-  ui.innerHTML = `<button class="lnav" data-d="-1" aria-label="上一位">‹</button><div class="lnm"><b></b><small></small></div><button class="lnav" data-d="1" aria-label="下一位">›</button>`;
+  ui.innerHTML = `<button class="lnav" data-d="-1" aria-label="上一位">‹</button><div class="lnm"><button class="lfit" aria-label="換衣服">👕 換衣服</button><b></b><small></small></div><button class="lnav" data-d="1" aria-label="下一位">›</button>`;
+  // 焦距：右側直立滑桿＋／－（參考動森拍照模式、手遊角色展示頁），手機兩指捏合、電腦滾輪也能縮放
+  const zm = document.createElement('div'); zm.className = 'lzoom';
+  zm.innerHTML = `<button data-z="1" aria-label="拉近">＋</button><input type="range" min="0" max="100" value="0" aria-label="焦距"><button data-z="-1" aria-label="拉遠">－</button>`;
+  document.body.appendChild(zm);
   ui.style.cssText = 'position:fixed;left:0;right:0;bottom:max(22px,env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:center;gap:14px;z-index:30;pointer-events:none';
   const st = document.createElement('style');
   st.textContent = `.lnav{pointer-events:auto;width:52px;height:52px;border-radius:50%;border:3px solid #fff;background:rgba(34,28,66,.7);color:#fff;font:32px/1 sans-serif;cursor:pointer}
   .lnm{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:200px}
   .lnm b{font-family:var(--big);font-weight:400;font-size:30px;color:#fff;-webkit-text-stroke:7px #2a2350;paint-order:stroke fill;letter-spacing:.06em;white-space:nowrap}
-  .lnm small{font:13px var(--big,sans-serif);color:#fff;background:rgba(34,28,66,.6);padding:2px 10px;border-radius:99px}`;
+  .lnm small{font:13px var(--big,sans-serif);color:#fff;background:rgba(34,28,66,.6);padding:2px 10px;border-radius:99px}
+  .lfit{pointer-events:auto;margin-bottom:4px;padding:6px 14px;border-radius:99px;border:3px solid #fff;background:#ffd24a;color:#2a2350;font:16px var(--big,sans-serif);box-shadow:0 3px 0 #c99a1e;cursor:pointer}
+  .lzoom{position:fixed;right:max(12px,env(safe-area-inset-right));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;padding:8px 6px;border-radius:99px;background:rgba(34,28,66,.55);z-index:30}
+  .lzoom button{width:40px;height:40px;border-radius:50%;border:2px solid #fff;background:rgba(20,16,40,.6);color:#fff;font:22px/1 sans-serif;cursor:pointer;padding:0}
+  .lzoom input{writing-mode:vertical-lr;direction:rtl;width:28px;height:min(34vh,220px);accent-color:#ffd24a;margin:0}`;
   document.head.appendChild(st); document.body.appendChild(ui);
-  let pos = 0, target = 0, drag = null, idle = performance.now(), last = -1, R = 3, lt = performance.now();
+  let pos = 0, target = 0, drag = null, idle = performance.now(), last = -1, R = 3, lt = performance.now(), zoom = 0, zoomT = 0;
+  const outfit = LU.map(() => 0), zin = zm.querySelector('input'), setZ = v => { zoomT = Math.max(0, Math.min(1, v)); zin.value = Math.round(zoomT * 100); idle = performance.now(); };
+  zin.addEventListener('input', () => setZ(zin.value / 100));
+  zm.querySelectorAll('button').forEach(bt => bt.addEventListener('click', () => setZ(zoomT + +bt.dataset.z * .25)));
+  zm.addEventListener('pointerdown', e => e.stopPropagation());
+  addEventListener('wheel', e => { e.preventDefault(); setZ(zoomT - e.deltaY / 600); }, { passive: false });
+  const touches = new Map(); let pinch = 0;
+  ui.querySelector('.lfit').addEventListener('pointerdown', e => {   // 換衣服：原本那套 → 8 套亮色輪流
+    e.stopPropagation(); const i = sel(); outfit[i] = (outfit[i] + 1) % (BRIGHT_OUTFITS.length + 1);
+    const old = LU[i]; scene.remove(old); LU[i] = makeFriend(dressUp(FRIEND_LOOKS[i], BRIGHT_OUTFITS[outfit[i] - 1])); LU[i].position.copy(old.position); hop[i] = 0; last = -1; idle = performance.now();
+  });
   const sel = () => ((Math.round(target) % N) + N) % N;
   ui.querySelectorAll('.lnav').forEach(bt => bt.addEventListener('pointerdown', e => { e.stopPropagation(); idle = performance.now(); target = Math.round(target) + +bt.dataset.d; }));
-  addEventListener('pointerdown', e => { if (e.target.closest && e.target.closest('.lnav')) return; idle = performance.now(); drag = { x: e.clientX, p0: pos, moved: 0, v: 0, lx: e.clientX }; });
+  addEventListener('pointerdown', e => {
+    if (e.target.closest && e.target.closest('.lnav,.lfit,.lzoom')) return; idle = performance.now(); touches.set(e.pointerId, [e.clientX, e.clientY]);
+    if (touches.size === 2) { drag = null; const [a, b] = [...touches.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); return; }   // 兩指：捏合縮放
+    drag = { x: e.clientX, p0: pos, moved: 0, v: 0, lx: e.clientX };
+  });
+  addEventListener('pointermove', e => {
+    if (!touches.has(e.pointerId)) return; touches.set(e.pointerId, [e.clientX, e.clientY]);
+    if (touches.size === 2 && pinch) { const [a, b] = [...touches.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); setZ(zoomT + (d - pinch) / 260); pinch = d; }
+  });
+  const lift = e => { touches.delete(e.pointerId); if (touches.size < 2) pinch = 0; };
+  addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
   addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x; drag.moved = Math.max(drag.moved, Math.abs(dx)); drag.v = (e.clientX - drag.lx) * .6 + drag.v * .4; drag.lx = e.clientX; pos = drag.p0 - dx / 110; target = pos; idle = performance.now(); });
   addEventListener('pointerup', e => {
     if (!drag) return; const d = drag; drag = null; idle = performance.now();
@@ -876,7 +916,8 @@ if (LINEUP) {
   LTICK = t => {
     const now = performance.now(), dt = Math.min(.05, (now - lt) / 1000); lt = now;
     const tall = innerWidth < innerHeight; R = tall ? 1.7 : 3.4;
-    if (!drag && now - idle > 4000) { target += dt * N / 40; pos = target; } else if (!drag) pos += (target - pos) * Math.min(1, dt * 10);
+    if (!drag && now - idle > 4000 && zoomT < .05) {   // 拉近看細節時不自己轉
+      target += dt * N / 40; pos = target; } else if (!drag) { target = Math.round(target); pos += (target - pos) * Math.min(1, dt * 10); }   // 自動轉到一半被打斷：對準最近的那位
     const si = sel();
     LU.forEach((f, i) => {
       let d = ((i - pos) % N + N) % N; if (d > N / 2) d -= N;
@@ -886,8 +927,10 @@ if (LINEUP) {
       f.rotation.y = Math.sin(th) * -.35;   // 大家都朝你這邊看
       if (hop[i] < 1) { hop[i] = Math.min(1, hop[i] + dt * 1.9); f.userData.rig.position.y = Math.sin(Math.min(1, hop[i] / .6) * Math.PI) * .45; } else f.userData.rig.position.y = Math.abs(Math.sin(t * 2.2 + i)) * .03;
     });
-    if (si !== last) { last = si; hop[si] = 0; ui.querySelector('b').textContent = FRIEND_LOOKS[si].name; ui.querySelector('small').textContent = `左右滑動看每一位　${si + 1} / ${N}`; }
-    LCAM = tall ? [0, 3.6, CZ + 1.6 + 10.5, 1.25, CZ + 1.6] : [0, 2.8, CZ + 1.6 + 7.4, 1.05, CZ + 1.2];
+    if (si !== last) { hop[si] = 0; last = si; const o = BRIGHT_OUTFITS[outfit[si] - 1]; ui.querySelector('b').textContent = FRIEND_LOOKS[si].name; ui.querySelector('small').textContent = `${o ? o.oname + '・' : ''}左右滑動看每一位　${si + 1} / ${N}`; }
+    zoom += (zoomT - zoom) * Math.min(1, dt * 8);
+    const far = tall ? [0, 3.6, CZ + 1.6 + 10.5, 1.25, CZ + 1.6] : [0, 2.8, CZ + 1.6 + 7.4, 1.05, CZ + 1.2], near = [0, 1.9, CZ + 1.6 + (tall ? 6.4 : 3.6), 1.1, CZ + 1.6];   // 最近：正前方那位的臉部特寫
+    LCAM = far.map((v, k) => v + (near[k] - v) * zoom);
   };
 }
 if (location.hash === '#debug') Object.assign(window, { __P: P, __NPC: NPC, __near: () => near && near.id, __hearts: () => hearts, __cam: camera, __T: TARGETS, __goTo: goTo, __interact: interact, __choice: k => { $('#choice').hidden = true; onPick && onPick(k); } });
