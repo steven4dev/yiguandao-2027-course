@@ -364,7 +364,7 @@ const HAIR_LINE = {
   crop: [.39, .5, .6, .05, 'tufts', 1.1], mpart: [.37, .48, .58, .04, 'tufts', 1.35], comma: [.36, .49, .6, -.06, 'sweep', 1.2], fade: [.25, .37, .5, 0, 'back', .8],
   clav: [.42, .62, .74, 0, 'airy', 1], hime: [.41, .66, .7, 0, 'blunt', 1.5], halfup: [.41, .6, .7, 0, 'airy', 1], wavy: [.36, .62, .74, -.13, 'sweep', 1.1],
   pony: [.24, .5, .6, 0, 'back', 1], elderM: [.22, .5, .62, 0, 'M', 1], silver: [.31, .56, .64, .04, 'arch', 1.25],
-  gent: [.27, .44, .56, .05, 'part', 1.2], slick: [.25, .29, .4, 0, 'back', 1.5], wave: [.33, .42, .55, 0, 'wave', 1.3],
+  gent: [.27, .44, .56, .05, 'part', 1.2], slick: [.26, .34, .44, 0, 'part', 1.9], wave: [.33, .42, .55, 0, 'wave', 1.3],
 };
 function hairCap([front, side, back, tilt, shape = 'arch', vol = 1]) {
   const geo = new THREE.SphereGeometry(1, 64, 22, 0, Math.PI * 2, 0, Math.PI * .999), pos = geo.attributes.position, uv = geo.attributes.uv, HC = .95, HR = .47;
@@ -460,7 +460,8 @@ function dressFriend(L) {
     }
     // 髮型：頭頂的髮片前高後低（不做齊瀏海），再依髮型加上分線瀏海、長髮、馬尾、包頭
     const hm = lam(L.hair, { side: THREE.DoubleSide }), st = L.style;
-    mesh(hairCap(HAIR_LINE[st]), hm, 0, 0, 0, g).castShadow = false;   // 不投影：薄髮殼投在臉上的陰影會變成鋸齒
+    const gloss = st === 'slick' ? new THREE.MeshPhongMaterial({ color: L.hair, shininess: 45, specular: 0x4a4a4a, side: THREE.DoubleSide }) : hm;   // 油頭：頭頂髮片帶一點髮油光澤
+    mesh(hairCap(HAIR_LINE[st]), gloss, 0, 0, 0, g).castShadow = false;   // 不投影：薄髮殼投在臉上的陰影會變成鋸齒
     const blob = (x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0) => { const o = mesh(dotGeo, hm, x, y, z, g); o.scale.set(sx, sy, sz); o.rotation.set(rx, ry, rz); o.castShadow = false; return o; };
     const tor = (r, t, x, y, z, rx, ry, rz, arc = Math.PI * 2, m = hm) => { const o = mesh(new THREE.TorusGeometry(r, t, 6, 16, arc), m, x, y, z, g); o.rotation.set(rx, ry, rz); o.castShadow = false; return o; };
     const drape = (len, wave) => {
@@ -494,11 +495,11 @@ function dressFriend(L) {
     }
     if (st === 'bun') blob(0, 1.45, -.32, .19, .19, .19);
     if (st === 'silver') for (const sx of [-1, 1]) blob(sx * .44, .9, -.02, .1, .14, .2, 0, 0, sx * -.4);   // 長輩短髮：兩側髮尾微微往外收，平順不做小捲
-    if (st === 'slick') {                                                                                        // 兩側剃光：一層很薄、膚色帶一點青的短髮渣；頭頂油頭有光澤、往後梳
-      const stub = lam(new THREE.Color(L.skin).lerp(new THREE.Color(L.hair), .32).getHex());
-      mesh(hairCap([.3, .56, .64, 0, 'arch', .2]), stub, 0, -.012, 0, g).castShadow = false;
-      const gl = new THREE.MeshPhongMaterial({ color: L.hair, shininess: 60, specular: 0x555555 });
-      for (const [x, y, z, sx, sy, sz, rx] of [[0, 1.34, .24, .3, .12, .2, -.55], [0, 1.43, .04, .31, .12, .28, -.2], [0, 1.37, -.2, .3, .11, .24, .35]]) { const o = mesh(dotGeo, gl, x, y, z, g); o.scale.set(sx, sy, sz); o.rotation.x = rx; o.castShadow = false; }
+    if (st === 'slick') {                                                                                        // 兩側剃光漸層：髮殼下緣接一圈深青色短髮，再往下是淡淡的髮渣；額前往上翹、往後梳
+      const sk = new THREE.Color(L.skin), hc = new THREE.Color(L.hair);
+      mesh(hairCap([.22, .44, .52, 0, 'arch', .3]), lam(sk.clone().lerp(hc, .62).getHex()), 0, -.006, 0, g).castShadow = false;
+      mesh(hairCap([.2, .56, .64, 0, 'arch', .15]), lam(sk.clone().lerp(hc, .28).getHex()), 0, -.014, 0, g).castShadow = false;
+      const q = mesh(dotGeo, gloss, -.05, 1.33, .27, g); q.scale.set(.33, .13, .19); q.rotation.set(-.5, 0, .1); q.castShadow = false;   // 額前蓬起的一段
     }
     if (st === 'gent') blob(-.08, 1.35, .27, .25, .07, .13, -.8, 0, .2);                                        // 紳士側分：前額往旁邊梳起的一道弧
     if (L.glasses) {
