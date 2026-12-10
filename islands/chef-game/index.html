@@ -10,8 +10,8 @@
 <meta property="og:site_name" content="全真群島・2027 全真社青">
 <meta property="og:title" content="廚神養成島｜做一碗南瓜濃湯，登上雜誌封面・全真群島">
 <meta property="og:description" content="切南瓜、顧火候、手機畫圈打成泥、對麥克風吹涼，最後自己取景拍照，登上《全真蔬食 VEGGIE》封面。">
-<meta property="og:url" content="https://steven4dev.github.io/yiguandao-2027-course/islands/chef/">
-<meta property="og:image" content="https://steven4dev.github.io/yiguandao-2027-course/islands/chef-game/og-chef.png?v=1">
+<meta property="og:url" content="https://steven4dev.github.io/yiguandao-2027-course/islands/chef/?openExternalBrowser=1">
+<meta property="og:image" content="https://steven4dev.github.io/yiguandao-2027-course/islands/chef-game/og-chef.png?v=2">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:locale" content="zh_TW">
@@ -183,6 +183,14 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .shelf figure{margin:0;text-align:center;font-size:11.5px;color:var(--muted)}
 .shelf img{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:4px;box-shadow:0 5px 12px rgba(0,0,0,.2);display:block;background:#e9dccb}
 .shelf .empty{grid-column:1/-1;text-align:center;padding:30px 0;color:var(--muted)}
+.shelf figure{position:relative}
+.shelf .acts{display:flex;justify-content:center;gap:6px;margin-top:4px}
+.shelf .acts button{border:1px solid rgba(43,29,20,.15);background:#fffaf2;border-radius:999px;font-size:13px;padding:3px 9px;cursor:pointer;line-height:1.2}
+.shelf .acts button.on{background:#ffe7a8;border-color:#e8b23a}
+.shelf .fav{position:absolute;top:4px;right:4px;font-size:16px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
+.shelfTabs{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:0 0 12px;max-width:440px}
+.shelfTabs button{border:1px solid rgba(43,29,20,.18);background:#fffaf2;border-radius:999px;padding:5px 11px;font:700 13px var(--sans,sans-serif);color:#5a4030;cursor:pointer}
+.shelfTabs button.on{background:#e8802a;border-color:#e8802a;color:#fff}
 #scrShare{background:rgba(20,13,8,.94);justify-content:center;gap:12px;overflow-y:auto;touch-action:pan-y}
 #scrShare img{max-width:100%;max-height:68vh;border-radius:6px}
 #scrShare p{color:#f3e3cf;text-align:center;margin:0;font-size:14px}
@@ -289,6 +297,7 @@ body.clean .iconbtn{display:none}
 <section class="scr" id="scrShelf" hidden>
   <h2>📚 我的雜誌架</h2>
   <p class="sub" id="shelfSub"></p>
+  <div class="shelfTabs" id="shelfTabs"></div>
   <div class="shelf" id="shelf"></div>
   <div style="width:100%;max-width:440px;margin-top:16px"><button class="btn ghost" id="btnShelfBack" type="button">← 回到廚房</button></div>
 </section>
@@ -317,7 +326,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-const VER = 'v261209.04';
+const VER = 'v261209.07';
 const $ = (q) => document.querySelector(q);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -366,7 +375,7 @@ const STEPS_BY = {
     { id: 'heat', icon: '💧', title: '滴水測鍋溫', how: '鍋子慢慢燒熱。按「<b>💧 滴水測試</b>」看水的反應：水攤開冒泡＝不夠熱；嘶一聲蒸發＝快了；<b>水滾成一顆顆珠子</b>＝剛好！這時按「🛢️ 下油」。', alt: '鍋太燙會冒煙，別等太久', tip: '先滴水看看！' },
     { id: 'season', icon: '🛢️', title: '熱鍋冷油潤鍋', how: '冷油下熱鍋，<b>讓油流過整個鍋面</b>，每一處都潤到油，飯才不會黏鍋。潤滿之後，把多餘的油倒掉，再下一匙新油。', alt: '', tip: '讓油繞過鍋面每一處！' },
     { id: 'fry', icon: '🍳', title: '下蛋・打散飯・甩鍋', how: '蛋先下鍋炒香，再下隔夜飯。<b>點飯糰，用鍋鏟把結塊拍散</b>，加入玉米、紅蘿蔔、青豆，然後<b>握緊手機往上甩</b>！甩得勤，鍋氣才不會掉。', alt: '', tip: '點飯糰打散！' },
-    { id: 'soy', icon: '🥢', title: '鍋邊嗆醬油', how: '醬油不要直接倒在飯上！<b>手指沿著鍋邊畫一圈</b>，讓醬油淋在燒熱的鍋邊，「滋」一聲嗆出焦香。', alt: '', tip: '沿著鍋邊畫一圈！' },
+    { id: 'soy', icon: '🥢', title: '鍋邊嗆醬油', how: '醬油不要直接倒在飯上！<b>手指沿著鍋邊畫一圈</b>，讓醬油淋在燒熱的鍋邊，「滋」一聲嗆出焦香；醬油流進飯裡後，馬上<b>往上甩 4 次快炒拌勻</b>，整鍋上色均勻。', alt: '', tip: '沿著鍋邊畫一圈！' },
   ],
 };
 let STEPS = STEPS_BY.pumpkin;
@@ -787,7 +796,7 @@ const SPAT_IDLE = new THREE.Vector3(0.9, 1.25, 0.9);
 const riceMat = std('#fbf7ec', { roughness: 0.5 }), cRiceW = new THREE.Color('#fbf7ec'), cRiceG = new THREE.Color('#f3d68e'), cRiceS = new THREE.Color('#d9a457');
 const RPOOL = {}, RP = [], _ro = new THREE.Object3D();
 function ricePool(kind, geo, mat, n) { const im = new THREE.InstancedMesh(geo, mat, n); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; wokPivot.add(im); RPOOL[kind] = im;
-  for (let i = 0; i < n; i++) { RP.push({ kind, im, i, p: new THREE.Vector3(), v: null, rot: new THREE.Euler(rnd() * 6, rnd() * 6, rnd() * 6), sp: new THREE.Vector3(), on: false, h: 0, grp: 0, dirty: true }); if (kind === 'rice') { const k = 0.93 + rnd() * 0.07; im.setColorAt(i, new THREE.Color(k, k, k * 0.98)); } } }
+  for (let i = 0; i < n; i++) { RP.push({ kind, im, i, p: new THREE.Vector3(), v: null, rot: new THREE.Euler(rnd() * 6, rnd() * 6, rnd() * 6), sp: new THREE.Vector3(), on: false, h: 0, grp: 0, dirty: true }); if (kind === 'rice') { const k = 0.93 + rnd() * 0.07; im.setColorAt(i, new THREE.Color(k, k, k * 0.98)); RP[RP.length - 1].k = k; } } }
 seed = 91;
 ricePool('rice', new THREE.CapsuleGeometry(0.034, 0.075, 2, 6), riceMat, 1150);
 ricePool('egg', (() => { const g = new THREE.IcosahedronGeometry(0.09, 0); g.scale(1.3, 0.45, 1); return g; })(), std('#f7c94a', { roughness: 0.55 }), 40);
@@ -1210,7 +1219,7 @@ function nextStep() {
   if (s.id === 'heat') $('#inAlt').textContent = isTouch ? '鍋太燙會冒煙，別等太久' : '電腦：空白鍵＝滴水；按「下油」按鈕下油';
   if (s.id === 'season') $('#inAlt').textContent = (motionOK && isTouch) ? '手機：一手拿穩輕輕傾斜，油就往那邊流；也可以用手指拖' : isTouch ? '手指在鍋裡拖，油會跟著流' : '電腦：滑鼠按住在鍋裡拖';
   if (s.id === 'fry') $('#inAlt').textContent = (motionOK && isTouch) ? '點飯糰拍散；甩鍋：握緊手機往上快速一甩；也可以用手指快速往上滑' : isTouch ? '甩鍋：手指在畫面上快速往上滑' : '電腦：點飯糰；甩鍋按空白鍵或滑鼠快速往上拖';
-  if (s.id === 'soy') $('#inAlt').textContent = isTouch ? '手指沿著鍋邊的虛線圈畫一圈' : '電腦：滑鼠按住沿著鍋邊畫一圈';
+  if (s.id === 'soy') $('#inAlt').textContent = (motionOK && isTouch) ? '手指沿著鍋邊的虛線圈畫一圈；快炒時握緊手機往上甩（或手指往上滑）' : isTouch ? '手指沿著鍋邊的虛線圈畫一圈；快炒時手指快速往上滑' : '電腦：滑鼠按住沿著鍋邊畫一圈；快炒按空白鍵';
   if (s.id === 'basil') $('#inAlt').textContent = (motionOK && isTouch) ? '手機：翻轉朝下輕輕抖動；也可以用手指在畫面上左右來回滑' : isTouch ? '手指在畫面上左右來回滑' : '電腦：滑鼠左右來回拖，或連按空白鍵';
   $('#inBtns').innerHTML = btns; only('#scrIntro'); show('#hud', false); show('#ctl', false);
   // 先把場景準備好、鏡頭飛過去
@@ -1232,7 +1241,7 @@ function setProg(p) { G.prog = clamp(p, 0, 1); $('#hudBar').style.width = (G.pro
 let stepTimer = 0;
 function beginStep(mode) {
   const s = STEPS[G.step]; G.phase = 'play'; G.mode = mode; only(null); { const f = $('#fx'); f.width = f.width; }   // 換步驟時把 2D 畫布整張重設，避免瀏覽器還留著上一步的溫度條、虛線 show('#hud'); hud(`${s.icon} ${s.title}`, s.tip); setProg(0);
-  G.limit = { cut: 45, boil: 16, blend: 22, cool: 15, mcut: 30, ginger: 14, toss: 28, basil: 22, scrub: 30, heat: 22, season: 30, fry: 40, soy: 20 }[s.id]; G.stepT0 = performance.now(); G.done = false;
+  G.limit = { cut: 45, boil: 16, blend: 22, cool: 15, mcut: 30, ginger: 14, toss: 28, basil: 22, scrub: 30, heat: 22, season: 30, fry: 40, soy: 28 }[s.id]; G.stepT0 = performance.now(); G.done = false;
   $('#ctl').innerHTML = ''; show('#ctl', false);
   ({ cut: startCut, boil: startBoil, blend: startBlend, cool: startCool, mcut: startMcut, ginger: startGinger, toss: startToss, basil: startBasil, scrub: startScrub, heat: startHeat, season: startSeason, fry: startFry, soy: startSoy })[s.id](mode);
 }
@@ -1590,7 +1599,7 @@ function bsUpdate(dt, now) {
 /* =========================================================
    黑鐵鍋炒飯：① 刷鍋燒乾 ② 滴水測鍋溫 ③ 熱鍋冷油潤鍋 ④ 下蛋、打散飯、甩鍋 ⑤ 鍋邊嗆醬油
    ========================================================= */
-const NEED_FRY = 8, T_ZONE = [230, 290], SOY_BINS = 24, SOY_NEED = 22;
+const NEED_MIX = 4, NEED_FRY = 8, T_ZONE = [230, 290], SOY_BINS = 24, SOY_NEED = 22;
 const RC = { dirt: new Float32Array(GA * GR), oil: new Float32Array(GA * GR), soy: new Float32Array(GA * GR), dirt0: 1, skin: true, bx: 0, bz: 0, tx: 0, tz: 0, scrubE: 0, rus: 0, sub: '', t: 0, T: 60, drops: [], beaded: false, tested: 0, msg: '', msgT: 0, base: null, cov: 0, clumps: [], fryN: 0, cd: 0, heat: 1, heatSum: 0, heatN: 0, lastToss: 0, gold: 0, bins: new Uint8Array(SOY_BINS), soyBad: 0, soyN: 0, ring: null, lastBin: -1 };
 const wokWorldY = () => wokPivot.position.y, _up = new THREE.Vector3(0, 1, 0), _on = new THREE.Vector3();
 const wokPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.25);
@@ -1613,7 +1622,7 @@ function drawSkin() {
 function riceReset() {
   RC.dirt.fill(0); RC.oil.fill(0); RC.soy.fill(0); RC.skin = true; RC.sub = ''; RC.drops.forEach((d) => d.m.parent && d.m.parent.remove(d.m)); RC.drops = []; RC.beaded = false; RC.tested = 0; RC.base = null;
   wokSkin.visible = false; brushGrp.visible = false; spatula.visible = false; oilBlob.visible = false; eggDisc.visible = false; clumpGrp.clear(); RC.clumps = []; RC.bins.fill(0); RC.soyBad = 0; RC.soyN = 0; RC.lastBin = -1;
-  for (const q of RP) { q.on = false; q.v = null; q.dirty = true; } riceSync(true); riceMat.color.copy(cRiceW); wokMat.color.copy(cWok); wokOil.visible = true;
+  for (const q of RP) { q.on = false; q.v = null; q.dirty = true; } riceSync(true); riceTintReset(); riceMat.color.copy(cRiceW); wokMat.color.copy(cWok); wokOil.visible = true;
 }
 function riceScene() { mrReset(); wokSkin.visible = true; wokOil.visible = false; gSlices.forEach((sl) => { sl.visible = false; }); RC.skin = true; }
 // 粒子：沒在用的縮成 0；有在動的跟著重力掉回鍋裡
@@ -1779,13 +1788,27 @@ function fryUpdate(dt) {
 /* —— ⑤ 鍋邊嗆醬油 —— */
 function prepSoy() {
   riceScene(); for (let k = 0; k < GA * GR; k++) RC.oil[k] = CELL[k].v < 0.86 ? 0.5 : 0; RC.skin = true; wokMat.color.copy(cWokHot); riceMat.color.copy(cRiceG); RC.gl = 1; RC.sub = 'soy'; wokK = 0.4;
-  riceSettle(['rice', 'egg', 'corn', 'carrot', 'pea']); RC.bins.fill(0); RC.soyN = 0; RC.soyBad = 0; RC.lastBin = -1;
+  riceSettle(['rice', 'egg', 'corn', 'carrot', 'pea']); RC.bins.fill(0); RC.soyN = 0; RC.soyBad = 0; RC.lastBin = -1; RC.mixN = 0; RC.cd = 0; RC.heat = 1; RC.heatSum = 0; RC.heatN = 0; riceTintReset();
+}
+// 每粒飯的顏色＝材質顏色 × 自己的倍率：鍋邊流下來的醬油先把外圈的飯染深，快炒時再一路拌勻
+const cSoyStreak = new THREE.Color('#9c5a22'), SOY_TINT = new THREE.Color(cSoyStreak.r / cRiceG.r, cSoyStreak.g / cRiceG.g, cSoyStreak.b / cRiceG.b), _tc = new THREE.Color();   // 剛被醬油淋到的飯：比最後拌勻的顏色深很多
+function riceTint(q, t) { _tc.setRGB(q.k, q.k, q.k * 0.98).lerp(_tc.clone().multiply(SOY_TINT), t); q.im.setColorAt(q.i, _tc); }
+function riceTintReset() { for (const q of RP) if (q.kind === 'rice') { q.soy = 0; riceTint(q, 0); } RPOOL.rice.instanceColor.needsUpdate = true; }
+function soyToss() {
+  if (RC.sub !== 'mix' || RC.cd > 0 || G.done) return;
+  RC.cd = 0.55; RC.mixN++; RC.heat = Math.min(1, RC.heat + 0.3); RC.lastToss = performance.now(); sfx.whoosh(); sfx.sizzle(); buzz(25); const k = RC.mixN / NEED_MIX; setProg(0.6 + k * 0.4);
+  for (const q of RP) { if (!q.on) continue; q.v = new THREE.Vector3((Math.random() - 0.5) * 1.4, 4.6 + Math.random() * 2.6, (Math.random() - 0.5) * 1.4 - 0.4); q.sp.set((Math.random() - 0.5) * 12, 0, (Math.random() - 0.5) * 12); q.dirty = true; }
+  tween(0.5, (e) => { wokPivot.rotation.x = -Math.sin(e * Math.PI) * 0.22; });
+  // 材質顏色往醬色走、每粒飯自己的深淺往平均走：甩完就是整鍋均勻的金褐色
+  tween(0.6, (e) => { const kk = (RC.mixN - 1 + e) / NEED_MIX; riceMat.color.copy(cRiceG).lerp(cRiceS, kk); for (const q of RP) if (q.kind === 'rice') riceTint(q, q.soy * (1 - kk)); RPOOL.rice.instanceColor.needsUpdate = true; });
+  rcTip(RC.mixN >= NEED_MIX ? '醬色均勻，粒粒金褐！' : `快炒拌勻！（${RC.mixN}／${NEED_MIX}）`, 900);
+  if (RC.mixN >= NEED_MIX && !mrFin) { mrFin = true; const t = elapsed(), avg = RC.heatSum / Math.max(0.1, RC.heatN); setTimeout(() => finishStep(Math.max(35, 100 - Math.max(0, t - 11) * 3 - Math.min(40, RC.soyBad * 0.6) - (1 - avg) * 20), RC.soyBad > 20 ? '醬油有些淋到飯上了' : '鍋邊嗆香、快炒拌勻，醬香撲鼻！'), 1100); }
 }
 function startSoy() { mrActive = 'soy'; mrFin = false; $('#ctl').innerHTML = ''; show('#ctl', false); loopStart('boil'); loopVol('boil', 0.06); }
 const SOY_V = 0.74;   // 鍋邊淋醬油的那一圈（鍋面 v 座標）
 function soyRing() { const pts = [], r = wokR(SOY_V), y = wokWorldY() + wokY(r); for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2; pts.push(toScreen(new THREE.Vector3(r * Math.sin(a), y, r * Math.cos(a)))); } return pts; }
 function soyAt(x, y) {
-  if (mrFin) return; const ring = RC.ring || (RC.ring = soyRing()); let bi = -1, bd = 1e9; ring.forEach((p, i) => { const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; bi = i; } });
+  if (mrFin || RC.sub !== 'soy') return; const ring = RC.ring || (RC.ring = soyRing()); let bi = -1, bd = 1e9; ring.forEach((p, i) => { const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; bi = i; } });
   const c = toScreen(new THREE.Vector3(0, wokWorldY() + 0.2, 0)), rad = Math.hypot(ring[bi].x - c.x, ring[bi].y - c.y), dc = Math.hypot(x - c.x, y - c.y);
   if (bd > Math.max(34, rad * 0.22)) { if (dc < rad * 0.6) { RC.soyBad += 1; if (performance.now() > RC.msgT) rcTip('別淋在飯上！沿著鍋邊淋，才嗆得出焦香', 1300); } return; }
   soyBin(Math.floor(bi / 48 * SOY_BINS));
@@ -1793,11 +1816,17 @@ function soyAt(x, y) {
 function soyBin(b) {
   if (RC.bins[b]) return; RC.bins[b] = 1; RC.soyN++; sfx.sizzle(); wokK = 0.9; if (RC.soyN % 3 === 0) buzz(10);
   const u0 = b / SOY_BINS, u1 = (b + 1) / SOY_BINS; for (let k = 0; k < GA * GR; k++) { const { i, v } = CELL[k], u = (i + 0.5) / GA; if (u >= u0 && u < u1 && v > SOY_V - 0.2 && v < SOY_V + 0.06) { RC.soy[k] = Math.min(1, RC.soy[k] + (1 - Math.abs(v - SOY_V) / 0.22)); RC.skin = true; } }
-  setProg(RC.soyN / SOY_NEED); riceMat.color.copy(cRiceG).lerp(cRiceS, Math.min(1, RC.soyN / SOY_NEED));
-  if (RC.soyN >= SOY_NEED && !mrFin) { mrFin = true; sfx.good(); const t = elapsed(); setTimeout(() => finishStep(100 - Math.max(0, t - 7) * 4 - Math.min(40, RC.soyBad * 0.6), RC.soyBad > 20 ? '醬油有些淋到飯上了' : '鍋邊嗆香，醬香撲鼻！'), 700); }
+  setProg(RC.soyN / SOY_NEED * 0.6);
+  // 醬油沿著鍋壁流下來：這一段鍋邊旁的外圈飯先染上醬色
+  { const a0 = u0 * Math.PI * 2, a1 = u1 * Math.PI * 2; for (const q of RP) { if (q.kind !== 'rice' || !q.on) continue; let a = Math.atan2(q.p.x, q.p.z); if (a < 0) a += Math.PI * 2; const r = Math.hypot(q.p.x, q.p.z); if (a >= a0 - 0.15 && a < a1 + 0.15 && r > 0.45) { q.soy = Math.min(1, (r - 0.45) / 0.5 + 0.3); riceTint(q, q.soy); } } RPOOL.rice.instanceColor.needsUpdate = true; }
+  if (RC.soyN >= SOY_NEED && RC.sub === 'soy') { RC.sub = 'mix'; RC.lastToss = performance.now(); sfx.ding(3); rcTip('滋～焦香出來了！馬上往上甩，快炒拌勻', 2400); }
   else if (performance.now() > RC.msgT) $('#hudTip').textContent = '滋～沿著鍋邊繼續畫';
 }
-function soyUpdate(dt) { RC.ring = soyRing(); wokK = Math.max(0.35, wokK - dt * 0.6); }
+function soyUpdate(dt) {
+  RC.ring = soyRing(); wokK = Math.max(0.35, wokK - dt * 0.6);
+  if (RC.sub === 'mix') { RC.cd = Math.max(0, RC.cd - dt); riceFall(dt); const idle = (performance.now() - RC.lastToss) / 1000; if (idle > 1.2) RC.heat = Math.max(0, RC.heat - dt * 0.3); RC.heatSum += RC.heat * dt; RC.heatN += dt;
+    if (performance.now() > RC.msgT) $('#hudTip').textContent = RC.heat < 0.4 ? '鍋溫掉了！快甩，別讓醬油悶在鍋底' : '往上甩，把醬色炒勻！'; }
+}
 function riceUpdate(dt, now) {
   if (mrActive === 'scrub') scrubUpdate(dt);
   if (mrActive === 'heat') heatUpdate(dt);
@@ -1820,7 +1849,11 @@ function riceDraw(ctx, now) {
     const bob = Math.sin(now / 250) * 10; ctx.font = '44px sans-serif'; ctx.globalAlpha = 0.85; ctx.fillText('⬆️', VW / 2, VH * 0.76 - bob); ctx.globalAlpha = 1;
   }
   if (mrActive === 'fry' && RC.sub === 'clump') { const wp = new THREE.Vector3(); ctx.font = '30px sans-serif'; for (const c of RC.clumps) { if (c.userData.broken || !c.visible) continue; c.getWorldPosition(wp); const s = toScreen(wp); const ph = (now / 900 + c.userData.k * 0.13) % 1; ctx.strokeStyle = `rgba(255,255,255,${0.85 * (1 - ph)})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(s.x, s.y, 22 + ph * 22, 0, 7); ctx.stroke(); } ctx.globalAlpha = 1; }
-  if (mrActive === 'soy' && RC.ring) {   // 鍋邊的虛線圈：已經淋過的那一段變成醬油色
+  if (mrActive === 'soy' && RC.sub === 'mix') {   // 快炒拌勻：鍋氣條＋往上甩的箭頭
+    const x0 = VW * 0.2, w = VW * 0.6, y = Math.max(128, VH * 0.19), h = 16; ctx.fillStyle = 'rgba(43,29,20,.25)'; ctx.fillRect(x0, y, w, h); ctx.fillStyle = RC.heat < 0.4 ? '#e8602a' : '#f2a33a'; ctx.fillRect(x0, y, w * RC.heat, h); ctx.strokeStyle = 'rgba(43,29,20,.5)'; ctx.lineWidth = 3; ctx.strokeRect(x0, y, w, h);
+    ctx.fillStyle = '#2b1d14'; ctx.font = '900 14px sans-serif'; ctx.fillText('🔥 鍋氣', VW / 2, y - 12); const bob = Math.sin(now / 250) * 10; ctx.font = '44px sans-serif'; ctx.globalAlpha = 0.85; ctx.fillText('⬆️', VW / 2, VH * 0.76 - bob); ctx.globalAlpha = 1;
+  }
+  if (mrActive === 'soy' && RC.sub === 'soy' && RC.ring) {   // 鍋邊的虛線圈：已經淋過的那一段變成醬油色
     const ring = RC.ring; ctx.lineWidth = 7; for (let i = 0; i < 48; i++) { const a = ring[i], b = ring[(i + 1) % 48], on = RC.bins[Math.floor(i / 48 * SOY_BINS)]; ctx.strokeStyle = on ? 'rgba(90,40,12,.9)' : `rgba(255,255,255,${0.55 + 0.3 * Math.sin(now / 160 - i * 0.4)})`; ctx.setLineDash(on ? [] : [10, 8]); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); } ctx.setLineDash([]);
     if (!RC.soyN) { const a = ring[(Math.floor(now / 90)) % 48]; ctx.font = '30px sans-serif'; ctx.fillText('👆', a.x + 12, a.y + 18); }
   }
@@ -1844,7 +1877,7 @@ function mrTimeUp(sid) {
   if (sid === 'heat') heatOilTimeUp();
   if (sid === 'season') finishStep(30 + RC.cov * 50, `時間到，油膜蓋了 ${Math.round(RC.cov * 100)}%`);
   if (sid === 'fry') finishStep(30 + RC.fryN / NEED_FRY * 40, `甩了 ${RC.fryN} 次`);
-  if (sid === 'soy') finishStep(30 + RC.soyN / SOY_NEED * 50, '時間到，醬油淋了一部分');
+  if (sid === 'soy') finishStep(RC.sub === 'mix' ? 50 + RC.mixN / NEED_MIX * 30 : 30 + RC.soyN / SOY_NEED * 30, RC.sub === 'mix' ? `時間到，拌炒了 ${RC.mixN} 次` : '時間到，醬油淋了一部分');
   if (sid === 'mcut') { const a = MC.accs.length ? MC.accs.reduce((x, y) => x + y, 0) / MC.accs.length : 40; finishStep(a * (MC.n / MUSH.N), `時間到，切了 ${MC.n} 刀`); }
   if (sid === 'ginger') { GN.done = true; finishStep(25, '時間到，薑片焦了⋯'); }
   if (sid === 'toss') finishStep(30 + TS.n / NEED_TOSS * 40, `甩了 ${TS.n} 次`);
@@ -1890,16 +1923,16 @@ function mrMove(e) {
   if (mrActive === 'fry' && RC.sub === 'toss') { if (MRP.y - e.clientY > 90 && now - MRP.t < 450) { fryToss(); MRP.y = e.clientY; MRP.t = now; } else if (now - MRP.t > 450) { MRP.y = e.clientY; MRP.t = now; } }
   if (mrActive === 'scrub' || (mrActive === 'season' && RC.sub !== 'ready')) { const w = wokFromScreen(e.clientX, e.clientY); if (w) { RC.tx = w.x; RC.tz = w.z; } }
   if (mrActive === 'season' && RC.sub === 'ready' && e.clientY - MRP.y > 90) seasonPour();
-  if (mrActive === 'soy') soyAt(e.clientX, e.clientY);
+  if (mrActive === 'soy') { soyAt(e.clientX, e.clientY); if (RC.sub === 'mix') { if (MRP.y - e.clientY > 90 && now - MRP.t < 450) { soyToss(); MRP.y = e.clientY; MRP.t = now; } else if (now - MRP.t > 450) { MRP.y = e.clientY; MRP.t = now; } } }
 }
 function mrKey() { const now = performance.now(); if (mrActive === 'mcut') mcTap(now); if (mrActive === 'ginger') gnTap(); if (mrActive === 'toss') tsToss(); if (mrActive === 'basil') bsShake(false);
-  if (mrActive === 'scrub') scrubMotion(10); if (mrActive === 'heat') heatDrop(); if (mrActive === 'fry') fryToss(); if (mrActive === 'soy') { const b = RC.bins.findIndex((x) => !x); if (b >= 0) soyBin(b); }
+  if (mrActive === 'scrub') scrubMotion(10); if (mrActive === 'heat') heatDrop(); if (mrActive === 'fry') fryToss(); if (mrActive === 'soy') { if (RC.sub === 'mix') soyToss(); else { const b = RC.bins.findIndex((x) => !x); if (b >= 0) soyBin(b); } }
   if (mrActive === 'season') { if (RC.sub === 'ready') seasonPour(); else { const t = now / 1000; RC.tx = Math.sin(t * 3) * 1.6; RC.tz = Math.cos(t * 3) * 1.6; } } }
 addEventListener('devicemotion', (e) => {
-  if (G.phase !== 'play' || !['toss', 'basil', 'scrub', 'fry', 'season'].includes(mrActive)) return;
+  if (G.phase !== 'play' || !['toss', 'basil', 'scrub', 'fry', 'season', 'soy'].includes(mrActive)) return;
   let m; const a = e.acceleration; if (a && a.x !== null) m = Math.hypot(a.x, a.y, a.z); else { const g = e.accelerationIncludingGravity; if (!g || g.x === null) return; m = Math.abs(Math.hypot(g.x, g.y, g.z) - 9.81); }
   if (mrActive === 'toss' && m > 12) tsToss(); if (mrActive === 'basil' && m > 6) bsShake(true);
-  if (mrActive === 'scrub' && m > 4 && !MRP) scrubMotion(m); if (mrActive === 'fry' && RC.sub === 'toss' && m > 12) fryToss(); if (mrActive === 'season' && RC.sub === 'ready' && m > 12) seasonPour();
+  if (mrActive === 'scrub' && m > 4 && !MRP) scrubMotion(m); if (mrActive === 'fry' && RC.sub === 'toss' && m > 12) fryToss(); if (mrActive === 'soy' && RC.sub === 'mix' && m > 12) soyToss(); if (mrActive === 'season' && RC.sub === 'ready' && m > 12) seasonPour();
 });
 
 /* =========================================================
@@ -2075,7 +2108,7 @@ const LINES = {
   heat: [[85, '滴水成珠，鍋溫恰到好處'], [60, '鍋溫抓得不錯'], [0, '鍋溫還在摸索中']],
   season: [[85, '熱鍋冷油，油膜潤遍整口鍋'], [60, '潤鍋到位，不黏鍋'], [0, '潤鍋還可以更均勻']],
   fry: [[85, '粒粒分明，鍋氣十足'], [60, '炒得香，鍋氣到位'], [0, '鍋溫掉了，飯有點悶']],
-  soy: [[85, '鍋邊嗆醬油，焦香撲鼻'], [60, '醬香到位'], [0, '醬油淋到飯上，少了焦香']],
+  soy: [[85, '鍋邊嗆香、快炒拌勻，醬香撲鼻'], [60, '醬香到位，上色均勻'], [0, '醬油淋到飯上，少了焦香']],
 };
 const pick = (arr, s) => arr.find(([min]) => s >= min)[1];
 function total() { return Math.round(G.scores.reduce((a, b) => a + b, 0) / Math.max(1, G.scores.length)); }
@@ -2084,7 +2117,7 @@ async function goCover() {
   $('#chefName').value = SAVE.name || '';
   SAVE.issue = (SAVE.issue || 0) + 1; G.issue = SAVE.issue; G.coverDate = new Date();
   const d = G.dishDef, sc = total(); if (!SAVE.best[d.id] || sc > SAVE.best[d.id]) SAVE.best[d.id] = sc;
-  await buildCover(); storeCover(); save();
+  await buildCover(); await storeCover(); save();
 }
 let nameT = 0;
 $('#chefName').addEventListener('input', () => { clearTimeout(nameT); nameT = setTimeout(async () => { SAVE.name = $('#chefName').value.trim(); await buildCover(); storeCover(true); save(); }, 450); });
@@ -2136,11 +2169,31 @@ async function buildCover() {
 function fitFont(c, t, fam, w, maxW, start) { let s = start; for (; s > 20; s -= 4) { c.font = `${w} ${s}px ${fam}`; if (c.measureText(t).width <= maxW) break; } return s; }
 function roundRect(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
 // 雜誌架只存小縮圖（360×450），最多 12 本
-function storeCover(replace) {
+/* —— 雜誌架：封面存在這支手機的 IndexedDB（空間比 localStorage 大很多，也不會擠到其他島嶼的存檔），不設上限；
+   可以「⭐ 收藏」「🗑️ 刪除」、依菜色篩選。瀏覽器不支援 IndexedDB（少數無痕模式）時，退回 localStorage：收藏的永遠保留，其他留最近 12 本 —— */
+let COVERS = [], cvDB = null;
+const cvReady = (async () => {
+  try {
+    cvDB = await new Promise((ok, no) => { const r = indexedDB.open('islands-chef-covers', 1); r.onupgradeneeded = () => r.result.createObjectStore('covers', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); setTimeout(() => no(new Error('timeout')), 4000); });
+    const tx = (mode) => cvDB.transaction('covers', mode).objectStore('covers');
+    COVERS = await new Promise((ok, no) => { const r = tx('readonly').getAll(); r.onsuccess = () => ok(r.result || []); r.onerror = () => no(r.error); });
+    if (SAVE.covers && SAVE.covers.length) {   // 舊版存在 localStorage 的封面：搬進 IndexedDB 後清掉
+      const st = tx('readwrite'); for (const c of SAVE.covers) if (!COVERS.some((x) => x.id === c.id)) { st.put(c); COVERS.push(c); }
+      await new Promise((ok) => { st.transaction.oncomplete = ok; st.transaction.onerror = ok; }); SAVE.covers = []; save();
+    }
+  } catch (e) { cvDB = null; COVERS = (SAVE.covers || []).slice(); }
+  COVERS.sort((a, b) => b.id - a.id);
+})();
+function cvPersist(item, del) {
+  if (cvDB) { try { const st = cvDB.transaction('covers', 'readwrite').objectStore('covers'); del ? st.delete(item.id) : st.put(item); } catch (e) {} return; }
+  const rest = COVERS.filter((c) => !c.fav).slice(0, 12); SAVE.covers = COVERS.filter((c) => c.fav || rest.includes(c)); save();
+}
+async function storeCover(replace) {
+  await cvReady;
   const t = document.createElement('canvas'); t.width = 360; t.height = 450; t.getContext('2d').drawImage(G.cover, 0, 0, 360, 450);
-  const item = { id: G.issue, dish: G.dishDef.id, score: total(), date: G.coverDate.toISOString().slice(0, 10), img: t.toDataURL('image/jpeg', 0.78) };
-  if (replace && SAVE.covers[0] && SAVE.covers[0].id === item.id) SAVE.covers[0] = item; else SAVE.covers.unshift(item);
-  SAVE.covers = SAVE.covers.slice(0, 12);
+  const item = { id: G.issue, dish: G.dishDef.id, score: total(), date: G.coverDate.toISOString().slice(0, 10), img: t.toDataURL('image/jpeg', 0.8), fav: false };
+  const i = COVERS.findIndex((c) => c.id === item.id); if (i >= 0) { item.fav = !!COVERS[i].fav; COVERS[i] = item; } else COVERS.unshift(item);
+  cvPersist(item);
 }
 function shareText() { const sc = total(), rank = RANKS.find(([m]) => sc >= m)[1]; return `🍳 廚神養成島・全真蔬食 VEGGIE\n我做了一${G.dishDef.unit}${G.dishDef.name}，拿到 ${sc} 分（${rank}）！\n登上雜誌封面了 📸\n你也來當封面主廚 👇\n${SHARE_URL}`; }
 const lineUrl = () => 'https://line.me/R/msg/text/?' + encodeURIComponent(shareText());
@@ -2174,15 +2227,25 @@ if (IN_LINE) $('#btnShare').textContent = '💾 儲存封面';
 $('#btnShareBack').addEventListener('click', () => only('#scrCover'));
 $('#btnReshoot').addEventListener('click', () => { sfx.click(); goShoot(); });
 $('#btnAgain').addEventListener('click', () => { sfx.click(); goTitle(); });
-function openShelf(from) {
-  G.shelfFrom = from; only('#scrShelf'); show('#vf', false);
-  $('#shelfSub').textContent = SAVE.covers.length ? `一共 ${SAVE.covers.length} 本（最多保留最近 12 本，存在這支手機上）` : '';
-  $('#shelf').innerHTML = SAVE.covers.length ? SAVE.covers.map((c, i) => `<figure><img src="${c.img}" data-i="${i}" alt="第 ${c.id} 期封面"><figcaption>No.${String(c.id).padStart(3, '0')}・${c.score} 分<br>${c.date.slice(5).replace('-', '/')}</figcaption></figure>`).join('') : '<div class="empty">還沒有封面喔！<br>做一道菜、拍一張照，就能登上《全真蔬食 VEGGIE》。</div>';
+async function openShelf(from) {
+  if (from) G.shelfFrom = from; only('#scrShelf'); show('#vf', false); await cvReady;
+  const f = G.shelfF || 'all', favN = COVERS.filter((c) => c.fav).length, dishes = DISHES.filter((d) => COVERS.some((c) => c.dish === d.id));
+  $('#shelfSub').textContent = COVERS.length ? `一共 ${COVERS.length} 本・收藏 ${favN} 本（存在這支手機上，換手機或清除瀏覽器資料會不見）${cvDB ? '' : '・這個瀏覽器只能保留收藏＋最近 12 本'}` : '';
+  const tabs = [['all', '全部'], ['fav', '⭐ 收藏'], ...dishes.map((d) => [d.id, d.em + ' ' + d.name])];
+  $('#shelfTabs').innerHTML = COVERS.length ? tabs.map(([k, t]) => `<button type="button" data-f="${k}" class="${k === f ? 'on' : ''}">${t}</button>`).join('') : '';
+  const list = COVERS.filter((c) => f === 'all' || (f === 'fav' ? c.fav : c.dish === f));
+  $('#shelf').innerHTML = list.length ? list.map((c) => `<figure>${c.fav ? '<span class="fav">⭐</span>' : ''}<img src="${c.img}" data-id="${c.id}" loading="lazy" alt="第 ${c.id} 期封面"><figcaption>No.${String(c.id).padStart(3, '0')}・${c.score} 分<br>${c.date.slice(5).replace('-', '/')}</figcaption><div class="acts"><button type="button" data-fav="${c.id}" class="${c.fav ? 'on' : ''}" aria-label="收藏">⭐</button><button type="button" data-del="${c.id}" aria-label="刪除">🗑️</button></div></figure>`).join('')
+    : COVERS.length ? '<div class="empty">這一類還沒有封面喔！</div>' : '<div class="empty">還沒有封面喔！<br>做一道菜、拍一張照，就能登上《全真蔬食 VEGGIE》。</div>';
 }
+$('#shelfTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (!b) return; sfx.click(); G.shelfF = b.dataset.f; openShelf(); });
 $('#btnShelf').addEventListener('click', () => { sfx.click(); openShelf('title'); });
 $('#btnShelf2').addEventListener('click', () => { sfx.click(); openShelf('cover'); });
 $('#btnShelfBack').addEventListener('click', () => { sfx.click(); G.shelfFrom === 'cover' ? only('#scrCover') : goTitle(); });
-$('#shelf').addEventListener('click', (e) => { const im = e.target.closest('img'); if (!im) return; $('#bigImg').src = im.src; only('#scrBig'); });
+$('#shelf').addEventListener('click', (e) => {
+  const fv = e.target.closest('[data-fav]'), dl = e.target.closest('[data-del]');
+  if (fv) { const c = COVERS.find((x) => x.id === +fv.dataset.fav); if (c) { c.fav = !c.fav; cvPersist(c); sfx.click(); toast(c.fav ? '⭐ 收藏了，這本會一直留著' : '取消收藏'); openShelf(); } return; }
+  if (dl) { const c = COVERS.find((x) => x.id === +dl.dataset.del); if (c && confirm(`要刪掉 No.${String(c.id).padStart(3, '0')} 這本封面嗎？刪掉就找不回來了。`)) { COVERS = COVERS.filter((x) => x !== c); cvPersist(c, true); toast('🗑️ 刪掉了'); openShelf(); } return; }
+  const im = e.target.closest('img'); if (!im) return; $('#bigImg').src = im.src; only('#scrBig'); });
 $('#btnBigBack').addEventListener('click', () => only('#scrShelf'));
 // 回島、登島報名
 const leave = () => { if (EMBED) { try { window.parent.postMessage({ chef: 'leave' }, location.origin); return; } catch (e) {} } location.href = '../#chef'; };
@@ -2201,7 +2264,8 @@ function frame(now) {
   // 鏡頭補間
   if (cam.to) { const k = Math.min(1, (now - cam.t0) / 1000 / cam.dur), e = ease(k); camera.position.lerpVectors(cam.from.p, cam.to.p, e); cam.tgt.lerpVectors(cam.from.t, cam.to.t, e); if (k >= 1) cam.to = null; }
   if (G.phase === 'shoot') {
-    if (orbit.hand && ori && orbit.base) { orbit.az = orbit.base.az - (ori.g - orbit.base.g) * 0.03; orbit.pol = clamp(orbit.base.pol - (ori.b - orbit.base.b) * 0.022, 0.05, 1.32); }
+    // 手持模式：手機就是相機——手機往下壓平＝鏡頭往上抬成俯拍；手機往哪邊轉，畫面就往哪邊看
+    if (orbit.hand && ori && orbit.base) { orbit.az = orbit.base.az + (ori.g - orbit.base.g) * 0.03; orbit.pol = clamp(orbit.base.pol + (ori.b - orbit.base.b) * 0.022, 0.05, 1.32); }
     const want = { az: orbit.az, pol: orbit.pol, dist: orbit.dist }; if (!orbit.cur) orbit.cur = { ...want };
     for (const k of ['az', 'pol', 'dist']) orbit.cur[k] = lerp(orbit.cur[k], want[k], 1 - Math.pow(0.0001, dt));
     const { az, pol, dist } = orbit.cur; camera.position.set(orbit.tgt.x + Math.sin(az) * Math.sin(pol) * dist, orbit.tgt.y + Math.cos(pol) * dist, orbit.tgt.z + Math.cos(az) * Math.sin(pol) * dist); cam.tgt.copy(orbit.tgt);
