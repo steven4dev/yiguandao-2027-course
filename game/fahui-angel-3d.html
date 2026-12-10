@@ -636,6 +636,21 @@ function moveStep(dt) {
   return sp;
 }
 let wasWalk = false, actKey = null;
+// 互動鈕寫「按下去會做的事」（照荒誕派對：攻擊、衝刺、大招都是動詞），依手上的東西和對象狀態即時變換
+function actLabel(t) {
+  if (!t) return ['✋', '互動'];
+  const I = P.hand && ITEM[P.hand];
+  if (t.id === 'npc') {
+    if (NPC.state !== 'wait') return ['💬', '聊聊天'];
+    if (I) return [I.e, '送給他'];
+    return ['❓', '問需要'];
+  }
+  if (t.id === 'B') return ['🧺', '拿東西'];
+  if (t.id === 'T') return P.hand === 'cup' ? ['🚰', '裝飲料'] : I && I.c ? ['✅', '已裝好'] : ['🚰', '裝飲料'];
+  if (t.id === 'cat') return ['🐱', '摸摸貓'];
+  if (t.id === 'board') return ['📌', '看公告'];
+  return [t.icon, t.name];
+}
 function update(dt) {
   clock += dt;
   const sp = moveStep(dt), walk = sp > .5, u = ME.userData;
@@ -657,7 +672,7 @@ function update(dt) {
   // 最近可互動的目標
   near = null; let nd = REACH;
   for (const t of TARGETS) { const d = distTo(t, P.x, P.z); if (d < nd) { nd = d; near = t; } }
-  const nk = near ? near.id : ''; if (nk !== actKey) { actKey = nk; const act = $('#act'); act.classList.toggle('on', !!near); act.innerHTML = (near ? near.icon : '✋') + `<small>${near ? near.name : '互動'}</small>`; }
+  const [ai, at] = actLabel(near), nk = ai + at; if (nk !== actKey) { actKey = nk; const act = $('#act'); act.classList.toggle('on', !!near); act.innerHTML = ai + `<small>${at}</small>`; act.setAttribute('aria-label', near ? `${at}（${near.name}）` : '互動'); }
   stepFill(dt);
   // 小貓、雲、粒子、點擊波紋
   catJump = Math.max(0, catJump - dt * 2.2); CAT.position.y = Math.sin(catJump * Math.PI) * .35; CAT.rotation.y = catJump ? Math.sin(clock * 20) * .2 : 0;
