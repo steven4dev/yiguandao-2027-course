@@ -280,15 +280,16 @@ const vestGeo = new THREE.LatheGeometry([.26, .34, .44, .54, .64, .72].map(y => 
 const limbGeo = new THREE.CapsuleGeometry(.09, .16, 4, 10), legGeo = new THREE.CapsuleGeometry(.11, .12, 4, 10);
 const dotGeo = new THREE.SphereGeometry(1, 12, 8), smileGeo = new THREE.TorusGeometry(.12, .026, 6, 16, Math.PI);
 const inkMat = lam(0x1f1a1a), blushMat = lam(0xf4a9b5, { transparent: true, opacity: .75 });
-function makeDoll({ body, vest, hair, wings, scale = 1.15, outline = true, flower = false }) {
+function makeDoll({ body, vest, hair, wings, scale = 1.15, outline = true, flower = false, legCol, armCol, dress }) {
   const root = new THREE.Group(), rig = new THREE.Group(), g = new THREE.Group(); root.add(rig); rig.add(g); g.scale.setScalar(scale);
   const bm = lam(body), mesh = (geo, m, x, y, z, p = g) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; };
   mesh(personGeo, bm, 0, 0, 0);
   if (outline) { const ol = mesh(personGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(body).multiplyScalar(.45), side: THREE.BackSide }), 0, -.01, 0); ol.scale.set(1.05, 1.03, 1.05); ol.castShadow = false; }
   if (vest) { mesh(vestGeo, lam(vest, { side: THREE.DoubleSide }), 0, 0, 0); mesh(new THREE.TorusGeometry(bodyR(.72) + .03, .025, 6, 30), lam(0xffffff), 0, .72, 0).rotation.x = Math.PI / 2; }
   if (hair) { const h = mesh(new THREE.SphereGeometry(.535, 24, 12, 0, Math.PI * 2, 0, Math.PI * .36), lam(hair), 0, .95, -.06); h.rotation.x = -.55; }
-  const legs = [-1, 1].map(sx => { const hip = new THREE.Group(); hip.position.set(sx * .15, .26, .02); g.add(hip); const l = mesh(legGeo, bm, 0, -.13, 0, hip); l.rotation.z = sx * .2; return hip; });
-  const arms = [-1, 1].map(sx => { const sh = new THREE.Group(); sh.position.set(sx * .3, .52, 0); sh.rotation.z = sx * .9; g.add(sh); mesh(limbGeo, bm, 0, -.14, 0, sh); return sh; });
+  const legs = [-1, 1].map(sx => { const hip = new THREE.Group(); hip.position.set(sx * .15, .26, .02); g.add(hip); const l = mesh(legGeo, legCol != null ? lam(legCol) : bm, 0, -.13, 0, hip); l.rotation.z = sx * .2; return hip; });
+  const arms = [-1, 1].map(sx => { const sh = new THREE.Group(); sh.position.set(sx * .3, .52, 0); sh.rotation.z = sx * .9; g.add(sh); mesh(limbGeo, armCol != null ? lam(armCol) : bm, 0, -.14, 0, sh); return sh; });
+  if (dress) dress(mesh, g);
   const eyes = [];
   for (const sx of [-1, 1]) {
     const e = mesh(dotGeo, inkMat, sx * .15, .99, .48); e.scale.set(.052, .078, .03); e.rotation.y = sx * .3; eyes.push(e);
@@ -351,8 +352,49 @@ const STREAM = put(cylU, lam(0x8fd3ff, { transparent: true, opacity: .8 }), STRE
 const LIQ = put(new THREE.CircleGeometry(.122, 18), lam(0x8fd3ff), CUP, 0, .08, 0, 1, 1, 1, { rx: -Math.PI / 2, cs: false });
 const STEAM = [0, 1, 2].map(i => { const s = put(ico, lam(0xffffff, { transparent: true, opacity: .6 }), CUP, 0, .2, 0, .05, .05, .05, { cs: false }); s.userData.o = i / 3; return s; });
 
+/* 新道親：社青班的年紀（20～35 歲的上班族、大學生）。保留群島 Q 版人偶的比例，靠穿搭表現大人感：
+   襯衫領＋開襟外套、深色長褲、大人的髮型（側分、及肩長髮、馬尾、包頭），部分戴細框眼鏡、背托特包，胸前貼法會報到的名牌 */
+const band = (y0, y1, pad, phi0 = 0, phiL = Math.PI * 2) => new THREE.LatheGeometry([...Array(7)].map((_, i) => { const y = y0 + (y1 - y0) * i / 6; return new THREE.Vector2(bodyR(y) + pad, y); }), 32, phi0, phiL);
+const FRIEND_LOOKS = [
+  { skin: 0xf6dcc4, hair: 0x2b2522, style: 'side', jacket: 0x34466b, shirt: 0xffffff, pants: 0x3c3f48, tag: true },
+  { skin: 0xf8e0cb, hair: 0x6b4430, style: 'long', jacket: 0xcdb48e, shirt: 0xf6efe2, pants: 0x34466b, bag: 0x8a6a4a },
+  { skin: 0xf2d2b6, hair: 0x2b2522, style: 'short', jacket: 0x6f7d52, shirt: 0xcfe2f3, pants: 0xb9a582, glasses: true, tag: true },
+  { skin: 0xf6dcc4, hair: 0x1f1b1c, style: 'pony', jacket: 0xb98585, shirt: 0xffffff, pants: 0x4f6f96, tag: true },
+  { skin: 0xf2d2b6, hair: 0x5a3d2b, style: 'short', jacket: 0x5b7fa6, shirt: 0x9aa0a8, pants: 0x2f2f35, bag: 0x3d3d44 },
+  { skin: 0xf8e0cb, hair: 0x3a2a22, style: 'bun', jacket: 0x55565e, shirt: 0xcfe2f3, pants: 0x2f2f35, glasses: true, tag: true },
+];
+function dressFriend(L) {
+  return (mesh, g) => {
+    const M = c => lam(c, { side: THREE.DoubleSide });
+    mesh(band(.14, .3, .03), lam(L.pants), 0, 0, 0);                                      // 褲頭
+    mesh(band(.28, .69, .02), M(L.shirt), 0, 0, 0);                                       // 襯衫
+    mesh(band(.24, .66, .045, .5, Math.PI * 2 - 1), M(L.jacket), 0, 0, 0);                // 開襟外套（前面敞開）
+    for (const sx of [-1, 1]) {                                                           // 外套翻領、襯衫領
+      const lp = mesh(boxU, lam(new THREE.Color(L.jacket).multiplyScalar(.82).getHex()), sx * .2, .56, .4, g); lp.scale.set(.07, .2, .03); lp.rotation.set(-.35, sx * .5, sx * .35);
+      const cl = mesh(boxU, lam(L.shirt), sx * .08, .69, .43, g); cl.scale.set(.13, .07, .03); cl.rotation.set(-.6, sx * .25, sx * .6);
+    }
+    if (L.tag) { const t = mesh(boxU, lam(0xffffff), -.2, .48, .37, g); t.scale.set(.13, .085, .015); t.rotation.y = -.45; const r = mesh(boxU, lam(0xc2577e), -.2, .515, .372, g); r.scale.set(.13, .02, .016); r.rotation.y = -.45; }
+    if (L.bag) {                                                                          // 斜背托特包
+      const st = mesh(new THREE.TorusGeometry(.4, .018, 5, 32), lam(L.bag), 0, .5, 0, g); st.rotation.set(Math.PI / 2, .6, 0);
+      const bg = mesh(boxU, lam(L.bag), .42, .3, .12, g); bg.scale.set(.09, .26, .3); bg.rotation.y = .3;
+    }
+    // 髮型：頭頂的髮片前高後低（不做齊瀏海），再依髮型加上分線瀏海、長髮、馬尾、包頭
+    const hm = lam(L.hair);
+    const cap = mesh(new THREE.SphereGeometry(.535, 26, 12, 0, Math.PI * 2, 0, Math.PI * (L.style === 'short' ? .33 : .4)), hm, 0, .96, -.03, g); cap.rotation.set(-.42, 0, L.style === 'short' ? .06 : .16);
+    { const lo = L.style === 'short' ? .46 : .53, sw = mesh(new THREE.SphereGeometry(.548, 24, 8, Math.PI * .62, Math.PI * .45, Math.PI * .28, Math.PI * (lo - .28)), hm, 0, .96, -.03, g); sw.rotation.set(-.42, 0, 0); }   // 側分瀏海：從頭頂往右側斜斜蓋到太陽穴，不碰到眼睛，打破齊瀏海的直線
+    if (L.style === 'long') { const lb = mesh(new THREE.CapsuleGeometry(.34, .28, 4, 12), hm, 0, .92, -.22, g); lb.scale.set(1.25, 1, .55); for (const sx of [-1, 1]) { const sd = mesh(new THREE.CapsuleGeometry(.1, .3, 4, 8), hm, sx * .43, .92, .02, g); sd.rotation.z = sx * .12; } }
+    if (L.style === 'pony') { mesh(dotGeo, hm, 0, 1.16, -.5, g).scale.setScalar(.12); const tl = mesh(new THREE.CapsuleGeometry(.09, .3, 4, 8), hm, 0, .9, -.6, g); tl.rotation.x = .35; }
+    if (L.style === 'bun') { mesh(dotGeo, hm, 0, 1.38, -.22, g).scale.setScalar(.17); }
+    if (L.glasses) {
+      for (const sx of [-1, 1]) mesh(new THREE.TorusGeometry(.12, .014, 6, 24), inkMat, sx * .16, .99, .5, g).rotation.y = sx * .3;
+      mesh(new THREE.CylinderGeometry(.01, .01, .08, 6), inkMat, 0, 1.0, .53, g).rotation.z = Math.PI / 2;
+    }
+  };
+}
+function makeFriend(L) { return makeDoll({ body: L.skin, outline: false, legCol: L.pants, armCol: L.jacket, dress: dressFriend(L) }); }
+
 /* 新朋友（坐在椅子上） */
-const FR = makeDoll({ body: 0xffd9b8, vest: 0xff9fc2, hair: 0x2e2a35 });
+const FR = makeFriend(pick(FRIEND_LOOKS));
 const FSEAT = [0, -.6];
 FR.position.set(FSEAT[0], .2, FSEAT[1] - .05);
 FR.userData.legs.forEach(l => { l.rotation.x = -1.35; });
@@ -698,9 +740,9 @@ function fadeTall(dt) {
 }
 function camStep(dt) {
   const menu = !running;
-  dist += ((menu ? (camera.aspect < 1 ? 8.5 : 7) : distTo_) - dist) * Math.min(1, dt * (menu ? 2 : 5));
+  dist += ((menu ? (LINEUP ? 9 : camera.aspect < 1 ? 8.5 : 7) : distTo_) - dist) * Math.min(1, dt * (menu ? 2 : 5));
   const wide = camera.aspect > 1.1;
-  const tx = menu ? P.x + (wide ? .9 : 0) : lens === 0 ? 0 : P.x, tz = menu ? P.z : lens === 0 ? -1 : P.z;
+  const tx = menu ? P.x + (wide && !LINEUP ? .9 : 0) : lens === 0 ? 0 : P.x, tz = menu ? P.z : lens === 0 ? -1 : P.z;
   camTgt.x += (tx - camTgt.x) * Math.min(1, dt * 4); camTgt.z += (tz - camTgt.z) * Math.min(1, dt * 4);
   camera.position.copy(camTgt).addScaledVector(camOff, dist); camera.lookAt(camTgt);
   sun.position.set(camTgt.x - 14, 30, camTgt.z + 16); sun.target.position.copy(camTgt); sun.target.updateMatrixWorld();
@@ -712,6 +754,7 @@ function loop(now) {
     if (running && !paused) update(dt);
     else { const u = ME.userData; poseDoll(u, false, 0, now / 1000, false); springDoll(u, dt); if (!running) ME.rotation.y = YAW + Math.sin(now / 1400) * .35; }
     camStep(dt); fadeTall(dt);
+    if (LINEUP) { camera.position.set(1.2, 3.4, 20.2); camera.lookAt(0, .75, 12.6); }
     renderer.render(scene, camera); drawLabels();
   } catch (e) { console.error(e); }
 }
@@ -733,6 +776,12 @@ $('#help').addEventListener('pointerdown', e => e.stopPropagation());
 $('#help').addEventListener('click', closeHelp);
 document.addEventListener('visibilitychange', () => { if (document.hidden && running && !paused) { paused = true; $('#pause').hidden = false; } });
 $('#pause').addEventListener('click', () => { paused = false; last = 0; $('#pause').hidden = true; ac(); });
+// 造型預覽：網址加 ?lineup，六位新道親排成一排
+const LINEUP = new URLSearchParams(location.search).has('lineup');
+if (LINEUP) {
+  $('#menu').classList.remove('on'); ME.visible = false; P.x = 0; P.z = 12.6; FR.visible = false;
+  FRIEND_LOOKS.forEach((L, i) => { const f = makeFriend(L); f.position.set((i - 2.5) * 1.45, 0, 12.6); f.rotation.y = .15; });
+}
 if (location.hash === '#debug') Object.assign(window, { __P: P, __NPC: NPC, __near: () => near && near.id, __hearts: () => hearts, __cam: camera, __T: TARGETS, __goTo: goTo, __interact: interact, __choice: k => { $('#choice').hidden = true; onPick && onPick(k); } });
 </script>
 </body>
