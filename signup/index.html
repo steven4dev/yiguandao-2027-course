@@ -386,7 +386,20 @@
   .advice b { display: block; }
   .advice span { color: var(--text-secondary); font-size: 0.93rem; }
 
-  /* 時間軸直條圖 */
+  /* 時間軸折線圖 */
+  .tl-svg { width: 100%; height: auto; display: block; overflow: visible; }
+  .tl-svg .grid { stroke: var(--line); stroke-width: 1; }
+  .tl-svg .ax { fill: var(--text-muted); font-size: 12px; font-family: var(--sans); }
+  .tl-svg .area { fill: var(--accent-soft); }
+  .tl-svg .line { fill: none; stroke: var(--bar); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+  .tl-svg .pt { fill: var(--bg-card); stroke: var(--bar); stroke-width: 2; cursor: pointer; }
+  .tl-svg .pt:hover, .tl-svg .pt:focus-visible { fill: var(--bar); outline: none; }
+  .tl-svg .lbl { fill: var(--text-primary); font-size: 14px; font-weight: 700; font-family: var(--sans); text-anchor: middle; }
+  .tl-legend { display: flex; gap: 16px; font-size: 0.82rem; color: var(--text-muted); margin-top: 6px; }
+  .tl-legend i { display: inline-block; vertical-align: middle; margin-right: 5px; }
+  .tl-legend .ln { width: 18px; height: 3px; background: var(--bar); border-radius: 2px; }
+  .tl-legend .dt { width: 9px; height: 9px; border: 2px solid var(--bar); border-radius: 50%; }
+  /* 時間軸直條圖（舊） */
   .cols {
     display: flex;
     align-items: flex-end;
@@ -530,7 +543,7 @@
     <button type="button" class="live" id="live" data-state="loading" title="點一下立即重新讀取">
       <span class="dot" aria-hidden="true">…</span><span id="liveText">正在連線最新資料…</span>
     </button>
-    <div class="ver">版本 <span id="ver">v261210.09</span></div>
+    <div class="ver">版本 <span id="ver">v261210.10</span></div>
   </div>
 </header>
 
@@ -616,16 +629,16 @@
       <p class="sub" id="introSub">&nbsp;</p>
       <div class="split" id="srcSplit"></div>
       <div class="split-legend" id="srcLegend"></div>
-      <div class="mini-title">依道場分區・點選展開介紹人與他介紹的學員</div>
+      <div class="mini-title">依所屬道場・點選展開介紹人與他介紹的學員</div>
       <div class="bars" id="introBars"></div>
-      <p class="axis-note">※ 只計學員，依學員的所屬道場分區；一位學員寫了多位介紹人時，每位介紹人底下都會列出。課程網頁、線上遊戲等管道也一起列出。</p>
+      <p class="axis-note">※ 只計學員，依學員的所屬道場分組；一位學員寫了多位介紹人時，每位介紹人底下都會列出。課程網頁、線上遊戲等管道也一起列出。</p>
     </section>
 
     <section class="card">
       <h2>報名時間軸<span class="auto">⚙ 自動計算</span></h2>
       <p class="sub" id="tlSub">&nbsp;</p>
-      <div class="cols" id="cols"></div>
-      <div class="col-labels" id="colLabels"></div>
+      <svg class="tl-svg" id="tlChart" viewBox="0 0 460 330" role="img" aria-label="報名人數折線圖"></svg>
+      <div class="tl-legend"><span><i class="ln"></i>累計報名人數</span><span><i class="dt"></i>當天新增（滑過看名單）</span></div>
     </section>
   </div>
 
@@ -915,8 +928,8 @@
       const birth = toBirth(getDate(c.birth));
       const key = name + '|' + (birth ? ymd(birth) : '');
       const prev = byKey.get(key);
-      if (prev && prev.time > time) { prev.times++; return; }
-      byKey.set(key, { name, time, times: prev ? prev.times + 1 : 1, gender: get(c.gender), birth, area: get(c.area), unit: get(c.unit), intro: get(c.intro), kids: get(c.kids) });
+      if (prev && prev.time > time) { prev.times++; if (time < prev.first) prev.first = time; return; }
+      byKey.set(key, { name, time, first: prev && prev.first < time ? prev.first : time, times: prev ? prev.times + 1 : 1, gender: get(c.gender), birth, area: get(c.area), unit: get(c.unit), intro: get(c.intro), kids: get(c.kids) });
     });
     return {
       total,
@@ -955,6 +968,8 @@
           kidUnclear: kids.unclear,
           times: p.times,
           last: ymd(p.time),
+          // 第一次報名的日期：時間軸算「人數」用
+          first: ymd(p.first || p.time),
         };
       }).sort((a, b) => a.last.localeCompare(b.last)),
       timeline: Object.keys(days).sort().map(date => ({ date, n: days[date] })),
@@ -1327,7 +1342,7 @@
 
     // 所屬單位
     units = groupBy(people, p => p.unit).map(g => g.label);
-    drawBars($('unitBars'), groupBy(people, p => p.unit), { split: true, expand: openUnits, where: p => areaLabel(p) });
+    drawBars($('unitBars'), groupBy(people, p => p.unit), { split: true, expand: openUnits });
 
     drawMap(people);
 
@@ -1370,7 +1385,7 @@
     });
     $('srcLegend').innerHTML = `<span><i style="background:var(--qian)"></i>前賢朋友邀約 ${byPerson.length} 位</span>${byChannel.length ? `<span><i style="background:var(--gold)"></i>網頁・遊戲等管道 ${byChannel.length} 位</span>` : ''}<span><i style="background:var(--text-muted)"></i>自己報名 ${self.length} 位</span>`;
     // 先依學員的道場分區，展開後再依介紹人分組，列出他介紹的學員
-    const stuCard = p => `<span class="ig-p"><b>${esc(p.name)}</b>${isQian(p) ? '<span class="badge q">乾</span>' : isKun(p) ? '<span class="badge k">坤</span>' : ''}<span class="meta">${p.age != null ? p.age + ' 歲' : '年紀未填'}・${esc(areaLabel(p))}</span></span>`;
+    const stuCard = p => `<span class="ig-p"><b>${esc(p.name)}</b>${isQian(p) ? '<span class="badge q">乾</span>' : isKun(p) ? '<span class="badge k">坤</span>' : ''}<span class="meta">${p.age != null ? p.age + ' 歲' : '年紀未填'}</span></span>`;
     const introDetail = (unit, list) => {
       const m = new Map();
       list.forEach(p => (p.intros || []).forEach(x => { if (!m.has(x.label)) m.set(x.label, { ...x, list: [] }); m.get(x.label).list.push(p); }));
@@ -1406,26 +1421,53 @@
       `<span class="pill">${esc(p.name)}<span class="badge ${p.inList ? 'role' : 'warn'}">${esc(p.inList ? p.cadreTitle : '名單外')}</span></span>`).join('')
       || '<p class="empty">目前還沒有幹部報名</p>';
 
-    // 報名時間軸（太多天時只顯示最近 14 天）
-    const tl = d.timeline.slice(-14);
+    // 報名時間軸：折線圖，依每位報名者「第一次報名」的日期算人數（重複填寫不重複算）
     const repeat = people.filter(p => p.times > 1).length;
-    $('tlSub').textContent = `各日期收到的報名筆數${d.timeline.length > 14 ? '（最近 14 天）' : ''}。共 ${d.total} 筆${repeat ? `，有 ${repeat} 位重複填寫` : ''}。`;
-    const tmax = Math.max(1, ...tl.map(t => t.n));
-    const cols = $('cols'), labels = $('colLabels');
-    cols.innerHTML = ''; labels.innerHTML = '';
-    let run = d.timeline.slice(0, -14).reduce((s, t) => s + t.n, 0);
-    tl.forEach(({ date, n: c }) => {
-      run += c;
-      const col = document.createElement('div');
-      col.className = 'col';
-      col.setAttribute('aria-label', `${md(date)}：${c} 筆`);
-      col.innerHTML = `<div class="v">${c}</div><div class="c" style="height:${c / tmax * 82}%"></div>`;
-      bindTip(col, `<strong>${md(date)}</strong>收到 ${c} 筆報名<br>累計 ${run} 筆`);
-      cols.appendChild(col);
-      const lb = document.createElement('div');
-      lb.textContent = md(date);
-      labels.appendChild(lb);
-    });
+    const firstOf = p => p.first || p.last;
+    const dayKey = t => ymd(t);
+    const addDay = (k, n) => { const t = new Date(k + 'T00:00:00'); t.setDate(t.getDate() + n); return dayKey(t); };
+    const dates = people.map(firstOf).sort();
+    const tlSvg = $('tlChart');
+    tlSvg.innerHTML = '';
+    if (dates.length) {
+      const allDays = [];
+      for (let k = dates[0]; k <= dates[dates.length - 1]; k = addDay(k, 1)) allDays.push(k);
+      const byDay = new Map(allDays.map(k => [k, []]));
+      people.forEach(p => byDay.get(firstOf(p)).push(p));
+      let acc = 0;
+      const series = allDays.map(k => ({ k, add: byDay.get(k), total: (acc += byDay.get(k).length) }));
+      const W = 460, H = 330, L = 30, R = 20, T = 26, B = 28;
+      const X = i => L + (series.length > 1 ? i / (series.length - 1) : 0.5) * (W - L - R);
+      const ymax = Math.max(10, Math.ceil(acc / 10) * 10);
+      const Y = v => T + (1 - v / ymax) * (H - T - B);
+      const g = (tag, a) => tlSvg.appendChild(svgEl(tag, a));
+      [0, ymax / 2, ymax].forEach(v => {
+        g('line', { class: 'grid', x1: L, x2: W - R, y1: Y(v), y2: Y(v) });
+        const t = g('text', { class: 'ax', x: L - 6, y: Y(v) + 4, 'text-anchor': 'end' }); t.textContent = v;
+      });
+      const step = Math.max(1, Math.ceil(series.length / 6));
+      const lastI = series.length - 1;
+      series.forEach((s2, i) => {
+        // 每隔幾天標一次日期，最後一天一定標；太靠近最後一天的就省略，避免重疊
+        if (i !== lastI && (i % step || lastI - i < step * 0.6)) return;
+        const t = g('text', { class: 'ax', x: X(i), y: H - 8, 'text-anchor': 'middle' }); t.textContent = md(s2.k);
+      });
+      const pts = series.map((s2, i) => `${X(i).toFixed(1)},${Y(s2.total).toFixed(1)}`);
+      g('path', { class: 'area', d: `M${X(0)},${Y(0)} L${pts.join(' L')} L${X(series.length - 1)},${Y(0)} Z` });
+      g('path', { class: 'line', d: `M${pts.join(' L')}` });
+      series.forEach((s2, i) => {
+        if (!s2.add.length) return;
+        const c = g('circle', { class: 'pt', cx: X(i), cy: Y(s2.total), r: 4 + Math.min(4, s2.add.length) });
+        c.setAttribute('aria-label', `${md(s2.k)}：新增 ${s2.add.length} 位，累計 ${s2.total} 位`);
+        bindTip(c, `<strong>${md(s2.k)}・新增 ${s2.add.length} 位</strong>${names(s2.add)}<br>累計 ${s2.total} 位`);
+      });
+      const last = series[series.length - 1];
+      const lb = g('text', { class: 'lbl', x: X(series.length - 1), y: Y(last.total) - 12 }); lb.textContent = `${last.total} 位`;
+      const peak = series.reduce((a, b) => b.add.length > a.add.length ? b : a);
+      $('tlSub').textContent = `從 ${md(dates[0])} 開始，累計 ${acc} 位報名（重複填寫只算一次，共 ${d.total} 筆回覆${repeat ? `、${repeat} 位重複填寫` : ''}）。單日最多是 ${md(peak.k)}，新增 ${peak.add.length} 位。`;
+    } else {
+      $('tlSub').textContent = '目前還沒有人報名。';
+    }
 
     // 兒童班：把每位孩子拆成一列，給兒童班師資看年齡、區域、家長
     const KID_BANDS = [
