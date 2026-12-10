@@ -545,7 +545,7 @@
     <button type="button" class="live" id="live" data-state="loading" title="點一下立即重新讀取">
       <span class="dot" aria-hidden="true">…</span><span id="liveText">正在連線最新資料…</span>
     </button>
-    <div class="ver">版本 <span id="ver">v261210.11</span></div>
+    <div class="ver">版本 <span id="ver">v261210.13</span></div>
   </div>
 </header>
 
@@ -610,8 +610,8 @@
         <svg class="twmap" id="twinset" viewBox="0 0 470 400" role="img" aria-label="臺北市、新北市、桃園市各行政區報名人數地圖"></svg>
       </figure>
       <figure class="twmap-fig">
-        <figcaption>全台・依縣市</figcaption>
-        <svg class="twmap" id="twmap" viewBox="0 0 470 560" role="img" aria-label="台灣各縣市報名人數地圖"></svg>
+        <figcaption>依縣市<small>只顯示有人報名的地區</small></figcaption>
+        <svg class="twmap" id="twmap" viewBox="0 0 470 560" role="img" aria-label="各縣市報名人數地圖（只顯示有人報名的地區）"></svg>
         <ul class="twmap-rank" id="mapRank"></ul>
         <div class="twmap-legend" id="mapLegend"></div>
       </figure>
@@ -1139,17 +1139,22 @@
       if (i % 2 === 0) trees.appendChild(svgEl('circle', { cx: x + 6, cy: y - 1, r: 1.6, fill: 'var(--m-dot)' }));
     });
     svg.appendChild(trees);
-    // 開票標籤：有人報名的縣市才顯示
+    // 開票標籤：有人報名的縣市才顯示；順便記下範圍，地圖只框到有人報名的地方
     const pills = svgEl('g');
+    const box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+    const grow = (x, y) => { box.x0 = Math.min(box.x0, x); box.y0 = Math.min(box.y0, y); box.x1 = Math.max(box.x1, x); box.y1 = Math.max(box.y1, y); };
     Object.entries(TW_MAP.counties).forEach(([name, c]) => {
       const list = by.get(name) || [];
       if (!list.length) return;
+      const nums = c.d.match(/-?\d+(\.\d+)?/g).map(Number);
+      for (let i = 0; i + 1 < nums.length; i += 2) grow(nums[i], nums[i + 1]);
       const [x, y] = PILL_AT[name] || c.c;
       if (PILL_AT[name]) pills.appendChild(svgEl('path', { class: 'lead', d: `M${c.c[0]} ${c.c[1]} L${x} ${y}` }));
       if (PILL_AT[name]) pills.appendChild(svgEl('circle', { cx: c.c[0], cy: c.c[1], r: 2.2, fill: 'var(--m-dot)' }));
       // 新竹、嘉義的縣和市同名，保留全名
       const label = /^(新竹|嘉義)/.test(name) ? name : name.replace(/[市縣]$/, '');
       const w = 22 + label.length * 11 + String(list.length).length * 7.5;
+      grow(x - w / 2, y - 10); grow(x + w / 2, y + 10);
       const g = svgEl('g', { class: 'pill', transform: `translate(${x - w / 2} ${y - 10})` });
       g.appendChild(svgEl('rect', { width: w, height: 20, rx: 10 }));
       g.appendChild(svgEl('circle', { cx: 9, cy: 10, r: 3, fill: 'var(--m-dot)' }));
@@ -1166,6 +1171,15 @@
     // 放大範圍框
     svg.appendChild(svgEl('rect', { class: 'zoombox deco', x: 236, y: 24, width: 152, height: 120, rx: 10 }));
     svg.appendChild(pills);
+    // 只顯示有人報名的區域：裁到這些縣市與標籤的範圍，四周留一點海；沒有人報名時維持全台
+    if (box.x1 > box.x0) {
+      const m = 22;
+      let x0 = Math.max(0, box.x0 - m), y0 = Math.max(0, box.y0 - m), x1 = box.x1 + m, y1 = box.y1 + m + 12;
+      // 太扁的話上下補一些，圖不會變成一長條
+      const minH = (x1 - x0) * 0.62;
+      if (y1 - y0 < minH) { const add = (minH - (y1 - y0)) / 2; y0 = Math.max(0, y0 - add); y1 = y0 + minH; }
+      svg.setAttribute('viewBox', `${x0.toFixed(1)} ${y0.toFixed(1)} ${(x1 - x0).toFixed(1)} ${(y1 - y0).toFixed(1)}`);
+    } else svg.setAttribute('viewBox', '0 0 470 560');
     drawInset(people);
     // 排行與圖例
     const rank = [...by.entries()].filter(([k]) => TW_MAP.counties[k]).sort((a, b) => b[1].length - a[1].length || (CITY_LAT[b[0]] ?? 0) - (CITY_LAT[a[0]] ?? 0));
@@ -1252,8 +1266,8 @@
         <div class="bar-track">${fill}</div>
         <div class="bar-val"><b>${n}</b> 位</div>`;
       const qk = opt.split ? `<br>乾道 ${list.filter(isQian).length}・坤道 ${list.filter(isKun).length}` : '';
-      if (!opt.expand) {
-        bindTip(row, `<strong>${esc(label)}・${n} 位</strong>${names(list)}${qk}${extra ? '<br>' + extra : ''}`);
+      if (!opt.expand || !n) {
+        bindTip(row, n ? `<strong>${esc(label)}・${n} 位</strong>${names(list)}${qk}${extra ? '<br>' + extra : ''}` : `<strong>${esc(label)}・0 位</strong>目前還沒有人報名`);
         el.appendChild(row);
         return;
       }
@@ -1293,6 +1307,8 @@
 
   let people = [];
   let units = [];
+  // 全真道院的單位（與全真群島登島表單相同）
+  const ALL_UNITS = ['天如區', '天隆區', '天選區', '天龍區', '天儲區', '光輝區', '至善區', '參健區', '德容區'];
   const openUnits = new Set(); // 已展開的單位，自動更新時保持展開
   const openAreas = new Set();
   const openIntro = new Set();
@@ -1349,7 +1365,10 @@
 
     // 所屬單位
     units = groupBy(people, p => p.unit).map(g => g.label);
-    drawBars($('unitBars'), groupBy(people, p => p.unit), { split: true, expand: openUnits });
+    // 全真道院九個單位都列出來，還沒有人報名的顯示 0 位，排在最後
+    const unitRows = groupBy(people, p => p.unit);
+    ALL_UNITS.filter(u => !unitRows.some(r => r.label === u)).forEach(u => unitRows.push({ label: u, list: [] }));
+    drawBars($('unitBars'), unitRows, { split: true, expand: openUnits });
 
     drawMap(people);
 
