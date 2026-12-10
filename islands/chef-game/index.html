@@ -56,20 +56,20 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 
 /* —— 開場 —— */
 #scrTitle{justify-content:flex-end;gap:12px;background:linear-gradient(to bottom,rgba(246,234,216,0) 0%,rgba(246,234,216,0) 34%,rgba(246,234,216,.94) 55%,#f6ead8 100%)}
-.brand{text-align:center;margin-bottom:2px}
-.brand .eyebrow{font-size:13px;letter-spacing:.2em;color:var(--muted);font-weight:700}
+.brand{text-align:center;margin-bottom:2px;background:rgba(255,249,240,.9);border-radius:18px;padding:10px 20px 12px;box-shadow:0 4px 14px rgba(80,50,20,.12)}   /* 標題壓在 3D 南瓜和桌面上，墊一塊底才看得清楚 */
+.brand .eyebrow{font-size:13px;letter-spacing:.2em;color:#8a5a2b;font-weight:700}
 .brand h1{margin:2px 0 0;font:900 34px/1.15 var(--serif);letter-spacing:.06em}
-.brand p{margin:6px 0 0;color:var(--muted);font-size:14px}
+.brand p{margin:6px 0 0;color:#5d4532;font-size:14px}
 .dishes{display:flex;flex-direction:column;gap:9px;width:100%;max-width:420px}
 .dish{display:flex;align-items:center;gap:12px;background:var(--paper);border-radius:18px;padding:11px 14px;box-shadow:0 3px 0 #e6d3b9;border:1.5px solid #efe0cb;text-align:left;width:100%}
 .dish .em{font-size:34px;width:46px;text-align:center}
 .dish b{display:block;font-size:17px}
-.dish small{display:block;color:var(--muted);font-size:12.5px;line-height:1.4}
+.dish small{display:block;color:var(--muted);font-size:14px;line-height:1.45}
 .dish .lv{margin-left:auto;font-size:12px;color:var(--gold);white-space:nowrap;text-align:right}
 .dish.on{border-color:var(--orange);box-shadow:0 3px 0 #d47622}
 .dish.lock{opacity:.55}
 .dish.lock .lv{color:var(--muted)}
-.ver{position:fixed;right:10px;bottom:max(4px,env(safe-area-inset-bottom));font-size:10px;color:rgba(43,29,20,.35);z-index:11}
+.ver{display:none;position:fixed;right:10px;bottom:max(4px,env(safe-area-inset-bottom));font-size:10px;color:rgba(43,29,20,.35);z-index:11}
 
 /* —— 步驟說明卡、遊戲 HUD —— */
 #scrIntro{justify-content:flex-end;background:linear-gradient(to bottom,rgba(43,29,20,0) 40%,rgba(43,29,20,.35))}
@@ -153,7 +153,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 #vf .mast{position:absolute;left:0;right:0;top:3%;text-align:center;color:rgba(255,255,255,.55);font:900 italic clamp(30px,13vw,60px)/1 "Playfair Display",serif;letter-spacing:.04em}
 #vf .mast[hidden]{display:none}
 .shootPanel{width:100%;max-width:440px;display:flex;flex-direction:column;gap:8px;color:#fff}
-.shootPanel .tip{text-align:center;font-size:12.5px;color:#e9d9c5}
+.shootPanel .tip{text-align:center;font-size:14px;font-weight:700;color:#fff3e3}
+.segLbl{font-size:12px;font-weight:700;letter-spacing:.15em;color:#f2c98a;margin:2px 0 -4px 2px}
 .seg{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
 .seg button{flex:1;min-width:0;border-radius:11px;background:rgba(255,255,255,.12);border:1.5px solid rgba(255,255,255,.18);color:#fff;font-size:13px;font-weight:700;padding:7px 2px;white-space:nowrap}
 .seg button.on{background:#fff;color:var(--ink)}
@@ -266,7 +267,9 @@ body.clean .iconbtn{display:none}
 <section class="scr" id="scrShoot" hidden>
   <div class="shootPanel">
     <div class="tip" id="shootTip">拖曳轉角度・兩指縮放・點鏡位快速切換</div>
+    <div class="segLbl">鏡位</div>
     <div class="seg" id="segAngle"><button data-a="top" type="button">⬇️ 俯拍</button><button data-a="45" type="button">↘️ 45°</button><button data-a="close" type="button">🔍 特寫</button><button data-a="hand" type="button">📱 手持</button></div>
+    <div class="segLbl">濾鏡</div>
     <div class="seg" id="segFilter"></div>
     <div class="shutterRow">
       <button class="sideBtn" id="btnRePlate" type="button">↩︎ 改擺盤</button>
@@ -326,7 +329,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-const VER = 'v261210.01';
+const VER = 'v261210.02';
 const $ = (q) => document.querySelector(q);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -349,10 +352,10 @@ const save = () => { for (let i = 0; i < 4; i++) { try { localStorage.setItem(KE
    菜單：第一波先開南瓜濃湯，另外兩道先鎖著（之後陸續加）
    ========================================================= */
 const DISHES = [
-  { id: 'pumpkin', em: '🎃', name: '南瓜濃湯', en: 'Golden Pumpkin Soup', lv: '⭐ 入門', desc: '切南瓜 → 顧火候 → 帶著攪拌棒打成泥 → 吹涼', unit: '碗', open: true },
-  { id: 'mushroom', em: '🍄', name: '三杯杏鮑菇', en: 'Three-Cup King Oyster', lv: '⭐⭐ 中級', desc: '跟著節拍滾刀切 → 爆香薑片 → 手機甩鍋翻炒 → 撒九層塔', unit: '盤', open: true },
-  { id: 'rice', em: '🍚', name: '黑鐵鍋炒飯', en: 'Wok-Fired Golden Rice', lv: '⭐⭐ 中級', desc: '刷鍋燒乾 → 滴水測鍋溫 → 熱鍋冷油潤鍋 → 甩鍋炒飯 → 鍋邊嗆醬油', unit: '盤', open: true },
-  { id: 'roll', em: '🌯', name: '彩虹潤餅捲', en: 'Rainbow Spring Roll', lv: '⭐⭐⭐ 進階', desc: '鋪餅皮、擺彩虹料、捲起來、斜切擺盤', unit: '捲', open: false },
+  { id: 'pumpkin', em: '🎃', name: '南瓜濃湯', en: 'Golden Pumpkin Soup', lv: '⭐ 入門', desc: '切瓜・顧火・打泥・吹涼', unit: '碗', open: true },
+  { id: 'mushroom', em: '🍄', name: '三杯杏鮑菇', en: 'Three-Cup King Oyster', lv: '⭐⭐ 中級', desc: '滾刀切・爆薑・甩鍋・撒九層塔', unit: '盤', open: true },
+  { id: 'rice', em: '🍚', name: '黑鐵鍋炒飯', en: 'Wok-Fired Golden Rice', lv: '⭐⭐ 中級', desc: '刷鍋・測溫・潤鍋・甩鍋炒', unit: '盤', open: true },
+  { id: 'roll', em: '🌯', name: '彩虹潤餅捲', en: 'Rainbow Spring Roll', lv: '⭐⭐⭐ 進階', desc: '鋪餅皮・擺料・捲起・斜切', unit: '捲', open: false },
 ];
 // 每道菜的步驟（說明卡＋HUD 用）
 const STEPS_BY = {
@@ -1047,29 +1050,39 @@ const VESSELS_R = {
 };
 const TOPS_R = { celery: { name: '芹菜珠', e: '🌱' }, sesame: { name: '白芝麻', e: '⚪' }, cilantro: { name: '香菜葉', e: '🌿' } };
 const RECOMMEND_R = { celery: 'raw', sesame: 'wok', cilantro: 'garden' };
-const DOME = { R: 1.05, H: 0.8 };
-const domeMat = std('#fff', { map: riceTex, roughness: 0.55 }), cDome = new THREE.Color('#efc479');
+const DOME = { R: 1.45, H: 1.0 };
+// 炒飯表面的小起伏（扣碗倒出來不會是完美的光滑半球）：方向 (x,y,z) 上多鼓出幾 %
+const domeBump = (x, y, z) => 1 + 0.035 * Math.sin(x * 7.1 + z * 3.3) * Math.cos(z * 6.4 - x * 2.2) + 0.02 * Math.sin((x + z) * 13 + y * 9);
+const domeMat = std('#fff', { map: riceTex, roughness: 0.6 }), cDome = new THREE.Color('#c99a52');
 function buildRicePile(v) {
   domeMat.color.copy(cDome); const top = v.y + 0.02;
-  const d = M(new THREE.SphereGeometry(DOME.R, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2), domeMat, 0, top, 0, pileGrp); d.scale.y = DOME.H / DOME.R;
+  const g = new THREE.SphereGeometry(1, 72, 28, 0, Math.PI * 2, 0, Math.PI / 2), gp = g.attributes.position;
+  for (let i = 0; i < gp.count; i++) { const x = gp.getX(i), y = gp.getY(i), z = gp.getZ(i), k = y > 0.02 ? domeBump(x, y, z) : 1; gp.setXYZ(i, x * DOME.R * k, y * DOME.H * k, z * DOME.R * k); }
+  g.computeVertexNormals(); M(g, domeMat, 0, top, 0, pileGrp);
   seed = 33;
-  const put = (geo, mat, n, col, sc = 1) => { const im = new THREE.InstancedMesh(geo, mat, n); im.castShadow = true; im.receiveShadow = true; const o = new THREE.Object3D();
-    for (let i = 0; i < n; i++) { const a = rnd() * 6.28, el = Math.acos(Math.sqrt(rnd())), cx = Math.cos(a) * Math.sin(el), cz = Math.sin(a) * Math.sin(el), cy = Math.cos(el); o.position.set(cx * DOME.R * 1.01, top + cy * DOME.H * 1.01, cz * DOME.R * 1.01); o.rotation.set(rnd() * 6, rnd() * 6, rnd() * 6); o.scale.setScalar(sc); o.updateMatrix(); im.setMatrixAt(i, o.matrix); if (col) { const k = 0.9 + rnd() * 0.1; im.setColorAt(i, new THREE.Color(col).multiplyScalar(k)); } }
+  // 表面一粒一粒：沿著同一個起伏的表面貼滿米粒和配料；sink 讓第二層稍微陷進去補縫
+  const put = (geo, mat, n, col, sc = 1, sink = 1) => { const im = new THREE.InstancedMesh(geo, mat, n); im.castShadow = true; im.receiveShadow = true; const o = new THREE.Object3D();
+    for (let i = 0; i < n; i++) { const a = rnd() * 6.28, el = Math.acos(Math.sqrt(rnd())), cx = Math.cos(a) * Math.sin(el), cz = Math.sin(a) * Math.sin(el), cy = Math.cos(el), k = domeBump(cx, cy, cz) * sink; o.position.set(cx * DOME.R * k, top + cy * DOME.H * k, cz * DOME.R * k); o.rotation.set(rnd() * 6, rnd() * 6, rnd() * 6); o.scale.setScalar(sc); o.updateMatrix(); im.setMatrixAt(i, o.matrix); if (col) { const c = 0.82 + rnd() * 0.18; im.setColorAt(i, new THREE.Color(col).multiplyScalar(c)); } }
     pileGrp.add(im); return im; };
-  put(RPOOL.rice.geometry, std('#fff', { roughness: 0.5 }), 700, '#f2cf86', 1.05);
-  put(RPOOL.egg.geometry, RPOOL.egg.material, 34, null, 1.1); put(RPOOL.corn.geometry, RPOOL.corn.material, 26, null); put(RPOOL.carrot.geometry, RPOOL.carrot.material, 26, null); put(RPOOL.pea.geometry, RPOOL.pea.material, 26, null);
+  const grainMat = std('#fff', { roughness: 0.5 });
+  put(RPOOL.rice.geometry, grainMat, 1700, '#f2cf86', 1.1, 1.012); put(RPOOL.rice.geometry, grainMat, 800, '#e9bf73', 1.1, 0.99);
+  put(RPOOL.egg.geometry, RPOOL.egg.material, 60, null, 1.15); put(RPOOL.corn.geometry, RPOOL.corn.material, 48, null, 1.05); put(RPOOL.carrot.geometry, RPOOL.carrot.material, 48, null, 1.05); put(RPOOL.pea.geometry, RPOOL.pea.material, 48, null, 1.05);
+  // 扣碗倒出來，底部散開的一圈飯粒，邊緣才不會像刀切的
+  const sp = new THREE.InstancedMesh(RPOOL.rice.geometry, grainMat, 150), o = new THREE.Object3D(); sp.receiveShadow = true; o.rotation.order = 'YXZ';   // 先躺平、再隨機轉向
+  for (let i = 0; i < 150; i++) { const a = rnd() * 6.28, r = DOME.R * (0.97 + Math.pow(rnd(), 1.8) * 0.28); o.position.set(Math.cos(a) * r, top + 0.035 + Math.max(0, r - 1.55) * 0.37, Math.sin(a) * r); o.rotation.set(Math.PI / 2 + (rnd() - 0.5) * 0.3, rnd() * 6.28, 0); o.scale.setScalar(1.1); o.updateMatrix(); sp.setMatrixAt(i, o.matrix); sp.setColorAt(i, new THREE.Color('#f2cf86').multiplyScalar(0.82 + rnd() * 0.18)); }
+  pileGrp.add(sp);
 }
 const cilMat = std('#4f9a3c', { roughness: 0.45, side: THREE.DoubleSide });
 function setToppingR(kind) {
-  const v = VESSELS_R[G.plate.bowl] || VESSELS_R.plate, Y = v.y + 0.02 + DOME.H; seed = 78;
-  if (kind === 'celery') { const cm = std('#7fb24a', { roughness: 0.45 }), g = new THREE.BoxGeometry(0.07, 0.05, 0.07); for (let i = 0; i < 30; i++) { const a = rnd() * 6.28, r = Math.sqrt(rnd()) * 0.55, h = Math.sqrt(Math.max(0, 1 - (r / DOME.R) ** 2)) * DOME.H; const m = M(g, cm, Math.cos(a) * r, v.y + 0.04 + h, Math.sin(a) * r, mTopGrp, false); m.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3); } }
-  if (kind === 'sesame') { const sm = std('#f3ead6', { roughness: 0.5 }); for (let i = 0; i < 50; i++) { const a = rnd() * 6.28, r = Math.sqrt(rnd()) * 0.75, h = Math.sqrt(Math.max(0, 1 - (r / DOME.R) ** 2)) * DOME.H; const sd = M(new THREE.SphereGeometry(0.03, 6, 4), sm, Math.cos(a) * r, v.y + 0.04 + h, Math.sin(a) * r, mTopGrp, false); sd.scale.set(1.4, 0.6, 1); } }
+  const v = VESSELS_R[G.plate.bowl] || VESSELS_R.plate, Y = v.y + 0.02 + DOME.H * 1.06; seed = 78;
+  if (kind === 'celery') { const cm = std('#7fb24a', { roughness: 0.45 }), g = new THREE.BoxGeometry(0.07, 0.05, 0.07); for (let i = 0; i < 30; i++) { const a = rnd() * 6.28, r = Math.sqrt(rnd()) * 0.55, h = Math.sqrt(Math.max(0, 1 - (r / DOME.R) ** 2)) * DOME.H, kb = domeBump(Math.cos(a) * r / DOME.R, h / DOME.H, Math.sin(a) * r / DOME.R); const m = M(g, cm, Math.cos(a) * r * kb, v.y + 0.08 + h * kb, Math.sin(a) * r, mTopGrp, false); m.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3); } }
+  if (kind === 'sesame') { const sm = std('#f3ead6', { roughness: 0.5 }); for (let i = 0; i < 50; i++) { const a = rnd() * 6.28, r = Math.sqrt(rnd()) * 0.75, h = Math.sqrt(Math.max(0, 1 - (r / DOME.R) ** 2)) * DOME.H, kb = domeBump(Math.cos(a) * r / DOME.R, h / DOME.H, Math.sin(a) * r / DOME.R); const sd = M(new THREE.SphereGeometry(0.03, 6, 4), sm, Math.cos(a) * r * kb, v.y + 0.07 + h * kb, Math.sin(a) * r, mTopGrp, false); sd.scale.set(1.4, 0.6, 1); } }
   if (kind === 'cilantro') { for (let i = 0; i < 5; i++) { const l = new THREE.Mesh(leafGeo, cilMat); l.castShadow = true; l.scale.setScalar(0.8); l.position.set(Math.cos(i * 1.26) * 0.1, Y + 0.02 * i, Math.sin(i * 1.26) * 0.1); l.rotation.set(-Math.PI / 2 + 0.5, i * 1.26 + Math.PI / 2, 0); mTopGrp.add(l); } }
 }
 // 扣碗：一進擺盤，碗從半圓炒飯上拿起來
 const capBowl = M(new THREE.LatheGeometry([[0.001, 1.0], [0.4, 0.98], [0.9, 0.82], [1.12, 0.45], [1.16, 0.02], [1.22, 0.0], [1.2, 0.06], [1.08, 0.45], [0.86, 0.8], [0.001, 0.94]].map(([x, y]) => new THREE.Vector2(x, y)), 40), new THREE.MeshStandardMaterial({ color: '#f6f1e7', roughness: 0.3, transparent: true, side: THREE.DoubleSide, envMapIntensity: 0.4 }), 0, 0, 0, platterGrp);
 capBowl.visible = false;
-function liftBowl() { const v = VESSELS_R[G.plate.bowl] || VESSELS_R.plate; capBowl.visible = true; capBowl.material.opacity = 1; capBowl.position.set(0, v.y, 0); capBowl.scale.set(1, 0.9, 1);
+function liftBowl() { const v = VESSELS_R[G.plate.bowl] || VESSELS_R.plate; capBowl.visible = true; capBowl.material.opacity = 1; capBowl.position.set(0, v.y, 0); capBowl.scale.set(DOME.R / 1.12, DOME.H / 0.92, DOME.R / 1.12);
   setTimeout(() => { sfx.whoosh(); tween(1.0, (k) => { const e = ease(k); capBowl.position.y = v.y + e * 2.6; capBowl.material.opacity = 1 - Math.max(0, (k - 0.4) / 0.6); }, () => { capBowl.visible = false; }); }, 700); }
 // 背景食材（炒飯版）：玉米、紅蘿蔔、一籃雞蛋、竹刷
 const cornTex = tex(256, 256, (c) => { c.fillStyle = '#e8b52a'; c.fillRect(0, 0, 256, 256); for (let y = 0; y < 256; y += 16) for (let x = (y / 16 % 2) * 8; x < 256; x += 16) { const g = c.createRadialGradient(x + 6, y + 5, 1, x + 8, y + 8, 9); g.addColorStop(0, '#fff1a8'); g.addColorStop(0.6, '#f5c83a'); g.addColorStop(1, '#b8861a'); c.fillStyle = g; c.beginPath(); c.ellipse(x + 8, y + 8, 7.5, 7, 0, 0, 7); c.fill(); } });
@@ -1154,7 +1167,8 @@ function resize() {
   camera.updateProjectionMatrix();
   const fx = $('#fx'); fx.width = VW * Math.min(devicePixelRatio || 1, 2); fx.height = VH * Math.min(devicePixelRatio || 1, 2);
 }
-function calcShootRect() { const panelH = 228, top = 14 + (parseInt(getComputedStyle(document.documentElement).getPropertyValue('--sat')) || 0);
+function calcShootRect() { const sp = document.querySelector('.shootPanel'), panelH = sp && sp.offsetHeight ? sp.offsetHeight + 34 : 270,   // 依下方面板實際高度讓出空間（加了「鏡位／濾鏡」小標後面板變高）
+  top = 14 + (parseInt(getComputedStyle(document.documentElement).getPropertyValue('--sat')) || 0);
   let w = Math.min(VW - 24, 520), h = w / 0.8; const maxH = VH - panelH - top - 44; if (h > maxH) { h = maxH; w = h * 0.8; }
   return { x: (VW - w) / 2, y: top + 44 + Math.max(0, (maxH - h) / 2), w, h }; }
 addEventListener('resize', resize);
@@ -1171,13 +1185,14 @@ camera.position.set(0, 9, 12); cam.tgt.set(0, 1, 0);
 const G = { dish: 'pumpkin', dishDef: null, phase: 'title', step: -1, scores: [], timeLeft: 0, prog: 0, stepT0: 0, plate: { bowl: 'cream', top: 'coconut', table: 'wood' }, filter: 'warm', photo: null, cover: null };
 const show = (id, on = true) => { const e = $(id); if (e) e.hidden = !on; };
 const screens = ['#scrTitle', '#scrIntro', '#scrPlate', '#scrShoot', '#scrCover', '#scrShelf', '#scrShare', '#scrBig'];
-function only(id) { screens.forEach((s) => show(s, s === id)); document.body.classList.toggle('clean', id === '#scrShare' || id === '#scrBig'); }   // 分享、看大圖時拿掉疊在圖上的 🏝️、🔊
+function only(id) { screens.forEach((s) => show(s, s === id)); $('#ver').style.display = id === '#scrTitle' ? 'block' : 'none';   // 版本號只在開場顯示，其他畫面底部都是按鈕
+  document.body.classList.toggle('clean', id === '#scrShare' || id === '#scrBig'); }   // 分享、看大圖時拿掉疊在圖上的 🏝️、🔊
 function setSets(k) { cutSet.visible = k === 'cut'; potSet.visible = k === 'pot'; mcutSet.visible = k === 'mcut'; wokSet.visible = k === 'wok'; tableSet.visible = k === 'table'; stove.visible = k === 'pot' || k === 'wok'; kitchen.visible = k !== 'table'; }
 function toast(t, ms = 2200) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('on'), ms); }
 
 // 開場
 function renderDishes() {
-  $('#dishList').innerHTML = DISHES.map((d) => `<button class="dish ${d.open ? 'on' : 'lock'}" data-d="${d.id}" type="button"><span class="em">${d.em}</span><span><b>${d.name}</b><small>${d.open ? d.desc : '🔒 即將推出・' + d.desc}</small></span><span class="lv">${d.lv}${SAVE.best[d.id] ? `<br>最高 ${SAVE.best[d.id]} 分` : ''}</span></button>`).join('');
+  $('#dishList').innerHTML = DISHES.map((d) => `<button class="dish ${d.open ? 'on' : 'lock'}" data-d="${d.id}" type="button"><span class="em">${d.em}</span><span><b>${d.name}</b><small>${d.open ? d.desc : '🔒 即將推出'}</small></span><span class="lv">${d.lv}${SAVE.best[d.id] ? `<br>最高 ${SAVE.best[d.id]} 分` : ''}</span></button>`).join('');
 }
 function goTitle() {
   G.phase = 'title'; stopStep(); exitShoot(); only('#scrTitle'); show('#hud', false); show('#ctl', false);
@@ -1985,7 +2000,7 @@ function goPlate() {
 const tabHint = (k) => ({ bowl: isPlatter() ? '選一個盛裝的器皿' : '選一個碗', top: isPlatter() ? '最後的點綴' : '湯上的點綴', table: '桌面材質', style: '<span class="rec">⭐ 主廚推薦</span>' })[k];
 function renderChips() {
   const chips = { bowl: curBowls(), top: curTops(), table: TABLES, style: curStyles() }, rec = curRec()[G.plate.top], k = G.tab || 'bowl';
-  document.querySelectorAll('#plateTabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === k));
+  document.querySelectorAll('#plateTabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === k)); $('#plateTabs [data-t="bowl"]').textContent = isPlatter() ? '器皿' : '碗';
   $('#optHint').innerHTML = tabHint(k); $('#optHint').className = 'hint'; $('#btnWay').hidden = k !== 'style';
   const el = $('#plateChips'); el.dataset.k = k; el.classList.toggle('c4', k === 'style');
   el.innerHTML = Object.entries(chips[k]).map(([id, o]) => `<button class="chip ${G.plate[k] === id ? 'on' : ''}" data-v="${id}" type="button">${k === 'style' && id === rec ? '<span class="star">⭐</span>' : ''}<span class="e">${o.e}</span>${o.name}</button>`).join('');
