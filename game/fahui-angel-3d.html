@@ -754,7 +754,7 @@ function loop(now) {
     if (running && !paused) update(dt);
     else { const u = ME.userData; poseDoll(u, false, 0, now / 1000, false); springDoll(u, dt); if (!running) ME.rotation.y = YAW + Math.sin(now / 1400) * .35; }
     camStep(dt); fadeTall(dt);
-    if (LINEUP) { camera.position.set(1.2, 3.4, 20.2); camera.lookAt(0, .75, 12.6); }
+    if (LINEUP) { if (camera.aspect < 1) { camera.position.set(.4, 8.5, 25); camera.lookAt(0, .7, 12.6); } else { camera.position.set(1.2, 3.4, 20.2); camera.lookAt(0, .75, 12.6); } }
     renderer.render(scene, camera); drawLabels();
   } catch (e) { console.error(e); }
 }
@@ -780,7 +780,11 @@ $('#pause').addEventListener('click', () => { paused = false; last = 0; $('#paus
 const LINEUP = new URLSearchParams(location.search).has('lineup');
 if (LINEUP) {
   $('#menu').classList.remove('on'); ME.visible = false; P.x = 0; P.z = 12.6; FR.visible = false;
-  FRIEND_LOOKS.forEach((L, i) => { const f = makeFriend(L); f.position.set((i - 2.5) * 1.45, 0, 12.6); f.rotation.y = .15; });
+  const LU = FRIEND_LOOKS.map(L => makeFriend(L)), lay = () => {   // 直式手機：上下兩排各三位；橫式／電腦：一長排
+    const tall = innerWidth < innerHeight;
+    LU.forEach((f, i) => { if (tall) f.position.set((i % 3 - 1) * 1.45, 0, i < 3 ? 11.2 : 13.8); else f.position.set((i - 2.5) * 1.45, 0, 12.6); f.rotation.y = tall ? .08 : .15; });
+  };
+  lay(); addEventListener('resize', lay);
 }
 if (location.hash === '#debug') Object.assign(window, { __P: P, __NPC: NPC, __near: () => near && near.id, __hearts: () => hearts, __cam: camera, __T: TARGETS, __goTo: goTo, __interact: interact, __choice: k => { $('#choice').hidden = true; onPick && onPick(k); } });
 </script>
