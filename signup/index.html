@@ -309,6 +309,14 @@
   .bar-detail .who { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 4px 6px; border-radius: 8px; background: var(--bg-card); }
   .bar-detail .who .meta { color: var(--text-secondary); font-size: 0.86rem; font-variant-numeric: tabular-nums; }
   .bar-detail[hidden] { display: none; }
+  .bar-detail.custom:not([hidden]) { display: flex; flex-direction: column; gap: 10px; }
+  .ig { background: var(--bg-card); border-radius: 10px; padding: 8px 10px; }
+  .ig-h { display: flex; align-items: baseline; gap: 8px; font-weight: 700; margin-bottom: 6px; }
+  .ig-h small { font-weight: 400; color: var(--text-muted); }
+  .ig.self .ig-h { color: var(--gold); }
+  .ig-list { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ig-p { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 999px; background: var(--bg-soft); font-size: 0.88rem; }
+  .ig-p .meta { color: var(--text-secondary); font-size: 0.82rem; }
   @media (min-width: 761px) { #areaBars .bar-row { grid-template-columns: 9em 1fr 5.5em; } }
 
   .axis-note { font-size: 0.82rem; color: var(--text-muted); margin-top: 12px; }
@@ -522,7 +530,7 @@
     <button type="button" class="live" id="live" data-state="loading" title="點一下立即重新讀取">
       <span class="dot" aria-hidden="true">…</span><span id="liveText">正在連線最新資料…</span>
     </button>
-    <div class="ver">版本 <span id="ver">v261210.08</span></div>
+    <div class="ver">版本 <span id="ver">v261210.09</span></div>
   </div>
 </header>
 
@@ -608,9 +616,9 @@
       <p class="sub" id="introSub">&nbsp;</p>
       <div class="split" id="srcSplit"></div>
       <div class="split-legend" id="srcLegend"></div>
-      <div class="mini-title">介紹人與管道</div>
+      <div class="mini-title">依道場分區・點選展開介紹人與他介紹的學員</div>
       <div class="bars" id="introBars"></div>
-      <p class="axis-note">※ 只計學員；課程網頁、線上遊戲等管道也一起列出。</p>
+      <p class="axis-note">※ 只計學員，依學員的所屬道場分區；一位學員寫了多位介紹人時，每位介紹人底下都會列出。課程網頁、線上遊戲等管道也一起列出。</p>
     </section>
 
     <section class="card">
@@ -769,7 +777,14 @@
   const NO_INTRO = /^(無|没有|沒有|無介紹人|none|no|-|－|—|x|X)?$/i;
   function parseIntro(text) {
     const seen = new Set();
-    return text.split(/[、,，/／\s和跟及]+/).filter(Boolean).map(t => {
+    // 「張碧雲 點傳師」：單獨的稱謂接回前一個名字，不拆成兩個人
+    const parts = [];
+    text.split(/[、,，/／\s和跟及]+/).filter(Boolean).forEach(t => {
+      const m = t.match(TITLES);
+      if (m && m[0] === t && parts.length && !TITLES.test(parts[parts.length - 1])) parts[parts.length - 1] += t;
+      else parts.push(t);
+    });
+    return parts.map(t => {
       if (CHANNEL.test(t)) return { label: t, channel: true };
       const m = t.match(TITLES);
       const base = m ? t.slice(0, -m[0].length) : t;
@@ -913,7 +928,8 @@
         const selfCadre = SELF_CADRE.test(p.intro.trim());
         // 介紹人填「幹部」或姓名在幹部名單裡，都視為幹部一起報名
         const isCadre = selfCadre || CADRES.has(p.name);
-        const intros = selfCadre || NO_INTRO.test(p.intro.trim()) ? [] : parseIntro(p.intro);
+        // 介紹人寫自己的名字，視同自己報名
+        const intros = selfCadre || NO_INTRO.test(p.intro.trim()) ? [] : parseIntro(p.intro).filter(x => x.label !== mask(p.name));
         const info = CADRES.get(p.name);
         return {
           name: mask(p.name),
@@ -1226,7 +1242,8 @@
       detail.hidden = !open;
       // 每位一張小卡：姓名、乾坤、年紀、更細的地區（由 opt.where 決定）、幹部職稱
       const ageTxt = p => { const a = p.ageAll ?? p.age; return a != null ? `${a} 歲` : '年紀未填'; };
-      detail.innerHTML = [...list].sort((a, b) => (a.ageAll ?? a.age ?? 999) - (b.ageAll ?? b.age ?? 999)).map(p => {
+      if (opt.detailHtml) { detail.classList.add('custom'); detail.innerHTML = opt.detailHtml(label, list); }
+      else detail.innerHTML = [...list].sort((a, b) => (a.ageAll ?? a.age ?? 999) - (b.ageAll ?? b.age ?? 999)).map(p => {
         const where = opt.where ? opt.where(p) : '';
         return `<div class="who"><b>${esc(p.name)}</b>${isQian(p) ? '<span class="badge q">乾</span>' : isKun(p) ? '<span class="badge k">坤</span>' : ''}<span class="meta">${ageTxt(p)}${where ? `・${esc(where)}` : ''}${opt.showUnit ? `・道場 ${esc(p.unit)}` : ''}</span>${p.isCadre ? `<span class="badge role">${esc(p.cadreTitle || '幹部')}</span>` : ''}</div>`;
       }).join('');
@@ -1256,6 +1273,7 @@
   let units = [];
   const openUnits = new Set(); // 已展開的單位，自動更新時保持展開
   const openAreas = new Set();
+  const openIntro = new Set();
   let current = '全部';
 
   function render(d) {
@@ -1351,7 +1369,17 @@
       bindTip(el, `<strong>${label}・${list.length} 位</strong>${fewNames(list, 12)}`);
     });
     $('srcLegend').innerHTML = `<span><i style="background:var(--qian)"></i>前賢朋友邀約 ${byPerson.length} 位</span>${byChannel.length ? `<span><i style="background:var(--gold)"></i>網頁・遊戲等管道 ${byChannel.length} 位</span>` : ''}<span><i style="background:var(--text-muted)"></i>自己報名 ${self.length} 位</span>`;
-    drawBars($('introBars'), [...introGroups.slice(0, 7), ...(self.length ? [{ label: '自己報名', list: self, cls: 'out' }] : [])]);
+    // 先依學員的道場分區，展開後再依介紹人分組，列出他介紹的學員
+    const stuCard = p => `<span class="ig-p"><b>${esc(p.name)}</b>${isQian(p) ? '<span class="badge q">乾</span>' : isKun(p) ? '<span class="badge k">坤</span>' : ''}<span class="meta">${p.age != null ? p.age + ' 歲' : '年紀未填'}・${esc(areaLabel(p))}</span></span>`;
+    const introDetail = (unit, list) => {
+      const m = new Map();
+      list.forEach(p => (p.intros || []).forEach(x => { if (!m.has(x.label)) m.set(x.label, { ...x, list: [] }); m.get(x.label).list.push(p); }));
+      const groups = [...m.values()].sort((a, b) => a.channel - b.channel || byCount(a, b));
+      const alone = list.filter(p => !p.intro);
+      return groups.map(g => `<div class="ig"><div class="ig-h">${g.channel ? '🌐' : '👤'} ${esc(g.label)}<small>介紹 ${g.list.length} 位</small></div><div class="ig-list">${g.list.map(stuCard).join('')}</div></div>`).join('')
+        + (alone.length ? `<div class="ig self"><div class="ig-h">🙋 自己報名<small>${alone.length} 位，請主動關懷</small></div><div class="ig-list">${alone.map(stuCard).join('')}</div></div>` : '');
+    };
+    drawBars($('introBars'), groupBy(students, p => p.unit), { split: true, expand: openIntro, detailHtml: introDetail });
 
     // 幹部報名統計：各組已報名人數／組員人數
     const listTotal = CADRES.size;
