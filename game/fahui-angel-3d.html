@@ -354,7 +354,7 @@ const LIQ = put(new THREE.CircleGeometry(.122, 18), lam(0x8fd3ff), CUP, 0, .08, 
 const STEAM = [0, 1, 2].map(i => { const s = put(ico, lam(0xffffff, { transparent: true, opacity: .6 }), CUP, 0, .2, 0, .05, .05, .05, { cs: false }); s.userData.o = i / 3; return s; });
 
 /* 新道親：社青班的年紀（20～35 歲的上班族、大學生）。保留群島 Q 版人偶的比例，靠穿搭表現大人感：
-   襯衫領＋開襟外套、深色長褲、大人的髮型（參考現在流行的男生、韓系女生髮型，長輩灰白短髮／燙捲），部分戴細框眼鏡、背托特包，胸前貼法會報到的名牌 */
+   襯衫領＋開襟外套、深色長褲、大人的髮型（參考現在流行的男生、韓系女生髮型，長輩灰白短髮／銀灰短髮），部分戴細框眼鏡、背托特包，胸前貼法會報到的名牌 */
 const band = (y0, y1, pad, phi0 = 0, phiL = Math.PI * 2) => new THREE.LatheGeometry([...Array(7)].map((_, i) => { const y = y0 + (y1 - y0) * i / 6; return new THREE.Vector2(bodyR(y) + pad, y); }), 32, phi0, phiL);
 // 髮型：貼著頭型長出來的一層髮殼。HAIR_LINE 是每種髮型的髮際線高度（前額／兩側／後腦，0＝頭頂、1＝下巴），
 // 邊緣厚度漸漸收到貼頭，看起來是頭髮自然長在頭上，不是一頂帽子；不做分線，也不做齊瀏海
@@ -364,7 +364,8 @@ const band = (y0, y1, pad, phi0 = 0, phiL = Math.PI * 2) => new THREE.LatheGeome
 const HAIR_LINE = {
   crop: [.39, .5, .6, .05, 'tufts', 1.1], mpart: [.37, .47, .58, 0, 'curtain', 1.4], comma: [.36, .49, .6, -.06, 'sweep', 1.2], fade: [.25, .37, .5, 0, 'back', .8],
   clav: [.42, .62, .74, 0, 'airy', 1], hime: [.41, .66, .7, 0, 'blunt', 1.5], halfup: [.38, .6, .7, 0, 'curtain', 1], wavy: [.38, .62, .74, .04, 'curtain', 1.1],
-  pony: [.24, .5, .6, 0, 'back', 1], elderM: [.22, .5, .62, 0, 'M', 1], perm: [.3, .54, .62, 0, 'arch', 1],
+  pony: [.24, .5, .6, 0, 'back', 1], elderM: [.22, .5, .62, 0, 'M', 1], silver: [.31, .56, .64, .04, 'arch', 1.25],
+  gent: [.27, .44, .56, .05, 'part', 1.2], wave: [.33, .42, .55, 0, 'wave', 1.3],
 };
 function hairCap([front, side, back, tilt, shape = 'arch', vol = 1]) {
   const geo = new THREE.SphereGeometry(1, 64, 22, 0, Math.PI * 2, 0, Math.PI * .999), pos = geo.attributes.position, uv = geo.attributes.uv, HC = .95, HR = .47;
@@ -378,7 +379,10 @@ function hairCap([front, side, back, tilt, shape = 'arch', vol = 1]) {
     if (shape === 'tufts') lim += .03 * (.5 + .5 * Math.sin(phi * 20)) * ff * ff;                  // 碎蓋：額前一撮一撮微微往下
     if (shape === 'airy') lim += .03 * (.5 + .5 * Math.sin(phi * 30)) * ff * ff;      // 輕薄空氣瀏海：細細一絲一絲，透得到額頭
     const th = t * lim * Math.PI, y = HC + HR * Math.cos(th), edge = Math.min(1, (lim * Math.PI - th) / .35);
-    const hr = bodyR(Math.min(1.42, Math.max(.6, y))), st = Math.sin(th), ct = Math.cos(th), thick = .025 + (.012 + .035 * vol * Math.max(0, ct) + (vol - 1) * .03) * edge;
+    let mod = 0;
+    if (shape === 'part') mod = (fx < .22 ? .035 * Math.min(1, (.22 - fx) * 3) : 0) - .02 * Math.exp(-(((fx - .26) / .05) ** 2)) * Math.max(0, Math.cos(th) - .3);   // 側分：分線那側壓平一道，另一側頭髮往旁邊梳出蓬度
+    if (shape === 'wave') mod = .04 * Math.sin(phi * 5 + th * 4) * Math.sin(th * 3);                                  // 短捲：幾道大大的、平順的波紋，不做一顆一顆
+    const hr = bodyR(Math.min(1.42, Math.max(.6, y))), st = Math.sin(th), ct = Math.cos(th), thick = .025 + (.012 + .035 * vol * Math.max(0, ct) + (vol - 1) * .03 + mod) * edge;
     pos.setXYZ(k, fx * (hr + st * thick), y + ct * thick, fz * (hr + st * thick));
   }
   geo.computeVertexNormals(); return geo;
@@ -390,11 +394,13 @@ const FRIEND_LOOKS = [
   { skin: 0xf6dcc4, hair: 0x1f1b1c, style: 'hime', name: '雲朵Bob＋公主切', jacket: 0xb98585, shirt: 0xffffff, pants: 0x4f6f96, tag: true },                    // 女：雲朵 Bob＋公主切
   { skin: 0xf0d2b8, hair: 0x231e1c, style: 'fade', name: '兩側推高', jacket: 0x55565e, shirt: 0xffffff, pants: 0x2f2f35, tag: true },                    // 男：兩側推高、頭頂往上抓
   { skin: 0xf8e0cb, hair: 0x5e4438, style: 'halfup', name: '公主頭蝴蝶結', jacket: 0x9fb4c8, shirt: 0xffffff, pants: 0x55565e, bow: 0x2b2b33, tag: true },   // 女：公主頭＋黑色蝴蝶結
+  { skin: 0xf6dcc4, hair: 0x221d1b, style: 'gent', name: '紳士側分', jacket: 0x2f3a52, shirt: 0xffffff, pants: 0x2f2f35, tag: true },    // 男：俐落側分、前額微微往上梳
+  { skin: 0xf2d2b6, hair: 0x2b2420, style: 'wave', name: '耳上短捲', jacket: 0x4c5560, shirt: 0xe9eef3, pants: 0x34466b, glasses: true }, // 男：剪到耳上的短捲髮
   { skin: 0xf2d2b6, hair: 0x4a3a30, style: 'comma', name: '逗號頭', jacket: 0x5b7fa6, shirt: 0x9aa0a8, pants: 0x2f2f35, bag: 0x3d3d44 },               // 男：逗號頭
   { skin: 0xf6dcc4, hair: 0x6b4430, style: 'wavy', name: '千金捲', jacket: 0xe8dccb, shirt: 0xffffff, pants: 0x6b5a4c, bag: 0xb98a5e },                // 女：千金捲長髮
   { skin: 0xf6dcc4, hair: 0x1f1b1c, style: 'pony', name: '高馬尾', jacket: 0xc98f8a, shirt: 0xffffff, pants: 0x4f6f96, tag: true },                    // 女：高馬尾
   { skin: 0xf0d4bc, hair: 0xa9a6a1, style: 'elderM', name: '長輩・灰白短髮', jacket: 0x7d6450, shirt: 0xf2ecdc, pants: 0x5d564f, glasses: true, tag: true },   // 長輩：灰白短髮、開襟毛衣
-  { skin: 0xf4dac6, hair: 0xd2cfca, style: 'perm', name: '長輩・灰白燙捲', jacket: 0x8a6f86, shirt: 0xf4eee6, pants: 0x4b4a52, bag: 0x6e4d3a, tag: true },     // 長輩：灰白燙捲髮
+  { skin: 0xf4dac6, hair: 0xd2cfca, style: 'silver', name: '長輩・銀灰短髮', jacket: 0x8a6f86, shirt: 0xf4eee6, pants: 0x4b4a52, bag: 0x6e4d3a, tag: true },     // 長輩：灰白燙捲髮
 ];
 function dressFriend(L) {
   return (mesh, g) => {
@@ -416,7 +422,13 @@ function dressFriend(L) {
     mesh(hairCap(HAIR_LINE[st]), hm, 0, 0, 0, g).castShadow = false;   // 不投影：薄髮殼投在臉上的陰影會變成鋸齒
     const blob = (x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0) => { const o = mesh(dotGeo, hm, x, y, z, g); o.scale.set(sx, sy, sz); o.rotation.set(rx, ry, rz); o.castShadow = false; return o; };
     const tor = (r, t, x, y, z, rx, ry, rz, arc = Math.PI * 2, m = hm) => { const o = mesh(new THREE.TorusGeometry(r, t, 6, 16, arc), m, x, y, z, g); o.rotation.set(rx, ry, rz); o.castShadow = false; return o; };
-    const drape = (len, wave) => { for (const sx of [-1, 1]) for (let k = 0; k < (wave ? 4 : 2); k++) blob(sx * (.42 + (wave ? (k % 2) * .05 : 0)), .86 - k * (wave ? .12 : .2), .03, .13, wave ? .11 : .2, .19); blob(0, .86 - len / 2, -.26, .48, .3 + len / 2, .27); };
+    const drape = (len, wave) => {
+      for (const sx of [-1, 1]) {
+        if (!wave) { for (let k = 0; k < 2; k++) blob(sx * .42, .86 - k * .2, .03, .13, .2, .19); continue; }
+        for (let k = 0; k < 2; k++) { const c = mesh(new THREE.CapsuleGeometry(.12, .16, 4, 10), hm, sx * (.44 + k * .03), .84 - k * .24, .03, g); c.rotation.z = sx * (k ? -.35 : .3); c.castShadow = false; }   // 大波浪：兩段一左一右彎下來，平順不做小球
+      }
+      blob(0, .86 - len / 2, -.26, .48, .3 + len / 2, .27);
+    };
     if (st === 'mpart') for (const sx of [-1, 1]) blob(sx * .2, 1.33, .24, .2, .1, .14, -.5, 0, sx * -.3);   // 中分兩邊各一片蓬起的弧度
     if (st === 'comma') tor(.07, .025, -.17, 1.13, .47, 0, 0, .6, Math.PI * 1.4);                          // 逗號瀏海：額前一撮往內捲成逗號
     if (st === 'fade') { blob(0, 1.31, .33, .3, .09, .15, -1.0); blob(.03, 1.4, .18, .3, .1, .2, -.6); }  // 兩側推短、頭頂往上抓
@@ -441,11 +453,8 @@ function dressFriend(L) {
       const tl = mesh(new THREE.CapsuleGeometry(.13, .4, 4, 10), hm, .45, .64, .1, g); tl.rotation.set(.45, 0, .1);
     }
     if (st === 'bun') blob(0, 1.45, -.32, .19, .19, .19);
-    if (st === 'perm') {                                                                                         // 燙捲：一圈小捲貼著頭
-      for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; if (Math.sin(a) > .55) continue; blob(Math.cos(a) * .42, 1.2, Math.sin(a) * .42 - .03, .12, .12, .12); }
-      for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2; blob(Math.cos(a) * .22, 1.43, Math.sin(a) * .22 - .04, .12, .1, .12); }
-      for (const x of [-.2, 0, .2]) blob(x, 1.28, .3 - Math.abs(x) * .3, .1, .09, .09);   // 額前小捲
-    }
+    if (st === 'silver') for (const sx of [-1, 1]) blob(sx * .44, .9, -.02, .1, .14, .2, 0, 0, sx * -.4);   // 長輩短髮：兩側髮尾微微往外收，平順不做小捲
+    if (st === 'gent') blob(-.08, 1.35, .27, .25, .07, .13, -.8, 0, .2);                                        // 紳士側分：前額往旁邊梳起的一道弧
     if (L.glasses) {
       for (const sx of [-1, 1]) mesh(new THREE.TorusGeometry(.12, .014, 6, 24), inkMat, sx * .16, .99, .5, g).rotation.y = sx * .3;
       mesh(new THREE.CylinderGeometry(.01, .01, .08, 6), inkMat, 0, 1.0, .53, g).rotation.z = Math.PI / 2;
