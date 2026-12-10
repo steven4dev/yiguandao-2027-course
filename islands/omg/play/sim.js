@@ -320,7 +320,9 @@ export function createSim(G, o) {
       const p = G.projs[i]; p.x += p.dx * p.sp * dt; p.z += p.dz * p.sp * dt; p.life -= dt;
       let gone = p.life <= 0;
       if (!gone) for (const b of OBS) { const w = obsNow(b); if (w && Math.hypot(p.x - w[0], p.z - w[1]) < w[2]) { gone = true; ringFx(R2(p.x), R2(p.z), .2, .9, 0xffffff, .25, 1); break; } }
-      if (!gone) for (const e of G.chars) if (e !== p.owner && e.alive && Math.hypot(e.x - p.x, e.z - p.z) < p.r + .65) { if (e.dashT > 0) continue; if (p.pierce) { p.hit = p.hit || new Set(); if (!p.hit.has(e)) { p.hit.add(e); own = p.ult ? p.owner : null; p.onHit(e); own = null; } continue; } own = p.ult ? p.owner : null; p.onHit(e); own = null; gone = true; break; }   // pierce：穿過去繼續飛，每人只打一次
+      if (!gone) for (const e of G.chars) if (e !== p.owner && e.alive && Math.hypot(e.x - p.x, e.z - p.z) < p.r + .65) { if (e.dashT > 0) continue;
+        if (e.block > G.rt && !p.ult && -(p.dx * e.fx + p.dz * e.fz) > .3) { pop('擋！', e.x, e.z, '#cfe0ff', 2.4); ringFx(R2(p.x), R2(p.z), .3, 1.6, 0xcfe0ff, .35, 1); sfx('clang'); gone = true; break; }   // 盾擊舉起的盾：正面飛來的普攻（氣功波、鼻毛等）整顆擋掉，不會穿過去打到後面的人
+        if (p.pierce) { p.hit = p.hit || new Set(); if (!p.hit.has(e)) { p.hit.add(e); own = p.ult ? p.owner : null; p.onHit(e); own = null; } continue; } own = p.ult ? p.owner : null; p.onHit(e); own = null; gone = true; break; }   // pierce：穿過去繼續飛，每人只打一次
       if (gone) G.projs.splice(i, 1);
     }
     for (let i = G.fields.length - 1; i >= 0; i--) { const f = G.fields[i]; f.life -= dt; own = f.own; f.upd(Math.min(1, 1 - Math.max(0, f.life) / f.max)); own = null; if (f.life <= 0) G.fields.splice(i, 1); }
