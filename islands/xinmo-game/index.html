@@ -453,7 +453,7 @@ body:has(#title:not([hidden])) #tr{display:none}body:has(#title:not([hidden])) .
 <script src="../../game/qrcode.js"></script>
 <script type="module">
 'use strict';
-const VER = 'v261211.02';
+const VER = 'v261211.03';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
@@ -596,7 +596,8 @@ let THREE;
 try { THREE = await import('three'); } catch (e) { $('loading').textContent = '3D 引擎載入失敗，請確認網路後重新整理'; throw e; }
 const cv = $('cv'), ov = $('ov'), ctx = ov.getContext('2d');
 let W = 0, H = 0, DPR = 1, dprCap = Math.min(window.devicePixelRatio || 1, 1.75), vignette = null;
-const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' });
+const CUT = new URLSearchParams(location.search).has('cut');   // 測試用：?gallery=se&cut 透明背景、不畫地板（印海報用）
+const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance', alpha: CUT, preserveDrawingBuffer: CUT });
 const scene = new THREE.Scene();
 const SKY = { base: new THREE.Color('#0d0718'), doom: new THREE.Color('#3a0410'), gold: new THREE.Color('#4a3010'), star: new THREE.Color('#050a30') };
 scene.background = SKY.base.clone(); scene.fog = new THREE.Fog(SKY.base.clone(), 900, 2200);
@@ -1026,6 +1027,7 @@ function drawPreview(t) { if (!PV || !PV.F) return; PV.F.root.rotation.y = Math.
 const hsh = (a, b, k) => { let h = (a * 374761393 + b * 668265263 + k * 2246822519) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const ROCK_C = [RGB('#4a3660'), RGB('#3a2a4c'), RGB('#5a4470')], LANT_C = RGB('#5a4a66'), LAMP_C = RGB('#ffd36b');
 function decor(now) {
+  if (CUT) return;
   const C = 360, R = curVR + 200, x0 = Math.floor((CAM.x - R) / C), x1 = Math.floor((CAM.x + R) / C), z0 = Math.floor((CAM.z - R) / C), z1 = Math.floor((CAM.z + R) / C);
   for (let ix = x0; ix <= x1; ix++) for (let iz = z0; iz <= z1; iz++) {
     const n = Math.floor(hsh(ix, iz, 1) * 3);
@@ -1102,7 +1104,13 @@ if (SS) {
     { n: '合', t: '一諾千金', name: '守時守約，萬魔退散', sub: '守約・齊發' });
   BAO_NAME.splice(0, 3, '鈴鐺珠', '翡翠珠', '集合珠');
   ET.kao.name = '失約大魔王'; ET.jie.name = '失信大魔';
+  GEN_NAME.q = '男生'; GEN_NAME.k = '女生';
 }
+// 活動模式（守時篇）：?min=7 → 整局約 7 分鐘、第 6 分鐘失信大魔出現（配合 10 分鐘的休息時間）
+// 做法：遊戲內的時鐘跑快 TK 倍（出怪、魔王、開放武器的節奏一起壓縮），畫面上的計時和成績卡顯示真實時間
+const ACT_MIN = SS && +Q.get('min') ? Math.max(3, Math.min(10, +Q.get('min'))) : 0;
+const TK = ACT_MIN ? 600 / ((ACT_MIN - 1) * 60) : 1;
+const realT = () => G.t / TK;
 // 文字也跟著角色包走：T(原版, 守時篇)
 const T = (a, b) => (SS ? b : a);
 const SUBT = T('持守八德・淨化心魔', '守時守約・打敗心魔');
@@ -1112,6 +1120,11 @@ if (SS) {
   set('#title h1', '心魔島<small style="display:block;font-size:.42em;letter-spacing:.3em;margin-top:2px">守時篇</small>');
   set('#title .sub', SUBT);
   set('#lvup .mt', '時間存摺滿了・升級');
+  set('#cnt', '<span>打倒 <b id="kills">0</b></span><span>💰 金幣 <b id="coins">0</b></span>');
+  set('#genSeg', '<i class="segPill"></i><button role="radio" data-g="q">男生</button><button role="radio" data-g="n">不分</button><button role="radio" data-g="k">女生</button>');
+  document.querySelector('#genSeg').setAttribute('aria-label', '選擇男生、不分或女生');
+  document.querySelectorAll('.joinCta').forEach((a) => a.remove());   // 泰國佛堂活動用不到社青班報名
+  if (ACT_MIN) { const w = ACT_MIN - 1; set('#howBox .endmsg', `約好的時間快到了，滑手機、賴床、拖延化成心魔，<br>排山倒海湧來。你只管移動，武器會自己出手；<br>集滿寶珠，施展大招。撐過 ${w} 分鐘，迎戰失信大魔。`); }
   set('#title .story', '滑手機、賴床、拖延化成心魔排山倒海湧來，<br>守時武器自動出手，集滿寶珠施展大招！');
   set('#howBox .endmsg', '約好的時間快到了，滑手機、賴床、拖延化成心魔，<br>排山倒海湧來。你只管移動，武器會自己出手；<br>集滿寶珠，施展大招。撐過十分鐘，迎戰失信大魔。');
   set('#howBox .how', '⌨️ 電腦：WASD／方向鍵移動<br>📱 左下是搖桿，也可以在畫面任一處按住拖曳；右下是大招按鈕<br>大招分別收集：鈴鐺珠（打倒心魔掉落）、翡翠珠（連擊）、集合珠（菁英與魔王掉落），集滿就能施展（電腦按 1、2、3）');
@@ -1133,8 +1146,8 @@ function newRun() {
   addWep('xiao'); recalc();
   if (T0) { G.nextWave = Math.ceil((T0 + 1) / 60) * 60 + 30; G.nextElite = T0 + 10; G.boss1 = T0 > 300; G.nextHorde = T0 + 30; }
 }
-const XR = +Q.get('xr') || 1;   // 升級所需功德倍率（節奏調整；?xr= 測試用）
-const xpNeed = (lv) => Math.floor((3 + lv * 2.5 + lv * lv * 0.22) * XR);
+const XR = +Q.get('xr') || 1, XK = ACT_MIN ? (+Q.get('xk') || 0.85) : 1;   // 升級所需功德倍率（節奏調整；?xr= 測試用）
+const xpNeed = (lv) => Math.floor((3 + lv * 2.5 + lv * lv * 0.22) * XR * XK);
 const plv = (id) => { const p = P.pas.find((x) => x.id === id); return p ? p.lv : 0; };
 function recalc() {
   const rg = G.rageT > 0;   // 萬法歸一：十息暴走（傷害 ×1.5、出手間隔 ×0.6）
@@ -1224,7 +1237,7 @@ function spawning(dt) {
   }
   if (G.t >= G.nextElite) { G.nextElite += 48; const n = G.t > 300 ? 2 : 1; for (let i = 0; i < n; i++) spawnAround(pickType(), { elite: true }); }
   if (!G.boss1 && G.t >= 300) { G.boss1 = true; G.boss = spawnAround('kao'); banner(T('魔考當前', '失約大魔王出現'), T('考驗來了，信心別動搖', '鬧鐘響了，說好的別忘記'), 'red'); SFX.warn(); shake(10); }
-  if (!G.warned && G.t >= RUN - 30) { G.warned = true; banner(T('末劫將至', '失信大魔快來了'), '天色變了……', 'red'); SFX.warn(); }
+  if (!G.warned && G.t >= RUN - 30) { G.warned = true; banner(T('末劫將至', '失信大魔快來了'), T('天色變了……', '最後關頭，撐住！'), 'red'); SFX.warn(); }
   if (!G.boss2 && G.t >= RUN) { G.boss2 = true; G.boss = spawnAround('jie'); banner(T('末劫降臨', '失信大魔降臨'), T('持守到最後一刻！', '守住約定到最後一刻！'), 'red'); SFX.warn(); shake(16); }
 }
 
@@ -1252,7 +1265,7 @@ function kill(e, quiet = false) {
   if (G.combo % (40 * Math.ceil(1 + G.t / 150)) === 0) { const a = rand(0, TAU); picks.push({ k: 'bao1', x: P.x + Math.cos(a) * 70, y: P.y + Math.sin(a) * 70 }); }   // 青玉珠：連擊每滿 40（越後期門檻越高：40、80…200）
   burst(e.x, e.y, e.col, e.boss ? 90 : e.elite ? 30 : 7, e.boss ? 520 : e.elite ? 280 : 170, e.boss ? 6 : 3);
   if (e.boss === 2) { winSeq(e); return; }
-  if (e.boss) { for (let i = 0; i < 9; i++) picks.push({ k: i < 6 ? 'bao2' : 'bao0', x: e.x + rand(-60, 60), y: e.y + rand(-60, 60) }); picks.push({ k: 'chest', x: e.x, y: e.y, n: 5 }); shake(16); SFX.boom(); banner('魔考已過', '心志更加堅定', ''); G.boss = null; flash('#fff', 0.6); }
+  if (e.boss) { for (let i = 0; i < 9; i++) picks.push({ k: i < 6 ? 'bao2' : 'bao0', x: e.x + rand(-60, 60), y: e.y + rand(-60, 60) }); picks.push({ k: 'chest', x: e.x, y: e.y, n: 5 }); shake(16); SFX.boom(); banner(T('魔考已過', '打敗失約大魔王'), T('心志更加堅定', '說到做到，信用 +1'), ''); G.boss = null; flash('#fff', 0.6); }
   else if (e.elite) { for (let i = 0; i < 3; i++) picks.push({ k: 'bao2', x: e.x + rand(-40, 40), y: e.y + rand(-40, 40) }); picks.push({ k: 'chest', x: e.x, y: e.y }); shake(6); SFX.boom(); }
   dropGem(e.x, e.y, e.xp * (G.harvT > 0 ? 2 : 1)); if (G.harvT > 0 && Math.random() < 0.3) G.coins++;
   if (Math.random() < Math.max(0.004, 0.022 - G.t * 0.00003)) picks.push({ k: 'bao0', x: e.x - 8, y: e.y });   // 金光珠：淨化心魔隨機掉落（後期心魔多，機率慢慢降低）
@@ -1522,7 +1535,7 @@ function update(rdt) {
   const dt = rdt * G.slow;
   if (G.dieT) { G.dieT -= rdt; G.slow = 0.25; if (G.dieT <= 0) endGame(false); }
   if (G.won) { G.winT -= rdt; if (G.winT <= 0) { endGame(true); return; } }
-  G.t += dt;
+  G.t += dt * TK;
   if (G.mp && mpTick(rdt)) return;
   // 移動
   let mx = 0, my = 0;
@@ -1594,7 +1607,7 @@ function update(rdt) {
       picks[i] = picks[picks.length - 1]; picks.pop();
       if (p.k === 'coin') { G.coins++; SFX.coin(); }
       else if (p.k === 'bento') { heal(35); burst(P.x, P.y, '#5af0c0', 16, 200); SFX.gem(); nums.push({ x: P.x, y: P.y - 30, v: '+35', life: 1, heal: true }); }
-      else if (p.k === 'magnet') { for (const g of gems) g.m = true; for (const q of picks) if (q.k.startsWith('bao')) q.m = true; banner('一線牽', T('功德全部吸過來', '經驗值全部吸過來'), ''); SFX.ready(); }
+      else if (p.k === 'magnet') { for (const g of gems) g.m = true; for (const q of picks) if (q.k.startsWith('bao')) q.m = true; banner(T('一線牽', '大磁鐵'), T('功德全部吸過來', '經驗值全部吸過來'), ''); SFX.ready(); }
       else if (p.k === 'chest') openChest(p.n);
       else if (p.k.startsWith('bao')) gainBao(+p.k[3]);
     }
@@ -1622,7 +1635,7 @@ function winSeq(e) {
   for (const x of enemies) if (!x.dead && x !== e) kill(x, true);
   ebul = []; flash('#fff6d6', 1); shake(30); SFX.boom(); duck(0.5, 0.1);   // 收圓樂段在音樂聲道上，不能壓低
   musCue('win');   // 收圓樂段：B♭ → C → D 大調
-  banner('收圓', '返本還原', '');
+  banner(T('收圓', '一諾千金'), T('返本還原', '守住約定，信用滿分'), '');
 }
 
 /* ═════════════ 繪圖：3D 場景＋上面一層 2D（數字、搖桿、劇場字幕） ═════════════ */
@@ -1643,7 +1656,7 @@ function render(now, rdt) {
   CAM.k += (CAM.kT - CAM.k) * l; CAM.pitch += (CAM.pT - CAM.pitch) * l;
   CAM.yaw = play ? CAM.yaw * (1 - l) : now * 0.06;
   CAM.x += (P.x - CAM.x) * Math.min(1, rdt * 10); CAM.z += (P.y - CAM.z) * Math.min(1, rdt * 10);
-  if (GALLERY) { CAM.x = 0; CAM.z = -10; CAM.yaw = 0; CAM.k = 0.62; CAM.pitch = 0.7; }   // 測試用圖鑑：鏡頭固定在心魔前面
+  if (GALLERY) { CAM.x = 0; CAM.z = -10; CAM.yaw = 0; CAM.k = 0.62; CAM.pitch = +(Q.get('pitch') || 0.7); }   // 測試用圖鑑：鏡頭固定在心魔前面
   const sh = (G.shake || 0) * 1.6;
   placeCam(CAM.x, CAM.z, CAM.k, CAM.pitch, CAM.yaw, rand(-sh, sh), rand(-sh, sh));
   camQ.copy(cam.quaternion);
@@ -1656,7 +1669,7 @@ function render(now, rdt) {
   if (play && G.t > RUN - 30 && !G.won) _sky.lerp(SKY.doom, clamp((G.t - RUN + 30) / 30, 0, 1) * (0.75 + Math.sin(now * 2) * 0.15));
   if (U && U.k === 2 && U.t > 0.6) _sky.lerp(SKY.star, 0.8);
   if (G.won) _sky.lerp(SKY.gold, 0.8);
-  scene.background.copy(_sky); scene.fog.color.copy(_sky);
+  if (CUT) { scene.background = null; ground.visible = false; } else scene.background.copy(_sky); scene.fog.color.copy(_sky);
   ground.position.set(Math.round(CAM.x / 512) * 512, 0, Math.round(CAM.z / 512) * 512);
   heroLight.position.set(P.x, 80, P.y); heroLight.intensity = play ? 2.6 : 0;
   fxLight.position.set(P.x, 420, P.y); fxLight.intensity = G.flash * 2.5;
@@ -1685,8 +1698,8 @@ function render(now, rdt) {
       ep.body.put(e.x, hop, e.y, _q, ms, ms, ms, tint);
       _p.set(0, M.fy * ms, M.fz * ms).applyQuaternion(_q);
       if (!(ET[e.type].blink && !GALLERY && Math.sin(now * 9 + e.ph) > 0.6)) ep.face.put(e.x + _p.x, hop + _p.y, e.y + _p.z, _q, M.fw * ms, M.fh * ms, 1, e.flash > 0 ? [1.6, 1.6, 1.6] : C_.one);
-      P_GLOWF.flat(e.x, e.y, 1.5, e.r * 3.6, e.r * 3.6, 0, ep.rgb, 0.35);
-      P_SHADOW.flat(e.x, e.y, 0.8, e.r * 2.3, e.r * 1.7, 0, C_.one);
+      if (!CUT) P_GLOWF.flat(e.x, e.y, 1.5, e.r * 3.6, e.r * 3.6, 0, ep.rgb, 0.35);
+      if (!CUT) P_SHADOW.flat(e.x, e.y, 0.8, e.r * 2.3, e.r * 1.7, 0, C_.one);
       if (e.elite) P_RING.flat(e.x, e.y, 2, e.r * 3.2, e.r * 3.2, now, C_.gold, 0.7);
       if (e.gift) P_RING.flat(e.x, e.y, 2.2, e.r * 2.8, e.r * 2.8, -now, C_.pink, 1);
       continue;
@@ -1870,7 +1883,7 @@ function hud() {
   if (G.state === 'title') return;
   $('xpfill').style.width = (P.xp / P.next) * 100 + '%';
   setText('lv', 'Lv ' + P.lv); setText('kills', G.kills.toLocaleString()); setText('coins', G.coins);
-  setText('timer', G.boss2 ? T('末劫', '大魔') : mmss(Math.min(G.t, RUN)));
+  setText('timer', G.boss2 ? T('末劫', '大魔') : mmss(Math.min(G.t, RUN) / TK));
   $('timer').classList.toggle('doom', G.t > RUN - 30);
   const b = G.boss && !G.boss.dead ? G.boss : null;
   $('bossbar').hidden = !b; if (b) { setText('bossname', ET[b.type].name); $('bossfill').style.width = Math.max(0, b.hp / b.maxHp) * 100 + '%'; }
@@ -1919,14 +1932,14 @@ function options(n, chest = false) {
 function cardHTML(o) {
   if (SAVE.kid) {   // 兒童版：圖示＋名字＋一句話；不放長提示
     if (o.k === 'heal') return `<div class="ci p">🍱</div><div><div class="cn">便當</div><div class="cdsc">吃了補血！</div></div>`;
-    if (o.k === 'coin') return `<div class="ci p">💰</div><div><div class="cn">天幣 +10</div><div class="cdsc">收進口袋</div></div>`;
+    if (o.k === 'coin') return `<div class="ci p">💰</div><div><div class="cn">${T('天幣', '金幣')} +10</div><div class="cdsc">收進口袋</div></div>`;
     if (o.k === 'evo') { const d = WEP[o.id]; return `<div class="ci">${d.ch}</div><div><div class="cn">${d.evoName}<span class="tag">🌟 變身</span></div><div class="cdsc">${d.ke}</div></div>`; }
     if (o.k === 'wep') { const d = WEP[o.id], w = P.weps.find((x) => x.id === o.id); return `<div class="ci">${d.ch}</div><div><div class="cn">${d.name}${w ? `<span class="tag">升級 Lv${w.lv + 1}</span>` : '<span class="tag new">新！</span>'}</div><div class="cdsc">${d.kd}</div></div>`; }
     const d = PAS[o.id], p = P.pas.find((x) => x.id === o.id), pw = pairWep(o.id);
     return `<div class="ci p">${d.ic}</div><div><div class="cn">${d.name}${p ? `<span class="tag">升級 Lv${p.lv + 1}</span>` : '<span class="tag new">新！</span>'}${pw ? `<span class="tag pair">🔗 ${WEP[pw.id].ch}的好搭檔</span>` : ''}</div><div class="cdsc">${d.kd}</div></div>`;
   }
   if (o.k === 'heal') return `<div class="ci p">🍱</div><div><div class="cn">素食便當</div><div class="cdsc">回復 50 生命</div></div>`;
-  if (o.k === 'coin') return `<div class="ci p">💰</div><div><div class="cn">天幣 +10</div><div class="cdsc">資產帶不走，天幣留下</div></div>`;
+  if (o.k === 'coin') return `<div class="ci p">💰</div><div><div class="cn">${T('天幣', '金幣')} +10</div><div class="cdsc">${T('資產帶不走，天幣留下', '收進信用存摺')}</div></div>`;
   if (o.k === 'evo') { const d = WEP[o.id]; return `<div class="ci">${d.ch}</div><div><div class="cn">${d.evoName}<span class="tag">進化</span></div><div class="cdsc">${d.evoDesc}</div></div>`; }
   if (o.k === 'wep') {
     const d = WEP[o.id], w = P.weps.find((x) => x.id === o.id), p = PAS[d.evo];
@@ -1965,7 +1978,7 @@ const COLLECT = [], ARR = [];
 function collectFx(o, delay = 0, off = 0, many = 1) {
   let ic, name, sub = '', dest = 'tl', kind = '';
   if (o.k === 'heal') { ic = '🍱'; name = '素食便當'; sub = '+50 生命'; dest = 'tr'; kind = 'heal'; burst(P.x, P.y, '#5af0c0', 14, 220, 4); nums.push({ x: P.x, y: P.y - 40, v: '+50', life: 1.1, heal: true }); }
-  else if (o.k === 'coin') { ic = '💰'; name = '天幣'; sub = '+10'; dest = 'tr'; kind = 'coin'; }
+  else if (o.k === 'coin') { ic = '💰'; name = T('天幣', '金幣'); sub = '+10'; dest = 'tr'; kind = 'coin'; }
   else if (o.k === 'evo') { ic = WEP[o.id].ch; name = WEP[o.id].evoName; sub = '進化！'; }
   else if (o.k === 'wep') { const w = P.weps.find((x) => x.id === o.id); ic = WEP[o.id].ch; name = WEP[o.id].name; sub = w ? `Lv ${w.lv}` : 'NEW'; }
   else { const p = P.pas.find((x) => x.id === o.id); ic = PAS[o.id].ic; name = PAS[o.id].name; sub = p ? `Lv ${p.lv}` : 'NEW'; }
@@ -2077,7 +2090,7 @@ function startGame(mp) {
   $('hud').hidden = false; $('btnPause').hidden = !!G.mp; $('btnAuto').hidden = !AUTO.ok || !!G.mp; $('btnAuto').classList.remove('on'); $('ults').hidden = false; $('mpBoard').hidden = !G.mp; hudCache = {};
   CAM.x = P.x; CAM.z = P.y;
   if (G.mp) banner(G.mp.mode === 'timed' ? '五分鐘共修' : '堅持到底', G.mp.mode === 'timed' ? '比比看誰淨化得多・連擊每 100 贈一關' : '撐到最後的同修勝出・連擊每 100 贈一關', '');
-  else banner('心魔來襲', T('持守八德，撐過十分鐘', '守時守約，撐過十分鐘'), '');
+  else banner('心魔來襲', T('持守八德，撐過十分鐘', ACT_MIN ? `守時守約，撐過 ${ACT_MIN - 1} 分鐘` : '守時守約，撐過十分鐘'), '');
   SAVE.plays++; persist();
 }
 function pauseGame() { if (G.state !== 'play' || G.mp || G.demo) return;   // 切磋中不能暫停（同修還在打）
@@ -2125,19 +2138,23 @@ function endGame(win) {
   if (win && !G.cheated && !G.mp) gc('動作/心魔島/收圓');
   if (G.mp) { mpLocalEnd(!!win); return; }   // 切磋琢磨：交給練功坊結算
   G.state = 'over'; BGM.on = true;   // 結算畫面回到靜心
-  const t = Math.round(G.t), rec = { win, t, kills: G.kills, lv: P.lv };
+  const t = Math.round(realT()), rec = { win, t, kills: G.kills, lv: P.lv };
+  G.doneAt = new Date();   // 守時篇：成績卡上的完成時間（手機自己的時鐘）
   const b = SAVE.best, better = !G.cheated && (!b || (win && !b.win) || (win === !!b.win && (t > b.t || (t === b.t && G.kills > b.kills))));
   if (better) SAVE.best = rec;
   if (!G.cheated) { SAVE.coins += G.coins; if (win && !TESTING) SAVE.wins++; } persist();   // 群島的「首次收圓」徽章看 wins；🤖 自動打怪的一局不計
   $('over').classList.toggle('win', win);
-  $('overT').textContent = win ? '收圓・返本還原' : '原靈暫歇';
-  $('overM').innerHTML = win ? '末劫已化，心魔盡淨。<br>原靈循著光，回到理天的家。' : '修道路上跌倒不要緊，<br>重新站起來，就是最好的功夫。';
-  $('overStats').innerHTML = [[mmss(Math.min(t, 5999)), '撐了多久'], [G.kills.toLocaleString(), '淨化心魔'], ['Lv ' + P.lv, '修為等級'], [G.cheated ? '—' : '+' + G.coins, '天幣']].map(([v, l]) => `<div class="st"><b>${v}</b><span>${l}</span></div>`).join('');
+  $('overT').textContent = SS ? (win ? '一諾千金' : '下次再挑戰') : win ? '收圓・返本還原' : '原靈暫歇';
+  $('overM').innerHTML = SS ? (win ? '失信大魔被打倒了！<br>說到做到，信用存摺又存了一筆。' : '跌倒不要緊，<br>重新站起來，就是最好的功夫。') + '<br><b style="color:#ffd36b">🔔 鈴聲響了，就回到座位喔！</b>'
+    : win ? '末劫已化，心魔盡淨。<br>原靈循著光，回到理天的家。' : '修道路上跌倒不要緊，<br>重新站起來，就是最好的功夫。';
+  $('overStats').innerHTML = (SS ? [[mmss(Math.min(t, 5999)), '撐了多久'], [G.kills.toLocaleString(), '打倒心魔'], ['Lv ' + P.lv, '等級'], [hhmmss(G.doneAt), '完成時間']]
+    : [[mmss(Math.min(t, 5999)), '撐了多久'], [G.kills.toLocaleString(), '淨化心魔'], ['Lv ' + P.lv, '修為等級'], [G.cheated ? '—' : '+' + G.coins, '天幣']]).map(([v, l]) => `<div class="st"><b>${v}</b><span>${l}</span></div>`).join('');
   $('overBuild').innerHTML = slotsHTML();
-  $('overRec').textContent = G.cheated ? '🤖 自動打怪：這一局不計入紀錄、天幣與徽章' : (better ? '🎉 新紀錄！' : `最佳紀錄：${SAVE.best.win ? '收圓 ' : ''}${mmss(SAVE.best.t)}・淨化 ${SAVE.best.kills}`) + `　累計天幣 ${SAVE.coins}`;
+  $('overRec').textContent = G.cheated ? '🤖 自動打怪：這一局不計入紀錄、天幣與徽章' : (better ? '🎉 新紀錄！' : `最佳紀錄：${SAVE.best.win ? T('收圓 ', '過關 ') : ''}${mmss(SAVE.best.t)}・${T('淨化', '打倒')} ${SAVE.best.kills}`) + `　累計${T('天幣', '金幣')} ${SAVE.coins}`;
   $('over').hidden = false; $('btnPause').hidden = true; $('btnAuto').hidden = true; $('ults').hidden = true;
 }
-function showRec() { const b = SAVE.best; $('rec').textContent = b ? `最佳紀錄：${b.win ? '🏆 收圓・' : ''}${mmss(b.t)}・淨化 ${b.kills}　累計天幣 ${SAVE.coins}` : ''; }
+function hhmmss(d) { const p = (n) => String(n).padStart(2, '0'); return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; }
+function showRec() { const b = SAVE.best; $('rec').textContent = b ? `最佳紀錄：${b.win ? T('🏆 收圓・', '🏆 過關・') : ''}${mmss(b.t)}・${T('淨化', '打倒')} ${b.kills}　累計${T('天幣', '金幣')} ${SAVE.coins}` : ''; }
 showRec();
 function setSoundIcon() { $('btnSound').textContent = SAVE.muted ? '🔇' : '🔊'; $('tSndOn').style.display = SAVE.muted ? 'none' : ''; $('tSndOff').style.display = SAVE.muted ? '' : 'none'; $('tSnd').classList.toggle('off', SAVE.muted); $('tSnd').setAttribute('aria-label', SAVE.muted ? '聲音：關' : '聲音：開'); }
 $('tSnd').onclick = (e) => $('btnSound').onclick(e);   // 標題畫面下排的聲音鈕：跟右上角同一顆開關
@@ -2313,7 +2330,7 @@ function mpQR(el, text) {
 }
 function mpShow(id) { for (const x of ['title', 'mp', 'mpWait', 'mpEnd', 'over']) $(x).hidden = x !== id; }
 function mpMsg(t, which = 'mpMsg') { $(which).textContent = t || ''; }
-async function mpHealth() { try { const r = await fetch(MP_API + '/health', { cache: 'no-store' }); if ((await r.json()).ok) { $('btnMP').hidden = false; $('playSeg').hidden = false; return true; } } catch (e) {} return false; }
+async function mpHealth() { try { const r = await fetch(MP_API + '/health', { cache: 'no-store' }); if ((await r.json()).ok) { if (SS) return false; $('btnMP').hidden = false; $('playSeg').hidden = false; return true; } } catch (e) {} return false; }
 function mpOpenEntry(code = '') {
   genReset(); gc('動作/心魔島/打開練功坊');
   audio(); mpShow('mp'); $('mpEntry').hidden = false; $('mpRoom').hidden = true; mpMsg('');
@@ -2735,10 +2752,10 @@ function cardChip(g, x, y, text, gold, w = 72) {
   g.fillStyle = gold ? '#2a1300' : '#ffcf5a'; g.textAlign = 'center'; g.fillText(text, x + w / 2, y + w / 2 + 2); return w;
 }
 function makeSoloCard(land = cardLand()) {
-  const { c, g, W2, land: L, RX, RW } = cardBase(land), win = !!G.won, t = Math.round(G.t);
-  const who = `${SAVE.name ? SAVE.name + '・' : ''}${GEN_NAME[myGen()] ? GEN_NAME[myGen()] + '・' : ''}${new Date().toLocaleDateString('zh-TW')}${G.cheated ? '・🤖自動' : ''}`;
-  const stats = [[mmss(Math.min(t, 5999)), '撐了多久'], [G.kills.toLocaleString(), '淨化心魔'], ['Lv ' + P.lv, '修為等級'], [G.maxCombo.toLocaleString(), '最高連擊']];
-  const un = G.ultN || [0, 0, 0], ultN = un.reduce((a, b) => a + b, 0), title = win ? '收圓・返本還原' : '原靈暫歇';
+  const { c, g, W2, land: L, RX, RW } = cardBase(land), win = !!G.won, t = Math.round(realT());
+  const who = `${SAVE.name ? SAVE.name + '・' : ''}${GEN_NAME[myGen()] ? GEN_NAME[myGen()] + '・' : ''}${new Date().toLocaleDateString('zh-TW')}${SS && G.doneAt ? ' ' + hhmmss(G.doneAt) : ''}${G.cheated ? '・🤖自動' : ''}`;
+  const stats = [[mmss(Math.min(t, 5999)), '撐了多久'], [G.kills.toLocaleString(), T('淨化心魔', '打倒心魔')], ['Lv ' + P.lv, T('修為等級', '等級')], SS && G.doneAt ? [hhmmss(G.doneAt), '完成時間'] : [G.maxCombo.toLocaleString(), '最高連擊']];
+  const un = G.ultN || [0, 0, 0], ultN = un.reduce((a, b) => a + b, 0), title = SS ? (win ? '一諾千金' : '下次再挑戰') : win ? '收圓・返本還原' : '原靈暫歇';
   if (L) {   // 橫式：右欄由上到下——結語、日期、四格成績、八德八修持、三寶次數
     const cx = RX + RW / 2;
     g.textAlign = 'center'; g.font = `900 78px ${SERIF}`; glowStroke(g, title, cx, 130, 78, win ? '255,207,90' : '255,106,58'); g.fillStyle = win ? '#fff6d6' : '#ffe9a8'; g.fillText(title, cx, 130);
@@ -2921,7 +2938,9 @@ startDemo();
 if (GALLERY) {
   newRun(); G.state = 'title'; enemies = []; P.x = 0; P.y = 330;
   const row = (ts, y, gap) => ts.forEach((t, i) => { const e = makeEnemy(t, (i - (ts.length - 1) / 2) * gap, y); e.ox = e.x; e.oy = e.y; e.ph = 0; if (e.boss) e.r *= 0.55; });   // 魔王縮小才排得進同一個畫面
-  row(['se', 'lan', 'qi', 'jiu'], -170, 95); row(['yi', 'cai', 'ao'], -70, 110); row(['kao', 'jie'], 70, 190);
+  const solo = Q.get('gallery');   // ?gallery=se：只擺一隻，放在正中間（印海報用）
+  if (ET[solo]) { const vs = (MODEL[solo] && MODEL[solo].vs) || 1, e = makeEnemy(solo, 0, +(Q.get('gy') || 10)); e.ox = e.x; e.oy = e.y; e.ph = 0; e.r = +(Q.get('gr') || 34) / vs; }   // ?gallery=empty：只有地板（印海報時拿來去背）
+  else if (solo !== 'empty') { row(['se', 'lan', 'qi', 'jiu'], -170, 95); row(['yi', 'cai', 'ao'], -70, 110); row(['kao', 'jie'], 70, 190); }
   titleTick = () => { $('soundHint').hidden = true; }; document.querySelectorAll('.scr').forEach((el) => { el.hidden = true; }); G.clean = true;
 }
 // 從群島點進來、或直接打開：先把聲音引擎準備好（瀏覽器通常還不讓出聲）→ 試著自動恢復；不行就顯示「點一下畫面就有聲音」，點任何地方就開始（靜心配樂＋展示畫面的音效）
