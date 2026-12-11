@@ -289,7 +289,7 @@ function makeDoll({ body, vest, hair, wings, scale = 1.15, outline = true, flowe
   if (hair) { const h = mesh(new THREE.SphereGeometry(.535, 24, 12, 0, Math.PI * 2, 0, Math.PI * .36), lam(hair), 0, .95, -.06); h.rotation.x = -.55; }
   const legs = [-1, 1].map(sx => { const hip = new THREE.Group(); hip.position.set(sx * .15, .26, .02); g.add(hip); const l = mesh(legGeo, legCol != null ? lam(legCol) : bm, 0, -.13, 0, hip); l.rotation.z = sx * .2; return hip; });
   const arms = [-1, 1].map(sx => { const sh = new THREE.Group(); sh.position.set(sx * .3, .52, 0); sh.rotation.z = sx * .9; g.add(sh); mesh(limbGeo, armCol != null ? lam(armCol) : bm, 0, -.14, 0, sh); return sh; });
-  if (dress) dress(mesh, g);
+  if (dress) dress(mesh, g, arms);
   const eyes = [];
   for (const sx of [-1, 1]) {
     const e = mesh(dotGeo, inkMat, sx * .15, .99, .48); e.scale.set(.052, .078, .03); e.rotation.y = sx * .3; eyes.push(e);
@@ -357,71 +357,107 @@ const STEAM = [0, 1, 2].map(i => { const s = put(ico, lam(0xffffff, { transparen
 const band = (y0, y1, pad, phi0 = 0, phiL = Math.PI * 2) => new THREE.LatheGeometry([...Array(7)].map((_, i) => { const y = y0 + (y1 - y0) * i / 6; return new THREE.Vector2(bodyR(y) + pad, y); }), 32, phi0, phiL);
 // 髮型：貼著頭型長出來的一層髮殼。HAIR_LINE 是每種髮型的髮際線高度（前額／兩側／後腦，0＝頭頂、1＝下巴），
 // 邊緣厚度漸漸收到貼頭，看起來是頭髮自然長在頭上，不是一頂帽子；不做分線，也不做齊瀏海
-// 第五個值是瀏海的樣子：arch 自然弧形／curtain 中分八字／blunt 平齊空氣瀏海／sweep 斜側瀏海／back 全部往後梳／M 額角後退／tufts 碎短瀏海
-// 參考 2026 台灣美妝媒體整理的流行髮型：男生微分碎蓋、韓系中分、逗號頭、兩側推高；女生鎖骨髮＋輕薄空氣瀏海、雲朵 Bob＋公主切、公主頭蝴蝶結、千金捲、高馬尾
+// 第五個值是瀏海的樣子：arch 自然弧形／blunt 平齊空氣瀏海／sweep 斜側瀏海／back 全部往後梳／M 額角後退／tufts 碎短瀏海
+// 參考 2026 台灣美妝媒體整理的流行髮型：男生微分碎蓋、紋理蓬鬆短髮、逗號頭、兩側推高；女生鎖骨髮＋輕薄空氣瀏海、雲朵 Bob＋公主切、公主頭蝴蝶結、千金捲、高馬尾
 // 第六個值是頭頂蓬度倍數
 const HAIR_LINE = {
-  crop: [.39, .5, .6, .05, 'tufts', 1.1], mpart: [.37, .47, .58, 0, 'curtain', 1.4], comma: [.36, .49, .6, -.06, 'sweep', 1.2], fade: [.25, .37, .5, 0, 'back', .8],
-  clav: [.42, .62, .74, 0, 'airy', 1], hime: [.41, .66, .7, 0, 'blunt', 1.5], halfup: [.38, .6, .7, 0, 'curtain', 1], wavy: [.38, .62, .74, .04, 'curtain', 1.1],
+  crop: [.39, .5, .6, .05, 'tufts', 1.1], mpart: [.37, .48, .58, .04, 'tufts', 1.35], comma: [.36, .49, .6, -.06, 'sweep', 1.2], fade: [.25, .37, .5, 0, 'back', .8],
+  clav: [.42, .62, .74, 0, 'airy', 1], hime: [.41, .66, .7, 0, 'blunt', 1.5], halfup: [.41, .6, .7, 0, 'airy', 1], wavy: [.36, .62, .74, -.13, 'sweep', 1.1],
   pony: [.24, .5, .6, 0, 'back', 1], elderM: [.22, .5, .62, 0, 'M', 1], silver: [.31, .56, .64, .04, 'arch', 1.25],
-  gent: [.27, .44, .56, .05, 'part', 1.2], wave: [.33, .42, .55, 0, 'wave', 1.3],
+  gent: [.27, .44, .56, .05, 'part', 1.2], slick: [.26, .34, .44, 0, 'slick', 1.9], wave: [.33, .42, .55, 0, 'wave', 1.3],
 };
-function hairCap([front, side, back, tilt, shape = 'arch', vol = 1]) {
-  const geo = new THREE.SphereGeometry(1, 64, 22, 0, Math.PI * 2, 0, Math.PI * .999), pos = geo.attributes.position, uv = geo.attributes.uv, HC = .95, HR = .47;
+function hairCap([front, side, back, tilt, shape = 'arch', vol = 1, flat = false]) {
+  const geo = new THREE.SphereGeometry(1, shape === 'slick' ? 160 : 64, shape === 'slick' ? 60 : 22, 0, Math.PI * 2, 0, Math.PI * .999), pos = geo.attributes.position, uv = geo.attributes.uv, HC = .95, HR = .47;
+  const cols = [];
   for (let k = 0; k < pos.count; k++) {
     const phi = uv.getX(k) * Math.PI * 2, t = 1 - uv.getY(k), fz = Math.sin(phi), fx = -Math.cos(phi);
-    const ff = Math.max(0, fz), w = shape === 'blunt' ? Math.sqrt(ff) : ff * ff * ff;   // 平齊瀏海：前額整片同一高度，看起來是一條平順的橫線
+    const ff = Math.max(0, fz), w = shape === 'blunt' ? Math.sqrt(ff) : shape === 'M' || shape === 'back' ? ff * ff * ff : Math.pow(ff, 1.4);   // 前額髮際線圓順，不在正中間收成尖角（看起來像中分）   // 平齊瀏海：前額整片同一高度，看起來是一條平順的橫線
     let lim = (fz > 0 ? side + (front - side) * w : side + (back - side) * fz * fz) + tilt * fx * ff;   // 前額、兩側到耳朵、後腦較低；tilt 讓一側較低＝斜瀏海
-    if (shape === 'curtain') lim -= (front > .37 ? .15 : .1) * Math.exp(-((fx / .2) ** 2)) * ff * ff;                       // 中分：正中間往上收，兩邊像窗簾往外垂
     if (shape === 'M') lim -= .06 * Math.exp(-(((Math.abs(fx) - .45) / .15) ** 2)) * ff;              // 額角後退
+    if (shape === 'slick') lim += .035 * Math.exp(-((fx / .09) ** 2)) * ff * ff;                       // 微微的美人尖：額前正中間髮際線往下一個小尖
     if (shape === 'sweep') lim += .05 * Math.sin(fx * 3) * ff * ff;                                  // 斜瀏海帶一點弧度
     if (shape === 'tufts') lim += .03 * (.5 + .5 * Math.sin(phi * 20)) * ff * ff;                  // 碎蓋：額前一撮一撮微微往下
     if (shape === 'airy') lim += .03 * (.5 + .5 * Math.sin(phi * 30)) * ff * ff;      // 輕薄空氣瀏海：細細一絲一絲，透得到額頭
     const th = t * lim * Math.PI, y = HC + HR * Math.cos(th), edge = Math.min(1, (lim * Math.PI - th) / .35);
     let mod = 0;
     if (shape === 'part') mod = (fx < .22 ? .035 * Math.min(1, (.22 - fx) * 3) : 0) - .02 * Math.exp(-(((fx - .26) / .05) ** 2)) * Math.max(0, Math.cos(th) - .3);   // 側分：分線那側壓平一道，另一側頭髮往旁邊梳出蓬度
+    if (shape === 'slick') { const X = fx * Math.sin(th), Z = fz * Math.sin(th); const r = .5 + .5 * Math.cos((X + .28 * Z) * 34), fade = edge * Math.min(1, Math.max(0, Math.cos(th) + .3) * 2), pl = Math.exp(-(((X - .44) / .03) ** 2)) * Math.min(1, Math.max(0, Z + .35) * 3), low = X > .46 ? Math.min(1, (X - .46) * 8) : 0;
+      mod = .11 * ff * ff * Math.sin(th) * (1 - .6 * low) - .012 * r * fade - .06 * pl - .02 * low * fade; cols.push(1 + 1.6 * (1 - r) * fade, pl, 0); }   // 旁分：分線那道壓深、顏色暗下去；分線外側較短較平，另一側整片往後往旁邊梳   // 油頭：額前往上蓬、整片刻出一道道往後（略偏一側）梳的梳痕
     if (shape === 'wave') mod = .04 * Math.sin(phi * 5 + th * 4) * Math.sin(th * 3);                                  // 短捲：幾道大大的、平順的波紋，不做一顆一顆
-    const hr = bodyR(Math.min(1.42, Math.max(.6, y))), st = Math.sin(th), ct = Math.cos(th), thick = .025 + (.012 + .035 * vol * Math.max(0, ct) + (vol - 1) * .03 + mod) * edge;
+    if (flat) { const [mf, ms, mb] = flat, ml = fz > 0 ? ms + (mf - ms) * Math.pow(ff, 1.4) : ms + (mb - ms) * fz * fz; cols.push(Math.min(1, Math.max(0, (lim - th / Math.PI) / Math.max(.01, lim - ml))), 0, 0); }   // 貼頭皮的髮渣：1＝頭髮下緣、0＝髮渣下緣（和膚色一樣）
+    const hr = bodyR(Math.min(1.42, Math.max(.6, y))), st = Math.sin(th), ct = Math.cos(th), thick = flat ? .014 : .025 + (.012 + .035 * vol * Math.max(0, ct) + (vol - 1) * .03 + mod) * edge;
     pos.setXYZ(k, fx * (hr + st * thick), y + ct * thick, fz * (hr + st * thick));
   }
+  if (cols.length) geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));   // 油頭梳痕：梳齒凸起的地方顏色亮一點，一道一道看得出來
   geo.computeVertexNormals(); return geo;
 }
 const FRIEND_LOOKS = [
-  { skin: 0xf6dcc4, hair: 0x2b2522, style: 'crop', name: '微分碎蓋', jacket: 0x34466b, shirt: 0xffffff, pants: 0x3c3f48, tag: true },                   // 男：微分碎蓋
+  { skin: 0xf6dcc4, hair: 0x2b2522, style: 'crop', name: '微分碎蓋', top: 'hoodie', jacket: 0x8c97a8, shirt: 0xffffff, pants: 0x3c3f48, tag: true },                   // 男：微分碎蓋
   { skin: 0xf8e0cb, hair: 0x8a6248, style: 'clav', name: '鎖骨髮＋空氣瀏海', jacket: 0xcdb48e, shirt: 0xf6efe2, pants: 0x34466b, bag: 0x8a6a4a },                // 女：奶茶色鎖骨髮＋空氣瀏海
-  { skin: 0xf2d2b6, hair: 0x3a2c26, style: 'mpart', name: '韓系中分', jacket: 0x6f7d52, shirt: 0xcfe2f3, pants: 0xb9a582, glasses: true, tag: true },    // 男：韓系中分
+  { skin: 0xf2d2b6, hair: 0x3a2c26, style: 'mpart', name: '紋理蓬鬆短髮', top: 'polo', jacket: 0x7c8a5a, shirt: 0xcfe2f3, pants: 0xb9a582, glasses: true, tag: true },    // 男：紋理蓬鬆短髮
   { skin: 0xf6dcc4, hair: 0x1f1b1c, style: 'hime', name: '雲朵Bob＋公主切', jacket: 0xb98585, shirt: 0xffffff, pants: 0x4f6f96, tag: true },                    // 女：雲朵 Bob＋公主切
-  { skin: 0xf0d2b8, hair: 0x231e1c, style: 'fade', name: '兩側推高', jacket: 0x55565e, shirt: 0xffffff, pants: 0x2f2f35, tag: true },                    // 男：兩側推高、頭頂往上抓
+  { skin: 0xf0d2b8, hair: 0x231e1c, style: 'fade', name: '兩側推高', top: 'polo', jacket: 0xf7f5ef, shirt: 0xffffff, pants: 0x3c3f48, tag: true },                    // 男：兩側推高、頭頂往上抓
   { skin: 0xf8e0cb, hair: 0x5e4438, style: 'halfup', name: '公主頭蝴蝶結', jacket: 0x9fb4c8, shirt: 0xffffff, pants: 0x55565e, bow: 0x2b2b33, tag: true },   // 女：公主頭＋黑色蝴蝶結
+  { skin: 0xf2d4ba, hair: 0x1c1816, style: 'slick', name: '兩側剃光油頭', top: 'shirt', jacket: 0x2a2d34, pants: 0xb9a582, tag: true },   // 男：兩側推光、頭頂往後梳的油頭
   { skin: 0xf6dcc4, hair: 0x221d1b, style: 'gent', name: '紳士側分', jacket: 0x2f3a52, shirt: 0xffffff, pants: 0x2f2f35, tag: true },    // 男：俐落側分、前額微微往上梳
-  { skin: 0xf2d2b6, hair: 0x2b2420, style: 'wave', name: '耳上短捲', jacket: 0x4c5560, shirt: 0xe9eef3, pants: 0x34466b, glasses: true }, // 男：剪到耳上的短捲髮
-  { skin: 0xf2d2b6, hair: 0x4a3a30, style: 'comma', name: '逗號頭', jacket: 0x5b7fa6, shirt: 0x9aa0a8, pants: 0x2f2f35, bag: 0x3d3d44 },               // 男：逗號頭
+  { skin: 0xf2d2b6, hair: 0x2b2420, style: 'wave', name: '耳上短捲', top: 'shirt', jacket: 0xbcd8f2, shirt: 0xe9eef3, pants: 0x34466b, glasses: true }, // 男：剪到耳上的短捲髮
+  { skin: 0xf2d2b6, hair: 0x4a3a30, style: 'comma', name: '逗號頭', top: 'hoodie', jacket: 0x5b7fa6, shirt: 0x9aa0a8, pants: 0x2f2f35, bag: 0x3d3d44 },               // 男：逗號頭
   { skin: 0xf6dcc4, hair: 0x6b4430, style: 'wavy', name: '千金捲', jacket: 0xe8dccb, shirt: 0xffffff, pants: 0x6b5a4c, bag: 0xb98a5e },                // 女：千金捲長髮
-  { skin: 0xf6dcc4, hair: 0x1f1b1c, style: 'pony', name: '高馬尾', jacket: 0xc98f8a, shirt: 0xffffff, pants: 0x4f6f96, tag: true },                    // 女：高馬尾
+  { skin: 0xf6dcc4, hair: 0x1f1b1c, style: 'pony', name: '高馬尾', top: 'shirt', jacket: 0xf6c6cf, shirt: 0xffffff, pants: 0x4f6f96, tag: true },                    // 女：高馬尾
   { skin: 0xf0d4bc, hair: 0xa9a6a1, style: 'elderM', name: '長輩・灰白短髮', jacket: 0x7d6450, shirt: 0xf2ecdc, pants: 0x5d564f, glasses: true, tag: true },   // 長輩：灰白短髮、開襟毛衣
   { skin: 0xf4dac6, hair: 0xd2cfca, style: 'silver', name: '長輩・銀灰短髮', jacket: 0x8a6f86, shirt: 0xf4eee6, pants: 0x4b4a52, bag: 0x6e4d3a, tag: true },     // 長輩：灰白燙捲髮
 ];
-// 亮色穿搭：外套換成明亮的顏色，褲子配深色或米白，讓會場更有朝氣；遊戲裡新朋友一半機率穿亮色
+// 換裝清單：POLO 衫、襯衫、帽T、亮色外套，配色走自然日常；遊戲裡新朋友六成機率換上其中一套
 const BRIGHT_OUTFITS = [
-  { oname: '芥末黃', jacket: 0xf2b33d, shirt: 0xffffff, pants: 0x34466b },
-  { oname: '珊瑚橘紅', jacket: 0xff7f6e, shirt: 0xfff6ec, pants: 0xe9e2d6 },
-  { oname: '薄荷綠', jacket: 0x7fd6b5, shirt: 0xffffff, pants: 0x3c4a5e },
-  { oname: '天空藍', jacket: 0x6fb7f2, shirt: 0xffffff, pants: 0xf2efe6 },
-  { oname: '薰衣草紫', jacket: 0xb79cf0, shirt: 0xffffff, pants: 0x55565e },
-  { oname: '橘色', jacket: 0xff9b3d, shirt: 0xfff3df, pants: 0x2f3a52 },
-  { oname: '鈷藍', jacket: 0x3d6fe0, shirt: 0xffffff, pants: 0xe8e2d4 },
-  { oname: '櫻花粉', jacket: 0xff8fb8, shirt: 0xffffff, pants: 0x6b7a90 },
+  { oname: '白色 POLO 衫', top: 'polo', jacket: 0xf7f5ef, pants: 0xb9a582 },
+  { oname: '海軍藍 POLO 衫', top: 'polo', jacket: 0x2f3f66, pants: 0xd9cdb4 },
+  { oname: '芥末黃 POLO 衫', top: 'polo', jacket: 0xf0b542, pants: 0x34466b },
+  { oname: '薄荷綠 POLO 衫', top: 'polo', jacket: 0x86d4b6, pants: 0x55565e },
+  { oname: '淺藍襯衫', top: 'shirt', jacket: 0xbcd8f2, pants: 0x2f3a52 },
+  { oname: '白襯衫', top: 'shirt', jacket: 0xf7f6f2, pants: 0x2f2f35 },
+  { oname: '粉色襯衫', top: 'shirt', jacket: 0xf6c6cf, pants: 0x6b7a90 },
+  { oname: '卡其襯衫', top: 'shirt', jacket: 0xd8c39c, pants: 0x3c3f48 },
+  { oname: '麻灰帽T', top: 'hoodie', jacket: 0xb7b9bd, pants: 0x2f2f35 },
+  { oname: '天空藍帽T', top: 'hoodie', jacket: 0x7fbdf0, pants: 0xe8e2d4 },
+  { oname: '珊瑚色帽T', top: 'hoodie', jacket: 0xff8a76, pants: 0x34466b },
+  { oname: '奶茶色帽T', top: 'hoodie', jacket: 0xc9a98a, pants: 0x4b4a52 },
+  { oname: '鈷藍外套', top: 'jacket', jacket: 0x3d6fe0, shirt: 0xffffff, pants: 0xe8e2d4 },
+  { oname: '芥末黃外套', top: 'jacket', jacket: 0xf2b33d, shirt: 0xffffff, pants: 0x34466b },
+  { oname: '薰衣草紫外套', top: 'jacket', jacket: 0xb79cf0, shirt: 0xffffff, pants: 0x55565e },
+  { oname: '櫻花粉外套', top: 'jacket', jacket: 0xff8fb8, shirt: 0xffffff, pants: 0x6b7a90 },
 ];
 const dressUp = (L, o) => o ? { ...L, ...o } : L;
 function dressFriend(L) {
-  return (mesh, g) => {
+  return (mesh, g, arms) => {
     const M = c => lam(c, { side: THREE.DoubleSide });
     mesh(band(.14, .3, .03), lam(L.pants), 0, 0, 0);                                      // 褲頭
-    mesh(band(.28, .69, .02), M(L.shirt), 0, 0, 0);                                       // 襯衫
-    mesh(band(.24, .66, .045, .5, Math.PI * 2 - 1), M(L.jacket), 0, 0, 0);                // 開襟外套（前面敞開）
-    for (const sx of [-1, 1]) {                                                           // 外套翻領、襯衫領
-      const lp = mesh(boxU, lam(new THREE.Color(L.jacket).multiplyScalar(.82).getHex()), sx * .2, .56, .4, g); lp.scale.set(.07, .2, .03); lp.rotation.set(-.35, sx * .5, sx * .35);
-      const cl = mesh(boxU, lam(L.shirt), sx * .08, .69, .43, g); cl.scale.set(.13, .07, .03); cl.rotation.set(-.6, sx * .25, sx * .6);
+    // 上衣款式：jacket 開襟外套＋襯衫／polo POLO 衫（短袖、立領、兩顆釦）／shirt 襯衫（領子＋一排釦）／hoodie 帽T（帽子垂在後面、口袋、抽繩）
+    const top = L.top || 'jacket', C = L.jacket, dk = f => lam(new THREE.Color(C).multiplyScalar(f).getHex()), fz = (y, pad) => bodyR(y) + pad + .006;
+    const collar = (m, y = .69, w = .13) => { for (const sx of [-1, 1]) { const cl = mesh(boxU, m, sx * .08, y, .43, g); cl.scale.set(w, .07, .03); cl.rotation.set(-.6, sx * .25, sx * .6); } };
+    const buttons = (ys, m) => { for (const y of ys) mesh(dotGeo, m, 0, y, fz(y, .02), g).scale.set(.016, .016, .01); };
+    if (top === 'jacket') {
+      mesh(band(.28, .69, .02), M(L.shirt), 0, 0, 0);                                     // 襯衫
+      mesh(band(.24, .66, .045, .5, Math.PI * 2 - 1), M(C), 0, 0, 0);                     // 開襟外套（前面敞開）
+      for (const sx of [-1, 1]) { const lp = mesh(boxU, dk(.82), sx * .2, .56, .4, g); lp.scale.set(.07, .2, .03); lp.rotation.set(-.35, sx * .5, sx * .35); }
+      collar(lam(L.shirt));
+    }
+    if (top === 'shirt') {
+      mesh(band(.24, .69, .02), M(C), 0, 0, 0); collar(lam(C), .69, .14);
+      const pk = mesh(boxU, dk(.9), 0, .45, fz(.45, .02) - .004, g); pk.scale.set(.035, .4, .01);   // 前襟
+      buttons([.32, .43, .54, .63], lam(0xf4f1ea));
+    }
+    if (top === 'polo') {
+      mesh(band(.24, .69, .02), M(C), 0, 0, 0); collar(dk(.9), .7, .15);
+      const pk = mesh(boxU, dk(.88), 0, .6, fz(.6, .02) - .004, g); pk.scale.set(.05, .14, .01);   // 短前襟兩顆釦
+      buttons([.57, .64], lam(0xf4f1ea));
+      if (arms) for (const sh of arms) mesh(new THREE.CapsuleGeometry(.112, .03, 4, 10), M(C), 0, -.05, 0, sh);   // 短袖
+    }
+    if (top === 'hoodie') {
+      mesh(band(.22, .69, .035), M(C), 0, 0, 0);
+      const hd = mesh(dotGeo, dk(.92), 0, .68, -.34, g); hd.scale.set(.34, .17, .16);   // 帽子垂在後頸
+      const rim = mesh(new THREE.TorusGeometry(.36, .05, 8, 24, Math.PI), dk(.85), 0, .69, 0, g); rim.rotation.set(Math.PI / 2, 0, Math.PI);   // 帽緣繞過脖子後面
+      const pc = mesh(boxU, dk(.86), 0, .37, fz(.37, .035), g); pc.scale.set(.32, .13, .02);   // 袋鼠口袋
+      for (const sx of [-1, 1]) { const ds = mesh(cylU, lam(0xf4f1ea), sx * .07, .6, fz(.6, .035) + .005, g); ds.scale.set(.012, .13, .012); }   // 抽繩
     }
     if (L.tag) { const t = mesh(boxU, lam(0xffffff), -.2, .48, .37, g); t.scale.set(.13, .085, .015); t.rotation.y = -.45; const r = mesh(boxU, lam(0xc2577e), -.2, .515, .372, g); r.scale.set(.13, .02, .016); r.rotation.y = -.45; }
     if (L.bag) {                                                                          // 斜背托特包
@@ -430,7 +466,13 @@ function dressFriend(L) {
     }
     // 髮型：頭頂的髮片前高後低（不做齊瀏海），再依髮型加上分線瀏海、長髮、馬尾、包頭
     const hm = lam(L.hair, { side: THREE.DoubleSide }), st = L.style;
-    mesh(hairCap(HAIR_LINE[st]), hm, 0, 0, 0, g).castShadow = false;   // 不投影：薄髮殼投在臉上的陰影會變成鋸齒
+    const gloss = st === 'slick' ? new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 30, specular: 0x383838, vertexColors: true, side: THREE.DoubleSide }) : hm;   // 油頭：頭頂髮片帶一點髮油光澤
+    const hg = hairCap(HAIR_LINE[st]), ca = hg.attributes.color;
+    if (ca) {   // 油頭上色：梳痕凸起處亮一點；旁分線露出一點點頭皮色
+      const hc = new THREE.Color(L.hair), sc = new THREE.Color(L.skin).multiplyScalar(.85), c = new THREE.Color();
+      for (let k = 0; k < ca.count; k++) { c.copy(hc).multiplyScalar(ca.getX(k)).lerp(sc, Math.min(.85, ca.getY(k))); ca.setXYZ(k, c.r, c.g, c.b); }
+    }
+    mesh(hg, gloss, 0, 0, 0, g).castShadow = false;   // 不投影：薄髮殼投在臉上的陰影會變成鋸齒
     const blob = (x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0) => { const o = mesh(dotGeo, hm, x, y, z, g); o.scale.set(sx, sy, sz); o.rotation.set(rx, ry, rz); o.castShadow = false; return o; };
     const tor = (r, t, x, y, z, rx, ry, rz, arc = Math.PI * 2, m = hm) => { const o = mesh(new THREE.TorusGeometry(r, t, 6, 16, arc), m, x, y, z, g); o.rotation.set(rx, ry, rz); o.castShadow = false; return o; };
     const drape = (len, wave) => {
@@ -440,7 +482,6 @@ function dressFriend(L) {
       }
       blob(0, .86 - len / 2, -.26, .48, .3 + len / 2, .27);
     };
-    if (st === 'mpart') for (const sx of [-1, 1]) blob(sx * .2, 1.33, .24, .2, .1, .14, -.5, 0, sx * -.3);   // 中分兩邊各一片蓬起的弧度
     if (st === 'comma') tor(.07, .025, -.17, 1.13, .47, 0, 0, .6, Math.PI * 1.4);                          // 逗號瀏海：額前一撮往內捲成逗號
     if (st === 'fade') { blob(0, 1.31, .33, .3, .09, .15, -1.0); blob(.03, 1.4, .18, .3, .1, .2, -.6); }  // 兩側推短、頭頂往上抓
     if (st === 'clav') { drape(.35); for (const sx of [-1, 1]) blob(sx * .45, .56, .1, .1, .05, .12, 0, 0, sx * .6); }   // 鎖骨髮：長度到鎖骨，髮尾微微外翹
@@ -465,6 +506,12 @@ function dressFriend(L) {
     }
     if (st === 'bun') blob(0, 1.45, -.32, .19, .19, .19);
     if (st === 'silver') for (const sx of [-1, 1]) blob(sx * .44, .9, -.02, .1, .14, .2, 0, 0, sx * -.4);   // 長輩短髮：兩側髮尾微微往外收，平順不做小捲
+    if (st === 'slick') {                                                                                        // 兩側剃光漸層：髮殼下緣接一圈深青色短髮，再往下是淡淡的髮渣；額前往上翹、往後梳
+      const sk = new THREE.Color(L.skin), hc = new THREE.Color(L.hair);
+      const fg = hairCap([.2, .56, .64, 0, 'arch', 1, HAIR_LINE.slick]), fc = fg.attributes.color, c = new THREE.Color();   // 一整層緊貼頭皮，不疊層：顏色由下緣的膚色慢慢漸層到頭髮下緣的深青色
+      for (let k = 0; k < fc.count; k++) { const f = fc.getX(k); c.copy(sk).lerp(hc, .8 * f * f * (3 - 2 * f)); fc.setXYZ(k, c.r, c.g, c.b); }   // 頭髮下緣最深，越往下越淡，到髮渣下緣剛好變回膚色，看不到邊線
+      mesh(fg, lam(0xffffff, { vertexColors: true }), 0, 0, 0, g).castShadow = false;
+    }
     if (st === 'gent') blob(-.08, 1.35, .27, .25, .07, .13, -.8, 0, .2);                                        // 紳士側分：前額往旁邊梳起的一道弧
     if (L.glasses) {
       for (const sx of [-1, 1]) mesh(new THREE.TorusGeometry(.12, .014, 6, 24), inkMat, sx * .16, .99, .5, g).rotation.y = sx * .3;
@@ -472,10 +519,10 @@ function dressFriend(L) {
     }
   };
 }
-function makeFriend(L) { return makeDoll({ body: L.skin, outline: false, legCol: L.pants, armCol: L.jacket, dress: dressFriend(L) }); }
+function makeFriend(L) { return makeDoll({ body: L.skin, outline: false, legCol: L.pants, armCol: L.top === 'polo' ? L.skin : L.jacket, dress: dressFriend(L) }); }
 
 /* 新朋友（坐在椅子上） */
-const FR = makeFriend(dressUp(pick(FRIEND_LOOKS), Math.random() < .5 ? pick(BRIGHT_OUTFITS) : null));
+const FR = makeFriend(dressUp(pick(FRIEND_LOOKS), Math.random() < .6 ? pick(BRIGHT_OUTFITS) : null));
 const FSEAT = [0, -.6];
 FR.position.set(FSEAT[0], .2, FSEAT[1] - .05);
 FR.userData.legs.forEach(l => { l.rotation.x = -1.35; });
@@ -866,7 +913,7 @@ if (LINEUP) {
   $('#menu').classList.remove('on'); ME.visible = false; FR.visible = false; document.body.classList.add('lineup');
   const LU = FRIEND_LOOKS.map(L => makeFriend(L)), N = LU.length, CZ = 10.5, hop = LU.map(() => 1);
   const ui = document.createElement('div');
-  ui.innerHTML = `<button class="lnav" data-d="-1" aria-label="上一位">‹</button><div class="lnm"><button class="lfit" aria-label="換衣服">👕 換衣服</button><b></b><small></small></div><button class="lnav" data-d="1" aria-label="下一位">›</button>`;
+  ui.innerHTML = `<button class="lnav" data-d="-1" aria-label="上一位">‹</button><div class="lnm"><div class="lrow"><button class="lfit" aria-label="換衣服">👕 換衣服</button><button class="lfit lspin" aria-label="轉身看側面和後面" aria-pressed="false">🔄 轉身</button></div><b></b><small></small></div><button class="lnav" data-d="1" aria-label="下一位">›</button>`;
   // 焦距：和荒誕派對一樣的 iPhone 相機式快速切換 .5／×1／×2，放在換衣服上方；兩指捏合、滾輪可以微調
   const ZL = [0, .45, 1], zm = document.createElement('div'); zm.className = 'lzoom'; zm.setAttribute('role', 'group'); zm.setAttribute('aria-label', '鏡頭倍數');
   zm.innerHTML = ['.5', '×1', '×2'].map((t, k) => `<button type="button" data-k="${k}" aria-label="${['0.5 倍：看整圈', '1 倍：標準', '2 倍：特寫'][k]}">${t}</button>`).join('');
@@ -878,6 +925,9 @@ if (LINEUP) {
   .lnm b{font-family:var(--big);font-weight:400;font-size:30px;color:#fff;-webkit-text-stroke:7px #2a2350;paint-order:stroke fill;letter-spacing:.06em;white-space:nowrap}
   .lnm small{font:13px var(--big,sans-serif);color:#fff;background:rgba(34,28,66,.6);padding:2px 10px;border-radius:99px}
   .lfit{pointer-events:auto;margin-bottom:4px;padding:6px 14px;border-radius:99px;border:3px solid #fff;background:#ffd24a;color:#2a2350;font:16px var(--big,sans-serif);box-shadow:0 3px 0 #c99a1e;cursor:pointer}
+  .lrow{display:flex;gap:8px}
+  .lspin{background:#8fd3ff;box-shadow:0 3px 0 #4f8fbf}
+  .lspin[aria-pressed=true]{background:#ff9f7a;box-shadow:0 3px 0 #c9603a}
   .lzoom{pointer-events:auto;display:flex;align-items:center;gap:6px;padding:4px 6px;margin-bottom:8px;border-radius:999px;background:rgba(34,28,66,.55)}
   .lzoom button{width:34px;height:34px;border-radius:50%;border:0;padding:0;cursor:pointer;background:rgba(20,16,40,.6);color:#fff;font:400 13px/1 var(--big,sans-serif);transition:width .15s,height .15s}
   .lzoom button.on{width:42px;height:42px;color:#ffd24a;font-size:15px}`;
@@ -896,12 +946,16 @@ if (LINEUP) {
     e.stopPropagation(); const i = sel(); outfit[i] = (outfit[i] + 1) % (BRIGHT_OUTFITS.length + 1);
     const old = LU[i]; scene.remove(old); LU[i] = makeFriend(dressUp(FRIEND_LOOKS[i], BRIGHT_OUTFITS[outfit[i] - 1])); LU[i].position.copy(old.position); hop[i] = 0; last = -1; idle = performance.now();
   });
+  // 轉身：正前方那位原地慢慢轉一圈給你看側面、後面；轉身模式下左右拖曳改成用手指轉他，再按一次轉回正面
+  let spin = false, yaw = 0, spinHold = 0; const sb = ui.querySelector('.lspin');
+  const setSpin = on => { spin = on; sb.setAttribute('aria-pressed', on); sb.textContent = on ? '⏹ 轉回正面' : '🔄 轉身'; last = -1; idle = performance.now(); };
+  sb.addEventListener('pointerdown', e => { e.stopPropagation(); setSpin(!spin); });
   const sel = () => ((Math.round(target) % N) + N) % N;
-  ui.querySelectorAll('.lnav').forEach(bt => bt.addEventListener('pointerdown', e => { e.stopPropagation(); idle = performance.now(); target = Math.round(target) + +bt.dataset.d; }));
+  ui.querySelectorAll('.lnav').forEach(bt => bt.addEventListener('pointerdown', e => { e.stopPropagation(); idle = performance.now(); if (spin) setSpin(false); target = Math.round(target) + +bt.dataset.d; }));
   addEventListener('pointerdown', e => {
     if (e.target.closest && e.target.closest('.lnav,.lfit,.lzoom')) return; idle = performance.now(); touches.set(e.pointerId, [e.clientX, e.clientY]);
     if (touches.size === 2) { drag = null; const [a, b] = [...touches.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); return; }   // 兩指：捏合縮放
-    drag = { x: e.clientX, p0: pos, moved: 0, v: 0, lx: e.clientX };
+    drag = { x: e.clientX, p0: pos, moved: 0, v: 0, lx: e.clientX, y0: yaw };
   });
   addEventListener('pointermove', e => {
     if (!touches.has(e.pointerId)) return; touches.set(e.pointerId, [e.clientX, e.clientY]);
@@ -909,17 +963,18 @@ if (LINEUP) {
   });
   const lift = e => { touches.delete(e.pointerId); if (touches.size < 2) pinch = 0; };
   addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
-  addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x; drag.moved = Math.max(drag.moved, Math.abs(dx)); drag.v = (e.clientX - drag.lx) * .6 + drag.v * .4; drag.lx = e.clientX; pos = drag.p0 - dx / 110; target = pos; idle = performance.now(); });
+  addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x; drag.moved = Math.max(drag.moved, Math.abs(dx)); drag.v = (e.clientX - drag.lx) * .6 + drag.v * .4; drag.lx = e.clientX; idle = performance.now(); if (spin) { yaw = drag.y0 + dx / 70; spinHold = performance.now(); return; } pos = drag.p0 - dx / 110; target = pos; });
   addEventListener('pointerup', e => {
-    if (!drag) return; const d = drag; drag = null; idle = performance.now();
+    if (!drag) return; const d = drag; drag = null; idle = performance.now(); if (spin) return;   // 轉身模式：拖曳只轉人，不換人
     if (d.moved < 8) target = Math.round(pos) + (e.clientX < innerWidth * .35 ? -1 : e.clientX > innerWidth * .65 ? 1 : 0);   // 點左右兩側換人
     else target = Math.round(pos - d.v / 90);
   });
-  addEventListener('keydown', e => { if (e.code === 'ArrowLeft') target = Math.round(target) - 1; if (e.code === 'ArrowRight') target = Math.round(target) + 1; idle = performance.now(); });
+  addEventListener('keydown', e => { if (spin && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) { yaw += e.code === 'ArrowLeft' ? -.4 : .4; spinHold = performance.now(); idle = performance.now(); return; } if (e.code === 'ArrowLeft') target = Math.round(target) - 1; if (e.code === 'ArrowRight') target = Math.round(target) + 1; idle = performance.now(); });
   LTICK = t => {
     const now = performance.now(), dt = Math.min(.05, (now - lt) / 1000); lt = now;
     const tall = innerWidth < innerHeight; R = tall ? 1.7 : 3.4;
-    if (!drag && now - idle > 4000 && zoomT < .05) {   // 拉近看細節時不自己轉
+    if (spin) { if (!drag && now - spinHold > 1500) yaw += dt * 1.1; } else { yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw)); yaw -= yaw * Math.min(1, dt * 6); }   // 放手一下後繼續慢慢轉；關掉時從最近的方向轉回正面
+    if (!drag && now - idle > 4000 && zoomT < .05 && !spin) {   // 拉近看細節時不自己轉
       target += dt * N / 40; pos = target; } else if (!drag) { target = Math.round(target); pos += (target - pos) * Math.min(1, dt * 10); }   // 自動轉到一半被打斷：對準最近的那位
     const si = sel();
     LU.forEach((f, i) => {
@@ -927,10 +982,10 @@ if (LINEUP) {
       const th = d * .7, c = Math.cos(th), k = ((c + 1) / 2) ** 2;   // 和荒誕派對一樣：橫向攤開的橢圓轉盤，離中間越遠越小、越後面
       f.visible = Math.abs(th) < 2.3;
       f.position.set(Math.sin(th) * R, 0, CZ + c * 1.6); f.scale.setScalar(.45 + .55 * k);
-      f.rotation.y = Math.sin(th) * -.35;   // 大家都朝你這邊看
+      f.rotation.y = Math.sin(th) * -.35 + (i === si ? yaw : 0);   // 大家都朝你這邊看；正前方那位可以轉身
       if (hop[i] < 1) { hop[i] = Math.min(1, hop[i] + dt * 1.9); f.userData.rig.position.y = Math.sin(Math.min(1, hop[i] / .6) * Math.PI) * .45; } else f.userData.rig.position.y = Math.abs(Math.sin(t * 2.2 + i)) * .03;
     });
-    if (si !== last) { hop[si] = 0; last = si; const o = BRIGHT_OUTFITS[outfit[si] - 1]; ui.querySelector('b').textContent = FRIEND_LOOKS[si].name; ui.querySelector('small').textContent = `${o ? o.oname + '・' : ''}左右滑動看每一位　${si + 1} / ${N}`; }
+    if (si !== last) { hop[si] = 0; last = si; const o = BRIGHT_OUTFITS[outfit[si] - 1]; ui.querySelector('b').textContent = FRIEND_LOOKS[si].name; ui.querySelector('small').textContent = spin ? '轉身中・手指左右拖曳可以自己轉' : `${o ? o.oname + '・' : ''}左右滑動看每一位　${si + 1} / ${N}`; }
     zoom += (zoomT - zoom) * Math.min(1, dt * 8);
     const far = tall ? [0, 3.6, CZ + 1.6 + 10.5, 1.25, CZ + 1.6] : [0, 2.8, CZ + 1.6 + 7.4, 1.05, CZ + 1.2], near = [0, 1.9, CZ + 1.6 + (tall ? 6.4 : 3.6), 1.1, CZ + 1.6];   // 最近：正前方那位的臉部特寫
     LCAM = far.map((v, k) => v + (near[k] - v) * zoom);
