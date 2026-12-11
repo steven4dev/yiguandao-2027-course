@@ -811,7 +811,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine">👣 已經有 <img id="hitsImg" alt="累計造訪人次" height="18" src="https://hits.sh/steven4dev.github.io/yiguandao-2027-course/islands.svg?style=flat-square&amp;label=%E4%BA%BA%E6%AC%A1&amp;color=d9a43a&amp;labelColor=3a3f5a" onerror="this.parentNode.hidden = true"> 來逛過群島</p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v261211.3</span>
+  <span class="ver">v261211.4</span>
   </div></div>
 </div>
 
@@ -7296,6 +7296,166 @@ const xgIsl = makeIsland('xuanguan', XG_R, Math.sin(XG_ANG) * 120, Math.cos(XG_A
   });
 }
 
+/* ---------- 荒誕派對島（全真群島：荒誕派對・基本款）：外海（方位 22°、離中心 116，投壺島和玄關錄島中間，跟其他遊戲島排在一起）----------
+   位置：2026/12/11 新增。離投壺島空隙約 15、離玄關錄島約 20，離高架橋中線 100 以上。
+   島上：中間一片淺海，海上浮著七塊六角形小島拼成的「蜂巢擂台」（跟遊戲一樣七區），外圈六塊輪流沉下去再浮上來（沉島）；
+        熱血拳士對著盾衛放氣功波，盾衛舉盾「鏘」一聲擋掉；回力鏢手丟出的回力鏢繞一圈飛回手上；炎拳在中央蹦蹦跳；
+        後方一塊彩色「荒誕派對」招牌，兩側彩旗。
+   只放基本款（7 個通用角色）；龍選版是群組限定，群島上不放任何通往龍選的入口。
+   開放前整座島圍施工圍籬（OM_LIVE = false）；測試的人在網址加 ?omg=測試碼（islands/?omg=omq-7p3k#omg）打開測試模式，?omg=off 關掉。
+   互動：資訊卡 →「進入荒誕派對」→ islands/omg/play/base/（基本款入口，會再轉到遊戲本體）。 */
+const OM_LIVE = false;   // 正式開放時改成 true，圍籬就拆掉、大家都能玩
+const OM_TEST_TOKEN = 'omq-7p3k', OM_TEST_KEY = 'islands-omg-test';
+const omTester = (() => {
+  try {
+    const q = new URLSearchParams(location.search), v = q.get('omg');
+    if (v === OM_TEST_TOKEN) localStorage.setItem(OM_TEST_KEY, '1');
+    else if (v === 'off') localStorage.removeItem(OM_TEST_KEY);
+    if (v !== null) { q.delete('omg'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); }   // 測試碼不留在網址上
+    return localStorage.getItem(OM_TEST_KEY) === '1';
+  } catch (e) { return false; }
+})();
+const omOpen = OM_LIVE || omTester;
+const OM_ANG = (22 * Math.PI) / 180, OM_R = 12;
+const omIsl = makeIsland('omg', OM_R, Math.sin(OM_ANG) * 116, Math.cos(OM_ANG) * 116, 'omg');
+{
+  const g = omIsl.group;
+  const mark = new THREE.Group(); mark.rotation.y = faceCam(omIsl.x, omIsl.z) - 0.45; g.add(mark); omIsl.mark = mark;   // 本地 +z 正對預設鏡頭（不加其他島的 0.45 斜角，招牌才看得到正面）
+  const AN = new THREE.Group(); AN.userData.noMerge = true; mark.add(AN);   // 會動的東西放這組，不被合併
+  const wood = lam('#7a4a2a'), sand = lam('#f3dfa8');
+  // —— 淺海：擂台底下一圈淺藍的海水、外緣一圈沙灘 ——
+  mesh(new THREE.CylinderGeometry(9.3, 9.3, 0.05, 6), sand, 0, 0.03, 0, g, false).rotation.y = Math.PI / 6;
+  const seaM = new THREE.MeshLambertMaterial({ color: '#4fb8e8', emissive: '#0a3a5a', emissiveIntensity: 0.25 });
+  mesh(new THREE.CylinderGeometry(8.4, 8.4, 0.07, 6), seaM, 0, 0.05, 0, g, false).rotation.y = Math.PI / 6;
+  // —— 蜂巢擂台：中央一塊＋外圈六塊六角小島（顏色跟遊戲七區一樣繽紛） ——
+  const HR = 2.25, HD = HR * Math.sqrt(3) + 0.35;
+  const tileCols = ['#9bd46a', '#f7c55a', '#f08a7a', '#8fd0f0', '#c8a2f0', '#f5a3c7', '#7fd6b8'];
+  const tiles = tileCols.map((c, i) => {
+    const T = new THREE.Group(); const a = (i - 1) * Math.PI / 3;
+    if (i) T.position.set(Math.sin(a) * HD, 0, Math.cos(a) * HD);
+    AN.add(T);
+    mesh(new THREE.CylinderGeometry(HR, HR * 0.86, 0.5, 6), lam('#a5794f'), 0, 0.2, 0, T, false).rotation.y = Math.PI / 6;
+    mesh(new THREE.CylinderGeometry(HR, HR, 0.14, 6), lam(c), 0, 0.5, 0, T, false).rotation.y = Math.PI / 6;
+    const warnM = new THREE.MeshBasicMaterial({ color: '#ff3b30', transparent: true, opacity: 0, depthWrite: false });
+    mesh(new THREE.CylinderGeometry(HR * 0.98, HR * 0.98, 0.02, 6), warnM, 0, 0.585, 0, T, false).rotation.y = Math.PI / 6;
+    return { T, warnM, home: T.position.clone() };
+  });
+  // 小點綴：外圈幾塊島上一棵小椰子樹／一顆石頭
+  const palm = (T, x, z) => { mesh(new THREE.CylinderGeometry(0.08, 0.12, 1.4, 6), wood, x, 1.27, z, T); for (let k = 0; k < 5; k++) { const l = mesh(new THREE.BoxGeometry(0.16, 0.04, 0.9), lam('#3fa64a'), x, 2.0, z, T, false); l.rotation.y = k * 1.256; l.translateZ(0.4); l.rotation.x = 0.35; } };
+  palm(tiles[2].T, 0.9, -0.6); palm(tiles[5].T, -0.8, -0.7);
+  mesh(new THREE.DodecahedronGeometry(0.4, 0), lam('#9a9aa2'), 0.9, 0.75, 0.5, tiles[6].T);
+  // —— 角色：群島的人偶換上遊戲的角色色 ——
+  const fig = (col, T, x, z, ry) => { const f = figure(lam(col), '', false); f.scale.setScalar(2.1); f.position.set(x, 0.57, z); f.rotation.y = ry; T.add(f); return f; };
+  const fist = fig('#e8453c', tiles[3].T, 0, 0, 0);       // 熱血拳士：右後方，朝盾衛放氣功波
+  const shield = fig('#6f86b0', tiles[6].T, 0, 0, 0);     // 盾衛：左前方
+  const boomer = fig('#58b947', tiles[2].T, -0.3, 0.4, 0); // 回力鏢手
+  const fire = fig('#ff6a1a', tiles[0].T, 0, 0, 0);        // 炎拳：中央蹦跳
+  // 熱血拳士頭上紅頭帶
+  mesh(new THREE.TorusGeometry(0.33, 0.05, 6, 18), lam('#ffffff'), 0, 0.78, 0, fist.children[0], false).rotation.x = Math.PI / 2;
+  // 盾衛：左手一面圓盾
+  const shieldG = new THREE.Group(); shieldG.position.set(0.05, -0.32, 0.18); shield.userData.arms[1].add(shieldG);
+  mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.1, 18), lam('#dfe6f2'), 0, 0, 0, shieldG, false).rotation.x = Math.PI / 2;
+  mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.1, 12), lam('#f2c14e'), 0, 0, 0.02, shieldG, false).rotation.x = Math.PI / 2;
+  // 炎拳：拳頭上一團火
+  const flameM = new THREE.MeshBasicMaterial({ color: '#ffb02e', transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending });
+  const flame = mesh(new THREE.ConeGeometry(0.16, 0.42, 8), flameM, 0, -0.36, 0.05, fire.userData.arms[1], false);
+  // 面向：熱血拳士和盾衛面對面；回力鏢手面向鏡頭
+  const wp = (o) => { const v = new THREE.Vector3(); o.getWorldPosition(v); return v; };
+  mark.updateMatrixWorld(true);
+  const faceTo = (f, T2) => { const a = T2.position.clone().sub(f.parent.position); f.rotation.y = Math.atan2(a.x, a.z); };
+  faceTo(fist, tiles[6].T); faceTo(shield, tiles[3].T); boomer.rotation.y = 0.3;
+  // 氣功波：藍色光球從拳士飛向盾衛，碰到盾牌「擋！」一圈淡藍光
+  const ballM = new THREE.MeshBasicMaterial({ color: '#7fd8ff', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+  const ball = mesh(new THREE.SphereGeometry(0.38, 14, 10), ballM, 0, 0, 0, AN, false);
+  const ringM = new THREE.MeshBasicMaterial({ color: '#bfe8ff', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  const ring = mesh(new THREE.RingGeometry(0.5, 0.8, 28), ringM, 0, 0, 0, AN, false);
+  const blockT = canvasTex(128, 64, (c) => { c.font = '900 50px "Noto Sans TC", "PingFang TC", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 8; c.strokeStyle = '#1b3a6b'; c.strokeText('擋！', 64, 34); c.fillStyle = '#ffffff'; c.fillText('擋！', 64, 34); });
+  const blockS = new THREE.Sprite(new THREE.SpriteMaterial({ map: blockT, transparent: true, opacity: 0, depthWrite: false })); blockS.scale.set(1.8, 0.9, 1); AN.add(blockS);
+  // 回力鏢：L 形，繞一圈飛回手上
+  const boom = new THREE.Group(); AN.add(boom);
+  for (const r of [0, Math.PI / 2]) { const b = mesh(new THREE.BoxGeometry(0.75, 0.08, 0.18), lam('#f2c14e'), 0, 0, 0, boom, false); b.rotation.y = r; b.translateX(0.3); }
+  // —— 招牌（後方）：彩色「荒誕派對」 ——
+  { const S = new THREE.Group(); S.position.set(0, 0, -8.6); mark.add(S);
+    const tx = canvasTex(512, 180, (c) => {
+      const gr = c.createLinearGradient(0, 0, 512, 0); gr.addColorStop(0, '#ff5ad2'); gr.addColorStop(0.5, '#7a5cff'); gr.addColorStop(1, '#3fb0e0');
+      c.fillStyle = gr; c.fillRect(0, 0, 512, 180); c.strokeStyle = '#ffd24a'; c.lineWidth = 10; c.strokeRect(6, 6, 500, 168);
+      c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '900 92px "Noto Sans TC", "PingFang TC", sans-serif';
+      c.lineWidth = 12; c.strokeStyle = '#2a1650'; c.strokeText('荒誕派對', 256, 94); c.fillStyle = '#fff7c2'; c.fillText('荒誕派對', 256, 94); });
+    for (const x of [-2.6, 2.6]) mesh(new THREE.CylinderGeometry(0.1, 0.13, 3.2, 8), wood, x, 1.6, 0, S);
+    mesh(new THREE.BoxGeometry(5.8, 2.05, 0.14), [wood, wood, wood, wood, new THREE.MeshLambertMaterial({ map: tx, emissive: '#2a1650', emissiveIntensity: 0.25 }), wood], 0, 2.6, 0, S); }
+  // —— 彩旗：兩側各一根旗桿，一串三角彩旗拉到招牌 ——
+  const flagCols = ['#ff5a5a', '#ffd24a', '#58b947', '#3fb0e0', '#c86bff', '#ff8fd8'];
+  for (const sx of [-1, 1]) {
+    const px = sx * 8.0, pz = -2.4, ex = sx * 2.6, ez = -8.6;
+    mesh(new THREE.CylinderGeometry(0.08, 0.1, 4.2, 6), wood, px, 2.1, pz, mark);
+    for (let k = 1; k < 14; k++) {
+      const t = k / 14, x = px + (ex - px) * t, z = pz + (ez - pz) * t, y = 4.1 + (3.6 - 4.1) * t - Math.sin(t * Math.PI) * 0.7;
+      const f = mesh(new THREE.ConeGeometry(0.22, 0.5, 3), lam(flagCols[k % flagCols.length]), x, y - 0.25, z, mark, false); f.rotation.x = Math.PI; f.rotation.y = Math.atan2(ex - px, ez - pz);
+    }
+  }
+  // —— 動起來 ——
+  const fw = new THREE.Vector3(), sw = new THREE.Vector3(), bw = new THREE.Vector3(), invM = new THREE.Matrix4();
+  const SINKERS = [1, 4, 5, 2];   // 輪流沉的外圈島（避開拳士、盾衛站的島）
+  animators.push((t) => {
+    if (!g.visible) return;
+    // 沉島：每 6 秒換一塊；前 1.2 秒紅光閃（警告），接著沉下去，最後浮上來
+    const cyc = Math.floor(t / 6), ph = t % 6, si = SINKERS[cyc % SINKERS.length];
+    tiles.forEach((o, i) => {
+      if (i !== si) { o.T.position.y = 0; o.warnM.opacity = 0; return; }
+      o.warnM.opacity = ph < 1.2 ? (Math.sin(ph * 18) > 0 ? 0.55 : 0.1) : 0;
+      o.T.position.y = ph < 1.2 ? 0 : ph < 2.4 ? -((ph - 1.2) / 1.2) * 1.0 : ph < 4.6 ? -1.0 : -1.0 + ((ph - 4.6) / 1.4) * 1.0;
+    });
+    // 氣功波：每 3 秒一發，0.2～0.9 秒飛過去，打到盾牌爆一圈光、冒「擋！」
+    mark.updateMatrixWorld(true); invM.copy(AN.matrixWorld).invert();
+    fist.getWorldPosition(fw); shield.getWorldPosition(sw); fw.applyMatrix4(invM); sw.applyMatrix4(invM);
+    const q = t % 3, dir = sw.clone().sub(fw).setY(0).normalize();
+    const from = fw.clone().addScaledVector(dir, 0.6).setY(1.55), to = sw.clone().addScaledVector(dir, -0.75).setY(1.55);
+    fist.userData.arms[1].rotation.x = q < 0.25 ? -1.5 * (q / 0.25) : q < 0.6 ? -1.5 : -1.5 * Math.max(0, 1 - (q - 0.6) / 0.3);
+    shield.userData.arms[1].rotation.x = q > 0.5 && q < 1.4 ? -1.35 : -0.2;
+    if (q > 0.2 && q < 0.9) { const k = (q - 0.2) / 0.7; ball.position.lerpVectors(from, to, k); ballM.opacity = 0.9; ball.scale.setScalar(0.8 + Math.sin(t * 30) * 0.1); } else ballM.opacity = 0;
+    const hk = q - 0.9;
+    if (hk > 0 && hk < 0.6) { ring.position.copy(to); ring.lookAt(from); ring.scale.setScalar(1 + hk * 3); ringM.opacity = 0.85 * (1 - hk / 0.6); blockS.position.copy(to).setY(2.9 + hk * 0.6); blockS.material.opacity = 1 - hk / 0.6; }
+    else { ringM.opacity = 0; blockS.material.opacity = 0; }
+    // 回力鏢：每 2.4 秒丟一次，繞一圈橢圓回到手上
+    boomer.getWorldPosition(bw); bw.applyMatrix4(invM);
+    const bq = (t % 2.4) / 2.4, ba = bq * Math.PI * 2, bd = boomer.rotation.y + tiles[2].T.rotation.y;
+    boom.position.set(bw.x + Math.sin(bd) * Math.sin(ba / 2) * 3.2 + Math.cos(bd) * Math.sin(ba) * 1.2, 1.45, bw.z + Math.cos(bd) * Math.sin(ba / 2) * 3.2 - Math.sin(bd) * Math.sin(ba) * 1.2);
+    boom.rotation.y = t * 14;
+    boomer.userData.arms[1].rotation.x = bq < 0.12 ? -1.6 * (bq / 0.12) : bq > 0.88 ? -1.6 * ((bq - 0.88) / 0.12) : 0;
+    // 炎拳：中央蹦跳、出拳，拳頭上的火一閃一閃
+    fire.position.y = 0.57 + Math.abs(Math.sin(t * 4)) * 0.5; fire.rotation.y = t * 1.2;
+    fire.userData.arms[1].rotation.x = -1.2 - Math.sin(t * 8) * 0.4; flameM.opacity = 0.6 + Math.sin(t * 20) * 0.25; flame.scale.y = 1 + Math.sin(t * 17) * 0.25;
+  });
+  // 還沒開放：施工圍籬＋「施工中」告示牌（跟其他新島一樣；測試模式看不到圍籬）
+  if (!omOpen) {
+    const FN = new THREE.Group(); FN.userData.noMerge = true; g.add(FN);
+    const fTex = canvasTex(256, 64, (c) => {
+      c.fillStyle = '#f4f1ea'; c.fillRect(0, 0, 256, 64);
+      c.fillStyle = '#e0602a'; for (let i = -1; i < 9; i++) { c.beginPath(); c.moveTo(i * 32, 64); c.lineTo(i * 32 + 16, 64); c.lineTo(i * 32 + 40, 0); c.lineTo(i * 32 + 24, 0); c.fill(); }
+      c.fillStyle = '#2f6b45'; c.fillRect(0, 0, 256, 6); c.fillRect(0, 58, 256, 6);
+    }, true);
+    const postM = lam('#5f6b73'), RF = OM_R * 0.97;
+    for (let k = 0; k < 6; k++) {
+      const a0 = Math.PI / 6 + (k * Math.PI) / 3, a1 = a0 + Math.PI / 3;
+      const p0 = new THREE.Vector3(Math.sin(a0) * RF, 0, Math.cos(a0) * RF), p1 = new THREE.Vector3(Math.sin(a1) * RF, 0, Math.cos(a1) * RF);
+      const len = p0.distanceTo(p1), mid = p0.clone().add(p1).multiplyScalar(0.5);
+      const m = new THREE.MeshLambertMaterial({ map: fTex.clone(), side: THREE.DoubleSide }); m.map.repeat.set(len / 4, 1); m.map.needsUpdate = true;
+      const panel = mesh(new THREE.PlaneGeometry(len, 1.6), m, mid.x, 0.8, mid.z, FN, false);
+      panel.rotation.y = Math.atan2(p1.x - p0.x, p1.z - p0.z) + Math.PI / 2;
+      for (let i = 0; i <= Math.round(len / 3); i++) { const q = p0.clone().lerp(p1, i / Math.round(len / 3)); mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.8, 6), postM, q.x, 0.9, q.z, FN, false); }
+    }
+    const sTex = canvasTex(512, 200, (c) => {
+      c.fillStyle = '#f2b632'; c.fillRect(0, 0, 512, 200);
+      c.fillStyle = '#1f1a1a'; c.font = 'bold 50px "Noto Sans TC", "PingFang TC", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText('🚧 荒誕派對 施工中', 256, 80); c.font = 'bold 40px "Noto Sans TC", "PingFang TC", sans-serif'; c.fillText('即將開放・敬請期待', 256, 154);
+    });
+    const sy = new THREE.Group(); sy.rotation.y = Math.round(mark.rotation.y / (Math.PI / 3)) * (Math.PI / 3); FN.add(sy);   // 告示牌對齊最靠近鏡頭的那一面圍籬
+    const edgeR = RF * Math.cos(Math.PI / 6), signY = lam('#f2b632');
+    mesh(new THREE.BoxGeometry(5.2, 2, 0.1), [signY, signY, signY, signY, new THREE.MeshLambertMaterial({ map: sTex }), signY], 0, 2.85, edgeR + 0.25, sy);
+    for (const x of [-2.2, 2.2]) mesh(new THREE.CylinderGeometry(0.08, 0.08, 3.4, 6), postM, x, 1.7, edgeR + 0.18, sy);
+  }
+}
+
 /* ---------- 清淨菩提島：吹散無明 ----------
    流程（狀態機）：idle → perm（請開啟麥克風）→ calib（先聽 0.8 秒環境音當底噪）→ blow（吹氣累積 progress 0～100）→ cleared（雲開見日）→ 回到 idle
    吹氣偵測只用 Web Audio 的 AnalyserNode 即時算音量和頻譜，不錄音、不上傳，聲音也不會接到喇叭。
@@ -8232,6 +8392,7 @@ addTag(thIsl, thOpen ? '投壺島 🎮' : '🚧 投壺島・施工中', 'main', 
 addTag(stIsl, stOpen ? '🎤 青春舞台島・主題曲 MV' : '🚧 青春舞台島・施工中', 'main', 10);
 addTag(xmIsl, '心魔島 🎮', 'main', 10);
 addTag(xgIsl, '玄關錄 🎮', 'main', 10);
+addTag(omIsl, omOpen ? '荒誕派對 🎮' : '🚧 荒誕派對・施工中', 'main', 9);
 // 登島是重要入口：渡口島的標籤排在全真島和課程島之後、其他小標籤之前
 tags.splice(1 + COURSES.length, 0, tags.pop());
 // 瞭望氣球的小標籤跟著氣球飄，點了就是搜尋
@@ -8602,6 +8763,18 @@ function renderPanel() {
     html = `<header><span class="eyebrow">外海・遊戲</span><h2>⛩️ 玄關錄</h2><p class="sub">聖凡兼修傳——凡塵打工打怪、改毛病去脾氣，聖業奉茶解洞天、服務同修</p></header>
       <div class="cta"><p>${rec ? '上次的修行：' + rec + '。<br>' : ''}手機直放橫放都能玩（橫放視野更寬），左邊拖曳移動、右邊出招；電腦用 WASD 加空白鍵。賺盤纏、降脾氣，點亮玄關石碑就會自動存檔；脾氣降到 50 以下可以叩渡劫台，過三道天雷突破境界。綁定 LINE 後，進度換手機也在。</p><a href="xuan-guan-rpg/" id="xgGo">🎮 進入玄關錄</a></div>
       <p class="note">島後方是紅柱橘瓦的玄關牌樓，小原靈站在石階上迎客；頭頂一朵小劫雲，不時落下一道雷。無凡不養聖，無聖凡不順。</p>
+      <button class="back" data-go="temple">← 回到全真島</button>`;
+  } else if (isl && isl.kind === 'omg' && !omOpen) {
+    title = '荒誕派對'; info = '施工中・敬請期待';
+    html = `<header><span class="eyebrow">外海・施工中</span><h2>🚧 荒誕派對</h2><p class="sub">新島正在搭擂台，整座島用施工圍籬圍起來，完工後開放</p></header>
+      <p class="note">圍籬裡面隱約看得到一片淺海，海上浮著七塊六角形的小島，幾個人偶在上面打成一團，不時有一塊小島沉下去。聽說完工後可以在這裡亂鬥，還能揪朋友一起上島，敬請期待。</p>
+      <button class="back" data-go="temple">← 回到全真島</button>`;
+  } else if (isl && isl.kind === 'omg') {
+    title = '荒誕派對'; info = '島嶼亂鬥・最後站著的贏';
+    html = `<header><span class="eyebrow">外海・${OM_LIVE ? '遊戲' : '測試中'}</span><h2>🎉 荒誕派對</h2><p class="sub">島嶼大亂鬥——選一個荒誕角色，在會沉沒的島上混戰，最後還站著的人贏</p></header>
+      <div class="cta"><p>${omTester && !OM_LIVE ? '🔧 測試中：只有這支手機看得到入口，其他人看到的是施工圍籬。<br>' : ''}七個荒誕角色任選，左邊拖曳移動、右邊出招；外圍的小島會一塊塊沉進海裡，掉出去就淘汰。可以自己跟電腦打，也能開房間揪朋友連線。</p><a href="omg/play/base/" id="omGo">🎮 進入荒誕派對</a></div>
+      <p class="note">淺海上浮著七塊六角小島拼成的擂台：熱血拳士放氣功波、盾衛舉盾擋下，回力鏢繞一圈飛回手上，外圈小島輪流沉下去再浮上來。</p>
+      ${omTester && !OM_LIVE ? '<p class="note"><a class="cta-link" href="?omg=off#omg">結束測試</a></p>' : ''}
       <button class="back" data-go="temple">← 回到全真島</button>`;
   } else if (isl && isl.kind === 'stage' && !stOpen) {
     title = '青春舞台島'; info = '施工中・敬請期待';
@@ -9053,10 +9226,10 @@ const MAP_NAMES = {
   temple: ['全真島', '⛩️'], c1: ['好玩島', '1'], c2: ['好愛島', '2'], c3: ['春遊島', '3'], c4: ['好賺島', '4'], c5: ['法會島', '5'], c6: ['重啟島', '6'], c7: ['秋遊島', '7'], c8: ['走走島', '8'], c9: ['歡樂島', '9'],
   g1: ['班務', ''], g2: ['人事', ''], g3: ['迎賓', ''], g4: ['學術', ''], g5: ['輔導', ''], g6: ['總務', ''], g7: ['影音', ''], g8: ['活動', ''],
   dock: ['渡口', '🛶'], p2: ['氣球', '🎈'], p4: ['靈數', '🔮'], p6: ['翻轉', '🎲'], p8: ['料理', '🥗'], hope: ['希望', '🍎'], yoga: ['瑜伽', '🧘'], bottle: ['漂流瓶', '🍾'],
-  newisle: ['忠恕島', '🚧'], zhongyi: ['中一島', '🏮'], truth: ['真心話冒險', '🎤'], stage: ['青春舞台', '🎸'], jishi: ['濟世靈山', '⛰️'], puti: ['清淨菩提', '🪷'], fuchen: ['拂塵淨心', '🪶'], chef: ['廚神', '🍳'], touhu: ['投壺島', '🏺'], xinmo: ['心魔島', '⚔️'], xuanguan: ['玄關錄', '⛩️'],
+  newisle: ['忠恕島', '🚧'], zhongyi: ['中一島', '🏮'], truth: ['真心話冒險', '🎤'], stage: ['青春舞台', '🎸'], jishi: ['濟世靈山', '⛰️'], puti: ['清淨菩提', '🪷'], fuchen: ['拂塵淨心', '🪶'], chef: ['廚神', '🍳'], touhu: ['投壺島', '🏺'], xinmo: ['心魔島', '⚔️'], xuanguan: ['玄關錄', '⛩️'], omg: ['荒誕派對', '🎉'],
 };
-const mapIsWip = (k) => k === 'newisle' || (k === 'stage' && !stOpen) || (k === 'touhu' && !thOpen) || (k === 'chef' && !ckOpen) || (k === 'fuchen' && !fcOpen) || (k === 'puti' && !ptOpen) || (k === 'jishi' && !jsOpen);
-const MAP_GAMES = new Set(['c5', 'c9', 'fuchen', 'puti', 'jishi', 'chef', 'touhu', 'xinmo', 'xuanguan']);
+const mapIsWip = (k) => k === 'newisle' || (k === 'stage' && !stOpen) || (k === 'touhu' && !thOpen) || (k === 'chef' && !ckOpen) || (k === 'fuchen' && !fcOpen) || (k === 'puti' && !ptOpen) || (k === 'jishi' && !jsOpen) || (k === 'omg' && !omOpen);
+const MAP_GAMES = new Set(['c5', 'c9', 'fuchen', 'puti', 'jishi', 'chef', 'touhu', 'xinmo', 'xuanguan', 'omg']);
 const MAP_W = 900, MAP_H = 940;
 function treasureMapSvg(phi, here) {
   const S = 2.35, CX = 450, CY = 470, hits = [];
@@ -9213,6 +9386,8 @@ const PLACES = [
     : { key: 'stage', icon: '🚧', title: '青春舞台島', sub: '施工中・敬請期待', words: ['青春舞台島', '青春舞台', '青春', '回來佛堂', '舞台', '施工', '建置中'] },
   { key: 'xinmo', icon: '⚔️', title: '心魔島', sub: '八德自動出手、收集三寶放大招，撐過十分鐘迎戰末劫', words: ['心魔島', '心魔潮', '心魔', '八德', '孝悌忠信', '禮義廉恥', '三寶', '金龍', '末劫', '收圓', '酒色財氣', '打怪', '割草', '倖存者', '3D'] },
   { key: 'xuanguan', icon: '⛩️', title: '玄關錄', sub: '聖凡兼修傳・凡塵打工打怪、聖業奉茶解洞天，過三道天雷突破境界', words: ['玄關錄', '玄關', '聖凡兼修傳', '聖凡兼修', '全真群島', '借假修真', '渡劫', '天雷', '雷劫', '洞天', '盤纏', '天幣', '毛病', '脾氣', '返本還原', '拂塵', '動作', 'RPG', '3D'] },
+  omOpen ? { key: 'omg', icon: '🎉', title: '荒誕派對', sub: '島嶼大亂鬥・七個角色在會沉沒的島上混戰，也能揪團連線', words: ['荒誕派對', '荒誕', '派對', '亂鬥', '大亂鬥', '島嶼大亂鬥', '混戰', '對戰', '連線', '揪團', '熱血拳士', '影忍', '大力士', '冰晶法師', '回力鏢', '盾衛', '炎拳', '氣功波', '沉島'] }
+    : { key: 'omg', icon: '🚧', title: '荒誕派對', sub: '施工中・敬請期待', words: ['荒誕派對', '荒誕', '派對', '亂鬥', '施工', '建置中'] },
   { key: 'newisle', icon: '🚧', title: '忠恕島', sub: '忠恕道院・施工中', words: ['忠恕島', '忠恕道院', '忠恕', '大殿', '施工', '建置中'] },
   { key: 'zhongyi', icon: '🏮', title: '中一島', sub: '中一堂・全真青年凝聚晚會 11/28', words: ['中一島', '中一堂', '中一', '忠恕道場', '凝聚晚會', '晚會', '烤肉', '烤盤', '住宿', '青年'] },
   { key: 'truth', icon: '🎤', title: '真心話冒險島', sub: '匿名寫下對全真、忠恕青年未來的建議・心聲詞雲', words: ['真心話冒險島', '真心話', '大冒險', '冒險', '建議', '心聲', '詞雲', '文字雲', '麥克風', '大聲公', '全真青年', '忠恕青年', '大會師', '青年'] },
