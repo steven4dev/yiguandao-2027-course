@@ -7383,7 +7383,7 @@ const omIsl = makeIsland('omg', OM_R, Math.sin(OM_ANG) * 116, Math.cos(OM_ANG) *
   // 遊戲的島：六角形頂點跟群島的島一樣朝 ±x，只能轉 60° 的倍數；挑最接近面向預設鏡頭的那個角度
   const W0 = new THREE.Group(); W0.rotation.y = Math.round(faceCam(omIsl.x, omIsl.z) / (Math.PI / 3)) * (Math.PI / 3); g.add(W0); omIsl.mark = W0;
   const OM_K = (OM_R * 0.99) / (26 / Math.cos(Math.PI / 6));   // 遊戲的島邊頂點距 HEXV＝26／cos30°，縮到剛好鋪滿這座島
-  const world = new THREE.Group(); world.scale.setScalar(OM_K); world.position.y = 0.02; W0.add(world);
+  const world = new THREE.Group(); world.scale.setScalar(OM_K); world.position.y = 0.02; W0.add(world); omIsl.world = world;
   Promise.all([import(`./omg/play/world.js?v=${OM_VER}`), import('./omg/play/packs/base/look.js?v=74'), import('./omg/play/packs/base/rules.js?v=74'), import('./omg/play/sim.js?v=74')]).then(([WM, LOOK, RULES, SIM]) => {
     const W = WM.createWorld(LOOK, world); omIsl.W = W;
     for (const z of W.zones) z.mesh.userData.noMerge = true;   // 進場轉場要讓外圈地台閃紅光、抖動（遊戲裡沉島前的警告），不能被合併
@@ -11829,9 +11829,12 @@ async function omEnter(href) {
     // 第一拍：介面收起來、群島的聲音淡掉，鏡頭飛到道場擂台
     document.body.classList.add('fcT-hide'); PT.duck = true;
     omT.savedCam = { pos: camera.position.clone(), tgt: controls.target.clone() };
-    const look = new THREE.Vector3(omIsl.x, 1.2, omIsl.z), dirV = camera.position.clone().sub(look).setY(0).normalize(), wide = innerWidth < innerHeight ? 1.5 : 1.05;
-    controls.autoRotate = false; flyTo(look, look.clone().add(dirV.multiplyScalar(22 * wide)).setY(look.y + 15 * wide), 1.4, null, 0, true); omSnd('whoosh');
-    await fcTWait(1450);
+    // 鏡頭飛到島的正面，角度跟遊戲「開打前倒數」的鏡頭一樣（遊戲 camBase：從正前方斜上看；遊戲視角 40°、群島 30°，距離照比例換算後再拉近一點，島塞滿畫面）
+    const asp = innerWidth / innerHeight, dG = Math.max(41, 50 / asp) * ((26 / Math.cos(Math.PI / 6)) / 15) * (Math.tan((40 * Math.PI) / 360) / Math.tan((camera.fov * Math.PI) / 360));
+    omIsl.world.updateMatrixWorld(true);
+    const camP = omIsl.world.localToWorld(new THREE.Vector3(0, dG * 0.82 * 0.62, dG * 0.57 * 0.62 + 1.5)), look = omIsl.world.localToWorld(new THREE.Vector3(0, 0, 1));
+    controls.autoRotate = false; flyTo(look, camP, 1.5, null, 0, true); omSnd('whoosh');
+    await fcTWait(1550);
     // 第二拍：外圈閃紅光、抖動；倒數 3、2、1
     omIsl.warn = true; omIsl.hold = true;
     for (const n of ['3', '2', '1']) { say(n); omSnd('tick'); await fcTWait(560); }
