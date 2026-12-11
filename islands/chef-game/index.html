@@ -337,7 +337,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-const VER = 'v261211.04';
+const VER = 'v261211.05';
 const $ = (q) => document.querySelector(q);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -3491,7 +3491,7 @@ const rollSecTex = tex(512, 512, (c, w, h) => { const cx = w / 2, cy = h / 2, R 
   c.strokeStyle = 'rgba(236,226,200,.85)'; c.lineWidth = 5; c.beginPath(); c.arc(cx, cy, R - 11, 2.2, 4.3); c.stroke();
   c.strokeStyle = 'rgba(160,130,90,.35)'; c.lineWidth = 1.5; c.beginPath(); c.arc(cx, cy, R + 3, 0, 7); c.stroke(); });
 const rollSecBump = tex(256, 256, (c, w, h) => { c.fillStyle = '#808080'; c.fillRect(0, 0, w, h); for (let n = 0; n < 3500; n++) { const v = 60 + Math.random() * 160 | 0; c.fillStyle = `rgb(${v},${v},${v})`; c.save(); c.translate(Math.random() * w, Math.random() * h); c.rotate(Math.random() * 6.3); c.fillRect(-4, -1.5, 8, 3); c.restore(); } });
-const rollSecMat = new THREE.MeshPhysicalMaterial({ map: rollSecTex, bumpMap: rollSecBump, bumpScale: 1.2, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.4 });
+const rollSecMat = new THREE.MeshPhysicalMaterial({ map: rollSecTex, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.4 });
 // 外皮：薄薄的潤餅皮，透出一點裡面料的顏色，有皺摺和收口的摺痕
 const rollSideTex = tex(512, 256, (c, w, h) => { c.drawImage(wrapTex.image, 0, 0, w, h);
   const cols = ['rgba(110,50,130,A)', 'rgba(235,120,40,A)', 'rgba(240,200,60,A)', 'rgba(140,195,90,A)', 'rgba(140,195,90,A)', 'rgba(130,80,40,A)'];
@@ -3511,7 +3511,7 @@ function rollHalf(len = 1.0, r = 0.36, uvRot = Math.random() * 0.8 - 0.4) {
   for (let i = 0; i < q.count; i++) { const a = Math.atan2(q.getZ(i), q.getX(i)), rr = Math.hypot(q.getX(i), q.getZ(i)), k = shape(a, -len / 2) * rr, [x, z] = flat(Math.cos(a) * k, Math.sin(a) * k); q.setXYZ(i, x, -len / 2 + q.getY(i) * r * 0.22, z); }
   end.computeVertexNormals(); const em = new THREE.Mesh(end, rollSideMat); em.castShadow = true; inner.add(em);
   const sec = new THREE.RingGeometry(0.0001, 1, 56, 18), s2 = sec.attributes.position, uv = sec.attributes.uv;   // 切面：料微微凸出來、凹凸不平
-  for (let i = 0; i < s2.count; i++) { const x0 = s2.getX(i), z0 = s2.getY(i), rr = Math.hypot(x0, z0), a = Math.atan2(z0, x0), k = shape(a, len / 2), [x, z] = flat(x0 * k, z0 * k), bump = rr < 0.93 ? (0.035 * (1 - rr * rr) + 0.012 * Math.sin(x0 * 31 + z0 * 17) * Math.sin(z0 * 27 - x0 * 13)) * r / 0.36 : 0; uv.setXY(i, (x0 * Math.cos(uvRot) - z0 * Math.sin(uvRot) + 1) / 2, (x0 * Math.sin(uvRot) + z0 * Math.cos(uvRot) + 1) / 2); s2.setXYZ(i, x, len / 2 + bump, -z); }
+  for (let i = 0; i < s2.count; i++) { const x0 = s2.getX(i), z0 = s2.getY(i), rr = Math.hypot(x0, z0), a = Math.atan2(z0, x0), k = shape(a, len / 2), [x, z] = flat(x0 * k, z0 * k), bump = rr < 0.93 ? (0.035 * (1 - rr * rr) + 0.008 * Math.sin(x0 * 5.3 + z0 * 2.1 + uvRot * 7) * Math.cos(z0 * 4.7 - x0 * 1.9)) * r / 0.36 : 0; /* 只留很緩的起伏（高頻的波紋會像紗窗格） */ uv.setXY(i, (x0 * Math.cos(uvRot) - z0 * Math.sin(uvRot) + 1) / 2, (x0 * Math.sin(uvRot) + z0 * Math.cos(uvRot) + 1) / 2); s2.setXYZ(i, x, len / 2 + bump, -z); }
   sec.computeVertexNormals(); const cm = new THREE.Mesh(sec, rollSecMat); cm.castShadow = cm.receiveShadow = true; inner.add(cm);
   g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); return g; }
 
