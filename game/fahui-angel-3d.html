@@ -536,8 +536,26 @@ rock(-16, 9); rock(17, 1, .8); rock(-4, -16, .9);
   box(9.1, 9.9, -7.05, -5.95); tall(g); }
 // 小貓（睡在門外）
 const CAT = new THREE.Group(); CAT.position.set(8, 0, 3.2); scene.add(CAT);
-{ blob(CAT, 0xffa94d, 0, .28, 0, .38, .7); blob(CAT, 0xffa94d, .34, .4, .1, .24); cone(CAT, 0xffa94d, .3, .62, .04, .07, .16); cone(CAT, 0xffa94d, .44, .6, .17, .07, .16);
-  pole(CAT, 0xff9a3c, -.36, .22, .2, .05, .5, { rx: 1.4, rz: .6 }); box(7.55, 8.45, 2.8, 3.6); }
+{   // 橘色虎斑貓，蜷成一團睡覺：橢圓身體、圓頭、三角耳（粉紅內耳）、白色嘴邊和前腳、閉著的彎眼睛、粉紅鼻子、鬍鬚、尾巴繞到前面、背上一條條虎斑
+  const sph = new THREE.SphereGeometry(1, 18, 14), OR = 0xf29a46, ORD = 0xd9772a, WH = 0xfff6ea;
+  const el = (c, x, y, z, sx, sy, sz, o) => put(sph, lam(c), CAT, x, y, z, sx, sy, sz, o);
+  el(OR, -.05, .2, 0, .42, .24, .3);                                   // 身體
+  for (const x of [-.3, -.18, -.06, .06]) { const k = Math.sqrt(1 - (x + .05) ** 2 / .42 ** 2); el(ORD, x, .205, 0, .035, .245 * k, .305 * k); }   // 虎斑（背上橫條）
+  el(WH, .3, .08, .27, .1, .07, .12); el(WH, .4, .08, .18, .1, .07, .11);   // 縮在下巴下的白色前腳
+  const H = new THREE.Group(); H.position.set(.3, .27, .16); H.rotation.set(0, -1.0, -.22); CAT.add(H);   // 頭：側躺枕在前腳上
+  put(sph, lam(OR), H, 0, 0, 0, .19, .17, .18);
+  put(sph, lam(WH), H, .12, -.05, 0, .1, .08, .12);                     // 白嘴邊
+  put(sph, lam(0xf28aa0), H, .2, -.02, 0, .025, .02, .03);              // 鼻子
+  for (const sz of [-1, 1]) {
+    const ear = put(new THREE.ConeGeometry(1, 1, 4), lam(OR), H, -.03, .16, sz * .1, .07, .13, .05, { rz: .25, rx: -sz * .3 });
+    put(new THREE.ConeGeometry(1, 1, 4), lam(0xf6b3b8), H, -.015, .155, sz * .1, .04, .09, .025, { rz: .25, rx: -sz * .3 });
+    const eye = put(new THREE.TorusGeometry(.035, .009, 6, 10, Math.PI), lam(0x3a2a22), H, .168, .045, sz * .07, 1, 1, 1, { ry: Math.PI / 2 }); eye.rotation.z = Math.PI;   // 閉著的眼睛（彎彎的）
+    for (const dy of [-.035, -.06]) put(new THREE.CylinderGeometry(.004, .004, .16, 4), lam(0xffffff), H, .17, dy, sz * .1, 1, 1, 1, { rx: Math.PI / 2 + sz * .25, rz: .15 });   // 鬍鬚
+  }
+  const tail = new THREE.CatmullRomCurve3([[-.42, .14, -.08], [-.5, .1, .14], [-.3, .07, .3], [.02, .06, .34], [.22, .06, .28]].map(v => new THREE.Vector3(...v)));
+  put(new THREE.TubeGeometry(tail, 24, .055, 8), lam(OR), CAT, 0, 0, 0, 1, 1, 1);
+  el(ORD, .24, .06, .27, .06, .055, .06);                              // 尾巴尖深一點
+  box(7.55, 8.45, 2.8, 3.6); }
 const DECOS = [
   { id: 'cat', name: '小貓', icon: '🐱', x: 8, z: 3.2, hw: .45, hd: .4 },
   { id: 'board', name: '公布欄', icon: '📌', x: 10.5, z: -2.5, hw: .6, hd: .8 },
@@ -1500,6 +1518,7 @@ function loop(now) {
     for (const c of scene.userData.clouds) { c.position.x += c.userData.v * dt; if (c.position.x > 110) c.position.x = -110; }
     camStep(dt); fadeTall(dt);
     if (LTICK) LTICK(now / 1000);
+    if (window.__CAMO) { const o = window.__CAMO; camera.position.set(o[0], o[1], o[2]); camera.lookAt(o[3], o[4], o[5]); }   // 只有 #debug 截圖用
     if (LINEUP && LCAM) { camera.position.set(LCAM[0], LCAM[1], LCAM[2]); camera.lookAt(0, LCAM[3], LCAM[4]); }
     renderer.render(scene, camera); drawLabels();
   } catch (e) { console.error(e); }
