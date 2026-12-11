@@ -453,7 +453,7 @@ body:has(#title:not([hidden])) #tr{display:none}body:has(#title:not([hidden])) .
 <script src="../../game/qrcode.js"></script>
 <script type="module">
 'use strict';
-const VER = 'v261211.03';
+const VER = 'v261211.04';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
@@ -1079,6 +1079,23 @@ const G = { state: 'title', t: 0, shake: 0, flash: 0, flashCol: '#fff', hurtT: 0
 const NEED_BAO = 8, BAO_COL = ['#ffd36b', '#5af0c0', '#c08aff'], BAO_NAME = ['金光珠', '青玉珠', '紫晶珠'];
 // 守時篇（?pack=shoushi）：武器、好習慣、大招、寶珠換成守時守約的名稱；效果、數值、配對都不變
 const SS = PACK === 'shoushi';
+// 守時篇泰文版：?lang=th／?lang=zh 優先，其次是自己切換過的設定，最後看手機系統語言（泰文才切）。字典在 shoushi-th.js（草稿，待審）
+const TH = SS && (Q.get('lang') ? Q.get('lang') === 'th' : SAVE.lang ? SAVE.lang === 'th' : /^th/i.test(navigator.language || ''));
+const THD = TH ? await import('./shoushi-th.js') : null;
+function L(s) {
+  if (!TH || s == null || s === '') return s;
+  s = String(s); if (THD.EXACT[s] != null) return THD.EXACT[s];
+  for (const [re, to] of THD.RX) s = s.replace(re, to);
+  for (const [a, b] of THD.FRAG) if (s.includes(a)) s = s.split(a).join(b);
+  return s;
+}
+// 把一塊畫面裡的文字節點、aria-label、placeholder 換成泰文（不重建元素，按鈕的事件都還在）
+function trDom(root) {
+  if (!TH || !root) return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n;
+  while ((n = w.nextNode())) { const v = n.nodeValue, t = v.trim(); if (t && /[\u4e00-\u9fff「」]/.test(t)) n.nodeValue = v.replace(t, L(t)); }
+  root.querySelectorAll('[aria-label],[placeholder]').forEach((el) => { for (const a of ['aria-label', 'placeholder']) { const v = el.getAttribute(a); if (v && /[\u4e00-\u9fff]/.test(v)) el.setAttribute(a, L(v)); } });
+}
 if (SS) {
   const w = (id, o) => Object.assign(WEP[id], o), p = (id, o) => Object.assign(PAS[id], o);
   w('xiao', { ch: '⏰', name: '鬧鐘彈', desc: '提早設好鬧鐘。鬧鐘自動射向最近的心魔', evoName: '鬧鐘交響曲', evoDesc: '滿天鬧鐘化成流星雨，自動追蹤', kd: '發射鬧鐘，打最近的心魔', ke: '鬧鐘變流星雨，追著心魔跑' });
@@ -1104,7 +1121,19 @@ if (SS) {
     { n: '合', t: '一諾千金', name: '守時守約，萬魔退散', sub: '守約・齊發' });
   BAO_NAME.splice(0, 3, '鈴鐺珠', '翡翠珠', '集合珠');
   ET.kao.name = '失約大魔王'; ET.jie.name = '失信大魔';
+  if (TH) {
+    for (const id in THD.WEP_TH) Object.assign(WEP[id], THD.WEP_TH[id]);
+    for (const id in THD.PAS_TH) Object.assign(PAS[id], THD.PAS_TH[id]);
+    ULT.forEach((u, i) => Object.assign(u, THD.ULT_TH[i])); BAO_NAME.splice(0, 3, ...THD.BAO_TH);
+    ET.kao.name = THD.ET_TH.kao; ET.jie.name = THD.ET_TH.jie;
+  }
   GEN_NAME.q = '男生'; GEN_NAME.k = '女生';
+  if (TH) {
+    Object.assign(GEN_NAME, THD.GEN_TH); document.documentElement.lang = 'th';
+    trDom(document.body);   // 先把靜態畫面換掉；之後動態加進來的文字由下面的觀察器接手
+    new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) { if (n.nodeType === 3) { const t = n.nodeValue.trim(); if (t && /[\u4e00-\u9fff]/.test(t)) n.nodeValue = n.nodeValue.replace(t, L(t)); } else if (n.nodeType === 1) trDom(n); } })
+      .observe(document.body, { childList: true, subtree: true });
+  }
 }
 // 活動模式（守時篇）：?min=7 → 整局約 7 分鐘、第 6 分鐘失信大魔出現（配合 10 分鐘的休息時間）
 // 做法：遊戲內的時鐘跑快 TK 倍（出怪、魔王、開放武器的節奏一起壓縮），畫面上的計時和成績卡顯示真實時間
@@ -1112,13 +1141,20 @@ const ACT_MIN = SS && +Q.get('min') ? Math.max(3, Math.min(10, +Q.get('min'))) :
 const TK = ACT_MIN ? 600 / ((ACT_MIN - 1) * 60) : 1;
 const realT = () => G.t / TK;
 // 文字也跟著角色包走：T(原版, 守時篇)
-const T = (a, b) => (SS ? b : a);
+const T = (a, b) => (SS ? L(b) : a);
 const SUBT = T('持守八德・淨化心魔', '守時守約・打敗心魔');
 if (SS) {
   document.title = '心魔島・守時篇｜全真群島';
   const set = (sel, html) => { const el = document.querySelector(sel); if (el) el.innerHTML = html; };
-  set('#title h1', '心魔島<small style="display:block;font-size:.42em;letter-spacing:.3em;margin-top:2px">守時篇</small>');
+  set('#title h1', TH ? '<span style="font-size:.6em;letter-spacing:0;white-space:nowrap">เกาะปีศาจในใจ</span><small style="display:block;font-size:.34em;letter-spacing:0;margin-top:2px">ตอน ตรงต่อเวลา・心魔島</small>' : '心魔島<small style="display:block;font-size:.42em;letter-spacing:.3em;margin-top:2px">守時篇</small>');
   set('#title .sub', SUBT);
+  if (TH) document.querySelector('#title .sub').style.letterSpacing = '0';
+  {   // 語言切換：中文／ไทย（存在手機裡，下次打開照用）
+    const b = document.createElement('button'); b.type = 'button'; b.id = 'btnLang'; b.textContent = TH ? '🌐 中文' : '🌐 ภาษาไทย';
+    b.style.cssText = 'display:block;margin:0 auto 10px;padding:7px 18px;border-radius:999px;border:1px solid rgba(255,207,90,.55);background:rgba(255,207,90,.12);color:#ffe9a8;font:700 15px var(--sans);cursor:pointer';
+    b.onclick = (e) => { e.stopPropagation(); SAVE.lang = TH ? 'zh' : 'th'; persist(); const u = new URL(location.href); u.searchParams.delete('lang'); location.replace(u.toString()); };
+    $('btnStart').parentElement.before(b);   // 放在「出發」上面，不會被「點一下就有聲音」的提示蓋住
+  }
   set('#lvup .mt', '時間存摺滿了・升級');
   set('#cnt', '<span>打倒 <b id="kills">0</b></span><span>💰 金幣 <b id="coins">0</b></span>');
   set('#genSeg', '<i class="segPill"></i><button role="radio" data-g="q">男生</button><button role="radio" data-g="n">不分</button><button role="radio" data-g="k">女生</button>');
@@ -1225,7 +1261,7 @@ function spawning(dt) {
   if (G.t >= G.nextWave && G.t < RUN - 20) {   // 心魔圍城：一整圈同時湧上來
     G.nextWave += 60; const n = Math.round(40 + G.t / 6), t = pickType();
     for (let i = 0; i < n; i++) { const [x, y] = edgePos((i / n) * TAU, 1.06); if (enemies.length < 900) makeEnemy(Math.random() < 0.7 ? t : pickType(), x, y); }
-    banner('心魔圍城', '八方湧來，穩住心！', 'red'); SFX.warn(); shake(6); musEvent('build');
+    banner(T('心魔圍城', '心魔圍城'), T('八方湧來，穩住心！', '八方湧來，穩住心！'), 'red'); SFX.warn(); shake(6); musEvent('build');
   }
   if (G.t >= G.nextHorde && G.t < RUN - 30) {   // 群魔過境：一大群色魔直直衝過畫面
     G.nextHorde += 210; const a = rand(0, TAU), [bx, by] = edgePos(a, 1.15), vx = -Math.cos(a), vy = -Math.sin(a), px = -vy, py = vx, n = 70 + Math.round(G.t / 8);
@@ -1233,7 +1269,7 @@ function spawning(dt) {
       const off = rand(-1, 1) * 380, back = rand(0, 260);
       makeEnemy('se', bx + Math.cos(a) * back + px * off, by + Math.sin(a) * back + py * off, { extra: { fixed: true, life: 14, dx: vx * 175, dy: vy * 175 } });
     }
-    banner('群魔過境', '色魔成群，閃開或硬闖！', 'red'); SFX.warn(); musEvent('build');
+    banner(T('群魔過境', '群魔過境'), T('色魔成群，閃開或硬闖！', '滑手機魔成群，閃開或硬闖！'), 'red'); SFX.warn(); musEvent('build');
   }
   if (G.t >= G.nextElite) { G.nextElite += 48; const n = G.t > 300 ? 2 : 1; for (let i = 0; i < n; i++) spawnAround(pickType(), { elite: true }); }
   if (!G.boss1 && G.t >= 300) { G.boss1 = true; G.boss = spawnAround('kao'); banner(T('魔考當前', '失約大魔王出現'), T('考驗來了，信心別動搖', '鬧鐘響了，說好的別忘記'), 'red'); SFX.warn(); shake(10); }
@@ -1876,7 +1912,7 @@ function drawUltScreen(now) {
 }
 
 /* ═════════════ 介面 ═════════════ */
-function banner(t, s, cls) { if (G.demo) return; const b = $('banner'); $('bnT').textContent = t; $('bnS').textContent = s; b.className = ''; void b.offsetWidth; b.className = 'show ' + (cls || ''); }
+function banner(t, s, cls) { if (G.demo) return; t = L(t); s = L(s); const b = $('banner'); $('bnT').textContent = t; $('bnS').textContent = s; b.className = ''; void b.offsetWidth; b.className = 'show ' + (cls || ''); }
 let hudCache = {};
 function setText(id, v) { if (hudCache[id] !== v) { hudCache[id] = v; $(id).textContent = v; } }
 function hud() {
@@ -1959,7 +1995,7 @@ function evoGuideHTML() {
     return { st, order: { ready: 0, lvl: 1, half: 2, none: 3, done: 4 }[st], html: `<div class="eg ${st}">
       <span class="eg-w ${w ? 'on' : ''}">${d.ch}<i>${w ? (w.evo ? '極' : 'Lv' + w.lv) : '—'}</i></span><b>＋</b>
       <span class="eg-p ${pa ? 'on' : ''}">${q.ic}<i>${q.name}</i></span><b>→</b>
-      <span class="eg-r"><em>${d.evoName}</em><small>${st === 'done' ? '✅ 已進化' : st === 'ready' ? (P.weps.filter((x) => x.evo).length < evoCap() ? '🌟 下次升級就能選' : '⏳ 機緣未到，再撐一會兒') : need ? '🟡 ' + need : '　'}</small></span></div>` };
+      <span class="eg-r"><em>${d.evoName}</em><small>${st === 'done' ? '✅ 已進化' : st === 'ready' ? (P.weps.filter((x) => x.evo).length < evoCap() ? '🌟 下次升級就能選' : T('⏳ 機緣未到，再撐一會兒', '⏳ 時間還沒到，再撐一會兒')) : need ? '🟡 ' + need : '　'}</small></span></div>` };
   });
   rows.sort((a, b) => a.order - b.order);
   const free = MAXP - P.pas.length;
@@ -2048,7 +2084,7 @@ function openLevelUp() {
     b.onclick = () => { apply(o); $('lvup').hidden = true; G.state = 'play'; last = performance.now(); };
     box.appendChild(b);
   }
-  $('lvup').hidden = false;
+  $('lvup').hidden = false; trDom($('lvup'));
   if (BOT) setTimeout(() => { const btn = box.querySelector('.evo') || box.children[(Math.random() * box.children.length) | 0]; btn && btn.click(); }, 10);
   else if (G.auto) setTimeout(() => { if ($('lvup').hidden) return; const cs = [...box.children], btn = box.querySelector('.evo') || cs.find((c) => c.innerHTML.includes('🔗')) || cs[0]; btn && btn.click(); }, 450);   // 自動：進化 > 配對的被動 > 第一張
 }
@@ -2094,7 +2130,7 @@ function startGame(mp) {
   SAVE.plays++; persist();
 }
 function pauseGame() { if (G.state !== 'play' || G.mp || G.demo) return;   // 切磋中不能暫停（同修還在打）
- G.state = 'paused'; $('pauseBuild').innerHTML = slotsHTML(); $('pauseEvo').innerHTML = evoGuideHTML(); $('pause').hidden = false; }
+ G.state = 'paused'; $('pauseBuild').innerHTML = slotsHTML(); $('pauseEvo').innerHTML = evoGuideHTML(); $('pause').hidden = false; trDom($('pause')); }
 $('btnResume').onclick = () => { $('pause').hidden = true; G.state = 'play'; last = performance.now(); };
 $('btnRestart').onclick = () => startGame();
 $('btnPause').onclick = pauseGame;
@@ -2151,10 +2187,10 @@ function endGame(win) {
     : [[mmss(Math.min(t, 5999)), '撐了多久'], [G.kills.toLocaleString(), '淨化心魔'], ['Lv ' + P.lv, '修為等級'], [G.cheated ? '—' : '+' + G.coins, '天幣']]).map(([v, l]) => `<div class="st"><b>${v}</b><span>${l}</span></div>`).join('');
   $('overBuild').innerHTML = slotsHTML();
   $('overRec').textContent = G.cheated ? '🤖 自動打怪：這一局不計入紀錄、天幣與徽章' : (better ? '🎉 新紀錄！' : `最佳紀錄：${SAVE.best.win ? T('收圓 ', '過關 ') : ''}${mmss(SAVE.best.t)}・${T('淨化', '打倒')} ${SAVE.best.kills}`) + `　累計${T('天幣', '金幣')} ${SAVE.coins}`;
-  $('over').hidden = false; $('btnPause').hidden = true; $('btnAuto').hidden = true; $('ults').hidden = true;
+  $('over').hidden = false; $('btnPause').hidden = true; $('btnAuto').hidden = true; $('ults').hidden = true; trDom($('over'));
 }
 function hhmmss(d) { const p = (n) => String(n).padStart(2, '0'); return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; }
-function showRec() { const b = SAVE.best; $('rec').textContent = b ? `最佳紀錄：${b.win ? T('🏆 收圓・', '🏆 過關・') : ''}${mmss(b.t)}・${T('淨化', '打倒')} ${b.kills}　累計${T('天幣', '金幣')} ${SAVE.coins}` : ''; }
+function showRec() { const b = SAVE.best; $('rec').textContent = L(b ? `最佳紀錄：${b.win ? T('🏆 收圓・', '🏆 過關・') : ''}${mmss(b.t)}・${T('淨化', '打倒')} ${b.kills}　累計${T('天幣', '金幣')} ${SAVE.coins}` : ''); }
 showRec();
 function setSoundIcon() { $('btnSound').textContent = SAVE.muted ? '🔇' : '🔊'; $('tSndOn').style.display = SAVE.muted ? 'none' : ''; $('tSndOff').style.display = SAVE.muted ? '' : 'none'; $('tSnd').classList.toggle('off', SAVE.muted); $('tSnd').setAttribute('aria-label', SAVE.muted ? '聲音：關' : '聲音：開'); }
 $('tSnd').onclick = (e) => $('btnSound').onclick(e);   // 標題畫面下排的聲音鈕：跟右上角同一顆開關
@@ -2754,8 +2790,8 @@ function cardChip(g, x, y, text, gold, w = 72) {
 function makeSoloCard(land = cardLand()) {
   const { c, g, W2, land: L, RX, RW } = cardBase(land), win = !!G.won, t = Math.round(realT());
   const who = `${SAVE.name ? SAVE.name + '・' : ''}${GEN_NAME[myGen()] ? GEN_NAME[myGen()] + '・' : ''}${new Date().toLocaleDateString('zh-TW')}${SS && G.doneAt ? ' ' + hhmmss(G.doneAt) : ''}${G.cheated ? '・🤖自動' : ''}`;
-  const stats = [[mmss(Math.min(t, 5999)), '撐了多久'], [G.kills.toLocaleString(), T('淨化心魔', '打倒心魔')], ['Lv ' + P.lv, T('修為等級', '等級')], SS && G.doneAt ? [hhmmss(G.doneAt), '完成時間'] : [G.maxCombo.toLocaleString(), '最高連擊']];
-  const un = G.ultN || [0, 0, 0], ultN = un.reduce((a, b) => a + b, 0), title = SS ? (win ? '一諾千金' : '下次再挑戰') : win ? '收圓・返本還原' : '原靈暫歇';
+  const stats = [[mmss(Math.min(t, 5999)), '撐了多久'], [G.kills.toLocaleString(), T('淨化心魔', '打倒心魔')], ['Lv ' + P.lv, T('修為等級', '等級')], SS && G.doneAt ? [hhmmss(G.doneAt), '完成時間'] : [G.maxCombo.toLocaleString(), '最高連擊']].map(([v, l]) => [v, SS ? L(l) : l]);
+  const un = G.ultN || [0, 0, 0], ultN = un.reduce((a, b) => a + b, 0), title = SS ? L(win ? '一諾千金' : '下次再挑戰') : win ? '收圓・返本還原' : '原靈暫歇';
   if (L) {   // 橫式：右欄由上到下——結語、日期、四格成績、八德八修持、三寶次數
     const cx = RX + RW / 2;
     g.textAlign = 'center'; g.font = `900 78px ${SERIF}`; glowStroke(g, title, cx, 130, 78, win ? '255,207,90' : '255,106,58'); g.fillStyle = win ? '#fff6d6' : '#ffe9a8'; g.fillText(title, cx, 130);
@@ -2768,7 +2804,7 @@ function makeSoloCard(land = cardLand()) {
     });
     let x = RX; for (const w of P.weps) x += cardChip(g, x, 500, WEP[w.id].ch, w.evo, 56) + 8;
     x = RX; g.textAlign = 'left'; g.font = `38px ${SANS}`; g.fillStyle = '#fff'; for (const p of P.pas) { g.fillText(PAS[p.id].ic, x + 4, 590); x += 64; }
-    if (ultN) { g.textAlign = 'left'; g.font = `700 26px ${SANS}`; g.fillStyle = '#ffd9a8'; g.fillText(`${T('三寶', '大招')}施展 ${ultN} 次`, RX, 664); }
+    if (ultN) { g.textAlign = 'left'; g.font = `700 26px ${SANS}`; g.fillStyle = '#ffd9a8'; g.fillText(SS ? L(`大招施展 ${ultN} 次`) : `三寶施展 ${ultN} 次`, RX, 664); }
   } else {
     g.textAlign = 'center'; g.font = `900 100px ${SERIF}`; glowStroke(g, title, W2 / 2, 700, 100, win ? '255,207,90' : '255,106,58');
     g.fillStyle = win ? '#fff6d6' : '#ffe9a8'; g.fillText(title, W2 / 2, 700);
@@ -2781,7 +2817,7 @@ function makeSoloCard(land = cardLand()) {
     });
     let x = 60; const cy = 1062; for (const w of P.weps) x += cardChip(g, x, cy, WEP[w.id].ch, w.evo) + 12;
     g.textAlign = 'left'; g.font = `44px ${SANS}`; for (const p of P.pas) { g.fillText(PAS[p.id].ic, x + 4, cy + 40); x += 58; }
-    if (ultN) { g.textAlign = 'right'; g.font = `700 26px ${SANS}`; g.fillStyle = '#ffd9a8'; g.fillText(`${T('三寶', '大招')}施展 ${ultN} 次`, W2 - 60, cy + 36); }
+    if (ultN) { g.textAlign = 'right'; g.font = `700 26px ${SANS}`; g.fillStyle = '#ffd9a8'; g.fillText(SS ? L(`大招施展 ${ultN} 次`) : `三寶施展 ${ultN} 次`, W2 - 60, cy + 36); }
   }
   return { c, text: `我在〈心魔島〉${win ? '收圓了！' : `撐了 ${mmss(Math.min(t, 5999))}`}淨化 ${G.kills.toLocaleString()} 隻心魔，你能撐多久？` };
 }
