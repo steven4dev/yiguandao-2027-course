@@ -553,7 +553,7 @@
     <button type="button" class="live" id="live" data-state="loading" title="點一下立即重新讀取">
       <span class="dot" aria-hidden="true">…</span><span id="liveText">正在連線最新資料…</span>
     </button>
-    <div class="ver">版本 <span id="ver">v261211.09</span></div>
+    <div class="ver">版本 <span id="ver">v261211.10</span></div>
   </div>
 </header>
 
@@ -1149,7 +1149,6 @@
     svg.appendChild(svgEl('path', { d: TW_MAP.outline, transform: 'translate(0 12)', fill: 'var(--m-soil2)', class: 'deco' }));
     svg.appendChild(svgEl('path', { d: TW_MAP.outline, transform: 'translate(0 6)', fill: 'var(--m-soil)', class: 'deco' }));
     // 縣市草地
-    const countyCrowds = new Map();   // 縣市 → 那裡的人偶群，滑過縣市時找得到要跳的人偶
     Object.entries(TW_MAP.counties).forEach(([name, c]) => {
       const list = by.get(name) || [];
       const el = svgEl('path', { d: c.d, class: 'county' + (list.length ? ' has' : ''), fill: `var(--m-${shade(list.length)})` });
@@ -1157,8 +1156,6 @@
       bindTip(el, `<strong>${name}・${list.length} 位</strong>${list.length ? names(list) : '目前沒有人報名'}`);
       svg.appendChild(el);
       bindRing(svg, el, c.d);
-      el.addEventListener('pointerenter', () => hop(countyCrowds.get(name)));
-      el.addEventListener('click', () => hop(countyCrowds.get(name)));
     });
     // 小樹
     const trees = svgEl('g', { class: 'deco' });
@@ -1196,36 +1193,22 @@
       g.appendChild(rect);
       g.appendChild(svgEl('circle', { cx: 9, cy: 10, r: 3, fill: 'var(--m-dot)' }));
       const t = svgEl('text', { x: 16, y: 14.2 });
-      t.textContent = label;
+      t.textContent = label + ' ';
+      const n = svgEl('tspan', { class: 'n' });
+      n.textContent = list.length;
+      t.appendChild(n);
       g.appendChild(t);
       pills.appendChild(g);
       // 寬度照實際字寬量，不同手機字型寬窄不同也不會爆框
       let tw = 0;
       try { tw = t.getComputedTextLength(); } catch (e) { tw = 0; }
-      const w = 16 + (tw || label.length * 11) + 9;
+      const w = 16 + (tw || (label.length * 11 + String(list.length).length * 7.5 + 6)) + 9;
       rect.setAttribute('width', w.toFixed(1));
       g.setAttribute('transform', `translate(${(x - w / 2).toFixed(1)} ${y - 10})`);
       grow(x - w / 2, y - 10); grow(x + w / 2, y + 10);
       bindTip(g, `<strong>${name}・${list.length} 位</strong>${names(list)}`);
       g.style.cursor = 'pointer';
       bindRing(svg, g, c.d);
-      // 人數改成人偶排排站在縣市名牌旁邊（一個人偶一位）：右邊那一欄往海上排，左邊的往左排，
-      // 一排最多 10 位、最多兩排，名牌之間上下只隔 28，這樣才不會疊到隔壁縣市
-      const crowd = svgEl('g', { class: 'crowd' });
-      crowd.setAttribute('aria-label', `${name} ${list.length} 位`);
-      const cs = fillCrowd(crowd, list, 10, 0, 2);
-      const side = x >= 300 ? 1 : -1;
-      const cx = x + side * (w / 2 + 6 + cs.w / 2 + (side < 0 && list.length > 20 ? 14 : 0)), cy = y + 8;
-      crowd.setAttribute('transform', `translate(${cx.toFixed(1)} ${cy})`);
-      pills.appendChild(crowd);
-      grow(cx - cs.w / 2 - 4, cy - cs.h - 2); grow(cx + cs.w / 2 + 18, cy + 3);
-      bindTip(crowd, `<strong>${name}・${list.length} 位</strong>${names(list)}`);
-      bindRing(svg, crowd, c.d);
-      countyCrowds.set(name, crowd);
-      crowd.style.cursor = 'pointer';
-      crowd.addEventListener('pointerenter', () => hop(crowd));
-      crowd.addEventListener('click', () => hop(crowd));
-      g.addEventListener('pointerenter', () => hop(crowd));
     });
     // 只顯示有人報名的區域：裁到這些縣市與標籤的範圍，四周留一點海；沒有人報名時維持全台
     if (box.x1 > box.x0) {
