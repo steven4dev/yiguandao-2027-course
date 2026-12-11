@@ -146,6 +146,8 @@ body.menu #hud,body.menu #hint,body.menu #banner,body.menu #lens,body.menu #act,
 #qbtn{width:44px;height:44px;top:calc(var(--sa-t) + 10px)}
 #sound{position:fixed;right:calc(var(--sa-r) + 10px);top:calc(var(--sa-t) + 64px);width:44px;height:44px;font-size:18px;z-index:12}#sound[aria-pressed="false"]{opacity:.6}
 body.menu #sound{display:none}
+#compass{position:fixed;right:calc(var(--sa-r) + 10px);top:calc(var(--sa-t) + 118px);width:44px;height:44px;padding:0;display:none;align-items:center;justify-content:center;z-index:12}#compass.on{display:flex}#compass svg{width:26px;height:26px;transition:transform .05s linear}
+body.menu #compass{display:none!important}
 @media (orientation:landscape){#lens{bottom:calc(var(--sa-b) + 10px)}}
 body:has(#choice:not([hidden])) #lens,body:has(#help:not([hidden])) #lens,body:has(#end:not([hidden])) #lens,body:has(#pause:not([hidden])) #lens{display:none}
 /* 對話框：說話的人用彩色名牌，底部置中 */
@@ -255,7 +257,7 @@ body:not(.touch) .tile kbd{display:block}
   </div>
   <div id="hint"></div>
 </div>
-<span class="ver">3D 測試版 v12</span>
+<span class="ver">3D 測試版 v13</span>
 <div id="banner"></div>
 <div id="lens" role="group" aria-label="鏡頭倍數"><button type="button" data-z="0">.5</button><button type="button" data-z="1" class="on">×1</button><button type="button" data-z="2">×2</button></div>
 <div id="say"></div>
@@ -274,6 +276,7 @@ body:not(.touch) .tile kbd{display:block}
   </div>
 </div>
 <button class="qq" id="qbtn" type="button" aria-label="怎麼玩">?</button>
+<button class="qq" id="compass" type="button" aria-label="視角轉回正面"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l4 9h-8z" fill="#E5484D"/><path d="M12 21l-4-9h8z" fill="#B9B2C6"/><circle cx="12" cy="12" r="1.6" fill="#3A2E4F"/></svg></button>
 <button class="qq" id="sound" type="button" aria-pressed="true" aria-label="背景音樂：開">🔊</button>
 <div class="help" id="help" role="dialog" aria-label="怎麼玩" hidden>
   <button class="hclose" id="hclose" type="button" aria-label="關閉">✕</button>
@@ -289,7 +292,8 @@ body:not(.touch) .tile kbd{display:block}
     <li>畫面<b>任何地方按住拖曳</b>就能走，左右手都可以；電腦用方向鍵／WASD</li>
     <li>靠近人或櫃子按右下的大圓鈕（空白鍵），或直接點他，自動走過去；附近沒有東西時大圓鈕是 <b>👆 互動</b></li>
     <li>大圓鈕旁的小圓鈕是<b>手上的東西</b>，空手時是 <b>🤲</b>；點一下可以<b>放回去</b></li>
-    <li>畫面下方中間切換鏡頭 <b>.5／×1／×2</b></li>
+    <li>畫面下方中間切換鏡頭 <b>.5／×1／×2</b>；<b>雙指捏合</b>可以拉近拉遠</li>
+    <li><b>雙指旋轉</b>（或兩指一起左右拖）可以轉視角；轉過之後點右上角的 <b>指南針</b> 轉回正面。電腦用 <b>Q／E</b> 或按住滑鼠右鍵拖曳</li>
     <li>右上角 <b>🔊</b> 可以開關背景音樂</li>
   </ul>
 </div>
@@ -813,7 +817,13 @@ const HELD = new THREE.Group(); ME.userData.g.add(HELD); HELD.position.set(0, .5
 const HELD_MK = {
   note: g => { slab(g, 0x4f8fd6, 0, 0, 0, .34, .05, .44); slab(g, 0xfffdf6, .015, .03, 0, .3, .02, .4); slab(g, 0xe0e6ee, -.16, .03, 0, .02, .07, .44); },
   coat: g => { slab(g, 0xc8a46a, 0, 0, 0, .46, .12, .34); slab(g, 0xb38f55, 0, .07, -.04, .46, .03, .22); slab(g, 0xa8844c, 0, .09, .12, .2, .04, .06); },
-  bento: g => { slab(g, 0x3d6b4f, 0, 0, 0, .42, .12, .32); slab(g, 0xf4efe2, 0, .075, 0, .4, .03, .3); slab(g, 0xe05a4f, 0, .095, 0, .06, .01, .31); slab(g, 0xe05a4f, 0, .095, 0, .41, .01, .06); },
+  bento: g => {   // 台灣素便當：牛皮紙餐盒、不加蓋，看得到白飯、青菜、滷豆干、玉米、紅蘿蔔，上面放一雙免洗筷
+    slab(g, 0xc9a26b, 0, 0, 0, .46, .1, .34); slab(g, 0xb48a52, 0, .055, -.165, .46, .03, .02); slab(g, 0xb48a52, 0, .055, .165, .46, .03, .02); slab(g, 0xb48a52, -.225, .055, 0, .02, .03, .34); slab(g, 0xb48a52, .225, .055, 0, .02, .03, .34);
+    blob(g, 0xfbfaf4, -.1, .06, 0, .12, .45); blob(g, 0xfbfaf4, -.05, .06, .06, .1, .45); blob(g, 0xfbfaf4, -.13, .06, .07, .08, .45);
+    blob(g, 0x4f9a3a, .1, .065, -.08, .065, .5); blob(g, 0x5fae46, .15, .06, -.05, .055, .5);
+    slab(g, 0x8a5a2e, .1, .07, .05, .1, .04, .07, { ry: .3 }); slab(g, 0xf2c94c, .17, .065, .1, .05, .03, .05); blob(g, 0xe8793a, .02, .07, -.11, .035, .6);
+    slab(g, 0xe9d3a6, .02, .1, .2, .44, .015, .02, { ry: -.08 }); slab(g, 0xe9d3a6, .02, .1, .225, .44, .015, .02, { ry: -.08 });
+  },
   key: g => { put(new THREE.TorusGeometry(.07, .022, 8, 18), LM(0xf2c14e), g, -.08, .05, 0, 1, 1, 1, { rx: -Math.PI / 2 }); slab(g, 0xf2c14e, .06, .05, 0, .2, .03, .04); slab(g, 0xf2c14e, .13, .05, .035, .03, .03, .05); slab(g, 0xf2c14e, .08, .05, .035, .03, .03, .04); },
   candy: g => { for (const [x, c] of [[-.08, 0xe8794a], [.1, 0x6fb7e8]]) { blob(g, c, x, .04, 0, .06, .8); cone(g, lighten(c, .3), x - .08, .04, 0, .04, .07, { rz: Math.PI / 2 }); cone(g, lighten(c, .3), x + .08, .04, 0, .04, .07, { rz: -Math.PI / 2 }); } },
   bao: g => { pole(g, 0xfaf7f0, 0, 0, 0, .22, .03); for (const [x, z] of [[-.09, -.03], [.08, -.05], [0, .08]]) blob(g, 0xf3d9a4, x, .05, z, .085, .55, { ry: x * 6 }); },
@@ -1053,17 +1063,27 @@ function syncWorld(dt) {
     if (n.state === 'following') { [tx, tz] = trailPoint(1.45); v.path = null; v.goal = null; }
     else {
       // 自己走（洗手間回座位、帶到椅子坐下）：先繞過桌椅走到旁邊，最後一步才坐上去
+      // 椅子：一定先繞到椅子「正前方」（椅背在後、人從前面坐），轉身背對椅子，再往後坐上去；不會從側邊或椅背穿過去
+      const seatT = MAP[n.y] && MAP[n.y][n.x] === 'c', fx = tx, fz = seatT ? tz + 1.0 : tz;
       const gk = tx + ',' + tz;
-      if (v.goal !== gk) { v.goal = gk; v.path = Math.hypot(tx - v.x, tz - v.z) > .9 ? findPath((x, z) => Math.hypot(x - tx, z - tz) < .95, v.x, v.z) : null; }
+      if (v.goal !== gk) {
+        v.goal = gk; v.front = false; v.backIn = false;
+        const far = seatT ? Math.hypot(fx - v.x, fz - v.z) > .25 : Math.hypot(tx - v.x, tz - v.z) > .9;
+        v.path = far ? findPath(seatT ? (x, z) => Math.hypot(x - fx, z - fz) < .3 : (x, z) => Math.hypot(x - tx, z - tz) < .95, v.x, v.z) : null;
+        if (seatT && Math.hypot(tx - v.x, tz - v.z) < .05) v.front = true;   // 本來就坐在這張椅子上
+      }
       if (v.path && v.path.length) {
         while (v.path.length > 1 && clear(v.x, v.z, v.path[1][0], v.path[1][1])) v.path.shift();
         if (Math.hypot(v.path[0][0] - v.x, v.path[0][1] - v.z) < .1) v.path.shift();
         if (v.path.length) [tx, tz] = v.path[0];
+      } else if (seatT && !v.front) {
+        if (Math.hypot(fx - v.x, fz - v.z) < .06) { v.front = true; v.backIn = true; } else { tx = fx; tz = fz; }
       }
+      if (seatT && v.front && v.backIn && Math.hypot(tx - v.x, tz - v.z) < .05) v.backIn = false;
     }
-    const dx = tx - v.x, dz = tz - v.z, d = Math.hypot(dx, dz), sp = n.state === 'following' ? Math.max(4.5, d * 4) : 3.2;
+    const dx = tx - v.x, dz = tz - v.z, d = Math.hypot(dx, dz), sp = n.state === 'following' ? Math.max(4.5, d * 4) : v.backIn ? 1.4 : 3.2;
     const walk = d > .08;
-    if (walk) { const s = Math.min(d, sp * dt); v.x += dx / d * s; v.z += dz / d * s; v.face = Math.atan2(dx, dz); u.ph += dt * sp * 2.6; }
+    if (walk) { const s = v.backIn && Math.abs(Math.atan2(Math.sin(v.doll.rotation.y), Math.cos(v.doll.rotation.y))) > .35 ? 0 : Math.min(d, sp * dt);   /* 先轉身背對椅子再往後坐 */ v.x += dx / d * s; v.z += dz / d * s; v.face = v.backIn ? 0 : Math.atan2(dx, dz); u.ph += dt * sp * 2.6; }
     if (walk || n.state === 'following') keepApart(v, dt, n.state !== 'following' && Math.hypot(gwx(n.x) - v.x, gwz(n.y) - v.z) < 1.4);   // 走動中的人不能穿過小天使、其他新朋友和學長
     v.seated = !walk && MAP[n.y] && MAP[n.y][n.x] === 'c' && n.state !== 'following';
     v.doll.position.set(v.x, v.seated ? .2 : 0, v.z + (v.seated ? .02 : 0));
@@ -1124,9 +1144,38 @@ const base = $('#stickbase'), knob = $('#knob');
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
 let PD = null;
 addEventListener('touchstart', () => document.body.classList.add('touch'), { passive: true });
-$('#cv').addEventListener('pointerdown', e => { if (!running || IN.id !== null) return; PD = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() }; });
+// 雙指：旋轉（兩指連線轉了多少角度，加上兩指一起左右拖）＋捏合縮放。第二根手指一放上來，就取消單指的搖桿和點選
+const GS = new Map(); let G2 = null, MR = null;
+const g2span = () => { const [a, b] = [...GS.values()]; return [Math.hypot(b.x - a.x, b.y - a.y), Math.atan2(b.y - a.y, b.x - a.x), (a.x + b.x) / 2]; };
+$('#cv').addEventListener('pointerdown', e => {
+  if (!running) return;
+  if (e.pointerType === 'mouse' && e.button === 2) { MR = { x: e.clientX }; return; }   // 電腦：按住右鍵拖曳轉視角
+  GS.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (GS.size === 2) { endStick({ pointerId: IN.id }); PD = null; const [sp, an, mx] = g2span(); G2 = { sp, an, mx, d: distTo_, used: false }; yawTo = null; return; }
+  if (GS.size > 2 || IN.id !== null) return;
+  PD = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() };
+});
+$('#cv').addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('pointermove', e => {
+  if (MR) { yaw -= (e.clientX - MR.x) * .008; MR.x = e.clientX; yawTo = null; return; }
+  if (!GS.has(e.pointerId)) return;
+  GS.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (!G2 || GS.size < 2) return;
+  const [sp, an, mx] = g2span();
+  let da = an - G2.an; da = Math.atan2(Math.sin(da), Math.cos(da));
+  yaw -= da + (mx - G2.mx) * .006; G2.an = an; G2.mx = mx;
+  if (G2.sp > 20) zoomTo(G2.d * G2.sp / Math.max(20, sp));
+  if (!G2.used) { G2.used = true; rotTipSeen(); }
+}, { capture: true });
+const g2end = e => { if (e.button === 2 || MR && e.pointerType === 'mouse') MR = null; if (GS.delete(e.pointerId) && G2 && GS.size < 2) { G2 = null; GS.clear(); } };
+addEventListener('pointerup', g2end, { capture: true }); addEventListener('pointercancel', g2end, { capture: true });
+addEventListener('wheel', e => { if (!running || LINEUP || e.target.closest('.ov,.help')) return; zoomTo(distTo_ * Math.exp(e.deltaY * .0015)); }, { passive: true });
+$('#compass').addEventListener('pointerdown', e => e.stopPropagation());
+$('#compass').addEventListener('click', () => { yawTo = YAW; });
+function rotTipSeen() { try { localStorage.setItem('fahui3d-rottip', '1'); } catch (e) { } }
 function stickFloat(x, y) { const w = 130; x = Math.min(innerWidth - w / 2 - 4, Math.max(w / 2 + 4, x)); y = Math.min(innerHeight - w / 2 - 4, Math.max(w / 2 + 4, y)); base.classList.add('float'); base.style.left = (x - w / 2) + 'px'; base.style.bottom = (innerHeight - y - w / 2) + 'px'; IN.ox = x; IN.oy = y; }
 addEventListener('pointermove', e => {
+  if (G2) return;
   if (PD && e.pointerId === PD.id && IN.id === null && Math.hypot(e.clientX - PD.x, e.clientY - PD.y) > 10) { IN.id = PD.id; stickFloat(PD.x, PD.y); P.path = []; P.onArrive = null; }
   if (e.pointerId !== IN.id) return;
   let dx = e.clientX - IN.ox, dy = e.clientY - IN.oy; const d = Math.hypot(dx, dy), M = 45;
@@ -1158,21 +1207,26 @@ addEventListener('keydown', e => {
   if (!$('#choice').hidden) { const b = [...document.querySelectorAll('#choiceRow button')], k = e.code.match(/^(?:Digit|Numpad)([1-9])$/); if (k && b[k[1] - 1]) b[k[1] - 1].click(); if (e.code === 'Escape') b[b.length - 1].click(); return; }
   if (paused && running) { $('#pause').click(); return; }
   if (KEYS[e.code]) { IN.keys.add(e.code); P.path = []; e.preventDefault(); }
+  if ((e.code === 'KeyQ' || e.code === 'KeyE') && running) { IN.rot = e.code === 'KeyQ' ? 1 : -1; yawTo = null; }
   if ((e.code === 'Space' || e.code === 'Enter') && running) { e.preventDefault(); doAct(); }
 });
-addEventListener('keyup', e => IN.keys.delete(e.code));
-addEventListener('blur', () => IN.keys.clear());
+addEventListener('keyup', e => { IN.keys.delete(e.code); if (e.code === 'KeyQ' || e.code === 'KeyE') IN.rot = 0; });
+addEventListener('blur', () => { IN.keys.clear(); IN.rot = 0; });
 function doAct() { if (P.fill || paused) return; if (near) { P.tries = 0; interact(near); } else popText('靠近一點再互動'); }
 $('#act').addEventListener('pointerdown', e => { e.stopPropagation(); if (running) doAct(); });
 
 /* ───────── 鏡頭：斜上方固定角度跟隨，三段倍數 ───────── */
-const YAW = .32, EL = .72;
-const camOff = new THREE.Vector3(Math.sin(YAW) * Math.cos(EL), Math.sin(EL), Math.cos(YAW) * Math.cos(EL));
+const YAW = .32, EL = .72;   // YAW＝預設的正面角度；玩家可以用雙指（電腦 Q／E、右鍵拖曳）轉 yaw，指南針點一下轉回 YAW
+let yaw = YAW, yawTo = null;
+const camOff = new THREE.Vector3();
 let lens = 1, dist = 15, distTo_ = 15;
 const camTgt = new THREE.Vector3(P.x, .8, P.z);
 try { const v = localStorage.getItem('fahui3d-lens'); if (v !== null) lens = +v; } catch (e) { }
 const lensDist = () => [camera.aspect < 1 ? 64 : 42, camera.aspect < 1 ? 20 : 17, camera.aspect < 1 ? 11.5 : 10][lens];
 const camZoomK = () => 15 / dist;
+// 雙指捏合可以停在任何遠近；倍數鈕亮在最接近的那一格（.5 的時候鏡頭看整個會場中間）
+function nearestLens(d) { let b = 0, bd = 1e9; for (let i = 0; i < 3; i++) { const v = Math.abs(Math.log(d / [camera.aspect < 1 ? 64 : 42, camera.aspect < 1 ? 20 : 17, camera.aspect < 1 ? 11.5 : 10][i])); if (v < bd) { bd = v; b = i; } } return b; }
+function zoomTo(d) { const L = [camera.aspect < 1 ? 64 : 42, camera.aspect < 1 ? 11.5 : 10]; distTo_ = Math.min(L[0], Math.max(L[1] * .8, d)); const z = nearestLens(distTo_); if (z !== lens) { lens = z; document.querySelectorAll('#lens button').forEach(b => b.classList.toggle('on', +b.dataset.z === z)); try { localStorage.setItem('fahui3d-lens', z); } catch (e) { } } }
 function setLens(z) { lens = z; distTo_ = lensDist(); document.querySelectorAll('#lens button').forEach(b => b.classList.toggle('on', +b.dataset.z === z)); try { localStorage.setItem('fahui3d-lens', z); } catch (e) { } }
 document.querySelectorAll('#lens button').forEach(b => { b.addEventListener('pointerdown', e => e.stopPropagation()); b.addEventListener('click', () => setLens(+b.dataset.z)); });
 function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); setLens(lens); }
@@ -1298,7 +1352,7 @@ function moveStep(dt) {
   let wx = 0, wz = 0, mag = Math.min(1, Math.hypot(ix, iy));
   if (mag > .12) {
     const a = Math.atan2(ix, iy), sx = Math.sin(a), sy = Math.cos(a);   // 依鏡頭角度把畫面方向轉成世界方向
-    wx = (sx * Math.cos(YAW) + sy * Math.sin(YAW)) * mag; wz = (-sx * Math.sin(YAW) + sy * Math.cos(YAW)) * mag;
+    wx = (sx * Math.cos(yaw) + sy * Math.sin(yaw)) * mag; wz = (-sx * Math.sin(yaw) + sy * Math.cos(yaw)) * mag;
     P.path = []; P.onArrive = null;
   } else if (P.path.length && !P.fill) {
     while (P.path.length > 1 && clear(P.x, P.z, P.path[1][0], P.path[1][1])) P.path.shift();
@@ -1402,7 +1456,12 @@ function camStep(dt) {
   const wide = camera.aspect > 1.1;
   const tx = menu ? P.x + (wide && !LINEUP ? .9 : 0) : lens === 0 ? 0 : P.x, tz = menu ? P.z : lens === 0 ? 0 : P.z;
   camTgt.x += (tx - camTgt.x) * Math.min(1, dt * 4); camTgt.z += (tz - camTgt.z) * Math.min(1, dt * 4);
+  if (yawTo !== null) { let d = yawTo - yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); yaw += d * Math.min(1, dt * 7); if (Math.abs(d) < .003) { yaw = yawTo; yawTo = null; } }
+  if (IN.rot) yaw += IN.rot * dt * 1.8;
+  if (!running) yaw = YAW;
+  camOff.set(Math.sin(yaw) * Math.cos(EL), Math.sin(EL), Math.cos(yaw) * Math.cos(EL));
   camera.position.copy(camTgt).addScaledVector(camOff, dist); camera.lookAt(camTgt);
+  const off = Math.atan2(Math.sin(yaw - YAW), Math.cos(yaw - YAW)), cp = $('#compass'); cp.classList.toggle('on', running && Math.abs(off) > .06); cp.firstElementChild.style.transform = `rotate(${off}rad)`;
   sun.position.set(camTgt.x - 14, 30, camTgt.z + 16); sun.target.position.copy(camTgt); sun.target.updateMatrixWorld();
   const s = sun.shadow.camera, r = lens === 0 && running ? 24 : 16; if (s.right !== r) { s.left = -r; s.right = r; s.top = r; s.bottom = -r; s.updateProjectionMatrix(); }
 }
@@ -1441,7 +1500,9 @@ function startGame(seed) {
   for (const st of sim.S.staff) STAFFV[st.id].init = false;
   showHand(); $('#hearts').textContent = '0'; $('#heartsBar').style.width = '0';
   $('#menu').classList.remove('on'); $('#end').hidden = true; document.body.classList.remove('menu');
-  running = true; paused = false; last = 0; ac(); sfx('pick'); BGM.start();
+  running = true; paused = false; last = 0; ac(); sfx('pick'); BGM.start(); yaw = YAW; yawTo = null;
+  let seen = false; try { seen = !!localStorage.getItem('fahui3d-rottip'); } catch (e) { }
+  if (!seen) setTimeout(() => { if (running && !G2) { try { if (localStorage.getItem('fahui3d-rottip')) return; } catch (e) { } say('', '小撇步：雙指旋轉可以轉視角，捏合可以拉近拉遠 🤏', 'me'); rotTipSeen(); } }, 9000);
   sim.start();
 }
 $('#go').addEventListener('click', () => startGame());
@@ -1575,7 +1636,7 @@ if (LINEUP) {
     LCAM = far.map((v, k) => v + (near[k] - v) * zoom);
   };
 }
-if (location.hash === '#debug') Object.assign(window, { __sim: () => sim, __P: P, __near: () => near && (near.kind + ':' + near.key), __targets: () => targets(), __showHand: showHand, __views: () => [...VIEW.entries()].map(([id, v]) => ({ id, x: v.x, z: v.z, seated: !!v.seated, wc: v.wc && v.wc.ph })), __interact: interact, __goTo: goTo, __findPath: findPath, __start: startGame, __cam: camera, __lens: setLens,
+if (location.hash === '#debug') Object.assign(window, { __sim: () => sim, __P: P, __near: () => near && (near.kind + ':' + near.key), __targets: () => targets(), __showHand: showHand, __yaw: () => yaw, __dist: () => distTo_, __views: () => [...VIEW.entries()].map(([id, v]) => ({ id, x: v.x, z: v.z, seated: !!v.seated, wc: v.wc && v.wc.ph })), __interact: interact, __goTo: goTo, __findPath: findPath, __start: startGame, __cam: camera, __lens: setLens,
   __tp: (x, z) => { P.x = x; P.z = z; P.vx = P.vz = 0; P.path = []; }, __w: { gwx, gwz, wgx, wgy, TS, STN }, __NEEDS: SIM.NEEDS, __THANKS: SIM.THANKS, __choice: k => [...document.querySelectorAll('#choiceRow button')].find(b => b.dataset.k === k).click() });
 </script>
 </body>
