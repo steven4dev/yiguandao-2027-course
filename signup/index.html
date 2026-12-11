@@ -280,8 +280,9 @@
   .twmap-fig figcaption small { font-weight: 400; color: var(--text-muted); margin-left: 8px; font-size: 0.82rem; }
   .twmap .mini-line { stroke: #3A3550; stroke-width: 0.6; stroke-linejoin: round; }
   .twmap .crowd-shadow { fill: rgba(30,50,60,.22); }
-  /* 人偶群聚焦時不畫黑框，改由發光外框標出那一區 */
-  .twmap .crowd:focus { outline: none; }
+  /* 地圖上的區塊、人偶、標籤被點到（取得焦點）時不畫瀏覽器的方框，改由發光外框標出那一區（鍵盤選到時一樣會亮） */
+  .twmap, .twmap *:focus, .twmap *:focus-visible { outline: none; }
+  .twmap * { -webkit-tap-highlight-color: transparent; }
   .twmap .badge-n circle { fill: var(--m-ring); stroke: var(--m-ink); stroke-width: 1.4; filter: drop-shadow(0 1.5px 0 rgba(58,53,80,.35)); }
   .twmap .badge-n text { fill: #3A3550; font-size: 11px; font-weight: 700; text-anchor: middle; dominant-baseline: central; font-family: var(--sans); }
   .twmap .dname { fill: var(--m-ink); font-size: 9.5px; text-anchor: middle; font-family: var(--sans); paint-order: stroke; stroke: var(--m-pill); stroke-width: 2.5px; stroke-linejoin: round; pointer-events: none; }
@@ -551,7 +552,7 @@
     <button type="button" class="live" id="live" data-state="loading" title="點一下立即重新讀取">
       <span class="dot" aria-hidden="true">…</span><span id="liveText">正在連線最新資料…</span>
     </button>
-    <div class="ver">版本 <span id="ver">v261211.07</span></div>
+    <div class="ver">版本 <span id="ver">v261211.08</span></div>
   </div>
 </header>
 
@@ -1248,7 +1249,7 @@
     }
     return f;
   }
-  // 點到某一區：那區的人偶各自隨機跳起來（起跳時間、高度、跳一下或兩下都不同）
+  // 滑鼠靠近或點到某一區：那區的人偶各自隨機跳起來（起跳時間、高度、跳一下或兩下都不同）
   const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   function hop(crowd) {
     if (!crowd || calm) return;
@@ -1287,6 +1288,8 @@
       bindTip(el, `<strong>${t.city}${t.dist}・${list.length} 位</strong>${list.length ? names(list) : '目前沒有人報名'}`);
       svg.appendChild(el);
       bindRing(svg, el, t.d);
+      // 滑鼠靠近（或手指碰到）那一區，人偶就跳；正在空中的會先跳完，不會重複觸發
+      el.addEventListener('pointerenter', () => hop(crowds.get(t.city + t.dist)));
       el.addEventListener('click', () => hop(crowds.get(t.city + t.dist)));
     });
     Object.values(TW_INSET.cityLines).forEach(d => svg.appendChild(svgEl('path', { d, class: 'cityline' })));
@@ -1333,6 +1336,7 @@
       bindTip(g, `<strong>${t.city}${t.dist}・${list.length} 位</strong>${names(list)}`);
       bindRing(svg, g, t.d);
       crowds.set(t.city + t.dist, g);
+      g.addEventListener('pointerenter', () => hop(g));
       g.addEventListener('click', () => hop(g));
       marks.appendChild(g);
       const nm = svgEl('text', { class: 'dname', x, y: y + 17 }); nm.textContent = t.dist.replace(/區$/, ''); marks.appendChild(nm);
