@@ -756,10 +756,17 @@ body.fcShake #cv,body.fcShake canvas:not(.rain):not(.bolt){animation:fcShake 1s 
 .fcT canvas.bolt{position:absolute;inset:0;width:100%;height:100%}
 /* 廚神養成島進場：一本《全真蔬食 VEGGIE》從下方飛上來、封面翻開，遊戲在後面淡入 */
 .ckT{position:fixed;inset:0;z-index:60;pointer-events:none;perspective:1400px}
-.omT{position:fixed;inset:0;z-index:60;pointer-events:none;background:#52b6ee;opacity:0;transition:opacity .7s ease}   /* 荒誕派對：跟遊戲開始畫面同一個天空藍，淡進去、淡出來 */
-.omT.on{opacity:1}
-.omT iframe{position:absolute;inset:0;width:100%;height:100%;border:0;opacity:0;transition:opacity .6s ease;pointer-events:auto;background:#52b6ee}
+.omT{position:fixed;inset:0;z-index:60;pointer-events:none}   /* 荒誕派對進場：倒數「3、2、1、開打！」→ 遊戲開始畫面的天空藍從中間圓圈擴散開來 → 遊戲淡入 */
+.omT .sky{position:absolute;inset:0;background:#52b6ee;clip-path:circle(0% at 50% 50%);transition:clip-path .65s cubic-bezier(.6,0,.3,1)}
+.omT.wipe .sky{clip-path:circle(75% at 50% 50%)}
+.omT iframe{position:absolute;inset:0;width:100%;height:100%;border:0;opacity:0;transition:opacity .55s ease;pointer-events:auto;background:#52b6ee}
 .omT.show iframe{opacity:1}
+.omT .cnt{position:absolute;inset:0;display:grid;place-items:center;font-family:naikaifont,"Noto Sans TC","PingFang TC",sans-serif;font-size:clamp(64px,min(22vw,20vh),150px);font-weight:900;color:#fff7c2;-webkit-text-stroke:12px #3a3550;paint-order:stroke fill;text-shadow:0 8px 0 rgba(40,30,80,.4);line-height:1;pointer-events:none}   /* 跟遊戲裡的倒數字同一種樣子 */
+.omT .cnt span{animation:omPop .5s cubic-bezier(.2,1.6,.4,1) both}
+.omT .cnt span.go{font-size:1.15em;animation:omPop .6s cubic-bezier(.2,1.6,.4,1) both,omShake .4s ease .15s}
+@keyframes omPop{from{transform:scale(2.4);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes omShake{0%,100%{translate:0 0}25%{translate:-6px 3px}50%{translate:5px -4px}75%{translate:-3px 2px}}
+@font-face{font-family:naikaifont;src:url(https://cdn.jsdelivr.net/gh/max32002/naikaifont@1.0/webfont/NaikaiFont-Regular-Lite.woff2) format('woff2');font-display:swap}
 .ckT .warm{position:absolute;inset:0;background:radial-gradient(120% 90% at 50% 45%,rgba(255,214,150,0),rgba(110,62,24,.5));opacity:0;transition:opacity 1s ease}
 .ckT.focus .warm{opacity:1}
 .ckT iframe{position:absolute;inset:0;width:100%;height:100%;border:0;opacity:0;transition:opacity .9s ease .3s;pointer-events:auto;background:#f6ead8}
@@ -7378,7 +7385,8 @@ const omIsl = makeIsland('omg', OM_R, Math.sin(OM_ANG) * 116, Math.cos(OM_ANG) *
   const OM_K = (OM_R * 0.99) / (26 / Math.cos(Math.PI / 6));   // 遊戲的島邊頂點距 HEXV＝26／cos30°，縮到剛好鋪滿這座島
   const world = new THREE.Group(); world.scale.setScalar(OM_K); world.position.y = 0.02; W0.add(world);
   Promise.all([import(`./omg/play/world.js?v=${OM_VER}`), import('./omg/play/packs/base/look.js?v=74'), import('./omg/play/packs/base/rules.js?v=74'), import('./omg/play/sim.js?v=74')]).then(([WM, LOOK, RULES, SIM]) => {
-    const W = WM.createWorld(LOOK, world);
+    const W = WM.createWorld(LOOK, world); omIsl.W = W;
+    for (const z of W.zones) z.mesh.userData.noMerge = true;   // 進場轉場要讓外圈地台閃紅光、抖動（遊戲裡沉島前的警告），不能被合併
     // 七個角色站在遊戲的出生點（中央的熱血拳士站在擂台上，其他人在自己那一區的中線上），面向中央
     const dolls = RULES.default.roster.map((def) => {
       const d = W.makeDoll(def, false), a = (SIM.ZANG[def.zone] * Math.PI) / 180;
@@ -7389,13 +7397,16 @@ const omIsl = makeIsland('omg', OM_R, Math.sin(OM_ANG) * 116, Math.cos(OM_ANG) *
       d.userData.noMerge = true; world.add(d); return d;
     });
     // 輪流出招：每 1.6 秒換一個角色，普攻、大招交替（動作就是遊戲裡的 look.js 出招姿勢）
+    omIsl.dolls = dolls;
     let next = 0, who = 0;
     animators.push((t) => {
       if (!g.visible) return;
       const now = performance.now() / 1000;
-      if (now > next) { const d = dolls[who % dolls.length]; d.userData.act = { k: (Math.floor(who / dolls.length) + who) % 2, t0: now }; who++; next = now + 1.6; }
+      if (!omIsl.hold && now > next) { const d = dolls[who % dolls.length]; d.userData.act = { k: (Math.floor(who / dolls.length) + who) % 2, t0: now }; who++; next = now + 1.6; }
       for (const d of dolls) W.poseDoll(d.userData, false, 0, t);
       LOOK.tick(t, 0);
+      // 進場轉場：外圈六區跟遊戲沉島前一樣閃紅光、抖動
+      for (const z of W.zones) { if (!z.i) continue; if (omIsl.warn) { z.mesh.position.y = z.baseY + Math.sin(t * 40 + z.i) * 0.07; z.mat.emissive.setHex(Math.floor(t * 6) % 2 ? 0x992200 : 0x220000); } else if (z.mat.emissive.getHex()) { z.mesh.position.y = z.baseY; z.mat.emissive.setHex(0); } }
     });
   }).catch((e) => console.warn('荒誕派對島：載入遊戲模型失敗', e));
   // 還沒開放：施工圍籬＋「施工中」告示牌（跟其他新島一樣；測試模式看不到圍籬）
@@ -11792,40 +11803,62 @@ window.addEventListener('message', (e) => {
 if (FC_TRANS) document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('#ckGo'); if (!a) return; e.preventDefault(); ckEnter(a.href); }, true);
 window.__ckTrans = () => ({ busy: ckT.busy, open: !!(ckT.el && ckT.el.classList.contains('open')), glow: ckIsl.boxGlow ? +ckIsl.boxGlow.material.opacity.toFixed(2) : -1, lockSky: fcT.lockSky, rafStop: fcT.rafStop });   // 測試用，唯讀
 
-/* ================= 荒誕派對進出場：不換頁的淡入淡出 =================
-   換頁時群島的聲音會被硬生生切斷（喇叭「啵」一聲），所以改成跟拂塵試煉、廚神養成島一樣在同一頁打開遊戲：
-   群島的聲音先慢慢淡掉、鏡頭飛向荒誕派對島 → 畫面淡成遊戲開始畫面的天空藍 → 遊戲在同一頁淡入。
-   回島（遊戲裡的「← 回群島」）：遊戲先把自己的音樂淡掉，再請群島收起來；藍幕淡掉，鏡頭和聲音回到原本。
+/* ================= 荒誕派對進場轉場「3、2、1、開打！」（約 4 秒）=================
+   不換頁（換頁時群島的聲音會被硬切斷，喇叭「啵」一聲），全部用遊戲裡本來就有的東西：
+   群島的聲音淡掉、鏡頭飛到荒誕派對島的道場擂台 → 外圈六區像遊戲沉島前一樣閃紅光、抖動，畫面跳出遊戲的倒數「3、2、1」→
+   「開打！」七個角色同時擺出大招姿勢 → 遊戲開始畫面的天空藍從中間圓圈擴散開來，遊戲在後面淡入。
+   回島（遊戲裡的「← 回群島」）：遊戲先把自己的音樂淡掉 → 遊戲淡出、藍色圓圈縮回去，露出島 → 鏡頭和聲音回到原本。
    跟其他轉場同一個開關：減少動態效果、載入失敗都直接換頁；網址加 notrans 關掉 */
-const omT = { busy: false, el: null, savedCam: null };
+const omT = { busy: false, el: null, savedCam: null, fov0: 0 };
+function omSnd(kind) {
+  if (!SND.ctx || !SND.sfx || SND.ctx.state !== 'running') return; const t = SND.ctx.currentTime + 0.02, o = panTo(0);
+  if (kind === 'tick') ping(t, o, 880, 0.07, 0.18, 'triangle');
+  if (kind === 'go') { ping(t, o, 1320, 0.08, 0.35, 'triangle'); ping(t + 0.06, o, 1760, 0.05, 0.4, 'triangle'); }
+  if (kind === 'whoosh') noiseHit(t, o, { type: 'lowpass', f: 900, peak: 0.08, attack: 0.2, dur: 0.6 });
+}
 async function omEnter(href) {
   if (omT.busy || fcT.busy || ckT.busy) return; omT.busy = true;
   const go = () => { location.href = href; };
-  if (reduceMotion) return go();
+  if (reduceMotion || !omIsl.dolls) return go();
   try {
-    const el = document.createElement('div'); el.className = 'omT'; document.body.appendChild(el); omT.el = el;
+    const el = document.createElement('div'); el.className = 'omT'; el.innerHTML = '<div class="sky"></div><div class="cnt"></div>'; document.body.appendChild(el); omT.el = el;
     const frame = document.createElement('iframe'); frame.allow = 'autoplay; fullscreen; web-share'; frame.setAttribute('title', '荒誕派對');
     const loaded = new Promise((res, rej) => { frame.onload = res; frame.onerror = rej; setTimeout(() => rej(new Error('timeout')), 9000); });
-    frame.src = href + (href.includes('?') ? '&' : '?') + 'embed=1'; el.appendChild(frame);   // 遊戲一開始就在背景載入
-    document.body.classList.add('fcT-hide'); PT.duck = true;   // 介面收起來、群島的音樂和音效慢慢淡掉
+    frame.src = href + (href.includes('?') ? '&' : '?') + 'embed=1'; el.appendChild(frame);   // 遊戲一開始就在背景載入，倒數完剛好接上
+    const cnt = el.querySelector('.cnt'), say = (txt, cls = '') => { cnt.innerHTML = `<span class="${cls}">${txt}</span>`; };
+    // 第一拍：介面收起來、群島的聲音淡掉，鏡頭飛到道場擂台
+    document.body.classList.add('fcT-hide'); PT.duck = true;
     omT.savedCam = { pos: camera.position.clone(), tgt: controls.target.clone() };
-    const look = new THREE.Vector3(omIsl.x, 1.5, omIsl.z), dirV = camera.position.clone().sub(look).setY(0).normalize(), wide = innerWidth < innerHeight ? 1.6 : 1.1;
-    controls.autoRotate = false; flyTo(look, look.clone().add(dirV.multiplyScalar(18 * wide)).setY(look.y + 11 * wide), 1.3, null, 0, true);
-    await fcTWait(1100); el.classList.add('on'); el.style.pointerEvents = 'auto';
-    await fcTWait(700); await loaded; await fcTWait(200);
+    const look = new THREE.Vector3(omIsl.x, 1.2, omIsl.z), dirV = camera.position.clone().sub(look).setY(0).normalize(), wide = innerWidth < innerHeight ? 1.5 : 1.05;
+    controls.autoRotate = false; flyTo(look, look.clone().add(dirV.multiplyScalar(22 * wide)).setY(look.y + 15 * wide), 1.4, null, 0, true); omSnd('whoosh');
+    await fcTWait(1450);
+    // 第二拍：外圈閃紅光、抖動；倒數 3、2、1
+    omIsl.warn = true; omIsl.hold = true;
+    for (const n of ['3', '2', '1']) { say(n); omSnd('tick'); await fcTWait(560); }
+    // 第三拍：開打！七個角色同時擺出大招姿勢
+    say('開打！', 'go'); omSnd('go'); omIsl.warn = false;
+    const now = performance.now() / 1000; for (const d of omIsl.dolls) d.userData.act = { k: 1, t0: now };
+    omT.fov0 = camera.fov; fcFov(camera.fov * 0.9, 500);
+    await fcTWait(650);
+    // 第四拍：天空藍從中間擴散開來，遊戲淡入
+    el.classList.add('wipe'); el.style.pointerEvents = 'auto'; omSnd('whoosh');
+    await fcTWait(650); cnt.innerHTML = ''; await loaded;
     el.classList.add('show');
-    fcT.paused = true; setTimeout(() => { if (fcT.paused && omT.el) fcT.rafStop = true; }, 700);   // 遊戲蓋住之後，群島先停畫（把手機的 3D 讓給遊戲）
+    fcT.paused = true; setTimeout(() => { if (fcT.paused && omT.el) fcT.rafStop = true; }, 650);   // 遊戲蓋住之後，群島先停畫（把手機的 3D 讓給遊戲）
   } catch (e) { console.warn('荒誕派對轉場失敗，改用換頁', e); omCleanup(); go(); }
 }
 async function omLeave() {
   const el = omT.el; if (!el) return; fcT.rafStop = false; fcT.paused = false;
-  el.classList.remove('show'); await fcTWait(500);
-  PT.duck = false; el.classList.remove('on'); el.style.pointerEvents = 'none';
+  el.classList.remove('show'); await fcTWait(450);
+  PT.duck = false; el.classList.remove('wipe'); el.style.pointerEvents = 'none'; omSnd('whoosh');
+  if (omT.fov0) fcFov(omT.fov0, 700);
+  await fcTWait(500);
   if (omT.savedCam) { flyTo(omT.savedCam.tgt, omT.savedCam.pos, 1.4, null, 0, false); omT.savedCam = null; }
-  await fcTWait(750); omCleanup();
+  await fcTWait(300); omCleanup();
 }
 function omCleanup() {
-  fcT.rafStop = false; fcT.paused = false; PT.duck = false; document.body.classList.remove('fcT-hide');
+  fcT.rafStop = false; fcT.paused = false; PT.duck = false; omIsl.warn = false; omIsl.hold = false; document.body.classList.remove('fcT-hide');
+  if (omT.fov0) { camera.fov = omT.fov0; camera.updateProjectionMatrix(); omT.fov0 = 0; }
   if (omT.el) { omT.el.remove(); omT.el = null; }
   omT.busy = false;
 }
