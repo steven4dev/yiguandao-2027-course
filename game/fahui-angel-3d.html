@@ -149,6 +149,11 @@ body.menu #sound{display:none}
 #compass{position:fixed;right:calc(var(--sa-r) + 10px);top:calc(var(--sa-t) + 118px);width:44px;height:44px;padding:0;display:none;align-items:center;justify-content:center;z-index:12}#compass.on{display:flex}#compass svg{width:26px;height:26px;transition:transform .05s linear}
 body.menu #compass{display:none!important}
 @media (orientation:landscape){#lens{bottom:calc(var(--sa-b) + 10px)}}
+#lens button.pano{font-size:11px;letter-spacing:0;white-space:nowrap;padding:0}
+body.pano #labels .lb:not(.panol){visibility:hidden!important}
+.lb.panol{background:var(--cream);border:3px solid #fff;border-radius:16px;padding:6px 12px;box-shadow:var(--shadow);text-align:center;color:var(--ink);white-space:nowrap;animation:panob 1s ease-in-out infinite alternate}
+.lb.panol b{display:block;font-family:var(--big);font-weight:400;font-size:17px}.lb.panol small{font-size:12px;color:var(--ink2)}
+@keyframes panob{to{margin-top:-6px}}
 body:has(#choice:not([hidden])) #lens,body:has(#help:not([hidden])) #lens,body:has(#end:not([hidden])) #lens,body:has(#pause:not([hidden])) #lens{display:none}
 /* 對話框：說話的人用彩色名牌，底部置中 */
 #say{background:var(--cream);border:3px solid var(--line);border-radius:20px;padding:10px 16px 11px;box-shadow:var(--shadow);font-size:16px;color:var(--ink);transform:translateX(-50%) translateY(8px) scale(.96);transition:opacity .2s ease-out,transform .2s ease-out;text-align:left;width:max-content;max-width:min(88vw,460px)}
@@ -257,9 +262,9 @@ body:not(.touch) .tile kbd{display:block}
   </div>
   <div id="hint"></div>
 </div>
-<span class="ver">3D 測試版 v14</span>
+<span class="ver">3D 測試版 v15</span>
 <div id="banner"></div>
-<div id="lens" role="group" aria-label="鏡頭倍數"><button type="button" data-z="0">.5</button><button type="button" data-z="1" class="on">×1</button><button type="button" data-z="2">×2</button></div>
+<div id="lens" role="group" aria-label="鏡頭倍數"><button type="button" data-z="-1" class="pano" aria-label="全景：退到戶外看全真道院">全景</button><button type="button" data-z="0">.5</button><button type="button" data-z="1" class="on">×1</button><button type="button" data-z="2">×2</button></div>
 <div id="say"></div>
 <div id="stickbase"><div id="knob"></div></div>
 <button id="act" class="cbtn" type="button" aria-label="互動">👆<small>互動</small></button>
@@ -292,7 +297,7 @@ body:not(.touch) .tile kbd{display:block}
     <li>畫面<b>任何地方按住拖曳</b>就能走，左右手都可以；電腦用方向鍵／WASD</li>
     <li>靠近人或櫃子按右下的大圓鈕（空白鍵），或直接點他，自動走過去；附近沒有東西時大圓鈕是 <b>👆 互動</b></li>
     <li>大圓鈕旁的小圓鈕是<b>手上的東西</b>，空手時是 <b>🤲</b>；點一下可以<b>放回去</b></li>
-    <li>畫面下方中間切換鏡頭 <b>.5／×1／×2</b>；<b>雙指捏合</b>可以拉近拉遠</li>
+    <li>畫面下方中間切換鏡頭 <b>全景／.5／×1／×2</b>（全景會退到戶外，看我們所在的全真道院）；<b>雙指捏合</b>可以拉近拉遠</li>
     <li><b>雙指旋轉</b>（或兩指一起左右拖）可以轉視角；轉過之後點右上角的 <b>指南針</b> 轉回正面。電腦用 <b>Q／E</b> 或按住滑鼠右鍵拖曳</li>
     <li>右上角 <b>🔊</b> 可以開關背景音樂</li>
   </ul>
@@ -313,6 +318,7 @@ body:not(.touch) .tile kbd{display:block}
 <script type="module">
 import * as THREE from 'three';
 import * as SIM from './fahui-sim.js';
+import { templeKit } from '../islands/temple-kit.js';
 const $ = s => document.querySelector(s);
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -389,6 +395,17 @@ let STREAM_G = null;
 }
 
 const house = new THREE.Group(); scene.add(house);
+/* 全景：全真道院（跟全真群島同一份模型，islands/temple-kit.js），放大 3 倍，讓這間會場剛好是道院 1 樓正中間的大講堂。
+   平常看不到（鏡頭在大樓裡面），按「全景」鏡頭退到戶外時才出現 */
+const TEMPLE = new THREE.Group(); TEMPLE.visible = false; scene.add(TEMPLE);
+const TK = templeKit(THREE, TEMPLE), T_S = 3, T_FRONT = 18 * Math.cos(Math.PI / 6);
+{
+  const T = new THREE.Group(); T.scale.setScalar(T_S); T.position.set(0, 0, 3); TEMPLE.add(T);   // 道院 1 樓中心（群島座標 z=-1）對齊會場中心
+  const top = TK.mesh(new THREE.CylinderGeometry(18, 18, .8, 6), TK.lam(TK.C.grass), 0, -.395, 0, T, false); top.rotation.y = Math.PI / 6;
+  const s1 = TK.mesh(new THREE.CylinderGeometry(17.88, 18 * .94, 3.28, 6), TK.lam(TK.C.soil), 0, -2.44, 0, T, false); s1.rotation.y = Math.PI / 6;
+  TK.buildTemple(T, T_FRONT, []);
+}
+const T_BOX = new THREE.Box3(new THREE.Vector3(-22, -1, -11), new THREE.Vector3(22, 13, 11));   // 大樓三層本體的範圍：鏡頭進到裡面就不畫道院
 /* 地板：依分區上色（教室、飲料吧、用餐休息洗手間），棋盤格兩色交錯 */
 {
   const zoneAt = (x, y) => LVL.LV.zones.find(z => x >= z.x0 && x <= z.x1 && y >= z.y0 && y <= z.y1);
@@ -1258,17 +1275,17 @@ $('#act').addEventListener('pointerdown', e => { e.stopPropagation(); if (runnin
 
 /* ───────── 鏡頭：斜上方固定角度跟隨，三段倍數 ───────── */
 const YAW = .32, EL = .72;   // YAW＝預設的正面角度；玩家可以用雙指（電腦 Q／E、右鍵拖曳）轉 yaw，指南針點一下轉回 YAW
-let yaw = YAW, yawTo = null;
+let yaw = YAW, yawTo = null, el = EL;
 const camOff = new THREE.Vector3();
 let lens = 1, dist = 15, distTo_ = 15;
 const camTgt = new THREE.Vector3(P.x, .8, P.z);
-try { const v = localStorage.getItem('fahui3d-lens'); if (v !== null) lens = +v; } catch (e) { }
-const lensDist = () => [camera.aspect < 1 ? 64 : 42, camera.aspect < 1 ? 20 : 17, camera.aspect < 1 ? 11.5 : 10][lens];
+try { const v = localStorage.getItem('fahui3d-lens'); if (v !== null) lens = Math.max(0, +v); } catch (e) { }
+const lensDist = () => lens < 0 ? (camera.aspect < 1 ? 150 : 115) : [camera.aspect < 1 ? 64 : 42, camera.aspect < 1 ? 20 : 17, camera.aspect < 1 ? 11.5 : 10][lens];   // lens -1＝全景（退到道院外面）
 const camZoomK = () => 15 / dist;
 // 雙指捏合可以停在任何遠近；倍數鈕亮在最接近的那一格（.5 的時候鏡頭看整個會場中間）
 function nearestLens(d) { let b = 0, bd = 1e9; for (let i = 0; i < 3; i++) { const v = Math.abs(Math.log(d / [camera.aspect < 1 ? 64 : 42, camera.aspect < 1 ? 20 : 17, camera.aspect < 1 ? 11.5 : 10][i])); if (v < bd) { bd = v; b = i; } } return b; }
 function zoomTo(d) { const L = [camera.aspect < 1 ? 64 : 42, camera.aspect < 1 ? 11.5 : 10]; distTo_ = Math.min(L[0], Math.max(L[1] * .8, d)); const z = nearestLens(distTo_); if (z !== lens) { lens = z; document.querySelectorAll('#lens button').forEach(b => b.classList.toggle('on', +b.dataset.z === z)); try { localStorage.setItem('fahui3d-lens', z); } catch (e) { } } }
-function setLens(z) { lens = z; distTo_ = lensDist(); document.querySelectorAll('#lens button').forEach(b => b.classList.toggle('on', +b.dataset.z === z)); try { localStorage.setItem('fahui3d-lens', z); } catch (e) { } }
+function setLens(z) { lens = z; distTo_ = lensDist(); document.body.classList.toggle('pano', z < 0); document.querySelectorAll('#lens button').forEach(b => b.classList.toggle('on', +b.dataset.z === z)); try { localStorage.setItem('fahui3d-lens', z); } catch (e) { } }
 document.querySelectorAll('#lens button').forEach(b => { b.addEventListener('pointerdown', e => e.stopPropagation()); b.addEventListener('click', () => setLens(+b.dataset.z)); });
 function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); setLens(lens); }
 addEventListener('resize', resize); resize(); dist = distTo_;
@@ -1278,6 +1295,7 @@ addEventListener('resize', resize); resize(); dist = distTo_;
 function label(html, cls, getPos, c, edge) { const el = document.createElement('div'); el.className = 'lb ' + cls; el.innerHTML = html; if (c) el.style.setProperty('--c', c); $('#labels').appendChild(el); const o = { el, getPos, edge }; LBL.push(o); return o; }
 for (const c in STN) { const s = STN[c]; label(s.name, 'st', () => [s.x, c === 'M' || c === 'U' || c === 'V' || c === 'B' ? 2.55 : 2.05, s.z], s.col); }
 label('你', 'you', () => [ME.position.x, 2.25 + ME.userData.rig.position.y, ME.position.z]);
+const PANOL = label('<b>📍 大講堂</b><small>法會就在 1 樓正中間</small>', 'panol', () => [0, 4, 3 + 2.5 * 3 + 3]);
 const FILL = label('<div class="ring"><i>💧</i></div><b></b>', 'fill', () => [ME.position.x, 3.25 + ME.userData.rig.position.y, ME.position.z]);
 const HANDL = label('', 'handit', () => [ME.position.x + Math.sin(ME.rotation.y) * .55, 1.25 + ME.userData.rig.position.y, ME.position.z + Math.cos(ME.rotation.y) * .55]);
 function popText(t) { const o = label(`<span>${t}</span>`, 'popt', () => [ME.position.x, 2.6, ME.position.z]); setTimeout(() => { o.el.remove(); LBL.splice(LBL.indexOf(o), 1); }, 1500); }
@@ -1508,15 +1526,20 @@ function fadeTall(dt) {
 }
 function camStep(dt) {
   const menu = !running;
-  dist += ((menu ? (LINEUP ? 9 : camera.aspect < 1 ? 8.5 : 7) : distTo_) - dist) * Math.min(1, dt * (menu ? 2 : 5));
+  dist += ((menu ? (LINEUP ? 9 : camera.aspect < 1 ? 8.5 : 7) : distTo_) - dist) * Math.min(1, dt * (menu ? 2 : lens < 0 || dist > 70 ? 2.2 : 5));
   const wide = camera.aspect > 1.1;
-  const tx = menu ? P.x + (wide && !LINEUP ? .9 : 0) : lens === 0 ? 0 : P.x, tz = menu ? P.z : lens === 0 ? 0 : P.z;
+  const pano = running && lens < 0;
+  const tx = menu ? P.x + (wide && !LINEUP ? .9 : 0) : lens <= 0 ? 0 : P.x, tz = menu ? P.z : lens < 0 ? 4 : lens === 0 ? 0 : P.z;
+  camTgt.y += ((pano ? 6 : .8) - camTgt.y) * Math.min(1, dt * 3); el += ((pano ? .36 : EL) - el) * Math.min(1, dt * 3);
   camTgt.x += (tx - camTgt.x) * Math.min(1, dt * 4); camTgt.z += (tz - camTgt.z) * Math.min(1, dt * 4);
   if (yawTo !== null) { let d = yawTo - yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); yaw += d * Math.min(1, dt * 7); if (Math.abs(d) < .003) { yaw = yawTo; yawTo = null; } }
   if (IN.rot) yaw += IN.rot * dt * 1.8;
   if (!running) yaw = YAW;
-  camOff.set(Math.sin(yaw) * Math.cos(EL), Math.sin(EL), Math.cos(yaw) * Math.cos(EL));
+  camOff.set(Math.sin(yaw) * Math.cos(el), Math.sin(el), Math.cos(yaw) * Math.cos(el));
   camera.position.copy(camTgt).addScaledVector(camOff, dist); camera.lookAt(camTgt);
+  TEMPLE.visible = dist > 60 && !T_BOX.containsPoint(camera.position);   // 鏡頭退出大樓之後才畫道院
+  scene.fog.near = Math.max(70, dist * .95); scene.fog.far = Math.max(160, dist * 2.2);   /* 全景時霧往後推，道院才不會白茫茫 */
+  PANOL.el.style.visibility = pano && dist > 80 ? 'visible' : 'hidden';
   const off = Math.atan2(Math.sin(yaw - YAW), Math.cos(yaw - YAW)), cp = $('#compass'); cp.classList.toggle('on', running && Math.abs(off) > .06); cp.firstElementChild.style.transform = `rotate(${off}rad)`;
   sun.position.set(camTgt.x - 14, 30, camTgt.z + 16); sun.target.position.copy(camTgt); sun.target.updateMatrixWorld();
   const s = sun.shadow.camera, r = lens === 0 && running ? 24 : 16; if (s.right !== r) { s.left = -r; s.right = r; s.top = r; s.bottom = -r; s.updateProjectionMatrix(); }
