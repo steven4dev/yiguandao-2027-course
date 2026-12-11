@@ -221,6 +221,13 @@ body:not(.touch) .tile kbd{display:block}
 @media (min-width:700px){#hint{max-width:min(100%,420px);font-size:14px}}
 .endc .row .go{flex:1 1 0;min-width:0;padding:0 10px}
 .endc .row.sm .go{height:44px;font-size:16px}
+.endc .es i{font-style:normal}.endc .es i.off{color:#E6DCCB;-webkit-text-stroke:2px #D8CCB8}
+.etl small{font-family:"Noto Sans TC","PingFang TC",sans-serif;font-size:11px;letter-spacing:0}
+.eth{max-height:min(38vh,300px);overflow:auto;padding:2px 4px 4px;-webkit-overflow-scrolling:touch}
+.eth li{display:grid;grid-template-columns:28px 1fr auto;gap:8px;align-items:center;margin:6px 0 6px 0;padding:6px 10px;font-size:14px;line-height:1.5}
+.eth li::before{display:none}
+.eth li .fc{font-size:22px;text-align:center}.eth li .wt{font-size:18px;opacity:.85}
+.eth li.hid{background:#FFF4C2}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }</script>
@@ -275,7 +282,7 @@ body:not(.touch) .tile kbd{display:block}
 <div class="ov" id="end" hidden><div class="card endc">
   <p class="eh" id="endHead"></p><div class="es" id="endStars"></div><h2 id="endTitle"></h2><p id="endDesc"></p>
   <div class="est" id="endStats"></div>
-  <p class="etl">新朋友想對你說</p><ul class="eth" id="endThanks"></ul>
+  <p class="etl">新朋友想對你說 <small id="endCount"></small></p><ul class="eth" id="endThanks"></ul>
   <p class="esteps" id="endSteps"></p>
   <div class="row"><button class="go" id="againBtn" type="button">🔁 再玩一次</button></div>
   <div class="row"><button class="go line" id="lineBtn" type="button">分享至 LINE</button></div>
@@ -1288,12 +1295,16 @@ function showEnd(r) {
   running = false; document.body.classList.add('menu'); $('#menu').classList.remove('on');
   const me0 = r.players[0], t = r.title;
   $('#endHead').textContent = r.stars ? r.starWord : `你是今天的${t.name}`;
-  $('#endStars').textContent = r.stars ? starStr(r.stars) : '';
+  $('#endStars').innerHTML = r.stars ? [1, 2, 3, 4, 5].map(i => `<i${i > r.stars ? ' class="off"' : ''}>★</i>`).join('') : '';
   $('#endTitle').textContent = `${t.e} ${t.name}`;
   $('#endDesc').textContent = t.desc;
   $('#endStats').innerHTML = [['❤️', MODE === 'challenge' ? `${r.hearts}/${r.total}` : r.hearts, '份心意'], ['👣', me0.steps, `步・約 ${me0.meters} 公尺`], ['⏱', SIM.timeText(r.sec), '服務時間']]
     .map(([e, n, l]) => `<div><i>${e}</i><b>${n}</b><small>${l}</small></div>`).join('');
-  $('#endThanks').innerHTML = r.thanks.map(x => `<li>「${x.line}」</li>`).join('');
+  // 和 2.5D 一樣：這一局每一份幫忙的感謝話都列出來（角落的朋友排最前面），右邊標出幫了什麼
+  const all = [...sim.S.thanks].sort((a, b) => b.hidden - a.hidden);
+  $('#endCount').textContent = all.length ? `（這局你幫到的 ${all.length} 個需要）` : '';
+  $('#endThanks').innerHTML = (all.length ? all : [{ face: '👩‍💼', line: '謝謝你今天一起來服務！', what: '' }])
+    .map(x => `<li${x.hidden ? ' class="hid"' : ''}><span class="fc">${x.face}</span><span class="ln">「${x.line}」</span><span class="wt" title="幫了什麼">${x.what || ''}</span></li>`).join('');
   $('#endSteps').textContent = '👣 ' + me0.stepWord + (me0.distract ? ` 途中被會場外的小驚喜吸引了 ${me0.distract} 次 😆` : '');
   $('#switchBtn').textContent = MODE === 'challenge' ? '🌿 改玩輕鬆' : '⏱ 改玩挑戰';
   const starTxt = r.stars ? `挑戰模式 ${starStr(r.stars)}，` : '輕鬆模式，';
@@ -1397,7 +1408,7 @@ if (LINEUP) {
   };
 }
 if (location.hash === '#debug') Object.assign(window, { __sim: () => sim, __P: P, __near: () => near && (near.kind + ':' + near.key), __targets: () => targets(), __interact: interact, __goTo: goTo, __start: startGame, __cam: camera, __lens: setLens,
-  __tp: (x, z) => { P.x = x; P.z = z; P.vx = P.vz = 0; P.path = []; }, __w: { gwx, gwz, wgx, wgy, TS, STN }, __NEEDS: SIM.NEEDS, __choice: k => [...document.querySelectorAll('#choiceRow button')].find(b => b.dataset.k === k).click() });
+  __tp: (x, z) => { P.x = x; P.z = z; P.vx = P.vz = 0; P.path = []; }, __w: { gwx, gwz, wgx, wgy, TS, STN }, __NEEDS: SIM.NEEDS, __THANKS: SIM.THANKS, __choice: k => [...document.querySelectorAll('#choiceRow button')].find(b => b.dataset.k === k).click() });
 </script>
 </body>
 </html>
