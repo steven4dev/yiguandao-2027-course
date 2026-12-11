@@ -549,7 +549,7 @@
     <button type="button" class="live" id="live" data-state="loading" title="點一下立即重新讀取">
       <span class="dot" aria-hidden="true">…</span><span id="liveText">正在連線最新資料…</span>
     </button>
-    <div class="ver">版本 <span id="ver">v261211.05</span></div>
+    <div class="ver">版本 <span id="ver">v261211.06</span></div>
   </div>
 </header>
 
@@ -1109,13 +1109,15 @@
   const SHADE_LABEL = ['0', '1', '2–3', '4–6', '7–9', '10+'];
   const NS = 'http://www.w3.org/2000/svg';
   const svgEl = (tag, attrs = {}) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
-  // 滑過或聚焦某個區塊時，在 SVG 最後面（最上層）補一條同形狀的發光框線
+  // 滑過或聚焦某個區塊時，補一條同形狀的發光框線：蓋在所有區塊、市界線上面，
+  // 但放在人偶／人數標籤那一層（.marks）的下面，人偶和標籤永遠站在框線上層
   function bindRing(svg, target, d) {
     const show = () => {
       let ring = svg.querySelector('.hover-ring');
       if (!ring) ring = svgEl('path', { class: 'hover-ring' });
       ring.setAttribute('d', d);
-      svg.appendChild(ring);
+      const marks = svg.querySelector(':scope > .marks');
+      if (marks) svg.insertBefore(ring, marks); else svg.appendChild(ring);
     };
     const hide = () => { const ring = svg.querySelector('.hover-ring'); if (ring && ring.getAttribute('d') === d) ring.remove(); };
     target.addEventListener('pointerenter', show);
@@ -1165,7 +1167,7 @@
     });
     svg.appendChild(trees);
     // 開票標籤：有人報名的縣市才顯示；順便記下範圍，地圖只框到有人報名的地方
-    const pills = svgEl('g');
+    const pills = svgEl('g', { class: 'marks' });
     // 放大範圍框、標籤先放進畫面，才量得到字的實際寬度
     svg.appendChild(svgEl('rect', { class: 'zoombox deco', x: 236, y: 24, width: 152, height: 120, rx: 10 }));
     svg.appendChild(pills);
@@ -1265,7 +1267,7 @@
     });
     Object.values(TW_INSET.cityLines).forEach(d => svg.appendChild(svgEl('path', { d, class: 'cityline' })));
     Object.entries(CNAME_AT).forEach(([n, [x, y]]) => { const t = svgEl('text', { class: 'cname', x, y }); t.textContent = n; svg.appendChild(t); });
-    const marks = svgEl('g');
+    const marks = svgEl('g', { class: 'marks' });
     // 人數圓章：互相太近時自動推開，移開的用虛線連回行政區中心
     // 人偶排排站：一排最多 PER_ROW 位，排越寬越需要空間
     const ms = TW_INSET.towns.filter(t => (by.get(t.city + t.dist) || []).length).map(t => {
