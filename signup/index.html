@@ -545,7 +545,7 @@
     <button type="button" class="live" id="live" data-state="loading" title="點一下立即重新讀取">
       <span class="dot" aria-hidden="true">…</span><span id="liveText">正在連線最新資料…</span>
     </button>
-    <div class="ver">版本 <span id="ver">v261210.14</span></div>
+    <div class="ver">版本 <span id="ver">v261211.01</span></div>
   </div>
 </header>
 
@@ -956,8 +956,6 @@
           gender: p.gender,
           // 年齡只分析學員，幹部不換算也不保留
           age: p.birth && !isCadre ? ageOf(p.birth, now) : null,
-          // 展開名單顯示用（含幹部）；年齡統計仍只看學員的 age
-          ageAll: p.birth ? ageOf(p.birth, now) : null,
           city: area.city,
           dist: area.dist,
           unit: p.unit || '未填寫',
@@ -1284,9 +1282,10 @@
       detail.className = 'bar-detail';
       detail.hidden = !open;
       // 每位一張小卡：姓名、乾坤、年紀、更細的地區（由 opt.where 決定）、幹部職稱
-      const ageTxt = p => { const a = p.ageAll ?? p.age; return a != null ? `${a} 歲` : '年紀未填'; };
+      // 幹部不顯示年紀，以「-」取代
+      const ageTxt = p => p.isCadre ? '-' : p.age != null ? `${p.age} 歲` : '年紀未填';
       if (opt.detailHtml) { detail.classList.add('custom'); detail.innerHTML = opt.detailHtml(label, list); }
-      else detail.innerHTML = [...list].sort((a, b) => (a.ageAll ?? a.age ?? 999) - (b.ageAll ?? b.age ?? 999)).map(p => {
+      else detail.innerHTML = [...list].sort((a, b) => (a.age ?? 999) - (b.age ?? 999)).map(p => {
         const where = opt.where ? opt.where(p) : '';
         return `<div class="who"><b>${esc(p.name)}</b>${isQian(p) ? '<span class="badge q">乾</span>' : isKun(p) ? '<span class="badge k">坤</span>' : ''}<span class="meta">${ageTxt(p)}${where ? `・${esc(where)}` : ''}${opt.showUnit ? `・道場 ${esc(p.unit)}` : ''}</span>${p.isCadre ? `<span class="badge role">${esc(p.cadreTitle || '幹部')}</span>` : ''}</div>`;
       }).join('');
@@ -1418,7 +1417,7 @@
     });
     $('srcLegend').innerHTML = `<span><i style="background:var(--qian)"></i>前賢朋友邀約 ${byPerson.length} 位</span>${byChannel.length ? `<span><i style="background:var(--gold)"></i>網頁・遊戲等管道 ${byChannel.length} 位</span>` : ''}<span><i style="background:var(--text-muted)"></i>自己報名 ${self.length} 位</span>`;
     // 先依學員的道場分區，展開後再依介紹人分組，列出他介紹的學員
-    const stuCard = p => `<span class="ig-p"><b>${esc(p.name)}</b>${isQian(p) ? '<span class="badge q">乾</span>' : isKun(p) ? '<span class="badge k">坤</span>' : ''}<span class="meta">${p.age != null ? p.age + ' 歲' : '年紀未填'}</span></span>`;
+    const stuCard = p => `<span class="ig-p"><b>${esc(p.name)}</b>${isQian(p) ? '<span class="badge q">乾</span>' : isKun(p) ? '<span class="badge k">坤</span>' : ''}<span class="meta">${p.isCadre ? '-' : p.age != null ? p.age + ' 歲' : '年紀未填'}</span></span>`;
     const introDetail = (unit, list) => {
       const m = new Map();
       list.forEach(p => (p.intros || []).forEach(x => { if (!m.has(x.label)) m.set(x.label, { ...x, list: [] }); m.get(x.label).list.push(p); }));
@@ -1619,7 +1618,7 @@
       <tr>
         <td>${esc(p.name)}${p.isCadre ? ` <span class="badge role">${esc(p.cadreTitle || '幹部')}</span>` : ''}${p.times > 1 ? ` <span class="badge warn">${p.times} 次</span>` : ''}</td>
         <td>${isQian(p) ? '<span class="badge q">乾道</span>' : isKun(p) ? '<span class="badge k">坤道</span>' : '—'}</td>
-        <td class="num">${p.isCadre ? '—' : needCare(p) ? `<span class="badge warn">${p.age}</span>` : p.age ?? '—'}</td>
+        <td class="num">${p.isCadre ? '-' : needCare(p) ? `<span class="badge warn">${p.age}</span>` : p.age ?? '—'}</td>
         <td>${esc(areaLabel(p))}</td>
         <td>${esc(p.unit)}</td>
         <td>${p.selfCadre ? '<span class="badge role">幹部報名</span>' : p.intro ? esc(p.intro) : '<span class="badge warn">自己報名</span>'}</td>
