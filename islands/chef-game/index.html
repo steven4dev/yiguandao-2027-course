@@ -337,7 +337,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-const VER = 'v261211.05';
+const VER = 'v261211.06';
 const $ = (q) => document.querySelector(q);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -3472,26 +3472,39 @@ const SEC_BANDS = [
   { c: ['#f4f0e0', '#e6dfc6', '#fffbea'], k: 'dot' },      // 豆芽：白色圓點、偶爾黃豆瓣
   { c: ['#7a4a24', '#9a6434', '#d6b07c'], k: 'stick' },    // 豆干絲：深褐外皮、淺色芯
 ];
-const rollSecTex = tex(512, 512, (c, w, h) => { const cx = w / 2, cy = h / 2, R = 236; c.fillStyle = '#e9dfc8'; c.fillRect(0, 0, w, h);
-  c.save(); c.beginPath(); c.arc(cx, cy, R - 6, 0, 7); c.clip(); c.fillStyle = '#4a3424'; c.fillRect(0, 0, w, h);   // 料跟料之間的縫是深色的
-  // 料一層層疊著捲起來，切面看到的是一條條微彎的帶子（靠外圈的彎得多）
-  const EDGE = [-1, -0.62, -0.18, 0.12, 0.42, 0.66, 1.2];   // 每一區寬窄不一
-  const band = (x, y) => { const u = (x - cx) / R, v = (y - cy) / R, f = v * 0.92 + u * u * 0.4 - u * 0.2 + 0.11 * Math.sin(u * 5.3 + 1) + 0.06 * Math.sin(u * 13 + v * 4) + (Math.random() - 0.5) * 0.12; let i = 0; while (i < 5 && f > EDGE[i + 1]) i++; return i; };
-  for (let n = 0; n < 6500; n++) { const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * (R - 4), x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r, B = SEC_BANDS[band(x, y)], col = B.c[Math.random() < 0.12 ? 2 : Math.random() < 0.5 ? 0 : 1];
-    c.save(); c.translate(x, y); c.rotate(Math.random() * 6.283); c.fillStyle = col; c.strokeStyle = 'rgba(40,25,15,.35)'; c.lineWidth = 1;
+/* 每捲切面都不一樣：分色界線用雜訊扭曲、料互相混進去、有空隙、外皮厚薄不均、輪廓不是正圓 */
+function rollSecPaint(c, w, h) { const cx = w / 2, cy = h / 2, R = 236; c.fillStyle = '#e9dfc8'; c.fillRect(0, 0, w, h);
+  const G = 7, grid = (n) => Array.from({ length: (n + 1) * (n + 1) }, () => Math.random() * 2 - 1);
+  const noise = (g, n, u, v) => { const x = (u + 1) / 2 * n, y = (v + 1) / 2 * n, i = clamp(Math.floor(x), 0, n - 1), j = clamp(Math.floor(y), 0, n - 1), fx = x - i, fy = y - j, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy), at = (a, b) => g[b * (n + 1) + a];
+    return lerp(lerp(at(i, j), at(i + 1, j), sx), lerp(at(i, j + 1), at(i + 1, j + 1), sx), sy); };
+  const n1 = grid(G), n2 = grid(G), n3 = grid(13), n4 = grid(5), tilt = (Math.random() - 0.5) * 0.9, bow = 0.2 + Math.random() * 0.45;
+  const rim = (a) => R - 8 + 7 * noise(n4, 5, Math.cos(a) * 0.9, Math.sin(a) * 0.9) + 3 * Math.sin(a * 3 + tilt * 5);   // 輪廓：歪歪的，不是正圓
+  const field = (x, y) => { const u = (x - cx) / R, v = (y - cy) / R, wu = u + 0.35 * noise(n1, G, u, v), wv = v + 0.35 * noise(n2, G, u, v);   // 扭曲座標：界線彎來彎去
+    return wv * Math.cos(tilt) + wu * Math.sin(tilt) + bow * wu * wu + 0.16 * noise(n3, 13, u, v); };
+  // 每種料佔的面積大致平均、每捲略有多寡：先抽樣切面上的值，再照比例切出界線
+  const fs = []; for (let k = 0; k < 900; k++) { const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * R; fs.push(field(cx + Math.cos(a) * r, cy + Math.sin(a) * r)); } fs.sort((p, q) => p - q);
+  const share = [0.16, 0.17, 0.19, 0.19, 0.15, 0.14].map((x) => x * (0.75 + Math.random() * 0.5)), tot = share.reduce((p, q) => p + q, 0);
+  const E = [-9]; let acc = 0; for (let k = 0; k < 5; k++) { acc += share[k] / tot; E.push(fs[Math.floor(acc * fs.length)]); } E.push(9);
+  const band = (x, y) => { const f = field(x, y) + (Math.random() - 0.5) * 0.16; let i = 0; while (i < 5 && f > E[i + 1]) i++; return Math.random() < 0.06 ? clamp(i + (Math.random() < 0.5 ? -1 : 1), 0, 5) : i; };   // 偶爾有料跑到隔壁區
+  c.save(); c.beginPath(); for (let k = 0; k <= 72; k++) { const a = k / 72 * 6.283, r = rim(a) - 6; c.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); } c.closePath(); c.clip();
+  c.fillStyle = '#3e2c1e'; c.fillRect(0, 0, w, h);   // 料跟料之間的縫是深色的
+  for (let n = 0; n < 6800; n++) { const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * (R - 4), x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
+    if (noise(n3, 13, (x - cx) / R * 1.7, (y - cy) / R * 1.7) > 0.72 && Math.random() < 0.7) continue;   // 幾個沒塞滿的小空隙
+    const B = SEC_BANDS[band(x, y)], col = B.c[Math.random() < 0.12 ? 2 : Math.random() < 0.5 ? 0 : 1], sc = 0.75 + Math.random() * 0.6;
+    c.save(); c.translate(x, y); c.rotate(Math.random() * 6.283); c.scale(sc, sc); c.fillStyle = col; c.strokeStyle = 'rgba(40,25,15,.35)'; c.lineWidth = 1;
     if (B.k === 'sliver') { c.beginPath(); c.ellipse(0, 0, 9 + Math.random() * 12, 2.2 + Math.random() * 2.2, 0, 0, 7); c.fill(); c.stroke(); }
     else if (B.k === 'stick') { const L = 8 + Math.random() * 8, T = 4 + Math.random() * 3; c.fillRect(-L / 2, -T / 2, L, T); c.strokeRect(-L / 2, -T / 2, L, T); if (B.c[0] === '#7a4a24' && Math.random() < 0.6) { c.fillStyle = B.c[2]; c.fillRect(-L / 2 + 1.5, -T / 2 + 1, L - 3, T - 2); } }
     else if (B.k === 'strip') { c.beginPath(); c.ellipse(0, 0, 10 + Math.random() * 10, 3 + Math.random() * 2, 0, 0, 7); c.fill(); c.stroke(); }
     else { const r0 = 3.5 + Math.random() * 3; c.beginPath(); c.arc(0, 0, r0, 0, 7); c.fill(); c.stroke(); if (Math.random() < 0.1) { c.fillStyle = '#e8d470'; c.beginPath(); c.arc(1, 0, r0 * 0.8, 0, 7); c.fill(); } }
     c.restore(); }
-  for (let n = 0; n < 500; n++) { c.fillStyle = `rgba(210,175,120,${0.5 + Math.random() * 0.4})`; const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * (R - 10); c.fillRect(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 2, 2); }   // 花生粉
+  for (let n = 0; n < 420; n++) { const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * (R - 10), x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r; if (noise(n4, 5, (x - cx) / R, (y - cy) / R) < 0) continue; c.fillStyle = `rgba(210,175,120,${0.5 + Math.random() * 0.4})`; c.fillRect(x, y, 2, 2); }   // 花生粉：一塊多一塊少
   c.restore();
-  // 餅皮：薄薄一圈、半透明米白，局部有第二層重疊（捲的收口）
-  c.strokeStyle = 'rgba(246,239,222,.95)'; c.lineWidth = 9; c.beginPath(); c.arc(cx, cy, R - 2, 0, 7); c.stroke();
-  c.strokeStyle = 'rgba(236,226,200,.85)'; c.lineWidth = 5; c.beginPath(); c.arc(cx, cy, R - 11, 2.2, 4.3); c.stroke();
-  c.strokeStyle = 'rgba(160,130,90,.35)'; c.lineWidth = 1.5; c.beginPath(); c.arc(cx, cy, R + 3, 0, 7); c.stroke(); });
-const rollSecBump = tex(256, 256, (c, w, h) => { c.fillStyle = '#808080'; c.fillRect(0, 0, w, h); for (let n = 0; n < 3500; n++) { const v = 60 + Math.random() * 160 | 0; c.fillStyle = `rgb(${v},${v},${v})`; c.save(); c.translate(Math.random() * w, Math.random() * h); c.rotate(Math.random() * 6.3); c.fillRect(-4, -1.5, 8, 3); c.restore(); } });
-const rollSecMat = new THREE.MeshPhysicalMaterial({ map: rollSecTex, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.4 });
+  // 餅皮：一圈厚薄不均的半透明米白，收口處多疊一層、位置每捲不同
+  for (let k = 0; k < 72; k++) { const a0 = k / 72 * 6.283, a1 = (k + 1.15) / 72 * 6.283, lw = 5 + 6 * (0.5 + 0.5 * noise(n4, 5, Math.cos(a0) * 0.7, Math.sin(a0) * 0.7)) + Math.random() * 1.5;
+    c.strokeStyle = 'rgba(246,239,222,.93)'; c.lineWidth = lw; c.beginPath(); c.moveTo(cx + Math.cos(a0) * (rim(a0) - lw / 2 + 2), cy + Math.sin(a0) * (rim(a0) - lw / 2 + 2)); c.lineTo(cx + Math.cos(a1) * (rim(a1) - lw / 2 + 2), cy + Math.sin(a1) * (rim(a1) - lw / 2 + 2)); c.stroke(); }
+  const s0 = Math.random() * 6.283, s1 = s0 + 1.2 + Math.random() * 1.4; c.strokeStyle = 'rgba(236,226,200,.8)'; c.lineWidth = 4;
+  c.beginPath(); for (let a = s0; a <= s1; a += 0.05) { const r = rim(a) - 12 - (a - s0) * 1.5; c.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); } c.stroke(); }
+const rollSecMats = [0, 1, 2, 3].map(() => new THREE.MeshPhysicalMaterial({ map: tex(512, 512, rollSecPaint), roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.4 }));
 // 外皮：薄薄的潤餅皮，透出一點裡面料的顏色，有皺摺和收口的摺痕
 const rollSideTex = tex(512, 256, (c, w, h) => { c.drawImage(wrapTex.image, 0, 0, w, h);
   const cols = ['rgba(110,50,130,A)', 'rgba(235,120,40,A)', 'rgba(240,200,60,A)', 'rgba(140,195,90,A)', 'rgba(140,195,90,A)', 'rgba(130,80,40,A)'];
@@ -3512,7 +3525,7 @@ function rollHalf(len = 1.0, r = 0.36, uvRot = Math.random() * 0.8 - 0.4) {
   end.computeVertexNormals(); const em = new THREE.Mesh(end, rollSideMat); em.castShadow = true; inner.add(em);
   const sec = new THREE.RingGeometry(0.0001, 1, 56, 18), s2 = sec.attributes.position, uv = sec.attributes.uv;   // 切面：料微微凸出來、凹凸不平
   for (let i = 0; i < s2.count; i++) { const x0 = s2.getX(i), z0 = s2.getY(i), rr = Math.hypot(x0, z0), a = Math.atan2(z0, x0), k = shape(a, len / 2), [x, z] = flat(x0 * k, z0 * k), bump = rr < 0.93 ? (0.035 * (1 - rr * rr) + 0.008 * Math.sin(x0 * 5.3 + z0 * 2.1 + uvRot * 7) * Math.cos(z0 * 4.7 - x0 * 1.9)) * r / 0.36 : 0; /* 只留很緩的起伏（高頻的波紋會像紗窗格） */ uv.setXY(i, (x0 * Math.cos(uvRot) - z0 * Math.sin(uvRot) + 1) / 2, (x0 * Math.sin(uvRot) + z0 * Math.cos(uvRot) + 1) / 2); s2.setXYZ(i, x, len / 2 + bump, -z); }
-  sec.computeVertexNormals(); const cm = new THREE.Mesh(sec, rollSecMat); cm.castShadow = cm.receiveShadow = true; inner.add(cm);
+  sec.computeVertexNormals(); const cm = new THREE.Mesh(sec, rollSecMats[Math.floor(Math.random() * rollSecMats.length)]); cm.castShadow = cm.receiveShadow = true; inner.add(cm);
   g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); return g; }
 
 /* =========================================================
