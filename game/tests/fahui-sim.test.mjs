@@ -91,9 +91,9 @@ const STEP_KEEP = { note: [], bao: ['bao'], bento: [], coat: [], candy: [], warm
 const DIRS = SIM.DIRS;
 
 /* style：perfect 最有效率；helper 常問學長；clumsy 常拿錯、慢慢走；lazy 會發呆（會錯過人） */
-function playOne({ level, mode, seed, style }) {
+function playOne({ level, mode, seed, style, tps, tune, reach }) {
   const log = { needs: {}, says: 0, finished: null };
-  const sim = SIM.createSim({ level, mode, seed, emit: (k, ...a) => { if (k === 'say') log.says++; if (k === 'finish') log.finished = a[0]; } });
+  const sim = SIM.createSim({ level, mode, seed, tune, reach, emit: (k, ...a) => { if (k === 'say') log.says++; if (k === 'finish') log.finished = a[0]; } });
   const S = sim.S, me = S.players[0], br = SIM.makeRng(seed * 31 + 7);
   const station = c => sim.L.stations.find(s => s.c === c);
   let path = [], goal = null, act = null, wait = 0, idleT = 0;
@@ -166,7 +166,7 @@ function playOne({ level, mode, seed, style }) {
     if (style === 'lazy' && idleT <= 0 && br() < .002) idleT = 15;
     if (idleT > 0) { idleT -= dt; sim.move(0, me.x, me.y, true); continue; }
     if (path.length) {
-      moveT += dt * sim.speed(0) * (style === 'clumsy' ? .7 : 1);
+      moveT += dt * (tps ? sim.speed(0) * tps / SIM.SPEED : sim.speed(0)) * (style === 'clumsy' ? .7 : 1);
       while (moveT >= 1 && path.length) {
         moveT -= 1;
         const [nx, ny] = path[0];

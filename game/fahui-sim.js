@@ -356,9 +356,11 @@ export const timeText = sec => { const m = Math.floor(sec / 60), s = sec % 60; r
      done(npcId, pid)     完成           missed(npcId)    錯過、學長接手
      seat(npcId, x, y)    帶位入座       boost(pid)       喝了運動飲料
      finish(result)       結算
-   位置：格子座標（整數是格子中央，3D 可以給小數）。玩家位置由畫面每幀回報 sim.move(pid, x, y)。 */
+   位置：格子座標（整數是格子中央，3D 可以給小數）。玩家位置由畫面每幀回報 sim.move(pid, x, y)。
+   reach：離目標幾格內才能互動（預設 1.5；3D 可以斜著站，給大一點）
+   tune：覆蓋關卡的 patience（等待倍率）、timeScale（稱號時間倍率）、stepBase；3D 走得比 2.5D 慢，用它調難度 */
 export function createSim(o = {}) {
-  const level = o.level || 'mobile', L = parseLevel(level), LV = L.LV, MAP = L.MAP, SPOTS = L.SPOTS;
+  const level = o.level || 'mobile', L = parseLevel(level), LV = { ...L.LV, ...(o.tune || {}) }, REACH = o.reach || 1.5, MAP = L.MAP, SPOTS = L.SPOTS;
   const rng = makeRng(o.seed), { rnd, pick } = tools(rng);
   const emit = (...a) => o.emit && o.emit(...a);
   const mode = o.mode === 'relax' ? 'relax' : 'challenge';
@@ -385,7 +387,7 @@ export function createSim(o = {}) {
   const staffAt = (x, y) => S.staff.find(s => s.x === x && s.y === y);
   const npcAt = (x, y) => S.npcs.find(n => n.state !== 'following' && n.x === x && n.y === y);
   const walkable = (x, y) => !solidTile(x, y) && !staffAt(x, y) && !npcAt(x, y);
-  const near = (p, x, y, r = 1.5) => Math.hypot(p.x - x, p.y - y) <= r;
+  const near = (p, x, y, r = REACH) => Math.hypot(p.x - x, p.y - y) <= r;
   const freeSeats = () => L.seats.filter(([x, y]) => !npcAt(x, y) && !S.npcs.some(n => n.home && n.home[0] === x && n.home[1] === y));
   function freeNear(x, y) {
     const occupied = (a, b) => S.players.some(p => { const [px, py] = tileOf(p); return px === a && py === b; });
