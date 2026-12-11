@@ -617,7 +617,8 @@ function poseDoll(u, walk, sp, t, carry) {
   u.legs[0].rotation.x = walk ? sw * .75 : 0; u.legs[1].rotation.x = walk ? -sw * .75 : 0;
   u.arms.forEach((a, i) => {
     const s = i ? 1 : -1;
-    if (carry) { a.rotation.set(-1.25 + (walk ? Math.sin(u.ph * 2) * .05 : 0), 0, s * .35); }
+    // carry：2＝雙手捧著（便當、外套、煎餃）；1＝只用右手拿（杯子、筆記本、鑰匙、糖），右手是 arms[0]（人偶面向 +z，右邊在 -x）
+    if (carry === 2 || (carry === 1 && i === 0)) { a.rotation.set((carry === 1 ? -.95 : -1.25) + (walk ? Math.sin(u.ph * 2) * .05 : 0), 0, s * (carry === 1 ? .55 : .35)); }
     else { a.rotation.set(walk ? -s * sw * .8 : s * Math.sin(t * 2) * .08, 0, s * .9); }
   });
   u.g.position.y = walk ? Math.abs(Math.cos(u.ph)) * .07 : (Math.sin(t * 3) + 1) * .012;
@@ -833,6 +834,17 @@ put(new THREE.TorusGeometry(.065, .02, 8, 16, Math.PI * 1.3), lam(0xfdfbf6), MUG
 put(new THREE.CylinderGeometry(.22, .17, .025, 24), lam(0xf3ece0), MUG, 0, -.14, 0, 1, 1, 1);
 put(new THREE.TorusGeometry(.135, .008, 6, 24), lam(0x8a5a3c), MUG, 0, .055, 0, 1, 1, 1, { rx: Math.PI / 2 });
 const MUGGED = new Set(['americano', 'latte']);
+// 東西拿在手上：杯子和小東西放在右手掌心（跟著手臂擺動，但杯子保持直立），便當、外套、煎餃盤用雙手捧在胸前
+const TWO_HANDS = new Set(['bento', 'coat', 'bao']);
+const carryMode = (it, fill) => fill ? 1 : !it ? 0 : TWO_HANDS.has(it) ? 2 : 1;
+const _hand = new THREE.Vector3();
+function holdInHand() {
+  const u = ME.userData, p = me(), it = p && p.hand, mode = carryMode(it, P.fill);
+  if (mode !== 1) { CUP.position.set(0, .56, .52); HELD.position.set(0, .52, .5); return; }
+  u.g.updateMatrixWorld(true);
+  _hand.set(0, -.3, 0); u.arms[0].localToWorld(_hand); u.g.worldToLocal(_hand);
+  CUP.position.set(_hand.x, _hand.y + .1, _hand.z); HELD.position.set(_hand.x, _hand.y + .02, _hand.z);
+}
 let LQ = [-.14, .08];   // 液面從低到滿的高度（紙杯／咖啡杯不一樣）
 function cupKind(it) { const m = MUGGED.has(it); PAPER.visible = !m; MUG.visible = m; LQ = m ? [-.1, .035] : [-.14, .08]; LIQ.scale.x = LIQ.scale.y = 1; }
 const LIQ = put(new THREE.CircleGeometry(.122, 18), lam(0x8fd3ff), CUP, 0, .08, 0, 1, 1, 1, { rx: -Math.PI / 2, cs: false });
@@ -1463,7 +1475,7 @@ function update(dt) {
   u.tilt += (-df * .02);
   ME.position.set(P.x, 0, P.z);
   const p = me();
-  poseDoll(u, walk, sp, clock, !!p.hand || !!P.fill); springDoll(u, dt);
+  poseDoll(u, walk, sp, clock, carryMode(p.hand, P.fill)); springDoll(u, dt); holdInHand();
   LIQ.rotation.set(-Math.PI / 2 + P.sloshZ * 2.2, 0, -P.sloshX * 2.2);
   STEAM.forEach(s => { const t = (clock * .6 + s.userData.o) % 1; s.position.set(Math.sin(t * 9 + s.userData.o * 5) * .04, .2 + t * .4, 0); s.material.opacity = .55 * (1 - t); s.scale.setScalar(.04 + t * .06); });
   syncWorld(dt);
