@@ -45,7 +45,7 @@ const same = (a, b) => assert.deepEqual(JSON.parse(JSON.stringify(a)), JSON.pars
 
 /* ───────── 1. 和 2.5D 比對 ───────── */
 for (const t of ['LEVELS', 'STATIONS', 'ITEMS', 'NEEDS', 'THANKS', 'ASKS', 'PATIENCE', 'FACES', 'STAR_WORDS', 'STEP_WORDS'])
-  check(`資料表 ${t} 和 2.5D 一樣`, () => same(SIM[t], old(t)));
+  check(`資料表 ${t} 和 2.5D 一樣`, () => same(t === 'LEVELS' ? { mobile: SIM.LEVELS.mobile, desktop: SIM.LEVELS.desktop } : SIM[t], old(t)));   /* temple（道院 1 樓）只有 3D 版用，2.5D 沒有 */
 check('學長名單和 2.5D 一樣', () => same(SIM.STAFF.map(({ id, label, name, face }) => ({ id, label, name, face })),
   old('STAFF').map(({ id, label, name, face }) => ({ id, label, name, face }))));
 
@@ -183,10 +183,10 @@ function playOne({ level, mode, seed, style, tps, tune, reach }) {
 }
 
 const runs = [], needDone = {};
-check('機器人自動玩 400 局：每局都能結算，數字對得起來', () => {
+check('機器人自動玩 600 局：每局都能結算，數字對得起來', () => {
   const styles = ['perfect', 'helper', 'clumsy', 'lazy'];
   let k = 0;
-  for (const level of ['mobile', 'desktop']) for (const mode of ['challenge', 'relax']) for (const style of styles) for (let i = 0; i < 25; i++) {
+  for (const level of ['mobile', 'desktop', 'temple']) for (const mode of ['challenge', 'relax']) for (const style of styles) for (let i = 0; i < 25; i++) {
     const seed = 1000 + k++;
     const { sim, res, log } = playOne({ level, mode, seed, style });
     const tag = `${level}/${mode}/${style}/seed ${seed}`;
