@@ -287,7 +287,9 @@
   .twmap { width: 100%; max-width: 900px; height: auto; display: block; margin: 0 auto; border-radius: 16px; background: var(--m-sea); }
   .twmap .county { stroke: var(--m-edge); stroke-width: 1.1; stroke-linejoin: round; cursor: default; transition: fill .3s; }
   .twmap .county.has { cursor: pointer; }
-  .twmap .county:hover, .twmap .county:focus-visible { stroke: var(--m-dot); stroke-width: 2.2; outline: none; }
+  .twmap .county:hover, .twmap .county:focus-visible { outline: none; }
+  /* 滑過的區塊：另外畫一條發光框線放在整張圖最上層，不會被旁邊的縣市、標籤蓋住 */
+  .twmap .hover-ring { fill: none; stroke: var(--m-dot); stroke-width: 2.6; stroke-linejoin: round; pointer-events: none; filter: drop-shadow(0 0 3px var(--m-dot)) drop-shadow(0 0 7px var(--m-dot)); }
   .twmap .pill rect { fill: var(--m-pill); stroke: var(--m-ink); stroke-width: 1.4; filter: drop-shadow(0 2px 0 rgba(58,53,80,.35)); }
   .twmap .pill text { fill: var(--m-ink); font-size: 11px; font-family: var(--sans); }
   .twmap .pill text b, .twmap .pill .n { font-weight: 700; font-size: 12.5px; }
@@ -545,7 +547,7 @@
     <button type="button" class="live" id="live" data-state="loading" title="點一下立即重新讀取">
       <span class="dot" aria-hidden="true">…</span><span id="liveText">正在連線最新資料…</span>
     </button>
-    <div class="ver">版本 <span id="ver">v261211.02</span></div>
+    <div class="ver">版本 <span id="ver">v261211.03</span></div>
   </div>
 </header>
 
@@ -1100,6 +1102,20 @@
   const SHADE_LABEL = ['0', '1', '2–3', '4–6', '7–9', '10+'];
   const NS = 'http://www.w3.org/2000/svg';
   const svgEl = (tag, attrs = {}) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+  // 滑過或聚焦某個區塊時，在 SVG 最後面（最上層）補一條同形狀的發光框線
+  function bindRing(svg, target, d) {
+    const show = () => {
+      let ring = svg.querySelector('.hover-ring');
+      if (!ring) ring = svgEl('path', { class: 'hover-ring' });
+      ring.setAttribute('d', d);
+      svg.appendChild(ring);
+    };
+    const hide = () => { const ring = svg.querySelector('.hover-ring'); if (ring && ring.getAttribute('d') === d) ring.remove(); };
+    target.addEventListener('pointerenter', show);
+    target.addEventListener('pointerleave', hide);
+    target.addEventListener('focus', show);
+    target.addEventListener('blur', hide);
+  }
   function drawMap(people) {
     const svg = $('twmap');
     svg.innerHTML = '';
@@ -1126,6 +1142,7 @@
       el.setAttribute('aria-label', `${name} ${list.length} 位`);
       bindTip(el, `<strong>${name}・${list.length} 位</strong>${list.length ? names(list) : '目前沒有人報名'}`);
       svg.appendChild(el);
+      bindRing(svg, el, c.d);
     });
     // 小樹
     const trees = svgEl('g', { class: 'deco' });
@@ -1178,6 +1195,7 @@
       grow(x - w / 2, y - 10); grow(x + w / 2, y + 10);
       bindTip(g, `<strong>${name}・${list.length} 位</strong>${names(list)}`);
       g.style.cursor = 'pointer';
+      bindRing(svg, g, c.d);
     });
     // 只顯示有人報名的區域：裁到這些縣市與標籤的範圍，四周留一點海；沒有人報名時維持全台
     if (box.x1 > box.x0) {
@@ -1217,6 +1235,7 @@
       el.setAttribute('aria-label', `${t.city}${t.dist} ${list.length} 位`);
       bindTip(el, `<strong>${t.city}${t.dist}・${list.length} 位</strong>${list.length ? names(list) : '目前沒有人報名'}`);
       svg.appendChild(el);
+      bindRing(svg, el, t.d);
     });
     Object.values(TW_INSET.cityLines).forEach(d => svg.appendChild(svgEl('path', { d, class: 'cityline' })));
     Object.entries(CNAME_AT).forEach(([n, [x, y]]) => { const t = svgEl('text', { class: 'cname', x, y }); t.textContent = n; svg.appendChild(t); });
@@ -1244,6 +1263,7 @@
       const n = svgEl('text', { y: 0.5 }); n.textContent = list.length; g.appendChild(n);
       g.style.cursor = 'pointer';
       bindTip(g, `<strong>${t.city}${t.dist}・${list.length} 位</strong>${names(list)}`);
+      bindRing(svg, g, t.d);
       marks.appendChild(g);
       const nm = svgEl('text', { class: 'dname', x, y: y + 18.5 }); nm.textContent = t.dist.replace(/區$/, ''); marks.appendChild(nm);
     });
