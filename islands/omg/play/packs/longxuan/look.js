@@ -1,7 +1,7 @@
 /* 角色包：龍選的畫面（人偶配件、七區布景、大招特效、選角說明）
    規則在同資料夾的 rules.js；共用的人偶身形、島嶼、特效工具在 ../../index.html */
 import * as THREE from 'three';
-import { CR0 } from '../../sim.js?v=62';
+import { CR0 } from '../../sim.js?v=74';
 
 /* ───────── 島嶼 ───────── */
 export const zoneCol = [0x6b4a34, 0x5d8ad8, 0xf2a6c6, 0x7fbf5a, 0xd96a54, 0xd9b04a, 0x8f6ad6];   // 七區地面的代表色（中央以外跟草地混色）
@@ -88,7 +88,6 @@ export function dress(id, D) {
     const jug = new THREE.Group(); jug.position.set(0.38, 0.38, 0.12); jug.rotation.z = -0.2; g.add(jug);
     mesh(new THREE.SphereGeometry(0.15, 14, 10), lam('#3a2216'), 0, 0, 0, jug).scale.set(1, 1.2, 1); mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.12, 10), lam('#3a2216'), 0, 0.2, 0, jug);
     mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.04, 10), lam('#c0392b'), 0, 0.27, 0, jug); mesh(new THREE.BoxGeometry(0.14, 0.12, 0.02), lam('#fff0c0'), 0, 0, 0.14, jug);
-    band(0.62, 0.02, lam('#8a5a3c'), 0.68, Math.PI / 2);   // 斜背帶，貼著身體
   }
   if (id === 'judge') {   // 公審員：厚底黑框眼鏡、右手大聲公
     for (const sx of [-1, 1]) mesh(new THREE.TorusGeometry(0.1, 0.028, 8, 16), inkMat, sx * 0.15, 0.99, 0.5).rotation.y = sx * 0.3;
@@ -159,9 +158,9 @@ export function dress(id, D) {
 // 配件的待機小動作
 export function pose(u, walk, t) {
   if (u.tipToe) {   // 惡婆婆踮腳比高：身體往上拉、腳伸直墊起來、下巴抬高（俯視對方）
-    const e = u.tip ? performance.now() / 1000 - u.tip : 9, k = e < .1 ? e / .1 : e < .5 ? 1 : e < .65 ? 1 - (e - .5) / .15 : 0, lift = .11 * k;
-    u.g.rotation.order = 'YXZ'; u.g.rotation.y = Math.PI / 2 * k; u.g.rotation.x = -.12 * k;   // 側身、下巴抬高
-    u.g.position.y += lift; u.legs.forEach(h => h.scale.y = 1 + lift / u.g.scale.y / .3);   // 只踮一點點，腳尖還踩在地上
+    const e = u.tip ? performance.now() / 1000 - u.tip : 9, k = e < .12 ? e / .12 : e < .9 ? 1 : e < 1.1 ? 1 - (e - .9) / .2 : 0, lift = .26 * k;
+    u.g.rotation.order = 'YXZ'; u.g.rotation.y = Math.PI / 2 * k; u.g.rotation.x = -.16 * k; u.g.rotation.z = Math.sin(e * 34) * .045 * k;   // 側身、下巴抬高、踮到發抖
+    u.g.position.y += lift; u.legs.forEach(h => h.scale.y = 1 + lift / u.g.scale.y / .3);   // 用力踮高，腳伸長，腳尖還踩在地上
   }
   if (u.hairs) u.hairs.forEach(h => { h.rotation.z = h.userData.sx * 0.35 + Math.sin(t * 9 + h.userData.sx) * 0.25; h.rotation.x = 0.4 + (walk ? 0.4 : 0); });
   if (u.halo) u.halo.position.y = 1.74 + Math.sin(t * 3) * 0.03;

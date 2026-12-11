@@ -44,7 +44,7 @@ export function createSim(G, o) {
   // 畫面效果（全部交給 emit）
   const ringFx = (...a) => emit('r', ...a), discFx = (...a) => emit('d', ...a), beamFx = (...a) => emit('b', ...a), burst = (...a) => emit('u', ...a);
   const pop = (...a) => emit('p', ...a), say = (...a) => emit('s', ...a), big = (...a) => emit('g', ...a);
-  const sfx = (k, i) => { if (!G.demo) emit('x', k, i); };
+  const sfx = (k, i) => { if (!G.demo || G.mvd) emit('x', k, i); };   // G.mvd：招式表示範，要有音效
   const shk = (v, c) => emit('k', v, c ? c.idx : -1);
   const splash = (x, z) => { ringFx(x, z, .5, 3.2, 0xffffff, .7, -2.3); burst(x, z, 0xbff4ff, 10, -2.3, 4); };
   let own = null;   // 現在正在跑誰的大招（大招裡排的計時、場地效果都記在他名下，畫面才知道大招什麼時候放完）
@@ -74,7 +74,7 @@ export function createSim(G, o) {
   /* ───────── 角色與回合 ───────── */
   function mkChar(def, human, idx) {
     const c = {
-      def, human, idx, x: 0, z: 0, vx: 0, vz: 0, kx: 0, kz: 0, fx: 0, fz: 1, y: 0, vy: 0, face: MAXF, energy: 0, alive: true, fall: false,
+      def, human, idx, x: 0, z: 0, vx: 0, vz: 0, kx: 0, kz: 0, fx: 0, fz: 1, y: 0, vy: 0, face: G.maxf || MAXF, energy: 0, alive: true, fall: false,
       cd: { atk: 0, dash: 0 }, ko: 0, ults: 0, live: 0, ack: 0, hitBy: null, hitT: -9, inv: 0, dashT: 0, dashX: 0, dashZ: 1, lastDash: -9, cast: 0, st: {}, score: 0, jump: 0, deadT: 0,
       own: -1, pname: '', input: { mx: 0, mz: 0, atk: false, dash: false, ult: false }, ai: { t: Math.random() * .3, skill: rnd(.45, 1), strafe: Math.random() < .5 ? 1 : -1 }, walk: 0, ctl: human && !o.bot ? 'human' : 'ai'
     };
@@ -98,7 +98,7 @@ export function createSim(G, o) {
     for (const c of G.chars) {
       const d = c.def, a = ZANG[d.zone] * Math.PI / 180;
       c.x = d.zone === 0 ? 0 : Math.cos(a) * 9.5 * S; c.z = d.zone === 0 ? 1.5 : -Math.sin(a) * 9.5 * S;
-      c.vx = c.vz = c.kx = c.kz = 0; c.y = 0; c.vy = 0; c.fall = false; c.hitBy = null; c.alive = true; c.face = MAXF; c.energy = 0;
+      c.vx = c.vz = c.kx = c.kz = 0; c.y = 0; c.vy = 0; c.fall = false; c.hitBy = null; c.alive = true; c.face = G.maxf || MAXF; c.energy = 0;   // G.maxf：開場選的 3 或 5 點面子
       solid(c); solid(c); solid(c);
       c.fx = -c.x * .1; c.fz = -c.z * .1; const l = Math.hypot(c.fx, c.fz) || 1; c.fx /= l; c.fz /= l;
       c.cd.atk = 0; c.cd.dash = 0; c.inv = 0; c.dashT = 0; c.cast = 0; c.jump = 0; c.deadT = 0; c.lastDash = -9; STK.forEach(k => c.st[k] = 0);
@@ -125,7 +125,7 @@ export function createSim(G, o) {
   function hurt(t, dmg, src, h = {}) {
     if (!t.alive || G.phase !== 'play') return false;
     if (t.dashT > 0) { pop('閃!', t.x, t.z, '#9ff'); return false; }
-    if (t.inv > 0 && !h.unblock) return false;
+    if (t.inv > 0 && !h.unblock && !(own && own === src)) return false;   // 大招（own 是出招的人）無視被打後的無敵時間，不然剛打完普攻接大招會整招落空
     if (P.guard && !P.guard(t, src, h, K)) return false;   // 角色包自己的防禦（例如舉盾擋下、蓄力不被擊退）
     if (o.god && t.human) dmg = 0;
     if (t.st.fear > 0) dmg *= 2;
@@ -149,7 +149,7 @@ export function createSim(G, o) {
     G.projs.push({ id: G.pid = (G.pid || 0) + 1, col: p.col, size: p.size, len: p.len || 0, x: c.x + c.fx * 1.1, z: c.z + c.fz * 1.1, dx: c.fx, dz: c.fz, sp: p.speed, life: p.life, r: p.r, owner: c, ult: own === c, onHit: p.onHit, pierce: !!p.pierce });
   }
   function doAttack(c) {
-    const d = c.def; c.cd.atk = d.acd * 1.3; aim(c, d.range);
+    const d = c.def; c.cd.atk = d.acd * 1.3; aim(c, d.range); sfx('atk', c.idx);
     P.attack(c, K);
   }
   // 會移動的判定範圍（醬油海嘯往外擴、長輩海嘯橫掃）：畫面那邊另外演，時間軸一樣
@@ -158,14 +158,14 @@ export function createSim(G, o) {
   const K = { G, S, HEXV, R2, rnd, emit, ringFx, discFx, beamFx, burst, pop, say, sfx, shk, after, field, hurt, proj, aim, nearest, foes, ground, solid };
   function doUlt(c) {
     const d = c.def, es = foes(c); if (!es.length) return;
-    c.energy = 0; c.cast = .9; G.ults = (G.ults || 0) + 1; c.ults++; say(d.shout, d.color); sfx('ult'); shk(1); pop(d.ult, c.x, c.z, '#ff5ad2', 2.6);
+    c.energy = 0; c.cast = .9; G.ults = (G.ults || 0) + 1; c.ults++; say(d.shout, d.color); sfx('ult', c.idx); shk(1); pop(d.ult, c.x, c.z, '#ff5ad2', 2.6);
     own = c; P.ult(c, es, K); own = null;
   }
 
   /* ───────── 下沉 ───────── */
   function sinkTick(dt) {
     const rt = G.rt;
-    if (G.sinkIdx < 6 && rt >= G.nextWarn) {
+    if (!G.train && G.sinkIdx < 6 && rt >= G.nextWarn) {   // G.train：練功坊，島不會沉
       const zi = G.sinkOrder[G.sinkIdx++], z = zones[zi]; z.state = 'warn'; z.warnT = 3; G.nextWarn += 11;
       G.warnTxt = '⚠️ ' + P.zoneName[zi] + ' 即將下沉！'; sfx('warn');
       after(3, () => { z.state = 'sunk'; z.sinkT = 0; sfx('sink'); shk(.8); G.warnTxt = ''; });
@@ -320,13 +320,15 @@ export function createSim(G, o) {
       const p = G.projs[i]; p.x += p.dx * p.sp * dt; p.z += p.dz * p.sp * dt; p.life -= dt;
       let gone = p.life <= 0;
       if (!gone) for (const b of OBS) { const w = obsNow(b); if (w && Math.hypot(p.x - w[0], p.z - w[1]) < w[2]) { gone = true; ringFx(R2(p.x), R2(p.z), .2, .9, 0xffffff, .25, 1); break; } }
-      if (!gone) for (const e of G.chars) if (e !== p.owner && e.alive && Math.hypot(e.x - p.x, e.z - p.z) < p.r + .65) { if (e.dashT > 0) continue; if (p.pierce) { p.hit = p.hit || new Set(); if (!p.hit.has(e)) { p.hit.add(e); p.onHit(e); } continue; } p.onHit(e); gone = true; break; }   // pierce：穿過去繼續飛，每人只打一次
+      if (!gone) for (const e of G.chars) if (e !== p.owner && e.alive && Math.hypot(e.x - p.x, e.z - p.z) < p.r + .65) { if (e.dashT > 0) continue;
+        if (e.block > G.rt && !p.ult && -(p.dx * e.fx + p.dz * e.fz) > .3) { pop('擋！', e.x, e.z, '#cfe0ff', 2.4); ringFx(R2(p.x), R2(p.z), .3, 1.6, 0xcfe0ff, .35, 1); sfx('clang'); gone = true; break; }   // 盾擊舉起的盾：正面飛來的普攻（氣功波、鼻毛等）整顆擋掉，不會穿過去打到後面的人
+        if (p.pierce) { p.hit = p.hit || new Set(); if (!p.hit.has(e)) { p.hit.add(e); own = p.ult ? p.owner : null; p.onHit(e); own = null; } continue; } own = p.ult ? p.owner : null; p.onHit(e); own = null; gone = true; break; }   // pierce：穿過去繼續飛，每人只打一次
       if (gone) G.projs.splice(i, 1);
     }
     for (let i = G.fields.length - 1; i >= 0; i--) { const f = G.fields[i]; f.life -= dt; own = f.own; f.upd(Math.min(1, 1 - Math.max(0, f.life) / f.max)); own = null; if (f.life <= 0) G.fields.splice(i, 1); }
     // 回合結束判斷
     const alive = G.chars.filter(c => c.alive);
-    if (alive.length <= 1 || G.rt > 170) endRound(alive.length === 1 ? alive[0] : null);
+    if (!G.train && (alive.length <= 1 || G.rt > 170)) endRound(alive.length === 1 ? alive[0] : null);   // 練功坊不分勝負，回合不會結束
   }
   const hex = c => '#' + c.toString(16).padStart(6, '0');
   function endRound(w) {

@@ -38,15 +38,16 @@ export default {
       }
       if (id === 'grandma') {   // 踮腳比高：先快速貼到最近的對手面前，再用力踮腳跟他比身高，「哼！」一聲，氣場震波把周圍的人震退
         const hmph = () => {
-          if (!c.alive) return; emit('gt', c.idx); ringFx(c.x, c.z, .8, 2.7, 0xff5a3a, .4); pop('哼！', c.x, c.z, '#fff', 2.3);
+          if (!c.alive) return; ringFx(c.x, c.z, .8, 2.7, 0xff5a3a, .4); pop('哼！', c.x, c.z, '#fff', 2.3);
           for (const e of foes(c)) { const dx = e.x - c.x, dz = e.z - c.z, dist = Math.hypot(dx, dz); if (dist < d.range && dist > .01) hurt(e, 1, c, { st: { stun: .5 }, kx: dx / dist * 11, kz: dz / dist * 11 }); }
         };
-        const t = nearest(c, 5.5); if (!t) { hmph(); return; }
+        const t = nearest(c, 5.5); if (!t) { emit('gt', c.idx); hmph(); return; }
         // 手太短沒辦法舉到對方頭上比，所以側身貼到對方旁邊、肩並肩踮腳比
         const dx = t.x - c.x, dz = t.z - c.z, dist = Math.hypot(dx, dz) || 1, ux = dx / dist, uz = dz / dist, sd = (c.x - t.x) * -uz + (c.z - t.z) * ux >= 0 ? 1 : -1;
         const px = t.x - ux * .3 - uz * sd * 1.1, pz = t.z - uz * .3 + ux * sd * 1.1, mx = px - c.x, mz = pz - c.z;   // 對方身旁的位置
         const face = () => { const fx = t.x - c.x, fz = t.z - c.z, f = Math.hypot(fx, fz) || 1; c.fx = fx / f; c.fz = fz / f; };
-        face(); if (Math.hypot(mx, mz) > .4) { c.kx += mx * 5; c.kz += mz * 5; after(.18, () => { face(); hmph(); }); } else hmph();
+        const cmp = () => { if (!c.alive) return; face(); emit('gt', c.idx); after(.45, () => { face(); hmph(); }); };   // 先肩並肩踮腳比高 0.45 秒，看得出在比，再「哼！」震退
+        face(); if (Math.hypot(mx, mz) > .4) { c.kx += mx * 5; c.kz += mz * 5; after(.18, cmp); } else cmp();
       }
       if (id === 'pinky') {
         const t = nearest(c, d.range);
@@ -66,7 +67,7 @@ export default {
         c.jump = 1; const pts = es.map(e => [e.x, e.z]);
         for (let k = 0; k < 4; k++) { let x, z, n = 0; do { const a = rnd(0, 6.28), r = rnd(0, 11 * S); x = Math.cos(a) * r; z = Math.sin(a) * r; n++; } while (!ground(x, z) && n < 20); pts.push([x, z]); }
         emit('nu', ...pts.flat().map(R2));
-        after(1.4, () => { shk(1.2); for (const [x, z] of pts) { ringFx(x, z, 1, 2.8, 0xffffff, .4); for (const e of foes(c)) { const dx = e.x - x, dz = e.z - z, dist = Math.hypot(dx, dz); if (dist < 2.7) hurt(e, 2, c, { kx: dx / (dist || 1) * 8, kz: dz / (dist || 1) * 8 }); } } });
+        after(1.4, () => { shk(1.2); const once = new Set(); for (const [x, z] of pts) { ringFx(x, z, 1, 2.8, 0xffffff, .4); for (const e of foes(c)) { const dx = e.x - x, dz = e.z - z, dist = Math.hypot(dx, dz); if (dist < 2.7 && !once.has(e)) { once.add(e); hurt(e, 2, c, { kx: dx / (dist || 1) * 8, kz: dz / (dist || 1) * 8 }); } } } });   // 同一人站在兩個落點中間也只吃一次（大招會無視無敵時間）
       }
       if (id === 'soy') {
         emit('sw'); const hit = new Set();

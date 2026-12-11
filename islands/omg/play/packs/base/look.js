@@ -1,8 +1,8 @@
 /* 角色包：基本款的畫面（人偶配件、七區布景、招式特效、選角說明）
    規則在同資料夾的 rules.js；共用的人偶身形、島嶼、特效工具在 ../../index.html */
 import * as THREE from 'three';
-import { CR0 } from '../../sim.js?v=62';
-import { boomPath, bigBoomPath } from './rules.js?v=62';
+import { CR0 } from '../../sim.js?v=74';
+import { boomPath, bigBoomPath } from './rules.js?v=74';
 
 /* ───────── 島嶼 ───────── */
 // 0 道場擂台、1 竹林、2 摔角場、3 冰原、4 大草原、5 城堡、6 火山口
@@ -105,7 +105,7 @@ export function dress(id, D) {
   }
   if (id === 'ice') {   // 冰晶法師：尖帽、淺藍法袍、冰晶法杖
     const bl = lam('#7cc8ec'); mesh(robeGeo, bl, 0, 0, 0);
-    mesh(new THREE.CylinderGeometry(.62, .62, .04, 28), bl, 0, 1.22, 0); const h = mesh(coneU, bl, .03, 1.62, -.03); h.scale.set(.42, .85, .42); h.rotation.z = -.15;
+    mesh(new THREE.CylinderGeometry(.62, .62, .04, 28), bl, 0, 1.22, 0); const h = mesh(coneU, bl, 0, 1.62, -.03); h.scale.set(.56, .92, .56); h.rotation.z = -.12;   // 帽子要比頭頂寬，否則頭會從帽子側面穿出來，看起來像破洞
     for (const a of arms) mesh(new THREE.CylinderGeometry(.1, .16, .24, 12), bl, 0, -.12, 0, a);
     const st = new THREE.Group(); st.position.set(.06, -.28, .1); st.rotation.set(.25, 0, -.85); arms[1].add(st);   // 法杖抵銷手臂的斜度，直立拿在身體外側
     mesh(new THREE.CylinderGeometry(.02, .025, .9, 6), lam('#e8f6ff'), 0, .1, 0, st); ud.gem = mesh(octU, basic('#bff4ff'), 0, .62, 0, st); ud.gem.scale.set(.09, .14, .09);
