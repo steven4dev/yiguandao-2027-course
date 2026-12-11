@@ -24,7 +24,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(180deg
 #hud{position:fixed;left:calc(var(--sa-l) + 10px);top:calc(var(--sa-t) + 10px);max-width:calc(100vw - 150px);display:flex;flex-wrap:wrap;gap:6px;align-items:center;pointer-events:none}
 .chip{background:rgba(34,28,66,.55);color:#fff;border-radius:999px;padding:5px 12px;font-weight:800;font-size:14px}
 .chip.proto{background:rgba(34,28,66,.8);font-size:11px;padding:4px 10px}
-#lens{position:fixed;right:calc(var(--sa-r) + 10px);top:calc(var(--sa-t) + 10px);display:flex;gap:4px;padding:4px;border-radius:999px;background:rgba(43,35,64,.45)}
+/* 鏡頭倍數：位置跟荒誕派對一致，放在畫面下方正中間；直式墊高到搖桿和互動鈕上方，橫式貼底 */
+#lens{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--sa-b) + 196px);z-index:12;display:flex;gap:4px;padding:4px;border-radius:999px;background:rgba(43,35,64,.45)}
 #lens button{width:34px;height:34px;border-radius:50%;border:0;background:transparent;color:#fff;font-weight:800;font-size:12px;cursor:pointer}
 #lens button.on{background:#fff;color:var(--ink)}
 #say{position:fixed;left:50%;top:calc(calc(var(--sa-t) + 10px) + 48px);transform:translateX(-50%);max-width:min(92vw,520px);background:rgba(255,253,248,.96);border-radius:16px;padding:8px 14px;font-size:15px;line-height:1.5;box-shadow:0 6px 18px rgba(43,35,64,.2);pointer-events:none;opacity:0;transition:opacity .25s;text-align:center}
@@ -141,7 +142,8 @@ body.menu #hud,body.menu #hint,body.menu #banner,body.menu #lens,body.menu #act,
 #lens button{width:40px;height:40px;color:var(--ink2);font-family:var(--big);font-size:14px;transition:background .15s,transform .15s}
 #lens button.on{background:var(--gold);color:var(--ink);transform:scale(1.06);box-shadow:inset 0 -3px 0 var(--goldD)}
 #qbtn,.qq{background:var(--cream);color:var(--ink);border:3px solid var(--line);box-shadow:var(--shadow)}
-#qbtn{width:44px;height:44px;top:calc(calc(var(--sa-t) + 10px) + 60px)}
+#qbtn{width:44px;height:44px;top:calc(var(--sa-t) + 10px)}
+@media (orientation:landscape){#lens{bottom:calc(var(--sa-b) + 10px)}}
 /* 對話框：說話的人用彩色名牌，底部置中 */
 #say{background:var(--cream);border:3px solid var(--line);border-radius:20px;padding:10px 16px 11px;box-shadow:var(--shadow);font-size:16px;color:var(--ink);transform:translateX(-50%) translateY(8px) scale(.96);transition:opacity .2s ease-out,transform .2s ease-out;text-align:left;width:max-content;max-width:min(88vw,460px)}
 #say.on{transform:translateX(-50%)}
@@ -243,7 +245,7 @@ body:not(.touch) .tile kbd{display:block}
   </div>
   <div id="hint"></div>
 </div>
-<span class="ver">3D 測試版 v6</span>
+<span class="ver">3D 測試版 v8</span>
 <div id="banner"></div>
 <div id="lens" role="group" aria-label="鏡頭倍數"><button type="button" data-z="0">.5</button><button type="button" data-z="1" class="on">×1</button><button type="button" data-z="2">×2</button></div>
 <div id="say"></div>
@@ -337,7 +339,7 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 const ISL_R = 21;
 const OBS = [];          // {x0,x1,z0,z1}
 const box = (x0, x1, z0, z1) => OBS.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1) });
-const PR = .38;          // 人的碰撞半徑
+const PR = .5;           // 人碰到桌椅櫃子的半徑：人偶最寬的是頭（約 .59），用 .5 才不會整顆頭埋進椅背、櫃子
 const TALL = [];         // 會擋住角色的高物件：被擋住時變半透明
 function tall(obj) {
   obj.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; } });
@@ -478,9 +480,9 @@ LVL.stations.forEach(({ c, x, y }) => BUILD[c](stationGroup(c, x, y)));
 const CHAIRS = [];
 for (const [gx, gy] of LVL.seats) {
   const x = gwx(gx), z = gwz(gy), g = new THREE.Group(); g.position.set(x, 0, z); house.add(g);
-  slab(g, 0x6fa7d8, 0, .45, 0, .62, .1, .6); slab(g, 0x5a8fc0, 0, .8, -.27, .62, .6, .08);
-  for (const [a, b] of [[-.25, -.25], [.25, -.25], [-.25, .22], [.25, .22]]) pole(g, 0x8b95a3, a, .22, b, .035, .44);
-  box(x - .33, x + .33, z - .32, z + .3); CHAIRS.push({ gx, gy, x, z, g });
+  slab(g, 0x6fa7d8, 0, .45, -.08, .66, .1, .78); slab(g, 0x5a8fc0, 0, .66, -.46, .66, .36, .08);   // 椅面加深、椅背放低放後面：坐下的人背和頭都不會穿進椅背
+  for (const [a, b] of [[-.27, -.42], [.27, -.42], [-.27, .26], [.27, .26]]) pole(g, 0x8b95a3, a, .22, b, .035, .44);
+  box(x - .35, x + .35, z - .5, z + .31); CHAIRS.push({ gx, gy, x, z, g });
 }
 
 /* ───────── 庭院布景（固定亂數，每次一樣） ───────── */
@@ -798,8 +800,8 @@ const WALK = new Uint8Array(GN * GN);
 for (let j = 0; j < GN; j++) for (let i = 0; i < GN; i++) WALK[j * GN + i] = blockedBox(GO + (i + .5) * CS, GO + (j + .5) * CS, PR + .05) ? 0 : 1;
 const cellOf = (x, z) => [Math.floor((x - GO) / CS), Math.floor((z - GO) / CS)];
 const cx = i => GO + (i + .5) * CS;
-function findPath(goalFn) {
-  const [si, sj] = cellOf(P.x, P.z), prev = new Int32Array(GN * GN).fill(-1), q = [sj * GN + si]; prev[q[0]] = q[0];
+function findPath(goalFn, sx = P.x, sz = P.z) {
+  const [si, sj] = cellOf(sx, sz), prev = new Int32Array(GN * GN).fill(-1), q = [sj * GN + si]; prev[q[0]] = q[0];
   for (let h = 0; h < q.length; h++) {
     const c = q[h], i = c % GN, j = (c / GN) | 0;
     if (goalFn(cx(i), cx(j))) { const out = []; for (let k = c; k !== q[0]; k = prev[k]) out.push([cx(k % GN), cx((k / GN) | 0)]); return out.reverse(); }
@@ -807,6 +809,7 @@ function findPath(goalFn) {
   }
   return null;
 }
+const TRAIL = [];   // 小天使走過的路：跟著走的人沿著這條路走，不會抄捷徑穿過桌椅
 const clear = (ax, az, bx, bz) => { const d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / .2); for (let k = 1; k <= n; k++) { const t = k / n; if (blockedBox(ax + (bx - ax) * t, az + (bz - az) * t)) return false; } return true; };
 function goTo(goalFn, cb) {
   if (goalFn(P.x, P.z)) { P.path = []; cb && cb(); return; }
@@ -955,6 +958,12 @@ for (const st of SIM.STAFF) {
   STAFFV[st.id] = { doll, x: gwx(hx), z: gwz(hy) }; doll.position.set(gwx(hx), 0, gwz(hy));
   label(SIM.STAFF.find(s => s.id === st.id).label, 'st', () => { const v = STAFFV[st.id]; return [v.x, 2.3 + v.doll.userData.rig.position.y, v.z]; }, STAFF_COL[st.id]);
 }
+// 沿著小天使走過的路往回量 dist 公尺的那一點
+function trailPoint(dist) {
+  let px = P.x, pz = P.z, left = dist;
+  for (let i = TRAIL.length - 1; i >= 0; i--) { const [x, z] = TRAIL[i], d = Math.hypot(x - px, z - pz); if (d >= left) { const k = left / d; return [px + (x - px) * k, pz + (z - pz) * k]; } left -= d; px = x; pz = z; }
+  return [px, pz];
+}
 function syncWorld(dt) {
   const S = sim.S, p = me();
   CIRC = [];
@@ -962,12 +971,22 @@ function syncWorld(dt) {
     const v = npcView(n), u = v.doll.userData;
     // 要去的位置：跟著走的人跟在小天使後面，其他人照規則檔的格子
     let tx = gwx(n.x), tz = gwz(n.y);
-    if (n.state === 'following') { tx = P.x - Math.sin(P.face) * 1.15; tz = P.z - Math.cos(P.face) * 1.15; }
+    if (n.state === 'following') { [tx, tz] = trailPoint(1.25); v.path = null; v.goal = null; }
+    else {
+      // 自己走（洗手間回座位、帶到椅子坐下）：先繞過桌椅走到旁邊，最後一步才坐上去
+      const gk = tx + ',' + tz;
+      if (v.goal !== gk) { v.goal = gk; v.path = Math.hypot(tx - v.x, tz - v.z) > .9 ? findPath((x, z) => Math.hypot(x - tx, z - tz) < .95, v.x, v.z) : null; }
+      if (v.path && v.path.length) {
+        while (v.path.length > 1 && clear(v.x, v.z, v.path[1][0], v.path[1][1])) v.path.shift();
+        if (Math.hypot(v.path[0][0] - v.x, v.path[0][1] - v.z) < .1) v.path.shift();
+        if (v.path.length) [tx, tz] = v.path[0];
+      }
+    }
     const dx = tx - v.x, dz = tz - v.z, d = Math.hypot(dx, dz), sp = n.state === 'following' ? Math.max(4.5, d * 4) : 3.2;
     const walk = d > .08;
     if (walk) { const s = Math.min(d, sp * dt); v.x += dx / d * s; v.z += dz / d * s; v.face = Math.atan2(dx, dz); u.ph += dt * sp * 2.6; }
     v.seated = !walk && MAP[n.y] && MAP[n.y][n.x] === 'c' && n.state !== 'following';
-    v.doll.position.set(v.x, v.seated ? .2 : 0, v.z + (v.seated ? -.05 : 0));
+    v.doll.position.set(v.x, v.seated ? .2 : 0, v.z + (v.seated ? .02 : 0));
     const want = walk ? v.face : v.seated ? 0 : Math.atan2(P.x - v.x, P.z - v.z);
     let df = want - v.doll.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); v.doll.rotation.y += df * Math.min(1, dt * (walk ? 10 : 3));
     poseDoll(u, walk, sp, clock + n.id, false); springDoll(u, dt);
@@ -979,7 +998,7 @@ function syncWorld(dt) {
     // 發光：學長指出來的人、帶位時要去的空椅子
     const hi = clock < v.hiUntil;
     v.ring.material.opacity = hi ? .55 + Math.sin(clock * 8) * .3 : 0;
-    if (n.state !== 'following') CIRC.push({ x: v.x, z: v.z - (v.seated ? .05 : 0), r: HEAD * 2 - PR + .02 });
+    if (n.state !== 'following') CIRC.push({ x: v.x, z: v.z + (v.seated ? .02 : 0), r: HEAD * 2 - PR + .02 });
     updBubble(n, v);
   }
   for (const st of S.staff) {
@@ -1201,6 +1220,7 @@ function actLabel(t) {
 function update(dt) {
   clock += dt;
   const sp = moveStep(dt), walk = sp > .5, u = ME.userData;
+  { const l = TRAIL[TRAIL.length - 1]; if (!l || Math.hypot(l[0] - P.x, l[1] - P.z) > .15) { TRAIL.push([P.x, P.z]); if (TRAIL.length > 80) TRAIL.shift(); } }
   sim.move(0, wgx(P.x), wgy(P.z), sp < .3 && !P.path.length);
   sim.update(dt);
   if (!sim) return;
@@ -1282,7 +1302,7 @@ function clearWorld() {
 function startGame(seed) {
   clearWorld();
   sim = SIM.createSim({ level: 'mobile', mode: MODE, seed, tune: TUNE, reach: 2, emit: onEmit });
-  const [sx, sy] = LVL.SPOTS.start; P.x = gwx(sx); P.z = gwz(sy); P.vx = P.vz = 0; P.path = []; P.onArrive = null; P.fill = null; P.face = Math.PI;
+  const [sx, sy] = LVL.SPOTS.start; TRAIL.length = 0; P.x = gwx(sx); P.z = gwz(sy); P.vx = P.vz = 0; P.path = []; P.onArrive = null; P.fill = null; P.face = Math.PI;
   for (const st of sim.S.staff) STAFFV[st.id].init = false;
   showHand(); $('#hearts').textContent = '0'; $('#heartsBar').style.width = '0';
   $('#menu').classList.remove('on'); $('#end').hidden = true; document.body.classList.remove('menu');
@@ -1417,7 +1437,7 @@ if (LINEUP) {
     LCAM = far.map((v, k) => v + (near[k] - v) * zoom);
   };
 }
-if (location.hash === '#debug') Object.assign(window, { __sim: () => sim, __P: P, __near: () => near && (near.kind + ':' + near.key), __targets: () => targets(), __interact: interact, __goTo: goTo, __start: startGame, __cam: camera, __lens: setLens,
+if (location.hash === '#debug') Object.assign(window, { __sim: () => sim, __P: P, __near: () => near && (near.kind + ':' + near.key), __targets: () => targets(), __interact: interact, __goTo: goTo, __findPath: findPath, __start: startGame, __cam: camera, __lens: setLens,
   __tp: (x, z) => { P.x = x; P.z = z; P.vx = P.vz = 0; P.path = []; }, __w: { gwx, gwz, wgx, wgy, TS, STN }, __NEEDS: SIM.NEEDS, __THANKS: SIM.THANKS, __choice: k => [...document.querySelectorAll('#choiceRow button')].find(b => b.dataset.k === k).click() });
 </script>
 </body>
