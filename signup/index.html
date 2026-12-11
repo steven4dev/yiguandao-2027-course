@@ -280,6 +280,8 @@
   .twmap-fig figcaption small { font-weight: 400; color: var(--text-muted); margin-left: 8px; font-size: 0.82rem; }
   .twmap .mini-line { stroke: #3A3550; stroke-width: 0.6; stroke-linejoin: round; }
   .twmap .crowd-shadow { fill: rgba(30,50,60,.22); }
+  /* 人偶群聚焦時不畫黑框，改由發光外框標出那一區 */
+  .twmap .crowd:focus { outline: none; }
   .twmap .badge-n circle { fill: var(--m-ring); stroke: var(--m-ink); stroke-width: 1.4; filter: drop-shadow(0 1.5px 0 rgba(58,53,80,.35)); }
   .twmap .badge-n text { fill: #3A3550; font-size: 11px; font-weight: 700; text-anchor: middle; dominant-baseline: central; font-family: var(--sans); }
   .twmap .dname { fill: var(--m-ink); font-size: 9.5px; text-anchor: middle; font-family: var(--sans); paint-order: stroke; stroke: var(--m-pill); stroke-width: 2.5px; stroke-linejoin: round; pointer-events: none; }
@@ -549,7 +551,7 @@
     <button type="button" class="live" id="live" data-state="loading" title="點一下立即重新讀取">
       <span class="dot" aria-hidden="true">…</span><span id="liveText">正在連線最新資料…</span>
     </button>
-    <div class="ver">版本 <span id="ver">v261211.06</span></div>
+    <div class="ver">版本 <span id="ver">v261211.07</span></div>
   </div>
 </header>
 
@@ -1229,20 +1231,41 @@
   const PER_ROW = 5, FIG_GAP = 8.6;
   function mini(p, x, y) {
     const f = svgEl('g', { class: 'mini', transform: `translate(${x.toFixed(1)} ${y.toFixed(1)})` });
+    // 身體另外包一層，跳起來時只動這一層，站位（外層的 translate）不變
+    const b = svgEl('g', { class: 'mini-b' }); f.appendChild(b);
     const body = isKun(p) ? '#f8cfd9' : '#b3d4f2';
-    for (const sx of [-1, 1]) f.appendChild(svgEl('ellipse', { cx: sx * 1.7, cy: -0.9, rx: 1.4, ry: 1.3, fill: body, class: 'mini-line' }));
-    f.appendChild(svgEl('path', { class: 'mini-line', fill: body, d: 'M-2.9 -1.2C-3.3 -3.6 -5 -5.4 -5 -8.6C-5 -12 -2.8 -13.6 0 -13.6C2.8 -13.6 5 -12 5 -8.6C5 -5.4 3.3 -3.6 2.9 -1.2Z' }));
-    if (p.isCadre) f.appendChild(svgEl('path', { d: 'M-3.9 -4.6Q0 -3 3.9 -4.6', stroke: '#e8b53a', 'stroke-width': 1.3, fill: 'none', 'stroke-linecap': 'round' }));
+    for (const sx of [-1, 1]) b.appendChild(svgEl('ellipse', { cx: sx * 1.7, cy: -0.9, rx: 1.4, ry: 1.3, fill: body, class: 'mini-line' }));
+    b.appendChild(svgEl('path', { class: 'mini-line', fill: body, d: 'M-2.9 -1.2C-3.3 -3.6 -5 -5.4 -5 -8.6C-5 -12 -2.8 -13.6 0 -13.6C2.8 -13.6 5 -12 5 -8.6C5 -5.4 3.3 -3.6 2.9 -1.2Z' }));
+    if (p.isCadre) b.appendChild(svgEl('path', { d: 'M-3.9 -4.6Q0 -3 3.9 -4.6', stroke: '#e8b53a', 'stroke-width': 1.3, fill: 'none', 'stroke-linecap': 'round' }));
     for (const sx of [-1, 1]) {
-      f.appendChild(svgEl('ellipse', { cx: sx * 1.5, cy: -9, rx: 0.5, ry: 0.8, fill: '#1f1a1a' }));
-      f.appendChild(svgEl('ellipse', { cx: sx * 3, cy: -7.6, rx: 0.8, ry: 0.5, fill: '#f4a9b5', opacity: 0.85 }));
+      b.appendChild(svgEl('ellipse', { cx: sx * 1.5, cy: -9, rx: 0.5, ry: 0.8, fill: '#1f1a1a' }));
+      b.appendChild(svgEl('ellipse', { cx: sx * 3, cy: -7.6, rx: 0.8, ry: 0.5, fill: '#f4a9b5', opacity: 0.85 }));
     }
-    f.appendChild(svgEl('path', { d: 'M-1 -7.7Q0 -6.4 1 -7.7', stroke: '#1f1a1a', 'stroke-width': 0.5, fill: 'none', 'stroke-linecap': 'round' }));
+    b.appendChild(svgEl('path', { d: 'M-1 -7.7Q0 -6.4 1 -7.7', stroke: '#1f1a1a', 'stroke-width': 0.5, fill: 'none', 'stroke-linecap': 'round' }));
     if (isKun(p)) {
-      for (let i = 0; i < 5; i++) { const a = i * 1.257; f.appendChild(svgEl('circle', { cx: 3.3 + Math.cos(a) * 0.9, cy: -12.2 + Math.sin(a) * 0.9, r: 0.7, fill: '#f6a5b8' })); }
-      f.appendChild(svgEl('circle', { cx: 3.3, cy: -12.2, r: 0.5, fill: '#f4d35e' }));
+      for (let i = 0; i < 5; i++) { const a = i * 1.257; b.appendChild(svgEl('circle', { cx: 3.3 + Math.cos(a) * 0.9, cy: -12.2 + Math.sin(a) * 0.9, r: 0.7, fill: '#f6a5b8' })); }
+      b.appendChild(svgEl('circle', { cx: 3.3, cy: -12.2, r: 0.5, fill: '#f4d35e' }));
     }
     return f;
+  }
+  // 點到某一區：那區的人偶各自隨機跳起來（起跳時間、高度、跳一下或兩下都不同）
+  const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function hop(crowd) {
+    if (!crowd || calm) return;
+    crowd.querySelectorAll('.mini-b').forEach(b => {
+      if (b.getAnimations && b.getAnimations().length) return;   // 還在空中的先跳完
+      const h = 4 + Math.random() * 6, h2 = h * (0.4 + Math.random() * 0.3);
+      const twice = Math.random() < 0.4;
+      const frames = [
+        { transform: 'translate(0px, 0px) scale(1, 1)' },
+        { transform: 'translate(0px, 0.6px) scale(1.12, 0.86)', offset: twice ? 0.08 : 0.12 },
+        { transform: `translate(0px, ${-h}px) scale(0.94, 1.08)`, offset: twice ? 0.28 : 0.45 },
+        { transform: 'translate(0px, 0px) scale(1.08, 0.9)', offset: twice ? 0.5 : 0.82 },
+        ...(twice ? [{ transform: `translate(0px, ${-h2}px) scale(0.97, 1.04)`, offset: 0.7 }, { transform: 'translate(0px, 0px) scale(1.05, 0.94)', offset: 0.9 }] : []),
+        { transform: 'translate(0px, 0px) scale(1, 1)' },
+      ];
+      b.animate(frames, { duration: (twice ? 820 : 520) + Math.random() * 160, delay: Math.random() * 280, easing: 'ease-out' });
+    });
   }
   function drawInset(people) {
     const svg = $('twinset');
@@ -1264,10 +1287,12 @@
       bindTip(el, `<strong>${t.city}${t.dist}・${list.length} 位</strong>${list.length ? names(list) : '目前沒有人報名'}`);
       svg.appendChild(el);
       bindRing(svg, el, t.d);
+      el.addEventListener('click', () => hop(crowds.get(t.city + t.dist)));
     });
     Object.values(TW_INSET.cityLines).forEach(d => svg.appendChild(svgEl('path', { d, class: 'cityline' })));
     Object.entries(CNAME_AT).forEach(([n, [x, y]]) => { const t = svgEl('text', { class: 'cname', x, y }); t.textContent = n; svg.appendChild(t); });
     const marks = svgEl('g', { class: 'marks' });
+    const crowds = new Map();   // 行政區 → 那區的人偶群，點區塊時找得到要跳的人偶
     // 人數圓章：互相太近時自動推開，移開的用虛線連回行政區中心
     // 人偶排排站：一排最多 PER_ROW 位，排越寬越需要空間
     const ms = TW_INSET.towns.filter(t => (by.get(t.city + t.dist) || []).length).map(t => {
@@ -1307,6 +1332,8 @@
       g.style.cursor = 'pointer';
       bindTip(g, `<strong>${t.city}${t.dist}・${list.length} 位</strong>${names(list)}`);
       bindRing(svg, g, t.d);
+      crowds.set(t.city + t.dist, g);
+      g.addEventListener('click', () => hop(g));
       marks.appendChild(g);
       const nm = svgEl('text', { class: 'dname', x, y: y + 17 }); nm.textContent = t.dist.replace(/區$/, ''); marks.appendChild(nm);
     });
