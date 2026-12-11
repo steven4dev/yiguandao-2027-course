@@ -1,0 +1,44 @@
+# 每天台灣時間清晨 5:00，把社青班報名分析的最新整理結果備份到 signup/data.json
+# 網頁連不上 Google 試算表時，就會改顯示這份備份（只存畫面要用的整理結果，不含生日、電話）
+name: 每日備份報名分析
+
+on:
+  schedule:
+    - cron: '0 21 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安裝瀏覽器控制套件
+        run: npm install --no-save --prefix /tmp/pw playwright-core@1
+
+      - name: 用網頁自己的整理方式產生備份
+        env:
+          NODE_PATH: /tmp/pw/node_modules
+          CHROME: /usr/bin/google-chrome
+          BASE_URL: http://localhost:8000
+        run: |
+          python3 -m http.server 8000 >/dev/null 2>&1 &
+          sleep 2
+          node signup/tools/backup-data.cjs
+
+      - name: 提交備份
+        run: |
+          # 只有更新時間不同、名單沒變的話就不提交
+          if git show HEAD:signup/data.json | jq -S 'del(.updated)' > /tmp/old.json \
+             && jq -S 'del(.updated)' signup/data.json > /tmp/new.json \
+             && cmp -s /tmp/old.json /tmp/new.json; then
+            echo "報名資料沒有變化"; exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add signup/data.json
+          git commit -m "每日備份報名分析 $(TZ=Asia/Taipei date +%F)"
+          git push
