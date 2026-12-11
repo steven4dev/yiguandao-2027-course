@@ -547,7 +547,7 @@
     <button type="button" class="live" id="live" data-state="loading" title="點一下立即重新讀取">
       <span class="dot" aria-hidden="true">…</span><span id="liveText">正在連線最新資料…</span>
     </button>
-    <div class="ver">版本 <span id="ver">v261211.03</span></div>
+    <div class="ver">版本 <span id="ver">v261211.04</span></div>
   </div>
 </header>
 
@@ -784,6 +784,9 @@
     c.titles[role === '成員' ? 'push' : 'unshift'](title);
   }));
 
+  // 課程首頁課表上的全真講師：一起報名時跟幹部一樣不算學員，標「講師」，不算名單外
+  // （已在幹部名單裡的講師，例如林鈺蓉、何珈貞，仍顯示幹部職稱）
+  const LECTURERS = new Set(['鄔明清', '朱宸慧', '何思諺', '林鈺蓉', '何珈貞']);
   // 幹部自己報名時，介紹人欄會填「幹部」
   const SELF_CADRE = /^(我是|擔任|本身是|本人是)?幹部(本人)?$/;
   // 得知課程的管道（不是人名，不遮蔽）
@@ -952,7 +955,8 @@
         const kids = parseKids(p.kids);
         const selfCadre = SELF_CADRE.test(p.intro.trim());
         // 介紹人填「幹部」或姓名在幹部名單裡，都視為幹部一起報名
-        const isCadre = selfCadre || CADRES.has(p.name);
+        const isLecturer = LECTURERS.has(p.name);
+        const isCadre = selfCadre || CADRES.has(p.name) || isLecturer;
         // 介紹人寫自己的名字，視同自己報名
         const intros = selfCadre || NO_INTRO.test(p.intro.trim()) ? [] : parseIntro(p.intro).filter(x => x.label !== mask(p.name));
         const info = CADRES.get(p.name);
@@ -969,10 +973,11 @@
           isCadre,
           selfCadre,
           inList: !!info,
+          isLecturer: !info && isLecturer,
           // 對照幹部名單用的序號，畫面上不需要全名
           cadreId: info ? [...CADRES.keys()].indexOf(p.name) : -1,
           cadreGroups: info ? info.groups : [],
-          cadreTitle: info ? info.titles.join('・') : '',
+          cadreTitle: info ? info.titles.join('・') : isLecturer ? '講師' : '',
           kids: kids.n,
           kidAges: kids.ages,
           kidUnclear: kids.unclear,
@@ -1454,8 +1459,10 @@
     // 幹部報名統計：各組已報名人數／組員人數
     const listTotal = CADRES.size;
     const inListRegs = cadreRegs.filter(p => p.inList);
+    const lecRegs = cadreRegs.filter(p => p.isLecturer);
+    const outRegs = cadreRegs.filter(p => !p.inList && !p.isLecturer);
     $('cadreSub').textContent = cadreRegs.length
-      ? `${cadreRegs.length} 位幹部一起報名，首頁幹部名單 ${listTotal} 位中已報名 ${inListRegs.length} 位（${pct(inListRegs.length, listTotal)}%）${cadreRegs.length > inListRegs.length ? `，另有 ${cadreRegs.length - inListRegs.length} 位不在名單裡` : ''}。感恩幹部們攜手一起上課。`
+      ? `${cadreRegs.length} 位幹部一起報名，首頁幹部名單 ${listTotal} 位中已報名 ${inListRegs.length} 位（${pct(inListRegs.length, listTotal)}%）${lecRegs.length ? `，另有 ${lecRegs.length} 位講師` : ''}${outRegs.length ? `，${outRegs.length} 位不在名單裡` : ''}。感恩幹部們攜手一起上課。`
       : '目前還沒有幹部報名。';
     const gb = $('cadreGroupBars');
     gb.innerHTML = '';
@@ -1473,7 +1480,7 @@
       gb.appendChild(row);
     });
     $('cadreChips').innerHTML = cadreRegs.map(p =>
-      `<span class="pill">${esc(p.name)}<span class="badge ${p.inList ? 'role' : 'warn'}">${esc(p.inList ? p.cadreTitle : '名單外')}</span></span>`).join('')
+      `<span class="pill">${esc(p.name)}<span class="badge ${p.inList || p.isLecturer ? 'role' : 'warn'}">${esc(p.inList || p.isLecturer ? p.cadreTitle : '名單外')}</span></span>`).join('')
       || '<p class="empty">目前還沒有幹部報名</p>';
 
     // 報名時間軸：折線圖，依每位報名者「第一次報名」的日期算人數（重複填寫不重複算）
@@ -1621,9 +1628,9 @@
     const unclearKids = withKids.filter(p => p.kidUnclear || !p.kidAges.length);
     if (unclearKids.length) notes.push(`${names(unclearKids)} 有孩童隨行，但人數或年齡沒寫清楚，安排兒童照顧前請再確認。`);
     if (cadreRegs.length) notes.push(`${cadreRegs.length} 位幹部一起報名（${names(cadreRegs)}），不分析年齡，也不列入學員的介紹人統計與關懷名單。`);
-    const notInList = cadreRegs.filter(p => p.selfCadre && !p.inList);
+    const notInList = cadreRegs.filter(p => p.selfCadre && !p.inList && !p.isLecturer);
     if (notInList.length) notes.push(`${names(notInList)} 介紹人填「幹部」，但不在首頁「同行夥伴」名單裡，請確認名單是否要更新。`);
-    const nameOnly = cadreRegs.filter(p => !p.selfCadre);
+    const nameOnly = cadreRegs.filter(p => !p.selfCadre && !p.isLecturer);
     if (nameOnly.length) notes.push(`${names(nameOnly)} 跟幹部名單同名，但介紹人沒有填「幹部」，目前視為幹部；如果是同名的新朋友，請再確認。`);
     if (d.withdrawn) notes.push(`已排除 ${d.withdrawn} 位只是想上島看看、實際無法參加課程的報名，不列入任何計算。`);
     if (d.tests) notes.push(`已排除 ${d.tests} 筆測試填寫（姓名含「測試」或 test），不列入任何計算。`);
