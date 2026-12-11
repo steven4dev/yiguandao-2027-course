@@ -257,7 +257,7 @@ body:not(.touch) .tile kbd{display:block}
   </div>
   <div id="hint"></div>
 </div>
-<span class="ver">3D 測試版 v13</span>
+<span class="ver">3D 測試版 v14</span>
 <div id="banner"></div>
 <div id="lens" role="group" aria-label="鏡頭倍數"><button type="button" data-z="0">.5</button><button type="button" data-z="1" class="on">×1</button><button type="button" data-z="2">×2</button></div>
 <div id="say"></div>
@@ -805,8 +805,18 @@ const VIEW = new Map();   // 新朋友 id → 畫面物件
 const STAFFV = {};        // 學長 id → 畫面物件
 const P = { x: 0, z: 0, vx: 0, vz: 0, face: Math.PI, path: [], onArrive: null, sloshX: 0, sloshZ: 0, svx: 0, svz: 0, tries: 0 };
 const CUP = new THREE.Group(); ME.userData.g.add(CUP); CUP.position.set(0, .56, .52); CUP.visible = false;
-put(new THREE.CylinderGeometry(.13, .1, .3, 16, 1, true), lam(0xffffff, { side: THREE.DoubleSide }), CUP, 0, 0, 0, 1, 1, 1);
-put(new THREE.CircleGeometry(.1, 16), lam(0xffffff), CUP, 0, -.149, 0, 1, 1, 1, { rx: -Math.PI / 2 });
+// 兩種杯子：水、茶、鮮奶用紙杯；美式、拿鐵用有把手的陶瓷咖啡杯（附杯盤），和 ☕ 圖示對得起來
+const PAPER = new THREE.Group(), MUG = new THREE.Group(); CUP.add(PAPER, MUG);
+put(new THREE.CylinderGeometry(.13, .1, .3, 16, 1, true), lam(0xffffff, { side: THREE.DoubleSide }), PAPER, 0, 0, 0, 1, 1, 1);
+put(new THREE.CircleGeometry(.1, 16), lam(0xffffff), PAPER, 0, -.149, 0, 1, 1, 1, { rx: -Math.PI / 2 });
+put(new THREE.CylinderGeometry(.135, .115, .19, 20, 1, true), lam(0xfdfbf6, { side: THREE.DoubleSide }), MUG, 0, -.035, 0, 1, 1, 1);
+put(new THREE.CircleGeometry(.115, 20), lam(0xfdfbf6), MUG, 0, -.129, 0, 1, 1, 1, { rx: -Math.PI / 2 });
+put(new THREE.TorusGeometry(.065, .02, 8, 16, Math.PI * 1.3), lam(0xfdfbf6), MUG, .15, -.035, 0, 1, 1, 1, { rz: -Math.PI * .65 });
+put(new THREE.CylinderGeometry(.22, .17, .025, 24), lam(0xf3ece0), MUG, 0, -.14, 0, 1, 1, 1);
+put(new THREE.TorusGeometry(.135, .008, 6, 24), lam(0x8a5a3c), MUG, 0, .055, 0, 1, 1, 1, { rx: Math.PI / 2 });
+const MUGGED = new Set(['americano', 'latte']);
+let LQ = [-.14, .08];   // 液面從低到滿的高度（紙杯／咖啡杯不一樣）
+function cupKind(it) { const m = MUGGED.has(it); PAPER.visible = !m; MUG.visible = m; LQ = m ? [-.1, .035] : [-.14, .08]; LIQ.scale.x = LIQ.scale.y = 1; }
 const LIQ = put(new THREE.CircleGeometry(.122, 18), lam(0x8fd3ff), CUP, 0, .08, 0, 1, 1, 1, { rx: -Math.PI / 2, cs: false });
 const STEAM = [0, 1, 2].map(i => { const s = put(ico, lam(0xffffff, { transparent: true, opacity: .6 }), CUP, 0, .2, 0, .05, .05, .05, { cs: false }); s.userData.o = i / 3; return s; });
 // 裝飲料時的水柱：飲水機、咖啡機、冰箱各一條
@@ -918,7 +928,7 @@ function showHand() {
   $('#dropTip').classList.toggle('on', !!I && dropUsed < 3);
   $('#handEm').textContent = I ? I.e : '🤲'; $('#handName').textContent = I ? (p.qty > 1 ? I.n + '×' + p.qty : I.n) : '空手';
   CUP.visible = !!it && CUPPED.has(it);
-  LIQ.position.y = .08; LIQ.scale.setScalar(1);
+  cupKind(it); LIQ.position.y = LQ[1]; LIQ.scale.setScalar(MUGGED.has(it) ? .95 : 1);
   LIQ.visible = !!LIQ_COL[it]; if (LIQ_COL[it]) LIQ.material.color.setHex(LIQ_COL[it]);
   STEAM.forEach(s => (s.visible = ['hot', 'tea', 'americano', 'latte'].includes(it)));
   heldModel(I && !CUPPED.has(it) ? it : null, p && p.qty);
@@ -928,7 +938,7 @@ function showHand() {
 // 裝飲料要一點時間：頭上進度圈、杯裡的液面慢慢升高、機器流出水柱；裝好時「叮」一聲
 function startFill(c, it, done) {
   P.fill = { c, it, t: 0, dur: 1.3, done }; P.path = []; P.onArrive = null; sfx('pour');
-  CUP.visible = true; LIQ.visible = true; LIQ.material.color.setHex(LIQ_COL[it]); LIQ.position.y = -.14; LIQ.scale.setScalar(.8);
+  CUP.visible = true; cupKind(it); LIQ.visible = true; LIQ.material.color.setHex(LIQ_COL[it]); LIQ.position.y = LQ[0]; LIQ.scale.setScalar(.8);
   const s = STREAMS[c]; s.visible = true; s.material.color.setHex(LIQ_COL[it]);
   FILL.el.querySelector('i').textContent = SIM.ITEMS[it].e;
   FILL.el.querySelector('b').textContent = { warm: '裝溫水中…', hot: '裝熱水中…', tea: '泡茶中…', americano: '煮咖啡中…', milk: '倒鮮奶中…', latte: '調拿鐵中…' }[it];
@@ -937,7 +947,7 @@ function startFill(c, it, done) {
 function stepFill(dt) {
   const f = P.fill; if (!f) return;
   f.t += dt; const k = Math.min(1, f.t / f.dur);
-  LIQ.position.y = -.14 + .22 * k; LIQ.scale.setScalar(.8 + .2 * k); FILL.el.style.setProperty('--p', (k * 100).toFixed(0));
+  LIQ.position.y = LQ[0] + (LQ[1] - LQ[0]) * k; LIQ.scale.setScalar(.8 + .2 * k); FILL.el.style.setProperty('--p', (k * 100).toFixed(0));
   const s = STREAMS[f.c]; s.scale.x = s.scale.z = .03 * (.9 + Math.sin(clock * 40) * .15);
   if (k < 1) return;
   P.fill = null; s.visible = false; FILL.el.style.visibility = 'hidden';
@@ -1156,6 +1166,7 @@ $('#cv').addEventListener('pointerdown', e => {
   PD = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() };
 });
 $('#cv').addEventListener('contextmenu', e => e.preventDefault());
+for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, e => e.preventDefault(), { passive: false });   // iPhone Safari：雙指只拿來轉視角、縮放鏡頭，不要整頁放大
 addEventListener('pointermove', e => {
   if (MR) { yaw -= (e.clientX - MR.x) * .008; MR.x = e.clientX; yawTo = null; return; }
   if (!GS.has(e.pointerId)) return;
@@ -1252,14 +1263,29 @@ const SA = { t: 0, r: 0, b: 0, l: 0 };
   read(); addEventListener('resize', () => setTimeout(read, 100)); addEventListener('orientationchange', () => setTimeout(read, 400));
 }
 function drawLabels() {
-  const W = innerWidth, H = innerHeight;
+  const W = innerWidth, H = innerHeight, EDG = [];
   for (const o of LBL) {
     if (o.el.style.visibility === 'hidden') continue;
     const [x, y, z] = o.getPos(); _v.set(x, y, z).project(camera);
     let sx = (_v.x + 1) / 2 * W, sy = (1 - _v.y) / 2 * H, out = false;
-    if (_v.z > 1) { if (!o.edge) { o.el.style.display = 'none'; continue; } sx = W - sx; sy = H; }
-    if (o.edge) { const mx = 40 + Math.max(SA.l, SA.r), top = 235 + SA.t, bot = H - (H > W ? 262 : 210) - SA.b; /* 直式時停在鏡頭鈕上方 */ const cx2 = Math.min(W - mx, Math.max(mx, sx)), cy2 = Math.min(bot, Math.max(top, sy)); out = cx2 !== sx || cy2 !== sy; sx = cx2; sy = cy2; o.el.classList.toggle('edge', out); }
-    o.el.style.display = ''; o.el.style.transform = `translate(${sx}px,${sy}px) translate(-50%,-100%)` + (out ? ' scale(.8)' : '');
+    if (_v.z > 1) { if (!o.edge) { o.el.style.display = 'none'; continue; } sx = W - sx; sy = H - sy; }   /* 在鏡頭後面：投影是反的，翻回來才是正確方向 */
+    // 需求泡泡：新朋友在畫面裡，就一律跟在他頭上（不為了避開介面把泡泡往中間擠）；
+    // 只有人在畫面外時，才在畫面最外圈、朝他所在的方向放一個縮小的提示
+    if (o.edge) {
+      const x0 = 30 + SA.l, x1 = W - 30 - SA.r, y0 = 62 + SA.t, y1 = H - 12 - SA.b;
+      const inView = _v.z <= 1 && sx >= 0 && sx <= W && sy >= 30 && sy <= H;
+      if (!inView) {
+        const cx = W / 2, cy = H / 2, dx = sx - cx, dy = sy - cy;
+        const k = Math.min(dx > 0 ? (x1 - cx) / dx : dx < 0 ? (x0 - cx) / dx : 1e9, dy > 0 ? (y1 - cy) / dy : dy < 0 ? (y0 - cy) / dy : 1e9);
+        sx = cx + dx * k; sy = cy + dy * k; out = true;
+        if (sx > W - 90 - SA.r && sy < SA.t + 215) sy = SA.t + 215;   /* 右上角有 ?、音樂、指南針 */
+        else if (sx < 250 + SA.l && sy < SA.t + 150) sy = SA.t + 150;   /* 左上角是狀態列 */
+        for (let t = 0; t < 8 && EDG.some(([ex, ey]) => Math.abs(ex - sx) < 52 && Math.abs(ey - sy) < 50); t++) sy += sy > H / 2 ? -50 : 50;   /* 好幾個人在同一邊：排開不疊在一起 */
+        EDG.push([sx, sy]);
+      }
+      o.el.classList.toggle('edge', out);
+    }
+    o.el.style.display = ''; o.el.style.transform = `translate(${sx}px,${sy}px) translate(-50%,-100%)` + (out ? ' scale(.72)' : '');
   }
 }
 
