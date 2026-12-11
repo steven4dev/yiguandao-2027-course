@@ -811,7 +811,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine">👣 已經有 <img id="hitsImg" alt="累計造訪人次" height="18" src="https://hits.sh/steven4dev.github.io/yiguandao-2027-course/islands.svg?style=flat-square&amp;label=%E4%BA%BA%E6%AC%A1&amp;color=d9a43a&amp;labelColor=3a3f5a" onerror="this.parentNode.hidden = true"> 來逛過群島</p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v261211.5</span>
+  <span class="ver">v261211.6</span>
   </div></div>
 </div>
 
@@ -1443,10 +1443,21 @@ function pine(x, z, h, parent) {
     mesh(new THREE.ConeGeometry(r, hh, 8), lam(i % 2 ? C.pineLight : C.pine), x, 0.4 + i * h * 0.24 + hh / 2, z, parent);
   }
 }
+// 圓樹：跟荒誕派對島（遊戲 world.js 的 tree）同一種畫法：粗一點的樹幹，上面疊三顆樹冠（主色一顆、偏亮一顆、偏暗一顆），
+// 用平面著色（flatShading）讓每個切面有深淺，像低多邊形模型。樹的位置、大小、佔地都跟原本一樣；顏色沿用各島原本傳進來的綠（或花色）
+const treeTrunkMat = lam('#8a5a44', { flatShading: true });
+const _crownMats = new Map();
+const crownMat = (mat, k) => {   // k > 1 偏亮、k < 1 偏暗；同色同亮度共用一個材質
+  const key = mat.color.getHexString() + k;
+  if (!_crownMats.has(key)) { const c = mat.color.clone(); if (k > 1) c.lerp(new THREE.Color('#ffffff'), k - 1); else c.multiplyScalar(k); _crownMats.set(key, lam(c, { flatShading: true })); }
+  return _crownMats.get(key);
+};
 function bush(x, z, s, parent, mat = hillMat2) {
   addObst(parent, { x, z, r: 0.8 * s });
-  mesh(new THREE.CylinderGeometry(0.1, 0.14, 0.8 * s, 6), trunkMat, x, 0.4 * s, z, parent);
-  mesh(new THREE.IcosahedronGeometry(0.8 * s, 1), mat, x, 0.8 * s + 0.6 * s, z, parent);
+  mesh(new THREE.CylinderGeometry(0.13 * s, 0.18 * s, 0.9 * s, 7), treeTrunkMat, x, 0.45 * s, z, parent);
+  mesh(new THREE.IcosahedronGeometry(0.75 * s, 1), crownMat(mat, 1), x, 1.4 * s, z, parent).scale.y = 0.9;
+  mesh(new THREE.IcosahedronGeometry(0.5 * s, 1), crownMat(mat, 1.14), x + 0.5 * s, 1.18 * s, z + 0.22 * s, parent).scale.y = 0.85;
+  mesh(new THREE.IcosahedronGeometry(0.55 * s, 1), crownMat(mat, 0.86), x - 0.46 * s, 1.24 * s, z - 0.16 * s, parent).scale.y = 0.85;
 }
 
 // 全真島放大一點（16 → 18），前方廣場更深，報名的人多了也走得開
