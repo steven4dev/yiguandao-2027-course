@@ -242,6 +242,7 @@ body.play #soundHint{top:calc(62px + env(safe-area-inset-top))}
 @media (orientation:landscape) and (max-height:520px){body.play #soundHint{top:calc(10px + env(safe-area-inset-top))}}
 #cine{position:fixed;inset:0;pointer-events:none}#cine::before,#cine::after{content:'';position:absolute;left:0;right:0;height:11vh;background:#000;transition:transform .28s ease-out}#cine::before{top:0;transform:translateY(-100%)}#cine::after{bottom:0;transform:translateY(100%)}body.slowmo #cine::before,body.slowmo #cine::after{transform:none}
 #netBar{position:fixed;right:calc(max(10px,env(safe-area-inset-right)) - 7px);top:max(10px,env(safe-area-inset-top));width:48px;padding:3px 0 4px;border-radius:10px;background:rgba(34,28,66,.6);color:#fff;text-align:center;line-height:1.15;pointer-events:none;display:none;z-index:15}#netBar small{display:block;font-size:10px;letter-spacing:.1em;color:#ffd24a}#netBar b{display:block;font-size:12px;letter-spacing:.02em;font-weight:400}#netBar i{display:block;font-style:normal;font-size:10px;color:var(--sub,#cfd3ef)}
+#isleBack{display:none;position:fixed;left:calc(10px + env(safe-area-inset-left));top:calc(10px + env(safe-area-inset-top));z-index:60;font:inherit;font-size:14px;font-weight:800;padding:8px 14px;border-radius:999px;border:2px solid rgba(255,255,255,.75);background:rgba(34,28,66,.55);color:#fff;cursor:pointer}body.embed #menu.on ~ #isleBack{display:block}   /* 從全真群島進來（嵌在群島頁裡）才有，只在開始畫面出現 */
 #ver{position:fixed;right:8px;bottom:calc(4px + env(safe-area-inset-bottom));font-size:11px;color:#fff;opacity:.55;text-shadow:0 1px 2px rgba(0,0,0,.5);pointer-events:none;font-variant-numeric:tabular-nums;z-index:40}body.touch #ver{right:auto;left:50%;transform:translateX(-50%);bottom:calc(2px + env(safe-area-inset-bottom))}
 #info{position:fixed;left:0;right:0;bottom:4px;text-align:center;font-size:11px;color:#ffffffcc;text-shadow:0 1px 2px rgba(0,0,0,.4);pointer-events:none}
 body.touch #info,body:has(#lobby.on) #info,body:has(#menu.on) #info,body:has(#lobby.on) #touch{display:none}
@@ -269,6 +270,7 @@ body.touch #info,body:has(#lobby.on) #info,body:has(#menu.on) #info,body:has(#lo
 <div id="ver"></div>
 <button id="snd" aria-label="音樂開關"></button><button id="trnX" type="button" aria-label="離開練功坊">離開</button>
 <div id="menu" class="on"></div>
+<button id="isleBack" type="button" aria-label="回到全真群島">← 回群島</button>
 <div id="lobby"></div>
 <div id="result" hidden></div>
 <div id="netBar"></div>
@@ -287,7 +289,7 @@ const LOOK = await import(`./packs/${PK}/look.js?v=74`);
 const ROSTER = PACK.roster, OBS_DATA = PACK.obs;   // 比賽規則（單機在這裡跑，連線在 Cloudflare 的島上跑，同一份）
 
 /* ───────── 參數與網址測試開關 ───────── */
-const VER = 'v261211.75';   // 格式：v年月日.當天第幾版（每次更新都要改）
+const VER = 'v261211.76';   // 格式：v年月日.當天第幾版（每次更新都要改）
 document.getElementById('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
 const FF = Math.max(1, +Q.get('ff') || 1);      // 快轉倍率（測試用）
@@ -413,6 +415,15 @@ const NET = { role: '', ws: null, code: '', slot: -1, st: null, ev: [], mute: 0,
 NET.send = o => { try { if (NET.ws && NET.ws.readyState === 1) NET.ws.send(typeof o === 'string' ? o : JSON.stringify(o)); } catch (e) { } };
 window.__omg = G; G.net = NET; G.cb = camBase; G.cam = camera; G.prev = () => previews; G.obs = () => OBS_PAGE; G.tall = () => TALL; G.now = o => SIM.obsNow(o); G.zoneProps = () => zones.map(z => z.props); G.mkDoll = makeDoll; G.poseDoll = poseDoll; G.T3 = THREE;   // 測試用
 const $ = id => document.getElementById(id);
+/* 從全真群島進來：群島把遊戲嵌在同一頁（網址帶 embed=1），不換頁、不會白屏；「回群島」先把聲音淡出，再請群島把遊戲收起來 */
+const EMBED = /[?&]embed=1\b/.test(location.search) && window.parent !== window;
+if (EMBED) {
+  document.body.classList.add('embed');
+  $('isleBack').addEventListener('click', () => {
+    music.fadeOut(.3);
+    setTimeout(() => { try { AC && AC.suspend(); } catch (e) { } try { window.parent.postMessage({ omg: 'leave' }, location.origin); } catch (e) { location.href = '../../#omg'; } }, 320);
+  });
+}
 // 中文斷行：把句子切成一小段一小段（逗號、句號、頓號為界），整段不拆，換行只發生在標點後
 function phr(t) { return String(t).split(/(?<=[，。；、！？：])/).map(x => `<span class="ph">${x}</span>`).join(''); }
 function phrEl(el) { el.childNodes.forEach(n => { if (n.nodeType === 3 && n.textContent.trim()) { const sp = document.createElement('span'); sp.innerHTML = phr(n.textContent); n.replaceWith(...sp.childNodes); } }); }
@@ -476,6 +487,7 @@ const music = (() => {
       } catch (e) { }
     },
     fast(on) { bpm = on ? 146 : 124; },
+    fadeOut(sec = .25) { try { if (master && ac) master.gain.setTargetAtTime(0, ac.currentTime, sec / 4); } catch (e) { } },   // 回群島前把音樂慢慢收掉，不會「啵」一聲斷掉
     reset() { clearInterval(timer); timer = null; started = false; master = null; ac = null; },   // 換新的聲音通道時重來
     toggle() { muted = !muted; try { localStorage.setItem('omg-mute', muted ? '1' : '0'); } catch (e) { } apply(); return muted; },
     get muted() { return muted; }

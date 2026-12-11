@@ -756,6 +756,17 @@ body.fcShake #cv,body.fcShake canvas:not(.rain):not(.bolt){animation:fcShake 1s 
 .fcT canvas.bolt{position:absolute;inset:0;width:100%;height:100%}
 /* 廚神養成島進場：一本《全真蔬食 VEGGIE》從下方飛上來、封面翻開，遊戲在後面淡入 */
 .ckT{position:fixed;inset:0;z-index:60;pointer-events:none;perspective:1400px}
+.omT{position:fixed;inset:0;z-index:60;pointer-events:none}   /* 荒誕派對進場：倒數「3、2、1、開打！」→ 遊戲開始畫面的天空藍從中間圓圈擴散開來 → 遊戲淡入 */
+.omT .sky{position:absolute;inset:0;background:#52b6ee;clip-path:circle(0% at 50% 50%);transition:clip-path .65s cubic-bezier(.6,0,.3,1)}
+.omT.wipe .sky{clip-path:circle(75% at 50% 50%)}
+.omT iframe{position:absolute;inset:0;width:100%;height:100%;border:0;opacity:0;transition:opacity .55s ease;pointer-events:auto;background:#52b6ee}
+.omT.show iframe{opacity:1}
+.omT .cnt{position:absolute;inset:0;display:grid;place-items:start center;padding-top:16vh;font-family:naikaifont,"Noto Sans TC","PingFang TC",sans-serif;font-size:clamp(64px,min(22vw,20vh),150px);font-weight:900;color:#fff7c2;-webkit-text-stroke:12px #3a3550;paint-order:stroke fill;text-shadow:0 8px 0 rgba(40,30,80,.4);line-height:1;pointer-events:none}   /* 跟遊戲裡的倒數字同一種樣子 */
+.omT .cnt span{animation:omPop .5s cubic-bezier(.2,1.6,.4,1) both}
+.omT .cnt span.go{font-size:1.15em;animation:omPop .6s cubic-bezier(.2,1.6,.4,1) both,omShake .4s ease .15s}
+@keyframes omPop{from{transform:scale(2.4);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes omShake{0%,100%{translate:0 0}25%{translate:-6px 3px}50%{translate:5px -4px}75%{translate:-3px 2px}}
+@font-face{font-family:naikaifont;src:url(https://cdn.jsdelivr.net/gh/max32002/naikaifont@1.0/webfont/NaikaiFont-Regular-Lite.woff2) format('woff2');font-display:swap}
 .ckT .warm{position:absolute;inset:0;background:radial-gradient(120% 90% at 50% 45%,rgba(255,214,150,0),rgba(110,62,24,.5));opacity:0;transition:opacity 1s ease}
 .ckT.focus .warm{opacity:1}
 .ckT iframe{position:absolute;inset:0;width:100%;height:100%;border:0;opacity:0;transition:opacity .9s ease .3s;pointer-events:auto;background:#f6ead8}
@@ -811,7 +822,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine">👣 已經有 <img id="hitsImg" alt="累計造訪人次" height="18" src="https://hits.sh/steven4dev.github.io/yiguandao-2027-course/islands.svg?style=flat-square&amp;label=%E4%BA%BA%E6%AC%A1&amp;color=d9a43a&amp;labelColor=3a3f5a" onerror="this.parentNode.hidden = true"> 來逛過群島</p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v261211.7</span>
+  <span class="ver">v261211.8</span>
   </div></div>
 </div>
 
@@ -7344,8 +7355,8 @@ const xgIsl = makeIsland('xuanguan', XG_R, Math.sin(XG_ANG) * 120, Math.cos(XG_A
   });
 }
 
-/* ---------- 荒誕派對島（全真群島：荒誕派對・基本款）：外海（方位 22°、離中心 116，投壺島和玄關錄島中間，跟其他遊戲島排在一起）----------
-   位置：2026/12/11 新增。離投壺島、玄關錄島都還有空隙，離高架橋中線 100 以上。
+/* ---------- 荒誕派對島（全真群島：荒誕派對・基本款）：正前方外海（方位 0°、離中心 150，投壺島再往外一圈）----------
+   位置：2026/12/11 新增；同日從方位 22°、離中心 116 搬到這裡：進場轉場從島的正面看過去，背景只剩海（跟遊戲一樣），不會看到旁邊的島。
    島上：直接用遊戲的 islands/omg/play/world.js 建出遊戲裡同一座六角島（七區地台、道場擂台、竹林、摔角場、冰原、大草原、城堡、火山口的布景，
         石頭樹木位置用同一個隨機種子，跟遊戲一模一樣），縮小放在島上；七個基本款角色（同一套人偶和配件，packs/base/look.js）站在遊戲的出生點，
         輪流做出遊戲裡的普攻、大招動作。不另外加遊戲裡沒有的造景。
@@ -7364,17 +7375,18 @@ const omTester = (() => {
   } catch (e) { return false; }
 })();
 const omOpen = OM_LIVE || omTester;
-const OM_ANG = (22 * Math.PI) / 180, OM_R = 14;
+const OM_ANG = (-96 * Math.PI) / 180, OM_R = 14, OM_DIST = 171;   // 尋寶圖左上角外海（忠恕島左邊、濟世靈山上方那塊空海）：離高鐵高架橋很遠，正面朝向群島中心，轉場從正面看過去背景只剩海；右下角海蛇那格太貼圖框和圖例，島名會擠
 const OM_VER = 75;   // 遊戲的 world.js 版本（跟遊戲 index.html 載入的 ?v= 一致）
-const omIsl = makeIsland('omg', OM_R, Math.sin(OM_ANG) * 116, Math.cos(OM_ANG) * 116, 'omg');
+const omIsl = makeIsland('omg', OM_R, Math.sin(OM_ANG) * OM_DIST, Math.cos(OM_ANG) * OM_DIST, 'omg');
 {
   const g = omIsl.group;
-  // 遊戲的島：六角形頂點跟群島的島一樣朝 ±x，只能轉 60° 的倍數；挑最接近面向預設鏡頭的那個角度
-  const W0 = new THREE.Group(); W0.rotation.y = Math.round(faceCam(omIsl.x, omIsl.z) / (Math.PI / 3)) * (Math.PI / 3); g.add(W0); omIsl.mark = W0;
+  // 遊戲的島：六角形頂點跟群島的島一樣朝 ±x，只能轉 60° 的倍數；正面（遊戲鏡頭那一側）朝向群島中心，從正面看過去背景是外海
+  const W0 = new THREE.Group(); W0.rotation.y = Math.round(Math.atan2(-omIsl.x, -omIsl.z) / (Math.PI / 3)) * (Math.PI / 3); g.add(W0); omIsl.mark = W0;
   const OM_K = (OM_R * 0.99) / (26 / Math.cos(Math.PI / 6));   // 遊戲的島邊頂點距 HEXV＝26／cos30°，縮到剛好鋪滿這座島
-  const world = new THREE.Group(); world.scale.setScalar(OM_K); world.position.y = 0.02; W0.add(world);
+  const world = new THREE.Group(); world.scale.setScalar(OM_K); world.position.y = 0.02; W0.add(world); omIsl.world = world;
   Promise.all([import(`./omg/play/world.js?v=${OM_VER}`), import('./omg/play/packs/base/look.js?v=74'), import('./omg/play/packs/base/rules.js?v=74'), import('./omg/play/sim.js?v=74')]).then(([WM, LOOK, RULES, SIM]) => {
-    const W = WM.createWorld(LOOK, world);
+    const W = WM.createWorld(LOOK, world); omIsl.W = W;
+    for (const z of W.zones) z.mesh.userData.noMerge = true;   // 進場轉場要讓外圈地台閃紅光、抖動（遊戲裡沉島前的警告），不能被合併
     // 七個角色站在遊戲的出生點（中央的熱血拳士站在擂台上，其他人在自己那一區的中線上），面向中央
     const dolls = RULES.default.roster.map((def) => {
       const d = W.makeDoll(def, false), a = (SIM.ZANG[def.zone] * Math.PI) / 180;
@@ -7385,13 +7397,16 @@ const omIsl = makeIsland('omg', OM_R, Math.sin(OM_ANG) * 116, Math.cos(OM_ANG) *
       d.userData.noMerge = true; world.add(d); return d;
     });
     // 輪流出招：每 1.6 秒換一個角色，普攻、大招交替（動作就是遊戲裡的 look.js 出招姿勢）
+    omIsl.dolls = dolls;
     let next = 0, who = 0;
     animators.push((t) => {
       if (!g.visible) return;
       const now = performance.now() / 1000;
-      if (now > next) { const d = dolls[who % dolls.length]; d.userData.act = { k: (Math.floor(who / dolls.length) + who) % 2, t0: now }; who++; next = now + 1.6; }
+      if (!omIsl.hold && now > next) { const d = dolls[who % dolls.length]; d.userData.act = { k: (Math.floor(who / dolls.length) + who) % 2, t0: now }; who++; next = now + 1.6; }
       for (const d of dolls) W.poseDoll(d.userData, false, 0, t);
       LOOK.tick(t, 0);
+      // 進場轉場：外圈六區跟遊戲沉島前一樣閃紅光、抖動
+      for (const z of W.zones) { if (!z.i) continue; if (omIsl.warn) { z.mesh.position.y = z.baseY + Math.sin(t * 40 + z.i) * 0.07; z.mat.emissive.setHex(Math.floor(t * 6) % 2 ? 0x992200 : 0x220000); } else if (z.mat.emissive.getHex()) { z.mesh.position.y = z.baseY; z.mat.emissive.setHex(0); } }
     });
   }).catch((e) => console.warn('荒誕派對島：載入遊戲模型失敗', e));
   // 還沒開放：施工圍籬＋「施工中」告示牌（跟其他新島一樣；測試模式看不到圍籬）
@@ -8948,7 +8963,7 @@ const view = { x: 0, y: 0, tx: 0, ty: 0 };
 function measureFree() {
   const W = innerWidth, H = innerHeight;
   // 搭筋斗雲、熱氣球時品牌卡和時光捲軸都淡出、資訊卡關著，畫面不用為它們偏移，構圖才會跟算的一樣
-  if (RIDE.on || BAL.on) { view.tx = view.ty = 0; return; }
+  if (RIDE.on || BAL.on || window.__omView) { view.tx = view.ty = 0; return; }   // 荒誕派對進場轉場：島要放在畫面正中間
   let right = W, top = 0, bottom = H;
   if (searching) {
     // 搜尋時資訊卡已經縮起來，改成避開搜尋面板
@@ -9202,30 +9217,47 @@ const MAP_W = 900, MAP_H = 940;
 function treasureMapSvg(phi, here) {
   const S = 2.35, CX = 450, CY = 470, hits = [];
   const rot = (x, z) => [CX + S * (x * Math.cos(phi) - z * Math.sin(phi)), CY + S * (x * Math.sin(phi) + z * Math.cos(phi))];
-  const hexPts = (cx, cy, r) => [0, 1, 2, 3, 4, 5].map((k) => { const a = Math.PI / 6 + k * Math.PI / 3, ax = Math.sin(a) * r, az = Math.cos(a) * r; return [cx + ax * Math.cos(phi) - az * Math.sin(phi), cy + ax * Math.sin(phi) + az * Math.cos(phi)]; });
+  const hexPts = (cx, cy, r) => [0, 1, 2, 3, 4, 5].map((k) => { const a = k * Math.PI / 3; return [cx + Math.sin(a) * r, cy - Math.cos(a) * r]; });   // 地圖上的六角島一律擺正（尖角朝上、左右兩邊垂直），不跟著地圖旋轉角歪掉
   const pts = (a) => a.map((p) => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
   const C = (k) => { const i = islands[k]; return i ? rot(i.x, i.z) : [CX, CY]; };
   let g = '';
   const ring = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8', 'c9'].filter((k) => islands[k]).map(C);
   if (ring.length) g += `<path d="M${ring.map((p) => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' L')} Z" fill="none" stroke="#a8432f" stroke-width="2.2" stroke-dasharray="2 7" stroke-linecap="round" opacity=".85"/>`;
   if (islands.dock && islands.temple) { const a = C('dock'), b = C('temple'); g += `<path d="M${a[0]} ${a[1]} Q ${(a[0] + b[0]) / 2 + 30} ${(a[1] + b[1]) / 2 - 10} ${b[0]} ${b[1]}" fill="none" stroke="#a8432f" stroke-width="3" stroke-dasharray="1 8" stroke-linecap="round"/>`; }
+  const labels = [], discs = [];   // 島名最後統一排：避開別的島和別的島名，不會被壓住或疊在一起
   const order = Object.values(islands).filter((i) => MAP_NAMES[i.key]).sort((a, b) => (a.x * Math.sin(phi) + a.z * Math.cos(phi)) - (b.x * Math.sin(phi) + b.z * Math.cos(phi)));
   for (const isl of order) {
     const [name, ic] = MAP_NAMES[isl.key], wip = mapIsWip(isl.key), ty = isl.key === 'temple' ? 'main' : /^c\d$/.test(isl.key) ? 'course' : /^g\d$/.test(isl.key) ? 'cadre' : 'pm';
     const [cx, cy] = rot(isl.x, isl.z), r = isl.R * S, d = Math.max(4, r * 0.2), top = hexPts(cx, cy, r), foam = hexPts(cx, cy, r + 7);
-    hits.push([isl.key, cx, cy + d * 0.5, r * 1.15]);
+    hits.push([isl.key, cx, cy + d * 0.5, r * 1.15]); discs.push({ key: isl.key, x: cx, y: cy + d * 0.5, r: r + 2 });
     g += `<polygon points="${pts(foam.map(([a, b]) => [a, b + d]))}" fill="none" stroke="#ffffff" stroke-width="2" stroke-dasharray="5 5" opacity=".8"/>`;
-    g += `<polygon points="${pts(top.map(([a, b]) => [a, b + d]))}" fill="${wip ? '#cdbd98' : '#a07a4c'}" stroke="#3f2c22" stroke-width="1.6" stroke-linejoin="round" filter="url(#ink)"/>`;
+    g += `<polygon points="${pts(top.map(([a, b]) => [a, b + d]))}" fill="${wip ? '#cdbd98' : '#a07a4c'}" stroke="#3f2c22" stroke-width="1.6" stroke-linejoin="round"/>`;   // 島不套手繪抖動濾鏡，邊才會直
     const fill = wip ? '#e6dcc0' : ty === 'main' ? '#e8d28a' : ty === 'cadre' ? '#b9d89c' : isl.key === 'bottle' || isl.key === 'dock' ? '#a8d08e' : ty === 'course' ? '#95c47f' : '#a8d08e';
-    g += `<polygon points="${pts(top)}" fill="${fill}" stroke="#3f2c22" stroke-width="1.8" stroke-linejoin="round" ${wip ? 'stroke-dasharray="7 4"' : ''} filter="url(#ink)"/>`;
+    g += `<polygon points="${pts(top)}" fill="${fill}" stroke="#3f2c22" stroke-width="1.8" stroke-linejoin="round" ${wip ? 'stroke-dasharray="7 4"' : ''}/>`;
     if (!wip) for (let i = 0; i < Math.round(r / 5); i++) { const a = (i * 2.4) % 6.28, rr = r * (0.3 + ((i * 37) % 50) / 100), gx = cx + Math.cos(a) * rr * 0.6, gy = cy + Math.sin(a) * rr * 0.6; g += `<path d="M${gx - 2} ${gy + 2} l2 -4 l2 4" stroke="#4f7a3c" stroke-width="1" fill="none" opacity=".7"/>`; }
     const icon = wip && isl.key !== 'newisle' ? '🚧' : ic;
     if (icon) g += ty === 'course' ? `<circle cx="${cx}" cy="${cy}" r="${r * 0.42}" fill="#f6ead0" stroke="#3f2c22" stroke-width="1.5"/><text x="${cx}" y="${cy + 1}" text-anchor="middle" dominant-baseline="middle" font-size="${r * 0.6}" font-weight="900" fill="#8f2a20" font-family="serif">${icon}</text>` : `<text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="middle" font-size="${Math.max(13, r * 0.9)}">${icon}</text>`;
-    if (MAP_GAMES.has(isl.key) && !wip) g += `<text x="${cx + r * 0.55}" y="${cy - r * 0.45}" font-size="14">🎮</text>`;
-    const big = r > 20 || ty === 'main', fs = big ? 16 : ty === 'cadre' ? 11 : 13;
-    g += `<text x="${cx}" y="${cy + r + d + fs - 1}" text-anchor="middle" font-size="${fs}" font-weight="900" font-family="'Noto Serif TC','Songti TC','STSong','Noto Serif CJK TC',serif" fill="${wip ? '#6b5a44' : '#3f2c22'}" stroke="#f3e4c0" stroke-width="3.4" paint-order="stroke" stroke-linejoin="round">${name}${wip ? '（施工中）' : ''}</text>`;
+    if (MAP_GAMES.has(isl.key) && !wip) g += `<text x="${cx + r * 0.62}" y="${cy - r * 0.55}" font-size="${r > 20 ? 14 : 11}" text-anchor="middle" dominant-baseline="middle">🎮</text>`;
+    // 字級三層：全真島＋大島 17、一般島 14、幹部小島 12（原本 11 在手機上太小）
+    const big = r > 20 || ty === 'main', fs = big ? 17 : ty === 'cadre' ? 12 : 14;
+    labels.push({ key: isl.key, cx, cy, r, d, fs, rank: ty === 'main' ? 0 : big ? 1 : ty === 'cadre' ? 4 : ty === 'course' ? 2 : 3, text: name + (wip ? '（施工中）' : ''), wip });
   }
-  { const [x, y] = C('temple'); g += `<g transform="translate(${x + 4} ${y - 4})" stroke="#b3261e" stroke-width="5" stroke-linecap="round"><path d="M-9 -9 L9 9 M9 -9 L-9 9"/></g>`; }   // 寶藏 ✕：全真道院
+  // 「你在這裡」的圖釘也算障礙物，島名不要壓到它
+  const pinKey = islands[here] ? here : 'temple', [pinX, pinY] = C(pinKey), pinR = (islands[pinKey] || islands.temple).R * S;
+  const boxes = [{ x0: pinX - 34, x1: pinX + 34, y0: pinY - pinR - 14 - 50, y1: pinY - pinR - 14 }];
+  const hitBox = (b) => boxes.some((o) => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0);
+  const hitDisc = (b, key) => discs.some((c) => c.key !== key && Math.max(b.x0, Math.min(c.x, b.x1)) - c.x !== undefined && Math.hypot(Math.max(b.x0, Math.min(c.x, b.x1)) - c.x, Math.max(b.y0, Math.min(c.y, b.y1)) - c.y) < c.r * 0.92);
+  for (const L of labels.sort((a, b) => a.rank - b.rank)) {
+    const w = [...L.text].length * L.fs + 4, h = L.fs + 4, gap = 3, below = L.cy + L.r + L.d;
+    // 候選位置：正下方 → 正上方 → 右邊 → 左邊 → 右下 → 左下；挑第一個不壓到別的島、別的字的
+    const cand = [[L.cx, below + gap + h / 2], [L.cx, L.cy - L.r - gap - h / 2], [L.cx + L.r + gap + w / 2, L.cy], [L.cx - L.r - gap - w / 2, L.cy],
+      [L.cx + L.r * 0.7 + w / 2, below + h / 2 - L.r * 0.15], [L.cx - L.r * 0.7 - w / 2, below + h / 2 - L.r * 0.15]];
+    let pick = cand[0];
+    for (const [x, y] of cand) { const b = { x0: x - w / 2, x1: x + w / 2, y0: y - h / 2, y1: y + h / 2 }; if (!hitBox(b) && !hitDisc(b, L.key)) { pick = [x, y]; break; } }
+    boxes.push({ x0: pick[0] - w / 2, x1: pick[0] + w / 2, y0: pick[1] - h / 2, y1: pick[1] + h / 2 });
+    g += `<text x="${pick[0].toFixed(1)}" y="${pick[1].toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="${L.fs}" font-weight="900" font-family="'Noto Serif TC','Songti TC','STSong','Noto Serif CJK TC',serif" fill="${L.wip ? '#6b5a44' : '#3f2c22'}" stroke="#f3e4c0" stroke-width="4" paint-order="stroke" stroke-linejoin="round">${L.text}</text>`;
+  }
+  // 寶藏：全真道院本身的 ⛩️ 就是記號（圖例也用 ⛩️），島上不再另外畫紅色叉叉
   { const h = islands[here] ? here : 'temple', [x, y] = C(h), R = (islands[h] || islands.temple).R * S; g += `<g transform="translate(${x} ${y - R - 14})"><path d="M0 0 C-10 -14 -12 -22 0 -30 C12 -22 10 -14 0 0Z" fill="#c23b2e" stroke="#3f2c22" stroke-width="1.6"/><circle cx="0" cy="-20" r="4" fill="#f6ead0"/><text y="-36" text-anchor="middle" font-size="13" font-weight="900" fill="#b3261e" stroke="#f3e4c0" stroke-width="3" paint-order="stroke" font-family="serif">你在這裡</text></g>`; }
   const ship = (x, y, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})" fill="#f6ead0" stroke="#3f2c22" stroke-width="1.6" stroke-linejoin="round"><path d="M-22 6 L22 6 L14 18 L-14 18 Z" fill="#a07a4c"/><path d="M0 4 L0 -34"/><path d="M2 -32 L24 2 L2 2 Z"/><path d="M-2 -26 L-18 2 L-2 2 Z"/></g>`;
   g += ship(118, 700, 1.15) + ship(790, 250, 0.85);
@@ -9251,7 +9283,7 @@ function treasureMapSvg(phi, here) {
 <g filter="url(#ink)" fill="none" stroke="#6b4a2c" stroke-width="2"><path d="M74 94 q16 0 16 16 M826 94 q-16 0 -16 16 M74 856 q16 0 16 -16 M826 856 q-16 0 -16 -16"/></g>
 ${g}
 <g transform="translate(450 70)"><path d="M-190 -4 Q-170 -32 -140 -26 L140 -26 Q170 -32 190 -4 Q170 30 140 24 L-140 24 Q-170 30 -190 -4Z" fill="#b8372a" stroke="#3f2c22" stroke-width="2.4" filter="url(#ink)"/><text y="9" text-anchor="middle" font-size="30" font-weight="900" fill="#fbeed0" letter-spacing="8" font-family="'Noto Serif TC','Songti TC','STSong','Noto Serif CJK TC',serif">全真群島・尋寶圖</text></g>
-<g transform="translate(450 846)" font-size="14" font-weight="900" fill="#3f2c22" text-anchor="middle"><text x="-250" fill="#b3261e">✕ 全真道院（寶藏）</text><text x="-60">┈ 課程路線</text><text x="90">🎮 小遊戲</text><text x="230">🚧 施工中（虛線）</text></g>
+<g transform="translate(450 842)" font-size="14" font-weight="900" fill="#3f2c22" text-anchor="middle" dominant-baseline="central"><rect x="-330" y="-15" width="660" height="30" rx="15" fill="#f3e4c0" stroke="#8a5f30" stroke-width="1.4" opacity=".92"/><text x="-247" fill="#b3261e">⛩️ 全真道院（寶藏）</text><text x="-85">┈ 課程路線</text><text x="50">🎮 小遊戲</text><text x="220">🚧 施工中（虛線）</text></g>
 </svg>`;
   return { svg, hits };
 }
@@ -11787,6 +11819,75 @@ window.addEventListener('message', (e) => {
 });
 if (FC_TRANS) document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('#ckGo'); if (!a) return; e.preventDefault(); ckEnter(a.href); }, true);
 window.__ckTrans = () => ({ busy: ckT.busy, open: !!(ckT.el && ckT.el.classList.contains('open')), glow: ckIsl.boxGlow ? +ckIsl.boxGlow.material.opacity.toFixed(2) : -1, lockSky: fcT.lockSky, rafStop: fcT.rafStop });   // 測試用，唯讀
+
+/* ================= 荒誕派對進場轉場「3、2、1、開打！」（約 4 秒）=================
+   不換頁（換頁時群島的聲音會被硬切斷，喇叭「啵」一聲），全部用遊戲裡本來就有的東西：
+   群島的聲音淡掉、鏡頭飛到荒誕派對島的道場擂台 → 外圈六區像遊戲沉島前一樣閃紅光、抖動，畫面跳出遊戲的倒數「3、2、1」→
+   「開打！」七個角色同時擺出大招姿勢 → 遊戲開始畫面的天空藍從中間圓圈擴散開來，遊戲在後面淡入。
+   回島（遊戲裡的「← 回群島」）：遊戲先把自己的音樂淡掉 → 遊戲淡出、藍色圓圈縮回去，露出島 → 鏡頭和聲音回到原本。
+   跟其他轉場同一個開關：減少動態效果、載入失敗都直接換頁；網址加 notrans 關掉 */
+const omT = { busy: false, el: null, savedCam: null, fov0: 0 };
+function omSnd(kind) {
+  if (!SND.ctx || !SND.sfx || SND.ctx.state !== 'running') return; const t = SND.ctx.currentTime + 0.02, o = panTo(0);
+  if (kind === 'tick') ping(t, o, 880, 0.07, 0.18, 'triangle');
+  if (kind === 'go') { ping(t, o, 1320, 0.08, 0.35, 'triangle'); ping(t + 0.06, o, 1760, 0.05, 0.4, 'triangle'); }
+  if (kind === 'whoosh') noiseHit(t, o, { type: 'lowpass', f: 900, peak: 0.08, attack: 0.2, dur: 0.6 });
+}
+async function omEnter(href) {
+  if (omT.busy || fcT.busy || ckT.busy) return; omT.busy = true;
+  const go = () => { location.href = href; };
+  if (reduceMotion || !omIsl.dolls) return go();
+  try {
+    const el = document.createElement('div'); el.className = 'omT'; el.innerHTML = '<div class="sky"></div><div class="cnt"></div>'; document.body.appendChild(el); omT.el = el;
+    const frame = document.createElement('iframe'); frame.allow = 'autoplay; fullscreen; web-share'; frame.setAttribute('title', '荒誕派對');
+    const loaded = new Promise((res, rej) => { frame.onload = res; frame.onerror = rej; setTimeout(() => rej(new Error('timeout')), 9000); });
+    frame.src = href + (href.includes('?') ? '&' : '?') + 'embed=1'; el.appendChild(frame);   // 遊戲一開始就在背景載入，倒數完剛好接上
+    const cnt = el.querySelector('.cnt'), say = (txt, cls = '') => { cnt.innerHTML = `<span class="${cls}">${txt}</span>`; };
+    // 第一拍：介面收起來、群島的聲音淡掉，鏡頭飛到道場擂台
+    document.body.classList.add('fcT-hide'); PT.duck = true; window.__omView = true; measureFree();
+    omT.savedCam = { pos: camera.position.clone(), tgt: controls.target.clone() };
+    // 鏡頭飛到島的正面、島放在畫面正中間，並且壓低（仰角約 20°），看得到七個角色的臉，不是只看到頭頂
+    // 遠近：讓七個角色站的那一圈（直徑約 22）剛好塞滿畫面寬度（直式手機）或高度（橫式）
+    const asp = innerWidth / innerHeight, vh = Math.tan((camera.fov * Math.PI) / 360), hh = vh * asp, half = 9;
+    const dist = half / Math.min(vh, hh), elev = (18 * Math.PI) / 180;
+    omIsl.world.updateMatrixWorld(true);
+    const look = omIsl.world.localToWorld(new THREE.Vector3(0, 0, 0)).setY(1.0), fwd = omIsl.world.localToWorld(new THREE.Vector3(0, 0, 10)).sub(omIsl.world.localToWorld(new THREE.Vector3(0, 0, 0))).setY(0).normalize();
+    const camP = look.clone().addScaledVector(fwd, dist * Math.cos(elev)).setY(look.y + dist * Math.sin(elev));
+    controls.autoRotate = false; flyTo(look, camP, 1.5, null, 0, true); omSnd('whoosh');
+    await fcTWait(1550);
+    // 第二拍：外圈閃紅光、抖動；倒數 3、2、1
+    omIsl.warn = true; omIsl.hold = true;
+    for (const n of ['3', '2', '1']) { say(n); omSnd('tick'); await fcTWait(560); }
+    // 第三拍：開打！七個角色同時擺出大招姿勢
+    say('開打！', 'go'); omSnd('go'); omIsl.warn = false;
+    const now = performance.now() / 1000; for (const d of omIsl.dolls) d.userData.act = { k: 1, t0: now };
+    omT.fov0 = camera.fov; fcFov(camera.fov * 0.9, 500);
+    await fcTWait(650);
+    // 第四拍：天空藍從中間擴散開來，遊戲淡入
+    el.classList.add('wipe'); el.style.pointerEvents = 'auto'; omSnd('whoosh');
+    await fcTWait(650); cnt.innerHTML = ''; await loaded;
+    el.classList.add('show');
+    fcT.paused = true; setTimeout(() => { if (fcT.paused && omT.el) fcT.rafStop = true; }, 650);   // 遊戲蓋住之後，群島先停畫（把手機的 3D 讓給遊戲）
+  } catch (e) { console.warn('荒誕派對轉場失敗，改用換頁', e); omCleanup(); go(); }
+}
+async function omLeave() {
+  const el = omT.el; if (!el) return; fcT.rafStop = false; fcT.paused = false;
+  el.classList.remove('show'); await fcTWait(450);
+  PT.duck = false; el.classList.remove('wipe'); el.style.pointerEvents = 'none'; omSnd('whoosh'); window.__omView = false; measureFree();
+  if (omT.fov0) fcFov(omT.fov0, 700);
+  await fcTWait(500);
+  if (omT.savedCam) { flyTo(omT.savedCam.tgt, omT.savedCam.pos, 1.4, null, 0, false); omT.savedCam = null; }
+  await fcTWait(300); omCleanup();
+}
+function omCleanup() {
+  fcT.rafStop = false; fcT.paused = false; PT.duck = false; omIsl.warn = false; omIsl.hold = false; document.body.classList.remove('fcT-hide'); if (window.__omView) { window.__omView = false; measureFree(); }
+  if (omT.fov0) { camera.fov = omT.fov0; camera.updateProjectionMatrix(); omT.fov0 = 0; }
+  if (omT.el) { omT.el.remove(); omT.el = null; }
+  omT.busy = false;
+}
+window.addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.omg === 'leave') omLeave(); });
+if (FC_TRANS) document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('#omGo'); if (!a) return; e.preventDefault(); omEnter(a.href); }, true);
+window.__omTrans = () => ({ busy: omT.busy, show: !!(omT.el && omT.el.classList.contains('show')), duck: PT.duck, rafStop: fcT.rafStop });   // 測試用，唯讀
 </script>
 <script type="module">
 // LINE 登入・保存紀錄（account.js）：徽章牆最下面的那一塊
