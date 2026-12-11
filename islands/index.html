@@ -811,7 +811,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine">👣 已經有 <img id="hitsImg" alt="累計造訪人次" height="18" src="https://hits.sh/steven4dev.github.io/yiguandao-2027-course/islands.svg?style=flat-square&amp;label=%E4%BA%BA%E6%AC%A1&amp;color=d9a43a&amp;labelColor=3a3f5a" onerror="this.parentNode.hidden = true"> 來逛過群島</p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v261211.4</span>
+  <span class="ver">v261211.5</span>
   </div></div>
 </div>
 
@@ -1180,19 +1180,53 @@ function scaleUV(geo, su, sv = 1) {
 const stripes = (a, b, n = 8) => canvasTex(128, 32, (g) => { for (let i = 0; i < n; i++) { g.fillStyle = i % 2 ? b : a; g.fillRect((i * 128) / n, 0, 128 / n + 1, 32); } });
 
 /* ---------- 色票（取自全真道院照片） ---------- */
+/* 草地配色（2026/12/11 Steven 選定「宮崎駿風」）：動畫裡那種柔和的夏日草原：偏暖的嫩綠底、邊緣暈開的明暗草色、細草筆觸，
+   深一點的樹叢、暖棕土層、較深的藍海。只改顏色和草地貼圖，島的造型、位置、玩法都沒動 */
+const PAL = { grass: '#84c255', spots: ['#5e9a40', '#b6dc78', '#6faa46', '#d8eaa0'], soft: true, hedge: '#4f8a3c', hill: '#5a9146', hill2: '#79ad55',
+  soil: '#a8703f', soilDark: '#7a4e2e', water: '#3fa2e6' };
 const C = {
   wall: '#a9473b', wallDark: '#8e3a30', slab: '#f4efe6', railGreen: '#3f8a6a', tile: '#d9774a', tileDark: '#b65a36',
-  ridge: '#c4603a', gourd: '#9b4a2c', glass: '#3d4c55', frame: '#f4efe6', grass: '#9cc46b', soil: '#b47c50', soilDark: '#8f5f3c',
-  pave: '#ece2cc', hedge: '#6fa35a', pine: '#3f7a4a', pineLight: '#4f8f56', hill: '#6d9f52', water: '#5fbfee', concrete: '#d8d3c8',
+  ridge: '#c4603a', gourd: '#9b4a2c', glass: '#3d4c55', frame: '#f4efe6', grass: '#9fdc5c', soil: '#b47c50', soilDark: '#8f5f3c',
+  pave: '#ece2cc', hedge: '#58bd4e', pine: '#3f7a4a', pineLight: '#4f8f56', hill: '#4f9a3e', water: '#5fbfee', concrete: '#d8d3c8',
   globe: '#f2a93b', wood: '#c89a6a', trunk: '#7a5236',
 };
-const whiteMat = lam(C.slab), trunkMat = lam(C.trunk), hedgeMat = lam(C.hedge), hillMat = lam(C.hill), hillMat2 = lam('#7fb05e');
+Object.assign(C, { grass: PAL.grass, hedge: PAL.hedge, hill: PAL.hill }, PAL.soil ? { soil: PAL.soil, soilDark: PAL.soilDark } : {}, PAL.water ? { water: PAL.water } : {});
+const whiteMat = lam(C.slab), trunkMat = lam(C.trunk), hedgeMat = lam(C.hedge), hillMat = lam(C.hill), hillMat2 = lam(PAL.hill2);
 const glowMats = [];   // 夜晚會發光的材質：{ mat, base, night }
 const glow = (color, base = 0.1, night = 1.4) => { const m = new THREE.MeshLambertMaterial({ color, emissive: color, emissiveIntensity: base }); glowMats.push({ mat: m, base, night }); return m; };
 
 /* ---------- 六角形小島（平邊朝前） ---------- */
 const COS30 = Math.cos(Math.PI / 6);
-const grassMat = lam(C.grass), soilMat = lam(C.soil), soilDarkMat = lam(C.soilDark);
+const soilMat = lam(C.soil), soilDarkMat = lam(C.soilDark);
+// 草皮：底色上散著一塊塊邊緣暈開的明暗草色，再刷上細細的草筆觸（PAL.soft；關掉就是荒誕派對島那種硬邊圓色斑）
+// 色斑畫在可以無縫重複的貼圖上（一格約 8×8），依島的大小重複，大島小島的色斑看起來一樣大；只是貼圖，島上的東西位置、形狀都不變
+const GRASS_TILE = 8;
+const grassTex = canvasTex(512, 512, (c, W) => {
+  c.fillStyle = C.grass; c.fillRect(0, 0, W, W);
+  let s = 7; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);   // 固定種子：每次打開色斑都一樣
+  const px = W / GRASS_TILE;
+  const n = PAL.soft ? 70 : 26;
+  for (let k = 0; k < n; k++) {
+    const x = rnd() * W, y = rnd() * W, r = (0.35 + rnd() * 0.65) * px * (PAL.soft ? 1.3 : 1), ry = r * (0.6 + rnd() * 0.4), rot = rnd() * Math.PI;
+    const base = new THREE.Color(PAL.spots[k % PAL.spots.length]).multiplyScalar(0.95 + rnd() * 0.13), hex = '#' + base.getHexString();
+    for (const dx of [-W, 0, W]) for (const dy of [-W, 0, W]) {
+      c.save(); c.translate(x + dx, y + dy); c.rotate(rot); c.scale(1, ry / r);
+      if (PAL.soft) { const gr = c.createRadialGradient(0, 0, 0, 0, 0, r); gr.addColorStop(0, hex + 'cc'); gr.addColorStop(0.55, hex + '66'); gr.addColorStop(1, hex + '00'); c.fillStyle = gr; }   // 邊緣暈開，像水彩刷過的草地
+      else c.fillStyle = hex;
+      c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.fill(); c.restore();
+    }
+  }
+  if (PAL.soft) for (let k = 0; k < 900; k++) {   // 細細的草筆觸
+    const x = rnd() * W, y = rnd() * W, h = 4 + rnd() * 7; c.strokeStyle = rnd() < 0.5 ? 'rgba(70,110,40,0.35)' : 'rgba(225,235,160,0.35)'; c.lineWidth = 1.5;
+    c.beginPath(); c.moveTo(x, y); c.lineTo(x + (rnd() - 0.5) * 3, y - h); c.stroke();
+  }
+}, true);
+const grassMats = new Map(), grassSideMat = lam(C.grass);
+const grassMatFor = (R) => {
+  const k = Math.round(R * 2);
+  if (!grassMats.has(k)) { const t = grassTex.clone(); t.repeat.set((2 * R) / GRASS_TILE, (2 * R) / GRASS_TILE); t.needsUpdate = true; const top = lam('#ffffff', { map: t }); grassMats.set(k, [grassSideMat, top, top]); }   // 側面（0.8 厚的草皮邊）用純色，貼圖拉長會變成橫條紋
+  return grassMats.get(k);
+};
 const islands = {};
 const hitMeshes = [];
 function makeIsland(key, R, x, z, kind) {
@@ -1200,7 +1234,7 @@ function makeIsland(key, R, x, z, kind) {
   g.position.set(x, 0, z);
   scene.add(g);
   // 厚厚的草皮＋土層，像桌上的模型積木
-  const top = mesh(new THREE.CylinderGeometry(R, R, 0.8, 6), grassMat, 0, -0.4, 0, g, false);
+  const top = mesh(new THREE.CylinderGeometry(R, R, 0.8, 6), grassMatFor(R), 0, -0.4, 0, g, false);
   top.rotation.y = Math.PI / 6;
   top.userData.key = key;
   hitMeshes.push(top);
