@@ -1180,13 +1180,22 @@ function scaleUV(geo, su, sv = 1) {
 const stripes = (a, b, n = 8) => canvasTex(128, 32, (g) => { for (let i = 0; i < n; i++) { g.fillStyle = i % 2 ? b : a; g.fillRect((i * 128) / n, 0, 128 / n + 1, 32); } });
 
 /* ---------- 色票（取自全真道院照片） ---------- */
+/* 草地配色（試做比較用，網址加 ?pal=ghibli 看第三版）：
+   omg＝荒誕派對島的亮黃綠＋硬邊色斑；ghibli＝宮崎駿動畫那種柔和草原：偏暖的嫩綠底、邊緣暈開的明暗草色、深一點的樹叢、暖棕土層、較深的藍海 */
+const PALS = {
+  omg: { grass: '#9fdc5c', spots: ['#8fd04e', '#c4ee82'], soft: false, hedge: '#58bd4e', hill: '#4f9a3e', hill2: '#58bd4e' },
+  ghibli: { grass: '#84c255', spots: ['#5e9a40', '#b6dc78', '#6faa46', '#d8eaa0'], soft: true, hedge: '#4f8a3c', hill: '#5a9146', hill2: '#79ad55',
+    soil: '#a8703f', soilDark: '#7a4e2e', water: '#3fa2e6' },
+};
+const PAL = PALS[new URLSearchParams(location.search).get('pal')] || PALS.omg;
 const C = {
   wall: '#a9473b', wallDark: '#8e3a30', slab: '#f4efe6', railGreen: '#3f8a6a', tile: '#d9774a', tileDark: '#b65a36',
   ridge: '#c4603a', gourd: '#9b4a2c', glass: '#3d4c55', frame: '#f4efe6', grass: '#9fdc5c', soil: '#b47c50', soilDark: '#8f5f3c',
   pave: '#ece2cc', hedge: '#58bd4e', pine: '#3f7a4a', pineLight: '#4f8f56', hill: '#4f9a3e', water: '#5fbfee', concrete: '#d8d3c8',
   globe: '#f2a93b', wood: '#c89a6a', trunk: '#7a5236',
 };
-const whiteMat = lam(C.slab), trunkMat = lam(C.trunk), hedgeMat = lam(C.hedge), hillMat = lam(C.hill), hillMat2 = lam('#58bd4e');
+Object.assign(C, { grass: PAL.grass, hedge: PAL.hedge, hill: PAL.hill }, PAL.soil ? { soil: PAL.soil, soilDark: PAL.soilDark } : {}, PAL.water ? { water: PAL.water } : {});
+const whiteMat = lam(C.slab), trunkMat = lam(C.trunk), hedgeMat = lam(C.hedge), hillMat = lam(C.hill), hillMat2 = lam(PAL.hill2);
 const glowMats = [];   // 夜晚會發光的材質：{ mat, base, night }
 const glow = (color, base = 0.1, night = 1.4) => { const m = new THREE.MeshLambertMaterial({ color, emissive: color, emissiveIntensity: base }); glowMats.push({ mat: m, base, night }); return m; };
 
@@ -1200,11 +1209,20 @@ const grassTex = canvasTex(512, 512, (c, W) => {
   c.fillStyle = C.grass; c.fillRect(0, 0, W, W);
   let s = 7; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);   // 固定種子：每次打開色斑都一樣
   const px = W / GRASS_TILE;
-  for (let k = 0; k < 26; k++) {
-    const x = rnd() * W, y = rnd() * W, r = (0.35 + rnd() * 0.65) * px, ry = r * (0.6 + rnd() * 0.4), rot = rnd() * Math.PI;
-    const base = new THREE.Color(k % 2 ? '#8fd04e' : '#c4ee82').multiplyScalar(0.95 + rnd() * 0.13);
-    c.fillStyle = '#' + base.getHexString();
-    for (const dx of [-W, 0, W]) for (const dy of [-W, 0, W]) { c.beginPath(); c.ellipse(x + dx, y + dy, r, ry, rot, 0, Math.PI * 2); c.fill(); }
+  const n = PAL.soft ? 70 : 26;
+  for (let k = 0; k < n; k++) {
+    const x = rnd() * W, y = rnd() * W, r = (0.35 + rnd() * 0.65) * px * (PAL.soft ? 1.3 : 1), ry = r * (0.6 + rnd() * 0.4), rot = rnd() * Math.PI;
+    const base = new THREE.Color(PAL.spots[k % PAL.spots.length]).multiplyScalar(0.95 + rnd() * 0.13), hex = '#' + base.getHexString();
+    for (const dx of [-W, 0, W]) for (const dy of [-W, 0, W]) {
+      c.save(); c.translate(x + dx, y + dy); c.rotate(rot); c.scale(1, ry / r);
+      if (PAL.soft) { const gr = c.createRadialGradient(0, 0, 0, 0, 0, r); gr.addColorStop(0, hex + 'cc'); gr.addColorStop(0.55, hex + '66'); gr.addColorStop(1, hex + '00'); c.fillStyle = gr; }   // 邊緣暈開，像水彩刷過的草地
+      else c.fillStyle = hex;
+      c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.fill(); c.restore();
+    }
+  }
+  if (PAL.soft) for (let k = 0; k < 900; k++) {   // 細細的草筆觸
+    const x = rnd() * W, y = rnd() * W, h = 4 + rnd() * 7; c.strokeStyle = rnd() < 0.5 ? 'rgba(70,110,40,0.35)' : 'rgba(225,235,160,0.35)'; c.lineWidth = 1.5;
+    c.beginPath(); c.moveTo(x, y); c.lineTo(x + (rnd() - 0.5) * 3, y - h); c.stroke();
   }
 }, true);
 const grassMats = new Map(), grassSideMat = lam(C.grass);
