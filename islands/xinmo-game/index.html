@@ -453,7 +453,7 @@ body:has(#title:not([hidden])) #tr{display:none}body:has(#title:not([hidden])) .
 <script src="../../game/qrcode.js"></script>
 <script type="module">
 'use strict';
-const VER = 'v261211.04';
+const VER = 'v261211.05';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
@@ -1082,7 +1082,7 @@ const SS = PACK === 'shoushi';
 // 守時篇泰文版：?lang=th／?lang=zh 優先，其次是自己切換過的設定，最後看手機系統語言（泰文才切）。字典在 shoushi-th.js（草稿，待審）
 const TH = SS && (Q.get('lang') ? Q.get('lang') === 'th' : SAVE.lang ? SAVE.lang === 'th' : /^th/i.test(navigator.language || ''));
 const THD = TH ? await import('./shoushi-th.js') : null;
-function L(s) {
+function thL(s) {
   if (!TH || s == null || s === '') return s;
   s = String(s); if (THD.EXACT[s] != null) return THD.EXACT[s];
   for (const [re, to] of THD.RX) s = s.replace(re, to);
@@ -1093,8 +1093,8 @@ function L(s) {
 function trDom(root) {
   if (!TH || !root) return;
   const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n;
-  while ((n = w.nextNode())) { const v = n.nodeValue, t = v.trim(); if (t && /[\u4e00-\u9fff「」]/.test(t)) n.nodeValue = v.replace(t, L(t)); }
-  root.querySelectorAll('[aria-label],[placeholder]').forEach((el) => { for (const a of ['aria-label', 'placeholder']) { const v = el.getAttribute(a); if (v && /[\u4e00-\u9fff]/.test(v)) el.setAttribute(a, L(v)); } });
+  while ((n = w.nextNode())) { const v = n.nodeValue, t = v.trim(); if (t && /[\u4e00-\u9fff「」]/.test(t)) n.nodeValue = v.replace(t, thL(t)); }
+  root.querySelectorAll('[aria-label],[placeholder]').forEach((el) => { for (const a of ['aria-label', 'placeholder']) { const v = el.getAttribute(a); if (v && /[\u4e00-\u9fff]/.test(v)) el.setAttribute(a, thL(v)); } });
 }
 if (SS) {
   const w = (id, o) => Object.assign(WEP[id], o), p = (id, o) => Object.assign(PAS[id], o);
@@ -1131,7 +1131,7 @@ if (SS) {
   if (TH) {
     Object.assign(GEN_NAME, THD.GEN_TH); document.documentElement.lang = 'th';
     trDom(document.body);   // 先把靜態畫面換掉；之後動態加進來的文字由下面的觀察器接手
-    new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) { if (n.nodeType === 3) { const t = n.nodeValue.trim(); if (t && /[\u4e00-\u9fff]/.test(t)) n.nodeValue = n.nodeValue.replace(t, L(t)); } else if (n.nodeType === 1) trDom(n); } })
+    new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) { if (n.nodeType === 3) { const t = n.nodeValue.trim(); if (t && /[\u4e00-\u9fff]/.test(t)) n.nodeValue = n.nodeValue.replace(t, thL(t)); } else if (n.nodeType === 1) trDom(n); } })
       .observe(document.body, { childList: true, subtree: true });
   }
 }
@@ -1141,12 +1141,12 @@ const ACT_MIN = SS && +Q.get('min') ? Math.max(3, Math.min(10, +Q.get('min'))) :
 const TK = ACT_MIN ? 600 / ((ACT_MIN - 1) * 60) : 1;
 const realT = () => G.t / TK;
 // 文字也跟著角色包走：T(原版, 守時篇)
-const T = (a, b) => (SS ? L(b) : a);
+const T = (a, b) => (SS ? thL(b) : a);
 const SUBT = T('持守八德・淨化心魔', '守時守約・打敗心魔');
 if (SS) {
   document.title = '心魔島・守時篇｜全真群島';
   const set = (sel, html) => { const el = document.querySelector(sel); if (el) el.innerHTML = html; };
-  set('#title h1', TH ? '<span style="font-size:.6em;letter-spacing:0;white-space:nowrap">เกาะปีศาจในใจ</span><small style="display:block;font-size:.34em;letter-spacing:0;margin-top:2px">ตอน ตรงต่อเวลา・心魔島</small>' : '心魔島<small style="display:block;font-size:.42em;letter-spacing:.3em;margin-top:2px">守時篇</small>');
+  set('#title h1', TH ? '<span style="font-size:.6em;letter-spacing:0;white-space:nowrap">เกาะปีศาจในใจ</span><small style="display:block;font-size:.34em;letter-spacing:0;margin-top:2px">ตอน ตรงต่อเวลา</small>' : '心魔島<small style="display:block;font-size:.42em;letter-spacing:.3em;margin-top:2px">守時篇</small>');
   set('#title .sub', SUBT);
   if (TH) document.querySelector('#title .sub').style.letterSpacing = '0';
   {   // 語言切換：中文／ไทย（存在手機裡，下次打開照用）
@@ -1525,7 +1525,7 @@ function updUlt(rdt) {
     }
     if (Math.random() < 0.9) burst(hx, hy, '#ffcf5a', 3, 160, 4);
     if (at > 1.6 && !U.roar) { U.roar = true; voice({ f: 110, f2: 50, dur: 1.2, type: 'sawtooth', vol: 0.16, lp: 600 }); shake(14); }
-    if (at > 3.0 && !U.f1) { U.f1 = true; if (U.healed > 1) { nums.push({ x: P.x, y: P.y - 56, v: `回復 ${Math.round(U.healed)}`, life: 1.6, heal: true }); flash('#5af0c0', 0.3); } for (const e of enemies) if (!e.dead && onScreen(e)) hurt(e, ultDmg(500), 0, 0, true); flash('#ffe9a8', 0.8); shake(20); SFX.boom(); }
+    if (at > 3.0 && !U.f1) { U.f1 = true; if (U.healed > 1) { nums.push({ x: P.x, y: P.y - 56, v: SS ? thL(`回復 ${Math.round(U.healed)}`) : `回復 ${Math.round(U.healed)}`, life: 1.6, heal: true }); flash('#5af0c0', 0.3); } for (const e of enemies) if (!e.dead && onScreen(e)) hurt(e, ultDmg(500), 0, 0, true); flash('#ffe9a8', 0.8); shake(20); SFX.boom(); }
   }
   if (has(2)) {   // 參・星河歸元：星河倒懸、流星雨落下，最後萬點星光歸於一點、向外爆開
     const at = A - OFF[2];
@@ -1877,7 +1877,7 @@ function overlay(now) {
     const cy0 = G.mp && W <= H ? SAFE.t + 262 : 136;
     ctx.save(); ctx.translate(W - 16 - (G.mp && W <= H ? SAFE.r : 0), cy0); ctx.scale(pop, pop); ctx.textAlign = 'right';
     ctx.font = `900 30px ${SERIF}`; ctx.lineWidth = 5; ctx.strokeStyle = '#3a0a00'; ctx.strokeText(G.combo, 0, 0); ctx.fillStyle = G.combo >= 300 ? '#ff7ad0' : G.combo >= 100 ? '#ffd23f' : '#fff'; ctx.fillText(G.combo, 0, 0);
-    ctx.font = `700 13px ${SANS}`; ctx.fillStyle = '#ffd9a8'; ctx.fillText('連擊', 0, 20); ctx.restore();
+    ctx.font = `700 13px ${SANS}`; ctx.fillStyle = '#ffd9a8'; ctx.fillText(SS ? thL('連擊') : '連擊', 0, 20); ctx.restore();
   }
   drawUltScreen(now);
   if (G.flash > 0) { ctx.globalAlpha = Math.min(1, G.flash) * (G.demo ? 0.35 : 1); ctx.fillStyle = G.flashCol; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
@@ -1912,7 +1912,7 @@ function drawUltScreen(now) {
 }
 
 /* ═════════════ 介面 ═════════════ */
-function banner(t, s, cls) { if (G.demo) return; t = L(t); s = L(s); const b = $('banner'); $('bnT').textContent = t; $('bnS').textContent = s; b.className = ''; void b.offsetWidth; b.className = 'show ' + (cls || ''); }
+function banner(t, s, cls) { if (G.demo) return; t = thL(t); s = thL(s); const b = $('banner'); $('bnT').textContent = t; $('bnS').textContent = s; b.className = ''; void b.offsetWidth; b.className = 'show ' + (cls || ''); }
 let hudCache = {};
 function setText(id, v) { if (hudCache[id] !== v) { hudCache[id] = v; $(id).textContent = v; } }
 function hud() {
@@ -2018,6 +2018,7 @@ function collectFx(o, delay = 0, off = 0, many = 1) {
   else if (o.k === 'evo') { ic = WEP[o.id].ch; name = WEP[o.id].evoName; sub = '進化！'; }
   else if (o.k === 'wep') { const w = P.weps.find((x) => x.id === o.id); ic = WEP[o.id].ch; name = WEP[o.id].name; sub = w ? `Lv ${w.lv}` : 'NEW'; }
   else { const p = P.pas.find((x) => x.id === o.id); ic = PAS[o.id].ic; name = PAS[o.id].name; sub = p ? `Lv ${p.lv}` : 'NEW'; }
+  if (SS) { name = thL(name); sub = thL(sub); }
   COLLECT.push({ ic, name, sub, delay, off, many, dest, kind, t0: -1, glyph: o.k === 'wep' || o.k === 'evo', evo: o.k === 'evo' });
 }
 // 便當、天幣收到右上角（天幣欄位那裡）；武器、修持收到左上角（欄位那裡）
@@ -2190,7 +2191,7 @@ function endGame(win) {
   $('over').hidden = false; $('btnPause').hidden = true; $('btnAuto').hidden = true; $('ults').hidden = true; trDom($('over'));
 }
 function hhmmss(d) { const p = (n) => String(n).padStart(2, '0'); return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; }
-function showRec() { const b = SAVE.best; $('rec').textContent = L(b ? `最佳紀錄：${b.win ? T('🏆 收圓・', '🏆 過關・') : ''}${mmss(b.t)}・${T('淨化', '打倒')} ${b.kills}　累計${T('天幣', '金幣')} ${SAVE.coins}` : ''); }
+function showRec() { const b = SAVE.best; $('rec').textContent = thL(b ? `最佳紀錄：${b.win ? T('🏆 收圓・', '🏆 過關・') : ''}${mmss(b.t)}・${T('淨化', '打倒')} ${b.kills}　累計${T('天幣', '金幣')} ${SAVE.coins}` : ''); }
 showRec();
 function setSoundIcon() { $('btnSound').textContent = SAVE.muted ? '🔇' : '🔊'; $('tSndOn').style.display = SAVE.muted ? 'none' : ''; $('tSndOff').style.display = SAVE.muted ? '' : 'none'; $('tSnd').classList.toggle('off', SAVE.muted); $('tSnd').setAttribute('aria-label', SAVE.muted ? '聲音：關' : '聲音：開'); }
 $('tSnd').onclick = (e) => $('btnSound').onclick(e);   // 標題畫面下排的聲音鈕：跟右上角同一顆開關
@@ -2765,8 +2766,8 @@ function cardBase(land = cardLand()) {
     g.font = `900 58px ${SERIF}`; glowStroke(g, SUBT, 56, 126, 58, '255,138,46'); g.fillStyle = '#ffe9a8'; g.fillText(SUBT, 56, 126);
     // 右下：邀請＋QR code
     g.fillStyle = 'rgba(255,255,255,.06)'; g.beginPath(); g.roundRect(1060, 860, 520, 190, 24); g.fill();
-    g.textAlign = 'left'; g.font = `900 36px ${SERIF}`; g.fillStyle = '#fff6e6'; g.fillText('一起來淨化心魔 →', 1090, 920);
-    g.font = `500 22px ${SANS}`; g.fillStyle = '#b9a8c9'; g.fillText('掃 QR code，或到全真群島', 1090, 972); g.fillText('找「心魔島」', 1090, 1006);
+    g.textAlign = 'left'; g.font = `900 36px ${SERIF}`; g.fillStyle = '#fff6e6'; g.fillText(SS ? thL('一起來淨化心魔 →') : '一起來淨化心魔 →', 1090, 920);
+    g.font = `500 22px ${SANS}`; g.fillStyle = '#b9a8c9'; g.fillText(SS ? thL('掃 QR code，或到全真群島') : '掃 QR code，或到全真群島', 1090, 972); g.fillText(SS ? thL('找「心魔島」') : '找「心魔島」', 1090, 1006);
     cardQR(g, extUrl(GAME_URL), 1580 - 30 - 150, 880, 150);
     return { c, g, W2, H2, land, RX: 1060, RW: 520 };
   }
@@ -2777,8 +2778,8 @@ function cardBase(land = cardLand()) {
   g.font = `900 64px ${SERIF}`; glowStroke(g, SUBT, W2 / 2, 140, 64, '255,138,46'); g.fillStyle = '#ffe9a8'; g.fillText(SUBT, W2 / 2, 140);
   // 頁尾：邀請＋QR code
   g.fillStyle = 'rgba(255,255,255,.06)'; g.beginPath(); g.roundRect(48, 1150, W2 - 96, 160, 24); g.fill();
-  g.textAlign = 'left'; g.font = `900 40px ${SERIF}`; g.fillStyle = '#fff6e6'; g.fillText('一起來淨化心魔 →', 84, 1205);
-  g.font = `500 26px ${SANS}`; g.fillStyle = '#b9a8c9'; g.fillText('掃 QR code，或到全真群島找「心魔島」', 84, 1258);
+  g.textAlign = 'left'; g.font = `900 40px ${SERIF}`; g.fillStyle = '#fff6e6'; g.fillText(SS ? thL('一起來淨化心魔 →') : '一起來淨化心魔 →', 84, 1205);
+  g.font = `500 26px ${SANS}`; g.fillStyle = '#b9a8c9'; g.fillText(SS ? thL('掃 QR code，或到全真群島找「心魔島」') : '掃 QR code，或到全真群島找「心魔島」', 84, 1258);
   cardQR(g, extUrl(GAME_URL), W2 - 96 - 140 - 12, 1160, 140);
   return { c, g, W2, H2, land };
 }
@@ -2790,8 +2791,8 @@ function cardChip(g, x, y, text, gold, w = 72) {
 function makeSoloCard(land = cardLand()) {
   const { c, g, W2, land: L, RX, RW } = cardBase(land), win = !!G.won, t = Math.round(realT());
   const who = `${SAVE.name ? SAVE.name + '・' : ''}${GEN_NAME[myGen()] ? GEN_NAME[myGen()] + '・' : ''}${new Date().toLocaleDateString('zh-TW')}${SS && G.doneAt ? ' ' + hhmmss(G.doneAt) : ''}${G.cheated ? '・🤖自動' : ''}`;
-  const stats = [[mmss(Math.min(t, 5999)), '撐了多久'], [G.kills.toLocaleString(), T('淨化心魔', '打倒心魔')], ['Lv ' + P.lv, T('修為等級', '等級')], SS && G.doneAt ? [hhmmss(G.doneAt), '完成時間'] : [G.maxCombo.toLocaleString(), '最高連擊']].map(([v, l]) => [v, SS ? L(l) : l]);
-  const un = G.ultN || [0, 0, 0], ultN = un.reduce((a, b) => a + b, 0), title = SS ? L(win ? '一諾千金' : '下次再挑戰') : win ? '收圓・返本還原' : '原靈暫歇';
+  const stats = [[mmss(Math.min(t, 5999)), '撐了多久'], [G.kills.toLocaleString(), T('淨化心魔', '打倒心魔')], ['Lv ' + P.lv, T('修為等級', '等級')], SS && G.doneAt ? [hhmmss(G.doneAt), '完成時間'] : [G.maxCombo.toLocaleString(), '最高連擊']].map(([v, l]) => [v, SS ? thL(l) : l]);
+  const un = G.ultN || [0, 0, 0], ultN = un.reduce((a, b) => a + b, 0), title = SS ? thL(win ? '一諾千金' : '下次再挑戰') : win ? '收圓・返本還原' : '原靈暫歇';
   if (L) {   // 橫式：右欄由上到下——結語、日期、四格成績、八德八修持、三寶次數
     const cx = RX + RW / 2;
     g.textAlign = 'center'; g.font = `900 78px ${SERIF}`; glowStroke(g, title, cx, 130, 78, win ? '255,207,90' : '255,106,58'); g.fillStyle = win ? '#fff6d6' : '#ffe9a8'; g.fillText(title, cx, 130);
@@ -2804,7 +2805,7 @@ function makeSoloCard(land = cardLand()) {
     });
     let x = RX; for (const w of P.weps) x += cardChip(g, x, 500, WEP[w.id].ch, w.evo, 56) + 8;
     x = RX; g.textAlign = 'left'; g.font = `38px ${SANS}`; g.fillStyle = '#fff'; for (const p of P.pas) { g.fillText(PAS[p.id].ic, x + 4, 590); x += 64; }
-    if (ultN) { g.textAlign = 'left'; g.font = `700 26px ${SANS}`; g.fillStyle = '#ffd9a8'; g.fillText(SS ? L(`大招施展 ${ultN} 次`) : `三寶施展 ${ultN} 次`, RX, 664); }
+    if (ultN) { g.textAlign = 'left'; g.font = `700 26px ${SANS}`; g.fillStyle = '#ffd9a8'; g.fillText(SS ? thL(`大招施展 ${ultN} 次`) : `三寶施展 ${ultN} 次`, RX, 664); }
   } else {
     g.textAlign = 'center'; g.font = `900 100px ${SERIF}`; glowStroke(g, title, W2 / 2, 700, 100, win ? '255,207,90' : '255,106,58');
     g.fillStyle = win ? '#fff6d6' : '#ffe9a8'; g.fillText(title, W2 / 2, 700);
@@ -2817,7 +2818,7 @@ function makeSoloCard(land = cardLand()) {
     });
     let x = 60; const cy = 1062; for (const w of P.weps) x += cardChip(g, x, cy, WEP[w.id].ch, w.evo) + 12;
     g.textAlign = 'left'; g.font = `44px ${SANS}`; for (const p of P.pas) { g.fillText(PAS[p.id].ic, x + 4, cy + 40); x += 58; }
-    if (ultN) { g.textAlign = 'right'; g.font = `700 26px ${SANS}`; g.fillStyle = '#ffd9a8'; g.fillText(SS ? L(`大招施展 ${ultN} 次`) : `三寶施展 ${ultN} 次`, W2 - 60, cy + 36); }
+    if (ultN) { g.textAlign = 'right'; g.font = `700 26px ${SANS}`; g.fillStyle = '#ffd9a8'; g.fillText(SS ? thL(`大招施展 ${ultN} 次`) : `三寶施展 ${ultN} 次`, W2 - 60, cy + 36); }
   }
   return { c, text: `我在〈心魔島〉${win ? '收圓了！' : `撐了 ${mmss(Math.min(t, 5999))}`}淨化 ${G.kills.toLocaleString()} 隻心魔，你能撐多久？` };
 }
@@ -2862,7 +2863,7 @@ async function shareCard(kind) {
   }
   // 不能直接分享圖片：顯示成績卡，長按存圖；另外附一個複製邀請文字的按鈕
   $('cardImg').src = card.c.toDataURL('image/png'); $('cardDl').href = $('cardImg').src; $('cardDl').download = file ? file.name : 'xinmo-card.png';
-  $('cardTip').textContent = IN_LINE ? '在 LINE 裡沒辦法直接分享圖片：長按圖片「儲存」，再到聊天室傳送；或按右上角「⋯」用瀏覽器開啟再分享。' : '長按圖片存到相簿，再分享到 LINE。';
+  $('cardTip').textContent = TH ? (IN_LINE ? 'ในแอป LINE แชร์รูปตรง ๆ ไม่ได้: กดค้างที่รูปแล้วเลือก "บันทึก" แล้วค่อยส่งในแชท หรือแตะ "⋯" มุมขวาบนเพื่อเปิดด้วยเบราว์เซอร์' : 'กดค้างที่รูปเพื่อบันทึกลงอัลบั้ม แล้วแชร์ไป LINE') : IN_LINE ? '在 LINE 裡沒辦法直接分享圖片：長按圖片「儲存」，再到聊天室傳送；或按右上角「⋯」用瀏覽器開啟再分享。' : '長按圖片存到相簿，再分享到 LINE。';
   MP.cardText = `${card.text}\n${url}`; $('cardView').hidden = false;
 }
 $('cardCopy').onclick = async () => { try { await navigator.clipboard.writeText(MP.cardText || ''); $('cardCopy').textContent = '✅ 已複製邀請文字'; } catch (e) {} };
@@ -2870,7 +2871,7 @@ $('cardClose').onclick = () => { $('cardView').hidden = true; $('cardCopy').text
 $('btnShare').onclick = () => shareCard('solo');
 $('mpShareCard').onclick = () => shareCard('mp');
 // 在 LINE 內建瀏覽器裡打開：標題畫面提示改用瀏覽器開（畫面、聲音比較順，也才能直接分享成績卡）
-if (IN_LINE) { const a = $('lineHint'); a.hidden = false; a.href = extUrl(location.href.replace(/[?&]openExternalBrowser=1/, '')); }
+if (IN_LINE) { const a = $('lineHint'); a.hidden = false; if (TH) a.innerHTML = '💡 ตอนนี้เปิดอยู่ในแอป LINE: แตะตรงนี้เพื่อเปิดด้วยเบราว์เซอร์<br>ภาพและเสียงจะลื่นกว่า และแชร์การ์ดคะแนนได้เลย'; a.href = extUrl(location.href.replace(/[?&]openExternalBrowser=1/, '')); }
 
 /* ═════════════ 全螢幕：支援的瀏覽器（Android Chrome、iPad Safari、電腦）直接切換；
    iPhone 的 Safari 不開放網頁全螢幕（系統限制），改教玩家「加入主畫面」，從主畫面圖示打開就是沒有網址列的全螢幕 ═════════════ */
@@ -2890,7 +2891,12 @@ async function toggleFS() {
   if (FS_OK) { const el = document.documentElement; try { await (el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' }) : el.webkitRequestFullscreen()); return; } catch (e) {} }
   // 不能直接全螢幕：教玩家加入主畫面
   const share = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#5ab8ff" stroke-width="2" style="vertical-align:-3px"><path d="M12 3v12M8 7l4-4 4 4M5 11v9h14v-9"/></svg>';
-  $('fsHelpBody').innerHTML = IN_LINE
+  $('fsHelpBody').innerHTML = TH ? (IN_LINE
+    ? 'ตอนนี้เปิดอยู่ในแอป LINE ซึ่งเล่นแบบเต็มจอไม่ได้<br><br>① แตะ "⋯" มุมขวาบน หรือรูปเข็มทิศมุมขวาล่าง แล้วเลือก "เปิดด้วยเบราว์เซอร์"<br>② ใน Safari／Chrome แตะปุ่ม ⛶ เต็มจออีกครั้ง'
+    : IS_IPHONE
+      ? `Safari บน iPhone เปิดเว็บแบบเต็มจอไม่ได้ แต่เพิ่มเกมไว้ที่หน้าจอโฮมได้ เปิดจากหน้าจอโฮมก็จะเต็มจอ:<br><br>① แตะปุ่มแชร์ ${share} ด้านล่างหน้าจอ (หรือข้างแถบที่อยู่เว็บ)<br>② เลื่อนลง แล้วเลือก "<b>เพิ่มไปยังหน้าจอโฮม</b>"<br>③ กลับไปที่หน้าจอโฮม แตะไอคอน "<b>心魔島</b>" เพื่อเริ่มเล่น`
+      : 'เบราว์เซอร์นี้เล่นแบบเต็มจอไม่ได้ ลองเลือก "เพิ่มไปยังหน้าจอโฮม" หรือ "ติดตั้งแอป" ในเมนูของเบราว์เซอร์ แล้วเปิดจากหน้าจอโฮมก็จะเต็มจอ')
+    : IN_LINE
     ? '你現在是在 LINE 裡面開的，LINE 不支援全螢幕。<br><br>① 點右上角「⋯」或右下角的指南針，選「用預設瀏覽器開啟」<br>② 在 Safari／Chrome 裡再按一次 ⛶ 全螢幕'
     : IS_IPHONE
       ? `iPhone 的 Safari 不開放網頁全螢幕，但可以把心魔島「加入主畫面」，從主畫面打開就是全螢幕：<br><br>① 點畫面下方（或網址列旁）的分享按鈕 ${share}<br>② 往下滑，選「<b>加入主畫面</b>」<br>③ 回到手機主畫面，點「<b>心魔島</b>」圖示開始玩<br><br><small style="color:var(--muted)">從主畫面打開的心魔島，跟 Safari 的紀錄是分開的；用 LINE 登入就能讓兩邊的紀錄同步。</small>`
