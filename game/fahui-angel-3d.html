@@ -522,15 +522,21 @@ for (const r of SCREENS) {
     box(x0, x1, z0, z1 + .05);
     // 背景紅絨布幕（直條皺褶）＋上緣金色波浪簾
     const red = canvasTex(256, 128, (c, w, h) => { for (let x = 0; x < w; x++) { const k = .5 + .5 * Math.sin(x / w * Math.PI * 22); c.fillStyle = `rgb(${120 + k * 95 | 0},${8 + k * 14 | 0},${16 + k * 18 | 0})`; c.fillRect(x, 0, 1, h); } });
-    plane(red, PX * 2 - .2, 2.0, cxs, SH + 1.0, z0 + .06);
+    plane(red, x1 - x0 - .06, WH - SH, cxs, SH + (WH - SH) / 2, z0 + .06);   // 後牆紅幕滿邊（左右到牆、上下到牆頂）
     for (const sx of [-1, 1]) { const m = plane(red, .9, 2.9, cxs + sx * (PX - .55), SH + 1.45, z1 - .75, sx * 1.2); m.material.side = THREE.DoubleSide; }   // 兩旁收起來的側幕
     const val = canvasTex(512, 64, (c, w, h) => { c.fillStyle = '#C8792E'; for (let i = 0; i < 9; i++) { c.beginPath(); c.ellipse((i + .5) * w / 9, 6, w / 18, h * .8, 0, 0, Math.PI); c.fill(); } c.fillRect(0, 0, w, 10); });
     plane(val, PX * 2 - .3, .32, cxs, FY + 2.05 - .16, z1 - .2, 0, true);
     // 木框：兩根柱子、上框（中間掛布條）、上框兩角的弧形木雕
     /* 柱上金字是立體的（凸出柱面）：同一張字形貼圖疊 7 層、一層比一層往前，後面幾層顏色暗當作字的側面厚度，最前面一層是亮金色字面 */
     const gold = txt => canvasTex(128, 512, (c, w, h) => { c.font = '104px ' + TITLE_FONT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff'; [...txt].forEach((ch, i) => c.fillText(ch, w / 2, 70 + i * 120)); }, true);   // 題字：王漢宗顏楷體繁
-    const relief = (tex, px) => { const N = 7; for (let k = 0; k < N; k++) { const front = k === N - 1, mt = new THREE.MeshLambertMaterial({ map: tex, transparent: true, alphaTest: .45, color: front ? 0xf2c65a : 0x9c6a1e, emissive: front ? 0x3a2600 : 0x000000 });
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(.68, 2.8), mt); m.position.set(px, 2.15, z1 + .006 + k * .007); m.castShadow = front; house.add(m); } };
+    /* 金屬光澤：自己做一張「攝影棚」環境貼圖（上亮下暗、幾條亮光帶）給金字反射，轉鏡頭時亮面會在字上流動 */
+    const envCv = document.createElement('canvas'); envCv.width = 256; envCv.height = 128; { const e = envCv.getContext('2d'), gr = e.createLinearGradient(0, 0, 0, 128);
+      gr.addColorStop(0, '#fff6e0'); gr.addColorStop(.42, '#a88a5c'); gr.addColorStop(.5, '#fff1c8'); gr.addColorStop(.58, '#5a4026'); gr.addColorStop(1, '#1e140c'); e.fillStyle = gr; e.fillRect(0, 0, 256, 128);
+      e.fillStyle = 'rgba(255,255,240,.95)'; for (const x of [20, 70, 140, 200]) e.fillRect(x, 18, 14, 44); }
+    const envT = new THREE.CanvasTexture(envCv); envT.mapping = THREE.EquirectangularReflectionMapping; envT.colorSpace = THREE.SRGBColorSpace;
+    const pm = new THREE.PMREMGenerator(renderer), goldEnv = pm.fromEquirectangular(envT).texture; pm.dispose();
+    const relief = (tex, px) => { const N = 7; for (let k = 0; k < N; k++) { const front = k === N - 1, mt = new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: .45, envMap: goldEnv, envMapIntensity: front ? 1.6 : .8, metalness: 1, roughness: front ? .16 : .38, color: front ? 0xffd98c : 0xb07a24 });
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(.68, 2.8), mt); m.position.set(px, 2.15, z1 + .006 + k * .007); m.castShadow = front; house.add(m); } };   // 金屬金字（前一層亮金字面、後面幾層暗金當側面）
     [[-1, '理無二致'], [1, '道本一體']].forEach(([sx, t]) => {
       const px = cxs + sx * (PX + .05);
       slab(house, 0xa8693f, px, (WH + FY) / 2, z1 - .25, .7, WH + FY, .5); box(px - .35, px + .35, z1 - .5, z1);
@@ -592,7 +598,7 @@ for (const r of SCREENS) {
     box(x - TS / 2, x + TS / 2, z - TS / 2, z + TS / 2);
   }
   // 大講堂裡的三根柱子（照平面圖：大講堂正中間那一排，落在格線交點上，前後兩排椅子之間走得過去）
-  for (const gx of [6.5, 9.5, 12.5]) { const x = gwx(gx), z = gwz(6.5), pg = new THREE.Group(); house.add(pg); slab(pg, 0xf6ead6, x, WH / 2, z, .42, WH, .42); tall(pg);   /* 擋到人時變半透明 */ box(x - .21, x + .21, z - .21, z + .21); }
+  for (const gx of [6.5, 9.5, 12.5]) { const x = gwx(gx), z = gwz(6.5), pg = new THREE.Group(); house.add(pg); const pm = slab(pg, 0xf6ead6, x, WH / 2, z, .42, WH, .42); pm.material = lam(0xf6ead6, { transparent: true, opacity: .42, depthWrite: false }); pm.castShadow = false; tall(pg);   /* 一直都是半透明（Steven 要的），擋到人時再更淡 */ box(x - .21, x + .21, z - .21, z + .21); }
 }
 /* 站點：每一個都蓋在地圖上的那一格，面向房間裡面（貼左牆朝右、貼右牆朝左、貼後牆朝前） */
 const STN_COL = { R: '#D97706', S: '#0284C7', T: '#0D9488', K: '#92400E', M: '#0EA5E9', B: '#059669', F: '#EA580C', L: '#7C3AED', U: '#2563EB', V: '#DB2777' };
