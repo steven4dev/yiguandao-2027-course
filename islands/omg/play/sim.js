@@ -76,7 +76,7 @@ export function createSim(G, o) {
     const c = {
       def, human, idx, x: 0, z: 0, vx: 0, vz: 0, kx: 0, kz: 0, fx: 0, fz: 1, y: 0, vy: 0, face: G.maxf || MAXF, energy: 0, alive: true, fall: false,
       cd: { atk: 0, dash: 0 }, ko: 0, ults: 0, live: 0, ack: 0, hitBy: null, hitT: -9, inv: 0, dashT: 0, dashX: 0, dashZ: 1, lastDash: -9, cast: 0, st: {}, score: 0, jump: 0, deadT: 0,
-      own: -1, pname: '', input: { mx: 0, mz: 0, atk: false, dash: false, ult: false }, ai: { t: Math.random() * .3, skill: rnd(.45, 1), strafe: Math.random() < .5 ? 1 : -1 }, walk: 0, ctl: human && !o.bot ? 'human' : 'ai'
+      own: -1, pname: '', input: { mx: 0, mz: 0, ax: 0, az: 0, atk: false, dash: false, ult: false }, ai: { t: Math.random() * .3, skill: rnd(.45, 1), strafe: Math.random() < .5 ? 1 : -1 }, walk: 0, ctl: human && !o.bot ? 'human' : 'ai'
     };
     STK.forEach(k => c.st[k] = 0);
     if (o.made) o.made(c);
@@ -98,11 +98,11 @@ export function createSim(G, o) {
     for (const c of G.chars) {
       const d = c.def, a = ZANG[d.zone] * Math.PI / 180;
       c.x = d.zone === 0 ? 0 : Math.cos(a) * 9.5 * S; c.z = d.zone === 0 ? 1.5 : -Math.sin(a) * 9.5 * S;
-      c.vx = c.vz = c.kx = c.kz = 0; c.y = 0; c.vy = 0; c.fall = false; c.hitBy = null; c.alive = true; c.face = G.maxf || MAXF; c.energy = 0;   // G.maxf：開場選的 3 或 5 點面子
+      c.vx = c.vz = c.kx = c.kz = 0; c.y = 0; c.vy = 0; c.fall = false; c.hitBy = null; c.alive = true; c.face = G.maxf || MAXF; if (!(o.online && P.keepUlt)) c.energy = 0;   // G.maxf：開場選的 3 或 5 點面子；連線比賽且角色包有 keepUlt 時，大招能量跨回合保留（新的一場 newMatch 才歸零）
       solid(c); solid(c); solid(c);
       c.fx = -c.x * .1; c.fz = -c.z * .1; const l = Math.hypot(c.fx, c.fz) || 1; c.fx /= l; c.fz /= l;
       c.cd.atk = 0; c.cd.dash = 0; c.inv = 0; c.dashT = 0; c.cast = 0; c.jump = 0; c.deadT = 0; c.lastDash = -9; STK.forEach(k => c.st[k] = 0);
-      c.input.mx = c.input.mz = 0; c.input.atk = c.input.dash = c.input.ult = false;
+      c.input.mx = c.input.mz = c.input.ax = c.input.az = 0; c.input.atk = c.input.dash = c.input.ult = false;
     }
     G.phase = 'count'; G.cnt = 3.2;
     if (o.round) o.round();
@@ -119,7 +119,7 @@ export function createSim(G, o) {
       const dot = (dx * c.fx + dz * c.fz) / d; if (dot < .75) continue;
       if (d < bd) { bd = d; best = e; }
     }
-    if (best) { const dx = best.x - c.x, dz = best.z - c.z, d = Math.hypot(dx, dz); c.fx = dx / d; c.fz = dz / d; }
+    if (best && !c.aimHeld) { const dx = best.x - c.x, dz = best.z - c.z, d = Math.hypot(dx, dz); c.fx = dx / d; c.fz = dz / d; }   // 玩家自己按住按鍵拖曳瞄準時，不自動轉向最近的人
     return best;
   }
   function hurt(t, dmg, src, h = {}) {
@@ -205,6 +205,8 @@ export function createSim(G, o) {
     c.x += (c.vx + c.kx) * dt; c.z += (c.vz + c.kz) * dt; solid(c);
     const kd = st.crystal > 0 ? 1.4 : (st.slip > 0 ? 1.8 : 5); const dk = Math.exp(-kd * dt); c.kx *= dk; c.kz *= dk;
     if (ml > .15 && !hard) { c.fx = mx / ml; c.fz = mz / ml; c.walk += dt * 11; }
+    const al = Math.hypot(inp.ax || 0, inp.az || 0); c.aimHeld = al > .3 && !hard && st.guilt <= 0;   // 攻擊鍵／大招鍵按住拖曳＝瞄準：臉朝拖的方向（蓋過走路方向）
+    if (c.aimHeld) { c.fx = inp.ax / al; c.fz = inp.az / al; }
     if (!hard && st.guilt <= 0 && inp.atk && c.cd.atk <= 0 && G.phase === 'play') doAttack(c);
     if (inp.ult) { inp.ult = false; if (!hard && st.guilt <= 0 && c.energy >= 100 && G.phase === 'play') doUlt(c); }
     if (c.jump > 0) c.jump = Math.max(0, c.jump - dt * .9);
