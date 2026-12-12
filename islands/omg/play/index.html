@@ -302,7 +302,7 @@ const LOOK = await import(`./packs/${PK}/look.js?v=74`);
 const ROSTER = PACK.roster, OBS_DATA = PACK.obs;   // 比賽規則（單機在這裡跑，連線在 Cloudflare 的島上跑，同一份）
 
 /* ───────── 參數與網址測試開關 ───────── */
-const VER = 'v261213.81';   // 格式：v年月日.當天第幾版（每次更新都要改）
+const VER = 'v261213.82';   // 格式：v年月日.當天第幾版（每次更新都要改）
 document.getElementById('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
 const FF = Math.max(1, +Q.get('ff') || 1);      // 快轉倍率（測試用）
@@ -455,7 +455,23 @@ function uiSnd(k) {
   try { if (music.muted) return; AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== 'running') AC.resume(); } catch (e) { return; }
   if (k === 'tick') beep(1500, .035, 'triangle', .05);
   else if (k === 'pick') { beep(740, .06, 'triangle', .06); setTimeout(() => beep(1110, .09, 'triangle', .05), 55); }
+  else if (k === 'go') { ring(0); ring(.26); }   // 開打：拳擊場的鐘「叮、叮」兩聲
+  else if (k === 'ding') ring(0);   // 練功坊：鐘響一聲
+  else if (k === 'net') { beep(587, .07, 'triangle', .06); setTimeout(() => beep(880, .14, 'triangle', .06, 120), 75); }   // 揪團上島：兩個音輕快往上
   else beep(560, .05, 'sine', .07);
+}
+// 拳擊鐘：一個金屬鐘的聲音＝幾個不成倍數的泛音（1、2.76、5.4、8.93 倍）一起響，敲下去很亮、慢慢變弱
+function ring(at = 0) {
+  try {
+    const t = AC.currentTime + at, f = 1180, out = AC.createGain(); out.gain.value = .5; out.connect(AC.destination);
+    [[1, .5, 1.6], [2.76, .28, .9], [5.4, .16, .5], [8.93, .08, .25]].forEach(([m, v, d]) => {
+      const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.value = f * m;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .004); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+      o.connect(g); g.connect(out); o.start(t); o.stop(t + d + .05);
+    });
+    const n = AC.createBufferSource(), b = AC.createBuffer(1, AC.sampleRate * .03, AC.sampleRate), dd = b.getChannelData(0); for (let i = 0; i < dd.length; i++) dd[i] = (Math.random() * 2 - 1) * (1 - i / dd.length);   // 鐘錘敲下去的那一下「喀」
+    const hp = AC.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3000; const ng = AC.createGain(); ng.gain.value = .25; n.buffer = b; n.connect(hp); hp.connect(ng); ng.connect(out); n.start(t);
+  } catch (e) { }
 }
 function beep(f, d = .12, type = 'square', v = .06, slide = 0) {
   try {
@@ -1019,8 +1035,8 @@ function showMenu() {
   wheelPick($('nWh'), [2, 3, 4, 5, 6, 7], G.total, v => G.total = v);
   m.querySelectorAll('.num[data-win]').forEach(b => b.onclick = () => { uiSnd('pick'); G.win = +b.dataset.win; try { localStorage.setItem('omg-win', G.win); } catch (e) { } m.querySelectorAll('.num[data-win]').forEach(x => x.classList.toggle('sel', x === b)); });
   m.querySelectorAll('.num[data-hp]').forEach(b => b.onclick = () => { uiSnd('pick'); G.hp = +b.dataset.hp; try { localStorage.setItem('omg-hp', G.hp); } catch (e) { } m.querySelectorAll('.num[data-hp]').forEach(x => x.classList.toggle('sel', x === b)); });
-  $('go').onclick = () => { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume(); } catch (e) { } music.start(); startMatch(G.pick, G.total); };
-  $('goNet').onclick = () => { audioOn(); netOpen(''); };
+  $('go').onclick = () => { uiSnd('go'); try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume(); } catch (e) { } music.start(); startMatch(G.pick, G.total); };
+  $('goNet').onclick = () => { audioOn(); uiSnd('net'); netOpen(''); };
   phrEl($('help').querySelector('.hpg'));
   try { sndUpd(); } catch (e) { }
   statLoad();
@@ -1046,7 +1062,7 @@ function showMenu() {
 本群組限定，歡迎大家一起上島，玩得開心！`,
   };
   $('lnM').onclick = () => uiSnd('tap') || shareLine(POST[PK] || POST.base);
-  $('trM').onclick = () => { audioOn(); startTrain(G.pick); };   // 練功坊：用目前選的角色
+  $('trM').onclick = () => { audioOn(); uiSnd('ding'); startTrain(G.pick); };   // 練功坊：用目前選的角色
   // 說明：玩法／招式表兩頁，右上角的叉叉關閉
   const hp = $('help'), mvBox = hp.querySelector('.mvbox'), mvHtml = r => { const mv = (LOOK.moves || {})[r.id] || ['', '']; return `<div class="mvnm" style="--k:${hex(r.color)}"><b>${r.name}</b><span>點招式再看一次</span></div><button class="mvc" data-k="n"><small>普攻</small><b>${r.atk}</b><p>${mv[0]}</p></button><button class="mvc u" data-k="u"><small>大招</small><b>${r.ult}</b><p>${mv[1]}</p></button><button class="mvtry" data-id="${r.id}">親自試試 ▶ 到練功坊練習</button>`; },
     mvWire = () => { hp.querySelectorAll('.mvc').forEach(b => { b.onclick = () => mvdCycle(b.dataset.k); b.classList.toggle('play', MVD.on && b.dataset.k === MVD.kind); }); const t = hp.querySelector('.mvtry'); if (t) t.onclick = e => { e.stopPropagation(); audioOn(); const id = t.dataset.id; MVD.on = false; G.mvd = false; document.body.classList.remove('mvd'); startTrain(id); }; };
@@ -1486,7 +1502,7 @@ function lobbyRoom() {
   $('lobby').querySelectorAll('.num[data-n]').forEach(b => b.onclick = () => uiSnd('pick') || NET.send({ t: 'set', total: +b.dataset.n }));
   $('lobby').querySelectorAll('.num[data-hp]').forEach(b => b.onclick = () => uiSnd('pick') || NET.send({ t: 'set', total: m.total, hp: +b.dataset.hp }));
   $('lobby').querySelectorAll('.num[data-win]').forEach(b => b.onclick = () => uiSnd('pick') || NET.send({ t: 'set', total: m.total, win: +b.dataset.win }));
-  if (isHost) $('rGo').onclick = () => { audioOn(); NET.send({ t: 'start' }); };
+  if (isHost) $('rGo').onclick = () => { audioOn(); uiSnd('go'); NET.send({ t: 'start' }); };
   $('rLeave').onclick = () => { netLeave(); netOpen(''); };
   $('rShare').onclick = async () => {
     const url = invite(NET.code, false);
