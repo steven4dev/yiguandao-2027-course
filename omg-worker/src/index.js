@@ -112,7 +112,7 @@ export class Room extends DurableObject {
     const taken = s.roster.map((r) => r.ch), bots = P.roster.map((r) => r.id).filter((c) => !taken.includes(c)).sort(() => Math.random() - .5).slice(0, Math.max(0, s.total - s.roster.length));
     const G = { phase: 'menu', chars: [], projs: [], timers: [], fields: [], fx: [], maxf: s.hp === 5 ? 5 : 3 }, zones = Array.from({ length: 7 }, () => ({ state: 'ok', sinkT: 0, warnT: 0 }));
     this.ev = []; this.overAt = 0;
-    const sim = createSim(G, { pack: P, zones, emit: (n, ...a) => { if (this.ev.length < 150) this.ev.push([n, ...a.map(R2)]); }, over: () => { this.overAt = Date.now(); } });
+    const sim = createSim(G, { pack: P, zones, online: true, emit: (n, ...a) => { if (this.ev.length < 150) this.ev.push([n, ...a.map(R2)]); }, over: () => { this.overAt = Date.now(); } });
     sim.newMatch([...s.roster.map((r) => ({ def: def(r.ch), own: r.slot, name: r.name, ctl: 'net' })), ...bots.map((id) => ({ def: def(id) }))]);
     sim.startRound();
     this.sim = sim; this.G = G; this.simGame = s.game; this.last = Date.now(); this.n = 0;
@@ -184,7 +184,7 @@ export class Room extends DurableObject {
     if (m.t === 'i' && s.phase === 'game' && this.sim) {
       const c = this.G.chars.find((q) => q.own === me.slot); if (!c) return;
       const f = (v) => { v = Math.round((+v || 0) * 100) / 100; return v < -1 ? -1 : v > 1 ? 1 : v; };
-      c.ctl = 'net'; c.ack = (m.n >>> 0) % 1e9; c.input.mx = f(m.x); c.input.mz = f(m.z); c.input.atk = !!m.a; if (m.d) c.input.dash = true; if (m.u) c.input.ult = true;
+      c.ctl = 'net'; c.ack = (m.n >>> 0) % 1e9; c.input.mx = f(m.x); c.input.mz = f(m.z); c.input.ax = f(m.ax); c.input.az = f(m.az); c.input.atk = !!m.a; if (m.d) c.input.dash = true; if (m.u) c.input.ult = true;
       return;
     }
     if (m.t === 'leave') {
