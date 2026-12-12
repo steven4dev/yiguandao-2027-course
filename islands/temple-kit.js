@@ -1,6 +1,23 @@
 // 全真道院的建模工具與道院本體：全真群島（islands/index.html）和法會小天使 3D（game/fahui-angel-3d.html）共用同一份，
 // 兩邊看到的全真道院一模一樣。程式碼是從群島原封不動搬過來的（色票、立面貼圖、欄杆、曲面屋頂、松樹、圓樹、道院本體）。
 // scene：mesh() 沒指定 parent 時加到哪裡。
+
+/* 題字字體：王漢宗顏楷體繁（只收題字用到的字，見 fonts/yenkai/README.md）。載入後呼叫 redraw 重畫貼圖。 */
+export const TITLE_FONT = '"HanWangYanKai","Noto Serif TC","PingFang TC",serif';
+let titleFontP = null;
+export function loadTitleFont() {
+  if (!titleFontP) {
+    try {
+      const f = new FontFace('HanWangYanKai', `url(${new URL('./fonts/yenkai/hanwang-yenkai-title.woff2', import.meta.url)}) format("woff2")`);
+      document.fonts.add(f);
+      titleFontP = f.load().catch(() => null);
+    } catch (e) { titleFontP = Promise.resolve(null); }
+  }
+  return titleFontP;
+}
+/* 畫題字貼圖：先用後備字體畫，字型到了再重畫一次 */
+export function onTitleFont(redraw) { loadTitleFont().then(f => { if (f) redraw(); }); }
+
 export function templeKit(THREE, scene) {
   /* ---------- 小工具 ---------- */
   const lam = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, ...extra });
@@ -279,12 +296,14 @@ export function templeKit(THREE, scene) {
     }
     // 大門：紅柱＋橘色燈球，左側直書「全真道院」
     const pillarMat = lam(C.wall);
-    const sign = canvasTex(64, 256, (g) => {
+    const drawSign = (g) => {
       g.fillStyle = C.wall; g.fillRect(0, 0, 64, 256);
-      g.fillStyle = '#e6c46b'; g.font = 'bold 44px "Noto Serif TC", "PingFang TC", serif';
+      g.fillStyle = '#e6c46b'; g.font = '48px ' + TITLE_FONT;   // 題字：王漢宗顏楷體繁
       g.textAlign = 'center'; g.textBaseline = 'middle';
       [...'全真道院'].forEach((ch, i) => g.fillText(ch, 32, 34 + i * 50));
-    });
+    };
+    const sign = canvasTex(64, 256, drawSign);
+    onTitleFont(() => { drawSign(sign.image.getContext('2d')); sign.needsUpdate = true; });
     const gateZ = FRONT_Z - 1.0;
     [[-2.9, 2.1, true], [2.9, 2.1, false], [-4.6, 1.4, false], [4.6, 1.4, false]].forEach(([x, h, text]) => {
       const mats = Array(6).fill(pillarMat);
