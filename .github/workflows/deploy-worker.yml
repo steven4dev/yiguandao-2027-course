@@ -1,0 +1,51 @@
+# 手機也能部署 Cloudflare 伺服器（Worker）：GitHub App／網頁 → Actions → 「部署伺服器」→ Run workflow → 選要部署哪一個
+# 需要先在 repo 的 Settings → Secrets and variables → Actions 加兩個 secret：
+#   CLOUDFLARE_API_TOKEN（Cloudflare 的「Edit Cloudflare Workers」範本建立）、CLOUDFLARE_ACCOUNT_ID（Cloudflare 首頁右側的帳戶 ID）
+# 只會在有人手動按下時執行，不會因為推程式就自動部署
+name: 部署伺服器
+
+on:
+  workflow_dispatch:
+    inputs:
+      worker:
+        description: 要部署哪一個伺服器
+        type: choice
+        options:
+          - xinmo-worker
+          - omg-worker
+          - touhu-worker
+          - mp-worker
+          - account-worker
+          - presence-worker
+          - li-worker
+        default: xinmo-worker
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ inputs.worker }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 檢查 secret
+        env:
+          T: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          A: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$T" ] || [ -z "$A" ]; then echo "::error::還沒設定 CLOUDFLARE_API_TOKEN 或 CLOUDFLARE_ACCOUNT_ID"; exit 1; fi
+      - name: 安裝並部署 ${{ inputs.worker }}
+        working-directory: ${{ inputs.worker }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -f package-lock.json ]; then npm ci; elif [ -f package.json ]; then npm install; fi
+          npx wrangler deploy
