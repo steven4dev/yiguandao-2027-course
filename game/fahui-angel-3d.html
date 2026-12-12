@@ -447,6 +447,7 @@ function floorText(text, x, z, w, alpha = .28, rot = 0) {
    ・走得到的地方旁邊：高牆（WH），靠鏡頭那一側的牆會自動壓低成矮牆緣（像剖面模型），轉視角也一樣
    ・進不去的房間之間、房間和外牆之間：矮隔牆（1 公尺）
    ・講臺跟大講堂之間不蓋牆（講臺前面是開的）；大門那格不蓋牆 */
+let LEDTICK = null;   // 講臺 LED 字幕機每一格重畫
 const WALLS = [];   // { m, nx, nz, h }：nx、nz 是朝向走得到那一側的方向
 {
   const segs = new Map();   // 'h|y|side' 或 'v|x|side' → 依序合併同一直線上相鄰的邊
@@ -501,7 +502,7 @@ for (const r of SCREENS) {
   tall(g); box(x - .35, x + .35, z0, z1);
 }
 /* 講臺（照道院大講堂實景簡化）：木框舞臺、兩根木柱上金字「理無二致」「道本一體」、背景紅絨布幕＋上緣金色波浪簾、
-   木頭講桌（內凹面板）、兩旁側邊台階；上框掛「新道親法會歡迎您」；兩旁台階外側的前牆上各一面投影布幕 */
+   木頭講桌（內凹面板）、兩旁側邊台階；上框是 LED 字幕機跑「新道親法會歡迎您」；兩旁台階外側的前牆上各一面投影布幕 */
 {
   const r = ROOMS.find(r => r.kind === 'stage');
   if (r) {
@@ -535,11 +536,35 @@ for (const r of SCREENS) {
       const arc = new THREE.Mesh(new THREE.CylinderGeometry(.55, .55, .42, 16, 1, false, 0, Math.PI / 2), lam(0xa8693f, { side: THREE.DoubleSide })); arc.rotation.set(Math.PI / 2, 0, 0); arc.scale.x = -sx;   /* 左右鏡像 */ arc.position.set(px - sx * .35, 2.05, z1 - .25); house.add(arc);
     });
     slab(house, 0xa8693f, cxs, 2.35, z1 - .25, PX * 2 + .8, .5, .5);
-    const bt = canvasTex(512, 72, (c, w, h) => { c.fillStyle = '#B8322E'; c.fillRect(0, 0, w, h); c.fillStyle = '#FFE9A8'; c.font = '50px ' + TITLE_FONT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('新道親法會歡迎您', w / 2, h / 2 + 3); }, true);
-    const ban = plane(bt, 3.4, .44, cxs, 2.35, z1 + .005);
+    /* LED 字幕機（現場是跑馬燈，不是紅布條）：黑底點陣，亮的點是紅橘色 LED、沒亮的點是暗紅；字從右往左一格一格跑 */
+    const LR = 20, LC = 154, DP = 4;                                         // 20 列 × 154 行的點，每點 4px
+    const lcv = document.createElement('canvas'); lcv.width = LC * DP; lcv.height = LR * DP; const lc = lcv.getContext('2d');
+    const bt = new THREE.CanvasTexture(lcv); bt.colorSpace = THREE.SRGBColorSpace; bt.anisotropy = 4;
+    const MSG = '新道親法會歡迎您　　　';
+    let bits = null, bw = 0;
+    const makeBits = () => {   // 先用 20px 字把訊息畫在小畫布上，再讀出每一點亮不亮
+      const t = document.createElement('canvas').getContext('2d'); t.font = '900 18px "Noto Sans TC","PingFang TC",sans-serif';
+      bw = Math.ceil(t.measureText(MSG).width) + 4; t.canvas.width = bw; t.canvas.height = LR;
+      t.font = '900 18px "Noto Sans TC","PingFang TC",sans-serif'; t.textBaseline = 'middle'; t.fillStyle = '#fff'; t.fillText(MSG, 0, LR / 2 + 1);
+      const d = t.getImageData(0, 0, bw, LR).data; bits = new Uint8Array(bw * LR); for (let i = 0; i < bw * LR; i++) bits[i] = d[i * 4 + 3] > 110 ? 1 : 0;
+    };
+    let lastCol = -1;
+    const drawLed = sec => {
+      if (!bits) makeBits();
+      const off = Math.floor(sec * 14) % bw; if (off === lastCol) return; lastCol = off;   // 一秒跑 14 點
+      lc.fillStyle = '#0b0606'; lc.fillRect(0, 0, lcv.width, lcv.height);
+      for (let y = 0; y < LR; y++) for (let x = 0; x < LC; x++) {
+        const on = bits[y * bw + (x + off) % bw];
+        lc.fillStyle = on ? '#ff5a2a' : '#3a1210'; lc.beginPath(); lc.arc(x * DP + DP / 2, y * DP + DP / 2, on ? 1.75 : 1.3, 0, 7); lc.fill();
+      }
+      bt.needsUpdate = true;
+    };
+    drawLed(0); LEDTICK = drawLed;
+    slab(house, 0x1a1a1f, cxs, 2.35, z1 + .01, 3.56, .56, .03);              // 字幕機黑色外框
+    const ban = plane(bt, 3.4, .44, cxs, 2.35, z1 + .03); ban.material = new THREE.MeshBasicMaterial({ map: bt });   // 自己會發光，不吃光影
     WALLS.push({ m: ban, nx: 0, nz: 1, h: 0, isTall: false, a: 1, banner: true });
-    // 講桌：木頭方桌、正面內凹面板、桌面外伸
-    const g = new THREE.Group(); g.position.set(cxs + 1.0, SH, z0 + 2.1); house.add(g);
+    // 講桌：木頭方桌、正面內凹面板、桌面外伸；放在講臺正中間、靠近觀眾的前緣
+    const g = new THREE.Group(); g.position.set(cxs, SH, z1 - .75); house.add(g);
     slab(g, 0xb0784a, 0, .5, 0, 1.0, 1.0, .55); slab(g, 0xc48a57, 0, .5, .28, .78, .78, .02); slab(g, 0x9a6438, 0, .5, .3, .64, .64, .02);
     slab(g, 0xc48a57, 0, 1.03, 0, 1.12, .06, .64);
     pole(g, 0x2b2340, .32, 1.2, .05, .015, .3, { rx: -.4 }); blob(g, 0x2b2340, .32, 1.36, .11, .045);   // 麥克風
@@ -1787,6 +1812,7 @@ function loop(now) {
     for (const c of scene.userData.clouds) { c.position.x += c.userData.v * dt; if (c.position.x > 110) c.position.x = -110; }
     camStep(dt); fadeTall(dt);
     if (LTICK) LTICK(now / 1000);
+    if (LEDTICK) LEDTICK(now / 1000);
     if (window.__CAMO) { const o = window.__CAMO; camera.position.set(o[0], o[1], o[2]); camera.lookAt(o[3], o[4], o[5]); }   // 只有 #debug 截圖用
     if (LINEUP && LCAM) { camera.position.set(LCAM[0], LCAM[1], LCAM[2]); camera.lookAt(0, LCAM[3], LCAM[4]); }
     renderer.render(scene, camera); drawLabels();
