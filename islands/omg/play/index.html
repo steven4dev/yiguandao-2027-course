@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#5eb1b1">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <title>荒誕派對</title>
 <meta property="og:type" content="website">
@@ -256,6 +257,7 @@ body.touch #info,body:has(#lobby.on) #info,body:has(#menu.on) #info,body:has(#lo
 #menu .opts #qq,#menu .opts .qq.ln{margin:3px 0;width:38px;height:38px}   /* ？（說明）和 LINE（分享）上面也有小字標題，跟左邊三個框同一套 */
 @media (max-width:350px){#menu .og .seg{padding:6px 5px;gap:2px}#menu .og .seg .num,#menu .seg.hps .num{width:28px}#menu .og .wheel{width:44px}#menu .opts #qq,#menu .opts .qq.ln{width:34px;height:34px;margin:5px 0}}   /* 很窄的手機（如 iPhone SE 一代）：按鍵縮一點，五樣才不會黏在一起 */
 @media (max-aspect-ratio:11/10){body.isle #menu .logo,body.embed #menu .logo{margin-top:max(clamp(6px,3.5vh,36px),48px)}}   /* 左上有「回全真島」時，標題往下讓，不被壓到 */
+#edgeT,#edgeB{position:fixed;left:0;right:0;height:3px;z-index:1;pointer-events:none;background:#5eb1b1}#edgeT{top:0}#edgeB{bottom:0}body:has(#menu.on) #edgeB,body:has(#lobby.on) #edgeB{background:#2d425c}   /* 手機瀏覽器（iOS Safari）上下列的顏色會取網頁最上、最下緣的顏色：上緣配遊戲的海色，下緣在開始畫面配深藍底、比賽中配海色 */
 </style>
 </head>
 <body>
@@ -279,6 +281,7 @@ body.touch #info,body:has(#lobby.on) #info,body:has(#menu.on) #info,body:has(#lo
 <button id="soundHint" hidden>🔊 點一下畫面就有聲音</button>
 <div id="ver"></div>
 <button id="snd" aria-label="音樂開關"></button><button id="trnX" type="button" aria-label="離開練功坊">離開</button>
+<div id="edgeT"></div><div id="edgeB"></div>
 <div id="menu" class="on"></div>
 <button id="isleBack" type="button" aria-label="回到全真群島">← 回群島</button>
 <div id="lobby"></div>
@@ -299,7 +302,7 @@ const LOOK = await import(`./packs/${PK}/look.js?v=74`);
 const ROSTER = PACK.roster, OBS_DATA = PACK.obs;   // 比賽規則（單機在這裡跑，連線在 Cloudflare 的島上跑，同一份）
 
 /* ───────── 參數與網址測試開關 ───────── */
-const VER = 'v261212.80';   // 格式：v年月日.當天第幾版（每次更新都要改）
+const VER = 'v261213.81';   // 格式：v年月日.當天第幾版（每次更新都要改）
 document.getElementById('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
 const FF = Math.max(1, +Q.get('ff') || 1);      // 快轉倍率（測試用）
@@ -447,6 +450,13 @@ const ground = (x, z) => SIM.ground(x, z);
 
 /* ───────── 音效（Web Audio 合成） ───────── */
 let AC = null;
+// 設定鍵的聲音回饋：滾輪每轉一格「喀」一聲、選數字「叮咚」、說明／分享輕點一聲（靜音時不響）
+function uiSnd(k) {
+  try { if (music.muted) return; AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== 'running') AC.resume(); } catch (e) { return; }
+  if (k === 'tick') beep(1500, .035, 'triangle', .05);
+  else if (k === 'pick') { beep(740, .06, 'triangle', .06); setTimeout(() => beep(1110, .09, 'triangle', .05), 55); }
+  else beep(560, .05, 'sine', .07);
+}
 function beep(f, d = .12, type = 'square', v = .06, slide = 0) {
   try {
     AC = AC || new (window.AudioContext || window.webkitAudioContext)();
@@ -931,12 +941,13 @@ function updHud() {
 // 上下滑的數字滾輪（像手機設定鬧鐘）：拖曳、點上下兩格、滑鼠滾輪、鍵盤上下鍵都能調
 function wheelPick(el, vals, cur, onChange) {
   const wt = el.querySelector('.wt'), items = [...wt.children], H = () => items[0].offsetHeight || 22;
-  let i = Math.max(0, vals.indexOf(cur)), drag = null;
+  let i = Math.max(0, vals.indexOf(cur)), drag = null, tk = i;   // tk：上一次「喀」的那一格，拖的時候每經過一格響一聲
   const show = (off = 0, anim = true) => { wt.style.transition = anim ? '' : 'none'; wt.style.transform = `translateY(${-(i + .5) * H() + off}px)`;
     const f = i - off / H(), k = Math.round(f); el.classList.toggle('drag', !anim);
+    if (!anim) { const kk = Math.max(0, Math.min(vals.length - 1, k)); if (kk !== tk) { tk = kk; uiSnd('tick'); } }
     items.forEach((e, j) => { const d = j - f, a = Math.min(1.4, Math.abs(d)); e.classList.toggle('sel', j === Math.max(0, Math.min(vals.length - 1, k)));
       e.style.transform = `perspective(60px) rotateX(${(-d * 38).toFixed(1)}deg) scale(${(1 - a * .22).toFixed(3)})`; e.style.opacity = (1 - a * .45).toFixed(2); }); };   // 離中間越遠越往後倒、越小越淡：滾筒的立體感
-  const set = j => { j = Math.max(0, Math.min(vals.length - 1, j)); if (j !== i) { i = j; onChange(vals[i]); el.setAttribute('aria-valuenow', vals[i]); try { navigator.vibrate && navigator.vibrate(6); } catch (e) { } } show(); };
+  const set = j => { j = Math.max(0, Math.min(vals.length - 1, j)); if (j !== tk) { tk = j; uiSnd('tick'); } if (j !== i) { i = j; onChange(vals[i]); el.setAttribute('aria-valuenow', vals[i]); try { navigator.vibrate && navigator.vibrate(6); } catch (e) { } } show(); };
   el.addEventListener('pointerdown', e => { e.stopPropagation(); drag = { y: e.clientY, d: 0 }; el.setPointerCapture(e.pointerId); });
   el.addEventListener('pointermove', e => { if (!drag) return; drag.d = e.clientY - drag.y; show(Math.max(-(vals.length - 1 - i) * H() - 8, Math.min(i * H() + 8, drag.d)), false); });
   const up = e => { if (!drag) return; const d = drag.d; drag = null;
@@ -1006,8 +1017,8 @@ function showMenu() {
   ring.addEventListener('wheel', e => { e.preventDefault(); target = Math.round(target) + ((e.deltaX || e.deltaY) > 0 ? 1 : -1); }, { passive: false });
   addEventListener('keydown', function kk(e) { if (G.phase !== 'menu' && !G.demo) { removeEventListener('keydown', kk); return; } if (!$('menu').classList.contains('on') || (e.target && e.target.tagName === 'INPUT')) return; if (e.code === 'ArrowLeft') target = Math.round(target) - 1; if (e.code === 'ArrowRight') target = Math.round(target) + 1; if (e.code === 'Enter') $('go').click(); });
   wheelPick($('nWh'), [2, 3, 4, 5, 6, 7], G.total, v => G.total = v);
-  m.querySelectorAll('.num[data-win]').forEach(b => b.onclick = () => { G.win = +b.dataset.win; try { localStorage.setItem('omg-win', G.win); } catch (e) { } m.querySelectorAll('.num[data-win]').forEach(x => x.classList.toggle('sel', x === b)); });
-  m.querySelectorAll('.num[data-hp]').forEach(b => b.onclick = () => { G.hp = +b.dataset.hp; try { localStorage.setItem('omg-hp', G.hp); } catch (e) { } m.querySelectorAll('.num[data-hp]').forEach(x => x.classList.toggle('sel', x === b)); });
+  m.querySelectorAll('.num[data-win]').forEach(b => b.onclick = () => { uiSnd('pick'); G.win = +b.dataset.win; try { localStorage.setItem('omg-win', G.win); } catch (e) { } m.querySelectorAll('.num[data-win]').forEach(x => x.classList.toggle('sel', x === b)); });
+  m.querySelectorAll('.num[data-hp]').forEach(b => b.onclick = () => { uiSnd('pick'); G.hp = +b.dataset.hp; try { localStorage.setItem('omg-hp', G.hp); } catch (e) { } m.querySelectorAll('.num[data-hp]').forEach(x => x.classList.toggle('sel', x === b)); });
   $('go').onclick = () => { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume(); } catch (e) { } music.start(); startMatch(G.pick, G.total); };
   $('goNet').onclick = () => { audioOn(); netOpen(''); };
   phrEl($('help').querySelector('.hpg'));
@@ -1034,7 +1045,7 @@ function showMenu() {
 
 本群組限定，歡迎大家一起上島，玩得開心！`,
   };
-  $('lnM').onclick = () => shareLine(POST[PK] || POST.base);
+  $('lnM').onclick = () => uiSnd('tap') || shareLine(POST[PK] || POST.base);
   $('trM').onclick = () => { audioOn(); startTrain(G.pick); };   // 練功坊：用目前選的角色
   // 說明：玩法／招式表兩頁，右上角的叉叉關閉
   const hp = $('help'), mvBox = hp.querySelector('.mvbox'), mvHtml = r => { const mv = (LOOK.moves || {})[r.id] || ['', '']; return `<div class="mvnm" style="--k:${hex(r.color)}"><b>${r.name}</b><span>點招式再看一次</span></div><button class="mvc" data-k="n"><small>普攻</small><b>${r.atk}</b><p>${mv[0]}</p></button><button class="mvc u" data-k="u"><small>大招</small><b>${r.ult}</b><p>${mv[1]}</p></button><button class="mvtry" data-id="${r.id}">親自試試 ▶ 到練功坊練習</button>`; },
@@ -1053,7 +1064,7 @@ function showMenu() {
     hp.querySelectorAll('.mvpick button').forEach(b => b.classList.toggle('on', b.dataset.id === r.id));
     mvBox.innerHTML = mvHtml(r); mvWire(); if (hp.querySelector('[data-p=mv]').hidden === false) mvdStart(r.id); else MVD.id = r.id; };
   const hpTab = t => { hp.querySelectorAll('.htabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); hp.querySelectorAll('.hpg').forEach(g => g.hidden = g.dataset.p !== t); hpLock(); if (t === 'mv') { const id = hp.querySelector('.mvpick .on')?.dataset.id || G.pick; MVD.id = ''; mvdStart(id); } else mvdStop(); };
-  $('qq').onclick = () => { mvShow(G.pick); hpTab('rule'); hp.classList.add('show'); hpFit(); };
+  $('qq').onclick = () => { uiSnd('tap'); mvShow(G.pick); hpTab('rule'); hp.classList.add('show'); hpFit(); };
   hp.querySelector('.hclose').onclick = e => { e.stopPropagation(); hp.classList.remove('show'); mvdStop(); };
   hp.querySelectorAll('.htabs button').forEach(b => b.onclick = () => hpTab(b.dataset.t));
   const mvLens = () => hp.querySelectorAll('.mvlens button').forEach(b => b.classList.toggle('on', +b.dataset.z === MVD.z)); mvLens();
@@ -1472,9 +1483,9 @@ function lobbyRoom() {
   <div id="nMsg"></div>
   <button class="back" id="rLeave">離島</button>`);
   $('lobby').querySelectorAll('.chg button').forEach(b => b.onclick = () => { if (b.classList.contains('tk')) { netMsg('這個角色被 ' + taken[b.dataset.ch] + ' 選走了'); return; } G.pick = b.dataset.ch; NET.send({ t: 'pick', ch: b.dataset.ch }); });
-  $('lobby').querySelectorAll('.num[data-n]').forEach(b => b.onclick = () => NET.send({ t: 'set', total: +b.dataset.n }));
-  $('lobby').querySelectorAll('.num[data-hp]').forEach(b => b.onclick = () => NET.send({ t: 'set', total: m.total, hp: +b.dataset.hp }));
-  $('lobby').querySelectorAll('.num[data-win]').forEach(b => b.onclick = () => NET.send({ t: 'set', total: m.total, win: +b.dataset.win }));
+  $('lobby').querySelectorAll('.num[data-n]').forEach(b => b.onclick = () => uiSnd('pick') || NET.send({ t: 'set', total: +b.dataset.n }));
+  $('lobby').querySelectorAll('.num[data-hp]').forEach(b => b.onclick = () => uiSnd('pick') || NET.send({ t: 'set', total: m.total, hp: +b.dataset.hp }));
+  $('lobby').querySelectorAll('.num[data-win]').forEach(b => b.onclick = () => uiSnd('pick') || NET.send({ t: 'set', total: m.total, win: +b.dataset.win }));
   if (isHost) $('rGo').onclick = () => { audioOn(); NET.send({ t: 'start' }); };
   $('rLeave').onclick = () => { netLeave(); netOpen(''); };
   $('rShare').onclick = async () => {

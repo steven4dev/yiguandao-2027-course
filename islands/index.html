@@ -761,6 +761,7 @@ body.fcShake #cv,body.fcShake canvas:not(.rain):not(.bolt){animation:fcShake 1s 
 .omT.wipe .sky{clip-path:circle(75% at 50% 50%)}
 .omT iframe{position:absolute;inset:0;width:100%;height:100%;border:0;opacity:0;transition:opacity .55s ease;pointer-events:auto;background:#52b6ee}
 .omT.show iframe{opacity:1}
+.omT .ed{position:absolute;left:0;right:0;height:3px;opacity:0;transition:opacity .55s ease,background-color .3s;pointer-events:none}.omT.show .ed{opacity:1}.omT .ed.t{top:0;background:#5eb1b1}.omT .ed.b{bottom:0;background:#2d425c}   /* iOS Safari 的上下列會取這一頁最上、最下緣的顏色（看不到 iframe 裡面），所以在上下緣放一條跟遊戲同色的細條 */
 .omT .cnt{position:absolute;inset:0;display:grid;place-items:start center;padding-top:16vh;font-family:naikaifont,"Noto Sans TC","PingFang TC",sans-serif;font-size:clamp(64px,min(22vw,20vh),150px);font-weight:900;color:#fff7c2;-webkit-text-stroke:12px #3a3550;paint-order:stroke fill;text-shadow:0 8px 0 rgba(40,30,80,.4);line-height:1;pointer-events:none}   /* 跟遊戲裡的倒數字同一種樣子 */
 .omT .cnt span{animation:omPop .5s cubic-bezier(.2,1.6,.4,1) both}
 .omT .cnt span.go{font-size:1.15em;animation:omPop .6s cubic-bezier(.2,1.6,.4,1) both,omShake .4s ease .15s}
@@ -822,7 +823,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine">👣 已經有 <img id="hitsImg" alt="累計造訪人次" height="18" src="https://hits.sh/steven4dev.github.io/yiguandao-2027-course/islands.svg?style=flat-square&amp;label=%E4%BA%BA%E6%AC%A1&amp;color=d9a43a&amp;labelColor=3a3f5a" onerror="this.parentNode.hidden = true"> 來逛過群島</p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v261212.5</span>
+  <span class="ver">v261213.1</span>
   </div></div>
 </div>
 
@@ -11583,6 +11584,9 @@ async function omEnter(href) {
     // 第四拍：天空藍從中間擴散開來，遊戲淡入
     el.classList.add('wipe'); el.style.pointerEvents = 'auto'; omSnd('whoosh');
     await fcTWait(650); cnt.innerHTML = ''; await loaded;
+    el.insertAdjacentHTML('beforeend', '<i class="ed t"></i><i class="ed b"></i>');
+    const edB = el.querySelector('.ed.b'), tm = [...document.querySelectorAll('meta[name="theme-color"]')]; omT.tm = tm.map((m) => m.content); tm.forEach((m) => (m.content = '#5eb1b1'));
+    omT.edT = setInterval(() => { try { const d = frame.contentDocument; edB.style.background = d && d.querySelector('#menu.on,#lobby.on') ? '#2d425c' : '#5eb1b1'; } catch (e) { } }, 400);   // 遊戲開始畫面下緣是深藍、比賽中是海色
     el.classList.add('show');
     fcT.paused = true; setTimeout(() => { if (fcT.paused && omT.el) fcT.rafStop = true; }, 650);   // 遊戲蓋住之後，群島先停畫（把手機的 3D 讓給遊戲）
   } catch (e) { console.warn('荒誕派對轉場失敗，改用換頁', e); omCleanup(); go(); }
@@ -11599,6 +11603,7 @@ async function omLeave() {
 function omCleanup() {
   fcT.rafStop = false; fcT.paused = false; PT.duck = false; omIsl.warn = false; omIsl.hold = false; document.body.classList.remove('fcT-hide'); if (window.__omView) { window.__omView = false; measureFree(); }
   if (omT.fov0) { camera.fov = omT.fov0; camera.updateProjectionMatrix(); omT.fov0 = 0; }
+  if (omT.edT) { clearInterval(omT.edT); omT.edT = 0; } if (omT.tm) { document.querySelectorAll('meta[name="theme-color"]').forEach((m, i) => { if (omT.tm[i] != null) m.content = omT.tm[i]; }); omT.tm = null; }
   if (omT.el) { omT.el.remove(); omT.el = null; }
   omT.busy = false;
 }
