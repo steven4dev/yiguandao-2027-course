@@ -3,7 +3,7 @@
    createWorld(LOOK, world)：LOOK＝角色包的畫面（packs/<包>/look.js），world＝要把島放進去的場景或群組。
    布景用固定的隨機種子排（ISLAND_SEED），每次建出來的石頭樹木位置都一樣，跟 sim.js 的碰撞資料一致。 */
 import * as THREE from 'three';
-import { S, APO, HEXV, CR0, ZANG, hexD, zoneAt, ISLAND_SEED } from './sim.js?v=74';
+import { S, APO, HEXV, CR0, ZANG, hexD, zoneAt, ISLAND_SEED } from './sim.js?v=77';
 
 export function createWorld(LOOK, world) {
   const toonGrad = (() => { const t = new THREE.DataTexture(new Uint8Array([120, 195, 255]), 3, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
