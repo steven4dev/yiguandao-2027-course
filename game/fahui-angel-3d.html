@@ -149,6 +149,7 @@ body.menu #hud,body.menu #hint,body.menu #banner,body.menu #lens,body.menu #act,
 body.menu .rotb{display:none!important}
 #compass{position:fixed;right:calc(var(--sa-r) + 10px);top:calc(var(--sa-t) + 172px);width:44px;height:44px;padding:0;display:none;align-items:center;justify-content:center;z-index:12}#compass.on{display:flex}#compass svg{width:26px;height:26px;transition:transform .05s linear}
 body.menu #compass{display:none!important}
+@media (orientation:landscape) and (max-height:500px){body #act{right:calc(74px + var(--sa-r));bottom:calc(66px + var(--sa-b))}body #hand{right:calc(192px + var(--sa-r))}body #dropTip{left:calc(100vw - 184px - var(--sa-r))}}   /* 橫式畫面矮：互動鈕往左讓出右邊 ? ↺ ↻ 指南針那一欄，不再疊到指南針；空手鈕、放回去提示跟著移 */
 @media (orientation:landscape){#lens{bottom:calc(var(--sa-b) + 10px)}}
 #lens button.pano{font-size:11px;letter-spacing:0;white-space:nowrap;padding:0}
 body.pano #labels .lb:not(.panol){visibility:hidden!important}
@@ -264,7 +265,7 @@ body:not(.touch) .tile kbd{display:block}
   </div>
   <div id="hint"></div>
 </div>
-<span class="ver">3D 測試版 v21</span>
+<span class="ver">3D 測試版 v22</span>
 <div id="banner"></div>
 <div id="lens" role="group" aria-label="鏡頭倍數"><button type="button" data-z="-1" class="pano" aria-label="全景：退到戶外看全真道院">全景</button><button type="button" data-z="0">.5</button><button type="button" data-z="1" class="on">×1</button><button type="button" data-z="2">×2</button></div>
 <div id="say"></div>
@@ -450,7 +451,8 @@ function floorText(text, x, z, w, alpha = .28, rot = 0) {
    ・走得到的地方旁邊：高牆（WH），靠鏡頭那一側的牆會自動壓低成矮牆緣（像剖面模型），轉視角也一樣
    ・進不去的房間之間、房間和外牆之間：矮隔牆（1 公尺）
    ・講臺跟大講堂之間不蓋牆（講臺前面是開的）；大門那格不蓋牆 */
-let stageH = () => 0, STAGE_FRONT = -1e9, STAGE_R = null;   // STAGE_R：講臺範圍 [x0,x1,z0,z1]，玩家在附近時身體半徑小一點才擠得上側邊台階   // 講臺高度（玩家站上去用）、講臺前緣那一排的 z
+let stageH = () => 0, STAGE_FRONT = -1e9, STAGE_R = null;
+const STAGE_FRAME = []; let frameA = 1;   // 講臺門面木框（柱子、金字、上框、LED 字幕機、側幕）：鏡頭從講臺那一側往觀眾看時淡到像消失   // STAGE_R：講臺範圍 [x0,x1,z0,z1]，玩家在附近時身體半徑小一點才擠得上側邊台階   // 講臺高度（玩家站上去用）、講臺前緣那一排的 z
 const WALLS = [];   // { m, nx, nz, h }：nx、nz 是朝向走得到那一側的方向
 {
   const segs = new Map();   // 'h|y|side' 或 'v|x|side' → 依序合併同一直線上相鄰的邊
@@ -527,6 +529,7 @@ for (const r of SCREENS) {
     // 背景紅絨布幕（直條皺褶）＋上緣金色波浪簾
     const red = canvasTex(256, 128, (c, w, h) => { for (let x = 0; x < w; x++) { const k = .5 + .5 * Math.sin(x / w * Math.PI * 22); c.fillStyle = `rgb(${120 + k * 95 | 0},${8 + k * 14 | 0},${16 + k * 18 | 0})`; c.fillRect(x, 0, 1, h); } });
     plane(red, x1 - x0 - .06, WH - SH, cxs, SH + (WH - SH) / 2, z0 + .06);   // 後牆紅幕滿邊（左右到牆、上下到牆頂）
+    const frameI0 = house.children.length;   /* 從這裡到 LED 柔光：講臺門面木框一整組，鏡頭轉到講臺後面時整組淡出 */
     for (const sx of [-1, 1]) { const m = plane(red, .9, 2.9, cxs + sx * (PX - .55), SH + 1.45, z1 - .75, sx * 1.2); m.material.side = THREE.DoubleSide; }   // 兩旁收起來的側幕
     const val = canvasTex(512, 64, (c, w, h) => { c.fillStyle = '#C8792E'; for (let i = 0; i < 9; i++) { c.beginPath(); c.ellipse((i + .5) * w / 9, 6, w / 18, h * .8, 0, 0, Math.PI); c.fill(); } c.fillRect(0, 0, w, 10); });
     plane(val, PX * 2 - .3, .32, cxs, FY + 2.05 - .16, z1 - .2, 0, true);
@@ -574,6 +577,7 @@ for (const r of SCREENS) {
     const ban = plane(bt, 3.4, .44, cxs, FY + 2.35, z1 + .03); ban.material = new THREE.MeshBasicMaterial({ map: bt });   // 自己會發光，不吃光影
     const glow = new THREE.Mesh(new THREE.PlaneGeometry(3.6, .62), new THREE.MeshBasicMaterial({ map: gt, transparent: true, opacity: .3, blending: THREE.AdditiveBlending, depthWrite: false }));
     glow.position.set(cxs, FY + 2.35, z1 + .05); house.add(glow);                  // 字外面一圈紅橘柔光
+    for (const m of house.children.slice(frameI0)) { const ms = Array.isArray(m.material) ? m.material : [m.material]; m.material = ms.map(x => { const c = x.clone(); c.userData.op = x.opacity; c.transparent = true; return c; }); if (m.material.length === 1) m.material = m.material[0]; STAGE_FRAME.push(m); }   // 材質各自複製，淡出不影響別的同色物件
     WALLS.push({ m: ban, nx: 0, nz: 1, h: 0, isTall: false, a: 1, banner: true });
     /* 玩家可以上講臺：正前方那一階太高（擋住），要從兩旁台階走上去；站上去的高度跟著台階 */
     box(cxs - PX, cxs + PX, z1 - .12, z1 + .05);                              // 正前方的檯邊
@@ -1864,6 +1868,9 @@ function camStep(dt) {
   /* 剖面牆：牆的「室內那一面」背對鏡頭（牆擋在鏡頭和房間中間）就壓低成矮牆緣，轉視角時跟著換 */
   const sy = Math.sin(yaw), cy = Math.cos(yaw);
   for (const w of WALLS) { if (w.scr) { w.m.visible = w.nx * sy + w.nz * cy >= -.25; continue; } if (!w.isTall) continue; const dp = w.nx * sy + w.nz * cy, want = (w.both ? Math.abs(dp) > .25 : dp < -.25) ? .22 : 1; if (Math.abs(w.a - want) < .002) continue; w.a += (want - w.a) * Math.min(1, dt * 6); w.m.scale.y = w.h * w.a; w.m.position.y = w.h * w.a / 2; }
+  /* 講臺門面木框：鏡頭轉到講臺後面（看向觀眾席）時整組慢慢變透明到消失，轉回來再浮現 */
+  { const want = cy < -.2 ? 0 : 1; if (Math.abs(frameA - want) > .002) { frameA += (want - frameA) * Math.min(1, dt * 6); if (Math.abs(frameA - want) < .01) frameA = want;
+      for (const m of STAGE_FRAME) { m.visible = frameA > .02; for (const x of Array.isArray(m.material) ? m.material : [m.material]) { x.opacity = (x.userData.op ?? 1) * frameA; x.depthWrite = frameA > .98 && x.userData.op !== undefined && x.blending !== THREE.AdditiveBlending; } } } }
   /* 道院：鏡頭退出大樓、越拉越遠就慢慢浮現；切回室內時跟著距離慢慢變透明再消失（不會瞬間不見） */
   { const n0 = camera.aspect < 1 ? 94 : 56, want = T_BOX.containsPoint(camera.position) ? 0 : Math.max(0, Math.min(1, (dist - n0) / (camera.aspect < 1 ? 36 : 34)));
     templeA += (want - templeA) * Math.min(1, dt * 6); setTempleA(templeA); DECOR.visible = templeA < .35; }
