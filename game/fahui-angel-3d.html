@@ -367,7 +367,7 @@ const box = (x0, x1, z0, z1) => OBS.push({ x0: Math.min(x0, x1), x1: Math.max(x0
 const PR = .5;           // 人碰到桌椅櫃子的半徑：人偶最寬的是頭（約 .59），用 .5 才不會整顆頭埋進椅背、櫃子
 const TALL = [];         // 會擋住角色的高物件：被擋住時變半透明
 function tall(obj) {
-  obj.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.userData.op0 = o.material.transparent ? o.material.opacity : 1; o.material.transparent = true; } });
+  obj.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.userData.op0 = o.material.transparent ? o.material.opacity : 1; o.userData.tr0 = o.material.transparent; } });   /* 平常不開透明（透明物件每格重新排序，手機上接合處會閃），要淡掉時才開 */
   TALL.push({ obj, box: new THREE.Box3().setFromObject(obj), a: 1 });
 }
 
@@ -447,7 +447,6 @@ function floorText(text, x, z, w, alpha = .28, rot = 0) {
    ・走得到的地方旁邊：高牆（WH），靠鏡頭那一側的牆會自動壓低成矮牆緣（像剖面模型），轉視角也一樣
    ・進不去的房間之間、房間和外牆之間：矮隔牆（1 公尺）
    ・講臺跟大講堂之間不蓋牆（講臺前面是開的）；大門那格不蓋牆 */
-let LEDTICK = null;   // 講臺 LED 字幕機每一格重畫
 const WALLS = [];   // { m, nx, nz, h }：nx、nz 是朝向走得到那一側的方向
 {
   const segs = new Map();   // 'h|y|side' 或 'v|x|side' → 依序合併同一直線上相鄰的邊
@@ -465,15 +464,15 @@ const WALLS = [];   // { m, nx, nz, h }：nx、nz 是朝向走得到那一側的
     if (a !== '#' && b !== 'P' && !isStage(b) && typeof a === 'number' && typeof b === 'number' && a > b) continue;   // 兩個房間之間只蓋一次
     addEdge(x, y, dx, dy, b === 'P' || isStage(b) || isStage(a) ? 1 : 0);
   }
-  const wallMat = c => lam(c, { transparent: true });
+  const wallMat = c => lam(c);   // 不透明：只有被淡掉時 fadeTall 才打開透明
   for (const [key, list] of segs) {
     const [o, line, side, tw] = key.split('|'), L0 = +line, sd = +side, isTall = tw === '1';
     list.sort((a, b) => a - b);
     const runs = []; for (const v of list) { const r = runs[runs.length - 1]; if (r && v === r[1] + 1) r[1] = v; else runs.push([v, v]); }
     for (const [v0, v1] of runs) {
-      const h = isTall ? WH : 1;
+      const h = (isTall ? WH : 1) + (o === 'v' ? .006 : 0);   // 直的牆高一點點：轉角兩道牆的頂面、牆帽不在同一高度，手機上才不會閃
       // 兩端碰到實心牆或別的房間時往外多伸一點，轉角才不會有縫；碰到走得到的地方（門）就不伸
-      const ext = (v, dir) => { const [cx, cy] = o === 'h' ? [v + dir, L0] : [L0, v + dir]; return space(cx, cy) === 'P' ? 0 : T; };
+      const ext = (v, dir) => { const [cx, cy] = o === 'h' ? [v + dir, L0] : [L0, v + dir]; return space(cx, cy) === 'P' ? 0 : T - .012; };   // 少伸一點點：牆端藏進另一道牆裡，不跟它的牆面疊在同一平面（會閃）
       const a0 = (o === 'h' ? gwx(v0) : gwz(v0)) - TS / 2 - ext(v0, -1), a1 = (o === 'h' ? gwx(v1) : gwz(v1)) + TS / 2 + ext(v1, 1);
       const len = a1 - a0, mid = (a0 + a1) / 2;
       const off = (o === 'h' ? gwz(L0) : gwx(L0)) + sd * (TS / 2 - T / 2);
@@ -501,13 +500,13 @@ for (const r of SCREENS) {
   }
   tall(g); box(x - .35, x + .35, z0, z1);
 }
-/* 講臺（照道院大講堂實景簡化）：木框舞臺、兩根木柱上金字「理無二致」「道本一體」、背景紅絨布幕＋上緣金色波浪簾、
-   木頭講桌（內凹面板）、兩旁側邊台階；上框是 LED 字幕機跑「新道親法會歡迎您」；兩旁台階外側的前牆上各一面投影布幕 */
+/* 講臺（照道院大講堂實景簡化；木框門面拉高 FY，開口約原本 1.7 倍才氣派）：木框舞臺、兩根木柱上金字「理無二致」「道本一體」、背景紅絨布幕＋上緣金色波浪簾、
+   木頭講桌（內凹面板）、兩旁側邊台階；上框是發光的 LED 字幕機「新道親法會歡迎您」；兩旁台階外側的前牆上各一面投影布幕 */
 {
   const r = ROOMS.find(r => r.kind === 'stage');
   if (r) {
     const x0 = gwx(r.x0) - TS / 2, x1 = gwx(r.x1) + TS / 2, z0 = gwz(r.y0) - TS / 2, z1 = gwz(r.y1) + TS / 2, cxs = (x0 + x1) / 2;
-    const SH = .55, PX = 3.7, WOOD = 0xb9824f, WOODD = 0x9c6438, FLOOR = 0xcf9a62, half = (x1 - x0) / 2;
+    const SH = .55, FY = 1.1, PX = 3.7, WOOD = 0xb9824f, WOODD = 0x9c6438, FLOOR = 0xcf9a62, half = (x1 - x0) / 2;
     const canvasTex = (w, h, draw, title = false) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
       if (title) onTitleFont(() => { const c = cv.getContext('2d'); c.clearRect(0, 0, w, h); draw(c, w, h); t.needsUpdate = true; });   /* 題字字體到了再重畫 */
       return t; };
@@ -524,50 +523,53 @@ for (const r of SCREENS) {
     // 背景紅絨布幕（直條皺褶）＋上緣金色波浪簾
     const red = canvasTex(256, 128, (c, w, h) => { for (let x = 0; x < w; x++) { const k = .5 + .5 * Math.sin(x / w * Math.PI * 22); c.fillStyle = `rgb(${120 + k * 95 | 0},${8 + k * 14 | 0},${16 + k * 18 | 0})`; c.fillRect(x, 0, 1, h); } });
     plane(red, PX * 2 - .2, 2.0, cxs, SH + 1.0, z0 + .06);
-    for (const sx of [-1, 1]) { const m = plane(red, .9, 2.0, cxs + sx * (PX - .55), SH + 1.0, z1 - .75, sx * 1.2); m.material.side = THREE.DoubleSide; }   // 兩旁收起來的側幕
+    for (const sx of [-1, 1]) { const m = plane(red, .9, 2.9, cxs + sx * (PX - .55), SH + 1.45, z1 - .75, sx * 1.2); m.material.side = THREE.DoubleSide; }   // 兩旁收起來的側幕
     const val = canvasTex(512, 64, (c, w, h) => { c.fillStyle = '#C8792E'; for (let i = 0; i < 9; i++) { c.beginPath(); c.ellipse((i + .5) * w / 9, 6, w / 18, h * .8, 0, 0, Math.PI); c.fill(); } c.fillRect(0, 0, w, 10); });
-    plane(val, PX * 2 - .3, .32, cxs, SH + 1.9, z1 - .2, 0, true);
+    plane(val, PX * 2 - .3, .32, cxs, FY + 2.05 - .16, z1 - .2, 0, true);
     // 木框：兩根柱子、上框（中間掛布條）、上框兩角的弧形木雕
-    const gold = txt => canvasTex(128, 512, (c, w, h) => { c.fillStyle = '#A8693F'; c.fillRect(0, 0, w, h); c.font = '104px ' + TITLE_FONT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 6; c.strokeStyle = '#6b3b1c'; c.fillStyle = '#F2C65A'; [...txt].forEach((ch, i) => { c.strokeText(ch, w / 2, 70 + i * 120); c.fillText(ch, w / 2, 70 + i * 120); }); }, true);   // 題字：王漢宗顏楷體繁
+    /* 柱上金字是立體的（凸出柱面）：同一張字形貼圖疊 7 層、一層比一層往前，後面幾層顏色暗當作字的側面厚度，最前面一層是亮金色字面 */
+    const gold = txt => canvasTex(128, 512, (c, w, h) => { c.font = '104px ' + TITLE_FONT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff'; [...txt].forEach((ch, i) => c.fillText(ch, w / 2, 70 + i * 120)); }, true);   // 題字：王漢宗顏楷體繁
+    const relief = (tex, px) => { const N = 7; for (let k = 0; k < N; k++) { const front = k === N - 1, mt = new THREE.MeshLambertMaterial({ map: tex, transparent: true, alphaTest: .45, color: front ? 0xf2c65a : 0x9c6a1e, emissive: front ? 0x3a2600 : 0x000000 });
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(.66, 2.5), mt); m.position.set(px, 1.85, z1 + .006 + k * .007); m.castShadow = front; house.add(m); } };
     [[-1, '理無二致'], [1, '道本一體']].forEach(([sx, t]) => {
       const px = cxs + sx * (PX + .05);
-      slab(house, 0xa8693f, px, WH / 2, z1 - .25, .7, WH, .5); box(px - .35, px + .35, z1 - .5, z1);
-      const m = plane(gold(t), .62, 2.0, px, 1.25, z1 + .005);
-      const arc = new THREE.Mesh(new THREE.CylinderGeometry(.55, .55, .42, 16, 1, false, 0, Math.PI / 2), lam(0xa8693f, { side: THREE.DoubleSide })); arc.rotation.set(Math.PI / 2, 0, 0); arc.scale.x = -sx;   /* 左右鏡像 */ arc.position.set(px - sx * .35, 2.05, z1 - .25); house.add(arc);
+      slab(house, 0xa8693f, px, (WH + FY) / 2, z1 - .25, .7, WH + FY, .5); box(px - .35, px + .35, z1 - .5, z1);
+      relief(gold(t), px);
+      const arc = new THREE.Mesh(new THREE.CylinderGeometry(.55, .55, .42, 16, 1, false, 0, Math.PI / 2), lam(0xa8693f, { side: THREE.DoubleSide })); arc.rotation.set(Math.PI / 2, 0, 0); arc.scale.x = -sx;   /* 左右鏡像 */ arc.position.set(px - sx * .35, FY + 2.05, z1 - .25); house.add(arc);
     });
-    slab(house, 0xa8693f, cxs, 2.35, z1 - .25, PX * 2 + .8, .5, .5);
-    /* LED 字幕機（現場是跑馬燈，不是紅布條）：黑底點陣，亮的點是紅橘色 LED、沒亮的點是暗紅；字從右往左一格一格跑 */
-    const LR = 20, LC = 154, DP = 4;                                         // 20 列 × 154 行的點，每點 4px
+    slab(house, 0xa8693f, cxs, FY + 2.35, z1 - .25, PX * 2 + .8, .5, .5);
+    /* LED 字幕機（現場是 LED 字幕機，不是紅布條）：黑底點陣，字固定置中（Steven：不用跑馬燈，重點是發光）。
+       亮的點畫成「白熱中心＋紅橘光暈」，前面再疊一層加法混色的柔光，看起來真的在發亮 */
+    const LR = 20, LC = 154, DP = 6;                                         // 20 列 × 154 行的點，每點 6px
     const lcv = document.createElement('canvas'); lcv.width = LC * DP; lcv.height = LR * DP; const lc = lcv.getContext('2d');
-    const bt = new THREE.CanvasTexture(lcv); bt.colorSpace = THREE.SRGBColorSpace; bt.anisotropy = 4;
-    const MSG = '新道親法會歡迎您　　　';
-    let bits = null, bw = 0;
-    const makeBits = () => {   // 先用 20px 字把訊息畫在小畫布上，再讀出每一點亮不亮
-      const t = document.createElement('canvas').getContext('2d'); t.font = '900 18px "Noto Sans TC","PingFang TC",sans-serif';
-      bw = Math.ceil(t.measureText(MSG).width) + 4; t.canvas.width = bw; t.canvas.height = LR;
-      t.font = '900 18px "Noto Sans TC","PingFang TC",sans-serif'; t.textBaseline = 'middle'; t.fillStyle = '#fff'; t.fillText(MSG, 0, LR / 2 + 1);
-      const d = t.getImageData(0, 0, bw, LR).data; bits = new Uint8Array(bw * LR); for (let i = 0; i < bw * LR; i++) bits[i] = d[i * 4 + 3] > 110 ? 1 : 0;
-    };
-    let lastCol = -1;
-    const drawLed = sec => {
-      if (!bits) makeBits();
-      const off = Math.floor(sec * 14) % bw; if (off === lastCol) return; lastCol = off;   // 一秒跑 14 點
-      lc.fillStyle = '#0b0606'; lc.fillRect(0, 0, lcv.width, lcv.height);
-      for (let y = 0; y < LR; y++) for (let x = 0; x < LC; x++) {
-        const on = bits[y * bw + (x + off) % bw];
-        lc.fillStyle = on ? '#ff5a2a' : '#3a1210'; lc.beginPath(); lc.arc(x * DP + DP / 2, y * DP + DP / 2, on ? 1.75 : 1.3, 0, 7); lc.fill();
+    const gcv = document.createElement('canvas'); gcv.width = LC * 2; gcv.height = LR * 2; const gc = gcv.getContext('2d');   // 柔光層（小張、再糊開）
+    {
+      const MSG = '新道親法會歡迎您', t = document.createElement('canvas').getContext('2d'); t.canvas.width = LC; t.canvas.height = LR;
+      t.font = '900 18px "Noto Sans TC","PingFang TC",sans-serif'; t.textAlign = 'center'; t.textBaseline = 'middle'; t.fillStyle = '#fff'; t.fillText(MSG, LC / 2, LR / 2 + 1);
+      const d = t.getImageData(0, 0, LC, LR).data, on = (x, y) => d[(y * LC + x) * 4 + 3] > 110;
+      lc.fillStyle = '#080404'; lc.fillRect(0, 0, lcv.width, lcv.height);
+      for (let y = 0; y < LR; y++) for (let x = 0; x < LC; x++) if (!on(x, y)) { lc.fillStyle = '#2c0d0b'; lc.beginPath(); lc.arc(x * DP + DP / 2, y * DP + DP / 2, 1.8, 0, 7); lc.fill(); }
+      lc.globalCompositeOperation = 'lighter';
+      for (let y = 0; y < LR; y++) for (let x = 0; x < LC; x++) if (on(x, y)) {
+        const cx = x * DP + DP / 2, cy = y * DP + DP / 2, gr = lc.createRadialGradient(cx, cy, 0, cx, cy, DP * 1.1);
+        gr.addColorStop(0, 'rgba(255,236,200,1)'); gr.addColorStop(.3, 'rgba(255,110,50,.95)'); gr.addColorStop(1, 'rgba(255,40,10,0)');
+        lc.fillStyle = gr; lc.fillRect(cx - DP * 1.1, cy - DP * 1.1, DP * 2.2, DP * 2.2);
       }
-      bt.needsUpdate = true;
-    };
-    drawLed(0); LEDTICK = drawLed;
-    slab(house, 0x1a1a1f, cxs, 2.35, z1 + .01, 3.56, .56, .03);              // 字幕機黑色外框
-    const ban = plane(bt, 3.4, .44, cxs, 2.35, z1 + .03); ban.material = new THREE.MeshBasicMaterial({ map: bt });   // 自己會發光，不吃光影
+      lc.globalCompositeOperation = 'source-over';
+      gc.filter = 'blur(3px)'; gc.fillStyle = '#ff4a1c'; for (let y = 0; y < LR; y++) for (let x = 0; x < LC; x++) if (on(x, y)) gc.fillRect(x * 2 + 1, y * 2 + 1, 2, 2);
+    }
+    const bt = new THREE.CanvasTexture(lcv); bt.colorSpace = THREE.SRGBColorSpace; bt.anisotropy = 4;
+    const gt = new THREE.CanvasTexture(gcv); gt.colorSpace = THREE.SRGBColorSpace;
+    slab(house, 0x1a1a1f, cxs, FY + 2.35, z1 + .01, 3.56, .56, .03);              // 字幕機黑色外框
+    const ban = plane(bt, 3.4, .44, cxs, FY + 2.35, z1 + .03); ban.material = new THREE.MeshBasicMaterial({ map: bt });   // 自己會發光，不吃光影
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(3.6, .62), new THREE.MeshBasicMaterial({ map: gt, transparent: true, opacity: .85, blending: THREE.AdditiveBlending, depthWrite: false }));
+    glow.position.set(cxs, FY + 2.35, z1 + .05); house.add(glow);                  // 字外面一圈紅橘柔光
     WALLS.push({ m: ban, nx: 0, nz: 1, h: 0, isTall: false, a: 1, banner: true });
     // 講桌：木頭方桌、正面內凹面板、桌面外伸；放在講臺正中間、靠近觀眾的前緣
     const g = new THREE.Group(); g.position.set(cxs, SH, z1 - .75); house.add(g);
     slab(g, 0xb0784a, 0, .5, 0, 1.0, 1.0, .55); slab(g, 0xc48a57, 0, .5, .28, .78, .78, .02); slab(g, 0x9a6438, 0, .5, .3, .64, .64, .02);
     slab(g, 0xc48a57, 0, 1.03, 0, 1.12, .06, .64);
-    pole(g, 0x2b2340, .32, 1.2, .05, .015, .3, { rx: -.4 }); blob(g, 0x2b2340, .32, 1.36, .11, .045);   // 麥克風
+    pole(g, 0x2b2340, 0, 1.2, .05, .015, .3, { rx: -.4 }); blob(g, 0x2b2340, 0, 1.36, .11, .045);   // 麥克風（講桌正中間）
     // 兩側投影布幕（照 Steven 給的樣式）：平貼在講臺兩旁台階外側的前牆上，白幕、上下黑色捲軸（兩端圓頭凸出）、左右細黑邊、上面中間一個吊勾
     for (const sx of [-1, 1]) {
       const sg = new THREE.Group(); sg.position.set(sx < 0 ? x0 - 1.55 : x1 + 1.55, 1.42, z1 + .07); sg.scale.setScalar(1.5); house.add(sg);   // 放大 1.5 倍、下緣接近地面（約 0.6 公尺）
@@ -1763,9 +1765,9 @@ function fadeTall(dt) {
     for (let k = 0; k < 8; k++) { _c.set(k & 1 ? b.max.x : b.min.x, k & 2 ? b.max.y : b.min.y, k & 4 ? b.max.z : b.min.z).project(camera); x0 = Math.min(x0, _c.x); x1 = Math.max(x1, _c.x); y0 = Math.min(y0, _c.y); y1 = Math.max(y1, _c.y); }
     b.getCenter(_c); const od = _c.distanceTo(camera.position);
     const hide = running && _p.x > x0 - .03 && _p.x < x1 + .03 && _p.y > y0 && _p.y < y1 && od < pd - .5;
-    const want = hide ? .28 : 1; if (Math.abs(o.a - want) < .01) continue;
-    o.a += (want - o.a) * Math.min(1, dt * 8);
-    o.obj.traverse(m => { if (m.isMesh) { m.material.opacity = o.a * (m.userData.op0 ?? 1); m.material.depthWrite = o.a > .9 && (m.userData.op0 ?? 1) > .9; } });
+    const want = hide ? .28 : 1; if (o.a === want) continue;
+    o.a = Math.abs(o.a - want) < .01 ? want : o.a + (want - o.a) * Math.min(1, dt * 8);   // 最後一步對齊，回到 1 才能關掉透明
+    o.obj.traverse(m => { if (m.isMesh) { const op0 = m.userData.op0 ?? 1, tr = o.a < 1 || op0 < 1 || !!m.userData.tr0; m.material.opacity = o.a * op0; m.material.depthWrite = o.a > .9 && op0 > .9; if (m.material.transparent !== tr) { m.material.transparent = tr; m.material.needsUpdate = true; } } });
   }
 }
 let panoK = 0, templeA = -1;
@@ -1812,7 +1814,6 @@ function loop(now) {
     for (const c of scene.userData.clouds) { c.position.x += c.userData.v * dt; if (c.position.x > 110) c.position.x = -110; }
     camStep(dt); fadeTall(dt);
     if (LTICK) LTICK(now / 1000);
-    if (LEDTICK) LEDTICK(now / 1000);
     if (window.__CAMO) { const o = window.__CAMO; camera.position.set(o[0], o[1], o[2]); camera.lookAt(o[3], o[4], o[5]); }   // 只有 #debug 截圖用
     if (LINEUP && LCAM) { camera.position.set(LCAM[0], LCAM[1], LCAM[2]); camera.lookAt(0, LCAM[3], LCAM[4]); }
     renderer.render(scene, camera); drawLabels();
