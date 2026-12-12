@@ -80,7 +80,7 @@ body.menu #hud,body.menu #hint,body.menu #banner,body.menu #lens,body.menu #act,
 @media (min-aspect-ratio:11/10){
   #menu{display:none;background:linear-gradient(90deg,rgba(34,28,66,0) 45%,rgba(34,28,66,.5) 70%,rgba(34,28,66,.65))}
   #menu.on{display:block}
-  .logo{position:fixed;left:max(6vw,calc(var(--sa-l) + 16px));bottom:calc(10vh + var(--sa-b));margin:0;font-size:clamp(44px,min(8vw,16vh),130px);transform-origin:left bottom}
+  .logo{position:fixed;left:max(6vw,calc(var(--sa-l) + 16px));top:calc(7vh + var(--sa-t));margin:0;font-size:clamp(44px,min(8vw,16vh),130px);transform-origin:left top}
   .sheet{position:fixed;right:calc(var(--sa-r) + 24px);top:50%;transform:translateY(-50%);width:min(40vw,360px)}
 }
 @media (orientation:landscape) and (max-height:500px){#say{top:calc(calc(var(--sa-t) + 8px) + 42px)}.card{padding:14px 18px}}
@@ -266,7 +266,7 @@ body:not(.touch) .tile kbd{display:block}
   </div>
   <div id="hint"></div>
 </div>
-<span class="ver">3D 測試版 v28</span>
+<span class="ver">3D 測試版 v29</span>
 <div id="banner"></div>
 <div id="lens" role="group" aria-label="鏡頭倍數"><button type="button" data-z="-1" class="pano" aria-label="全景：退到戶外看全真道院">全景</button><button type="button" data-z="0">.5</button><button type="button" data-z="1" class="on">×1</button><button type="button" data-z="2">×2</button></div>
 <div id="say"></div>
@@ -276,7 +276,7 @@ body:not(.touch) .tile kbd{display:block}
 <button id="hand" class="cbtn" type="button" aria-label="手上的東西（點一下放回去）"><span id="handEm">🤲</span><small id="handName">空手</small></button>
 
 <div id="menu" class="on">
-  <h1 class="logo">法會小天使<small>3D 測試版・選你的人偶</small></h1>
+  <h1 class="logo">法會小天使<small>迎接新朋友，照顧每一個需要</small></h1>
   <div class="sheet">
     <div class="seg" id="gSeg" role="radiogroup" aria-label="人偶"><button type="button" data-g="qian" role="radio">乾道</button><button type="button" data-g="kun" role="radio">坤道</button></div>
     <div class="seg" id="mSeg" role="radiogroup" aria-label="模式"><button type="button" data-m="challenge" role="radio">⏱ 挑戰</button><button type="button" data-m="relax" role="radio">🌿 輕鬆</button></div>
@@ -1833,14 +1833,26 @@ function setTempleA(a) {
 }
 /* 全景時的上學人潮：門外廣場有新朋友陸陸續續、稍微分散地走進大門（只是背景，不算在遊戲裡） */
 const CROWD = [], CROWD_POOL = [];
+const NEED_MATS = {};
+function needMat(em) {   // 需要泡泡（跟遊戲裡 NPC 頭上的泡泡同款：半透明奶油色圓角＋下方小尾巴）
+  if (NEED_MATS[em]) return NEED_MATS[em];
+  const cv = document.createElement('canvas'); cv.width = 120; cv.height = 134; const c = cv.getContext('2d');
+  c.fillStyle = 'rgba(255,250,242,.92)'; c.strokeStyle = '#fff'; c.lineWidth = 6;
+  c.beginPath(); c.roundRect(6, 6, 108, 104, 30); c.moveTo(48, 108); c.lineTo(60, 128); c.lineTo(72, 108); c.fill(); c.stroke();
+  c.font = '64px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(em, 60, 62);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  return NEED_MATS[em] = new THREE.SpriteMaterial({ map: t, depthWrite: false });
+}
 let crowdT = 0;
 function crowdStep(dt, t) {
-  const on = running && lens < 0 && dist > 60;
+  const on = running ? lens < 0 && dist > 60 : !LINEUP;   // 全景時，或在起始畫面
   if (on && (crowdT -= dt) < 0 && CROWD.length < 12) {
     crowdT = .55 + Math.random() * .9;
     let x = 0, z = 0;
     for (let k = 0; k < 12; k++) { x = DOOR_X + (Math.random() * 2 - 1) * 6.5; z = FRONT_Z + 6.5 + Math.random() * 9; if (!blockedBox(x, z) && !CROWD.some(c => Math.hypot(c.x - x, c.z - z) < 1.6)) break; }
     const d = CROWD_POOL.pop() || makeFriend(pick(FRIEND_LOOKS)); d.visible = true; d.scale.setScalar(1); scene.add(d);
+    if (d.userData.needS) { d.remove(d.userData.needS); d.userData.needS = null; }
+    if (!running) { const sp = new THREE.Sprite(needMat(pick(['☕', '💧', '🍵', '🍱', '🧭', '🚻', '👋', '🥛']))); sp.scale.set(1.2, 1.34, 1); sp.position.set(0, 2.25, 0); d.add(sp); d.userData.needS = sp; }   // 起始畫面：頭上帶著需要的泡泡
     CROWD.push({ d, x, z, tx: DOOR_X + (Math.random() * 2 - 1) * TS * 1.1, sp: 1.5 + Math.random() * .7, w: Math.random() * 6, a: 0 });
   }
   for (let i = CROWD.length - 1; i >= 0; i--) {
@@ -1848,6 +1860,7 @@ function crowdStep(dt, t) {
     const dx = c.tx - c.x + (wp ? Math.sin(t * .9 + c.w) * .6 : 0), dz = gz - c.z, L = Math.hypot(dx, dz) || 1;
     let nx = c.x + dx / L * c.sp * dt, nz = c.z + dz / L * c.sp * dt;
     if (blockedBox(nx, nz)) { nx = c.x + (dx >= 0 ? -1 : 1) * c.sp * dt; nz = c.z; if (blockedBox(nx, nz)) nx = c.x; }   // 碰到布告欄、販賣機就往旁邊繞
+    if (!running) { const ox = nx - P.x, oz = nz - P.z, r = Math.hypot(ox, oz); if (r < 1.1 && r > 0) { nx += ox / r * (1.1 - r); nz += oz / r * (1.1 - r); } }   // 起始畫面：繞過站在門口的小天使
     for (const o of CROWD) if (o !== c) { const ox = nx - o.x, oz = nz - o.z, r = Math.hypot(ox, oz); if (r < .9 && r > 0) { nx += ox / r * (.9 - r) * .5; nz += oz / r * (.9 - r) * .5; } }   // 不互相穿過
     c.x = nx; c.z = nz; c.d.position.set(c.x, 0, c.z); c.d.rotation.y = Math.atan2(dx, dz);
     const u = c.d.userData; poseDoll(u, true, c.sp, t + c.w, false); springDoll(u, dt);
@@ -1859,11 +1872,12 @@ function crowdStep(dt, t) {
 }
 function camStep(dt) {
   const menu = !running;
-  dist += ((menu ? (LINEUP ? 9 : camera.aspect < 1 ? 8.5 : 7) : distTo_) - dist) * Math.min(1, dt * (menu ? 2 : lens < 0 || dist > 70 ? 2.2 : 5));
+  const MC = window.__MC || (camera.aspect < 1 ? [38, 5, 3, .42] : [30, 4, 1, .36]);   // 起始畫面鏡頭：[距離、看的高度、往前偏移、仰角]，退遠看到道院正面＋門口人潮
+  dist += ((menu ? (LINEUP ? 9 : MC[0]) : distTo_) - dist) * Math.min(1, dt * (menu ? 2 : lens < 0 || dist > 70 ? 2.2 : 5));
   const wide = camera.aspect > 1.1;
   const pano = running && lens < 0;
-  const tx = menu ? P.x + (wide && !LINEUP ? .9 : 0) : lens <= 0 ? 0 : P.x, tz = menu ? P.z : lens < 0 ? 4 : lens === 0 ? 0 : P.z;
-  camTgt.y += ((pano ? 6 : .8) - camTgt.y) * Math.min(1, dt * 3); el += ((pano ? .36 : EL) - el) * Math.min(1, dt * 3);
+  const tx = menu ? P.x + (wide && !LINEUP ? 7 : 0) : lens <= 0 ? 0 : P.x, tz = menu ? P.z + (LINEUP ? 0 : MC[2]) : lens < 0 ? 4 : lens === 0 ? 0 : P.z;
+  camTgt.y += ((pano ? 6 : menu && !LINEUP ? MC[1] : .8) - camTgt.y) * Math.min(1, dt * 3); el += ((pano ? .36 : menu && !LINEUP ? MC[3] : EL) - el) * Math.min(1, dt * 3);
   camTgt.x += (tx - camTgt.x) * Math.min(1, dt * 4); camTgt.z += (tz - camTgt.z) * Math.min(1, dt * 4);
   if (yawTo !== null) { let d = yawTo - yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); yaw += d * Math.min(1, dt * 7); if (Math.abs(d) < .003) { yaw = yawTo; yawTo = null; } }
   if (IN.rot) yaw += IN.rot * dt * 1.8;
@@ -1879,7 +1893,7 @@ function camStep(dt) {
   { const want = cy < -.2 ? 0 : 1; if (Math.abs(frameA - want) > .002) { frameA += (want - frameA) * Math.min(1, dt * 6); if (Math.abs(frameA - want) < .01) frameA = want;
       for (const m of STAGE_FRAME) { m.visible = frameA > .02; for (const x of Array.isArray(m.material) ? m.material : [m.material]) { x.opacity = (x.userData.op ?? 1) * frameA; x.depthWrite = frameA > .98 && x.userData.op !== undefined && x.blending !== THREE.AdditiveBlending; } } } }
   /* 道院：鏡頭退出大樓、越拉越遠就慢慢浮現；切回室內時跟著距離慢慢變透明再消失（不會瞬間不見） */
-  { const n0 = camera.aspect < 1 ? 94 : 56, want = T_BOX.containsPoint(camera.position) ? 0 : Math.max(0, Math.min(1, (dist - n0) / (camera.aspect < 1 ? 36 : 34)));
+  { const n0 = camera.aspect < 1 ? 94 : 56, want = !running && !LINEUP ? 1 : T_BOX.containsPoint(camera.position) ? 0 : Math.max(0, Math.min(1, (dist - n0) / (camera.aspect < 1 ? 36 : 34)));
     templeA += (want - templeA) * Math.min(1, dt * 6); setTempleA(templeA); DECOR.visible = templeA < .35; }
   scene.fog.near = Math.max(70, dist * .95); scene.fog.far = Math.max(160, dist * 2.2);   /* 全景時霧往後推，道院才不會白茫茫 */
   placePano(pano && dist > (camera.aspect < 1 ? 118 : 90));
@@ -1894,6 +1908,7 @@ function loop(now) {
     const dt = Math.min(.05, last ? (now - last) / 1000 : .016); last = now;
     if (running && !paused) update(dt);
     else { const u = ME.userData; poseDoll(u, false, 0, now / 1000, false); springDoll(u, dt); if (!running) ME.rotation.y = YAW + Math.sin(now / 1400) * .35; }
+    ME.scale.setScalar(running || LINEUP ? 1 : 1.7);   // 起始畫面退得遠：小天使放大一點才看得清楚
     for (const c of scene.userData.clouds) { c.position.x += c.userData.v * dt; if (c.position.x > 110) c.position.x = -110; }
     camStep(dt); fadeTall(dt); crowdStep(dt, now / 1000);
     if (LTICK) LTICK(now / 1000);
@@ -1966,14 +1981,16 @@ function showEnd(r) {
 }
 $('#againBtn').addEventListener('click', () => startGame());
 $('#switchBtn').addEventListener('click', () => { MODE = MODE === 'challenge' ? 'relax' : 'challenge'; try { localStorage.setItem('fahui3d-mode', MODE); } catch (e) { } segSync(); startGame(); });
-$('#homeBtn').addEventListener('click', () => { $('#end').hidden = true; clearWorld(); sim = null; $('#menu').classList.add('on'); const [sx, sy] = LVL.SPOTS.start; P.x = gwx(sx); P.z = gwz(sy); ME.position.set(P.x, 0, P.z); });
+$('#homeBtn').addEventListener('click', () => { $('#end').hidden = true; clearWorld(); sim = null; $('#menu').classList.add('on'); menuSpot(); });
 $('#lineBtn').addEventListener('click', () => {
   try { navigator.clipboard && navigator.clipboard.writeText(shareText); } catch (e) { }
   const url = matchMedia('(pointer: coarse)').matches ? 'https://line.me/R/share?text=' + encodeURIComponent(shareText)
     : 'https://social-plugins.line.me/lineit/share?url=' + encodeURIComponent(GAME_URL) + '&text=' + encodeURIComponent(shareText);
   window.open(url, '_blank', 'noopener');
 });
-{ const [sx, sy] = LVL.SPOTS.start; P.x = gwx(sx); P.z = gwz(sy); ME.position.set(P.x, 0, P.z); camTgt.set(P.x, .8, P.z); }
+/* 起始畫面：小天使站在道院大門外的廣場迎接，新朋友頭上帶著需要（☕💧🍱🧭…）陸續走進大門，後面是全真道院，一看就知道是接待新朋友的遊戲 */
+function menuSpot() { if (LINEUP) { const [sx, sy] = LVL.SPOTS.start; P.x = gwx(sx); P.z = gwz(sy); } else { P.x = DOOR_X; P.z = FRONT_Z + 6.5; } ME.userData.y0 = 0; ME.position.set(P.x, 0, P.z); camTgt.set(P.x, .8, P.z); }
+queueMicrotask(menuSpot);   // LINEUP 在後面才宣告，等這一段程式跑完再擺位置
 // 造型預覽：網址加 ?lineup，六位新道親排成一排
 const LINEUP = new URLSearchParams(location.search).has('lineup'); let LCAM = null, LTICK = null;
 if (LINEUP) {
