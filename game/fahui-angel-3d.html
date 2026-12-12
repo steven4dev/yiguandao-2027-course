@@ -264,7 +264,7 @@ body:not(.touch) .tile kbd{display:block}
   </div>
   <div id="hint"></div>
 </div>
-<span class="ver">3D 測試版 v19</span>
+<span class="ver">3D 測試版 v20</span>
 <div id="banner"></div>
 <div id="lens" role="group" aria-label="鏡頭倍數"><button type="button" data-z="-1" class="pano" aria-label="全景：退到戶外看全真道院">全景</button><button type="button" data-z="0">.5</button><button type="button" data-z="1" class="on">×1</button><button type="button" data-z="2">×2</button></div>
 <div id="say"></div>
@@ -450,6 +450,7 @@ function floorText(text, x, z, w, alpha = .28, rot = 0) {
    ・走得到的地方旁邊：高牆（WH），靠鏡頭那一側的牆會自動壓低成矮牆緣（像剖面模型），轉視角也一樣
    ・進不去的房間之間、房間和外牆之間：矮隔牆（1 公尺）
    ・講臺跟大講堂之間不蓋牆（講臺前面是開的）；大門那格不蓋牆 */
+let stageH = () => 0, STAGE_FRONT = -1e9, STAGE_R = null;   // STAGE_R：講臺範圍 [x0,x1,z0,z1]，玩家在附近時身體半徑小一點才擠得上側邊台階   // 講臺高度（玩家站上去用）、講臺前緣那一排的 z
 const WALLS = [];   // { m, nx, nz, h }：nx、nz 是朝向走得到那一側的方向
 {
   const segs = new Map();   // 'h|y|side' 或 'v|x|side' → 依序合併同一直線上相鄰的邊
@@ -475,7 +476,7 @@ const WALLS = [];   // { m, nx, nz, h }：nx、nz 是朝向走得到那一側的
     for (const [v0, v1] of runs) {
       const h = (isTall ? WH : 1) + (o === 'v' ? .006 : 0);   // 直的牆高一點點：轉角兩道牆的頂面、牆帽不在同一高度，手機上才不會閃
       // 兩端碰到實心牆或別的房間時往外多伸一點，轉角才不會有縫；碰到走得到的地方（門）就不伸
-      const ext = (v, dir) => { const [cx, cy] = o === 'h' ? [v + dir, L0] : [L0, v + dir]; return space(cx, cy) === 'P' ? 0 : T - .012; };   // 少伸一點點：牆端藏進另一道牆裡，不跟它的牆面疊在同一平面（會閃）
+      const ext = (v, dir) => { const [cx, cy] = o === 'h' ? [v + dir, L0] : [L0, v + dir]; const k = space(cx, cy); return k === 'P' || isStage(k) ? 0 : T - .012; };   // 也不伸進講臺：側邊台階要留得出人走的寬度   // 少伸一點點：牆端藏進另一道牆裡，不跟它的牆面疊在同一平面（會閃）
       const a0 = (o === 'h' ? gwx(v0) : gwz(v0)) - TS / 2 - ext(v0, -1), a1 = (o === 'h' ? gwx(v1) : gwz(v1)) + TS / 2 + ext(v1, 1);
       const len = a1 - a0, mid = (a0 + a1) / 2;
       const off = (o === 'h' ? gwz(L0) : gwx(L0)) + sd * (TS / 2 - T / 2);
@@ -522,7 +523,7 @@ for (const r of SCREENS) {
       slab(house, WOOD, wx, SH / 2, (z0 + zs) / 2, ww, SH, zs - z0); slab(house, FLOOR, wx, SH, (z0 + zs) / 2, ww, .02, zs - z0, { cs: false });
       for (let k = 0; k < 3; k++) { const h = SH * (3 - k) / 3, sw = ww / 3; slab(house, k % 2 ? WOODD : WOOD, cxs + sx * (PX + sw * (k + .5)), h / 2, (zs + z1) / 2, sw + .01, h, z1 - zs); }   // 側邊台階
     }
-    box(x0, x1, z0, z1 + .05);
+    OBS.push({ x0, x1, z0, z1: z1 + .05, stage: true });   // 新朋友、學長不能上講臺；玩家可以從兩旁台階上去
     // 背景紅絨布幕（直條皺褶）＋上緣金色波浪簾
     const red = canvasTex(256, 128, (c, w, h) => { for (let x = 0; x < w; x++) { const k = .5 + .5 * Math.sin(x / w * Math.PI * 22); c.fillStyle = `rgb(${120 + k * 95 | 0},${8 + k * 14 | 0},${16 + k * 18 | 0})`; c.fillRect(x, 0, 1, h); } });
     plane(red, x1 - x0 - .06, WH - SH, cxs, SH + (WH - SH) / 2, z0 + .06);   // 後牆紅幕滿邊（左右到牆、上下到牆頂）
@@ -574,6 +575,13 @@ for (const r of SCREENS) {
     const glow = new THREE.Mesh(new THREE.PlaneGeometry(3.6, .62), new THREE.MeshBasicMaterial({ map: gt, transparent: true, opacity: .3, blending: THREE.AdditiveBlending, depthWrite: false }));
     glow.position.set(cxs, FY + 2.35, z1 + .05); house.add(glow);                  // 字外面一圈紅橘柔光
     WALLS.push({ m: ban, nx: 0, nz: 1, h: 0, isTall: false, a: 1, banner: true });
+    /* 玩家可以上講臺：正前方那一階太高（擋住），要從兩旁台階走上去；站上去的高度跟著台階 */
+    box(cxs - PX, cxs + PX, z1 - .12, z1 + .05);                              // 正前方的檯邊
+    for (const sx of [-1, 1]) box(cxs + sx * (PX - .55) - .45, cxs + sx * (PX - .55) + .45, z1 - 1.05, z1 - .45);   // 兩旁收起來的側幕
+    box(cxs - .6, cxs + .6, z1 - 1.05, z1 - .45);                             // 講桌
+    const zsS = z1 - 1.7, swS = (half - PX) / 3;
+    stageH = (x, z) => { if (x < x0 || x > x1 || z < z0 || z > z1 + .05) return 0; const dx = Math.abs(x - cxs); if (dx <= PX || z < zsS) return SH; const k = Math.min(2, Math.floor((dx - PX) / swS)); return SH * (3 - k) / 3; };
+    STAGE_FRONT = z1 + TS / 2; STAGE_R = [x0, x1, z0, z1];
     // 講桌：木頭方桌、正面內凹面板、桌面外伸；放在講臺正中間、靠近觀眾的前緣
     const g = new THREE.Group(); g.position.set(cxs, SH, z1 - .75); house.add(g);
     slab(g, 0xb0784a, 0, .5, 0, 1.0, 1.0, .55); slab(g, 0xc48a57, 0, .5, .28, .78, .78, .02); slab(g, 0x9a6438, 0, .5, .3, .64, .64, .02);
@@ -600,8 +608,8 @@ for (const r of SCREENS) {
     slab(house, 0x7ce07a, x + .5, 1.2, z - TS / 2 + .04, .1, .16, .04, { cs: false });
     box(x - TS / 2, x + TS / 2, z - TS / 2, z + TS / 2);
   }
-  /* 休閒角（Steven：左邊隔牆拿掉，靠牆放沙發、咖啡廳圓桌椅，視野比較開闊）：靠外牆一排長沙發，前面一排小圓桌各配兩張椅子；
-     家具一個接一個，中間的縫比人窄，人不會走進去（規則上這兩行還是牆） */
+  /* 休閒角（Steven：左邊隔牆拿掉，只留靠牆沙發，視野開闊、看起來走得進去）：靠外牆一排三張長沙發（規則上那一行是牆），
+     沙發前面那一行是走得到的地方；沙發之間的縫比人窄 */
   if (LOUNGE) {
     const lx0 = gwx(LOUNGE.x0) - TS / 2, lz0 = gwz(LOUNGE.y0) - TS / 2, lz1 = gwz(LOUNGE.y1) + TS / 2, LEN = lz1 - lz0;
     const SOFA = [0xc8734f, 0x7f9e7a, 0xd39b4a], n = 3, gap = .25, sl = (LEN - gap * (n + 1)) / n;
@@ -614,18 +622,13 @@ for (const r of SCREENS) {
       for (let k = 0; k < Math.round(sl / .9); k++) blob(g, lighten(c, .18), -.12, .6, -sl / 2 + .45 + k * .9, .16, .5);   // 抱枕
       box(lx0, lx0 + T + .9, zc - sl / 2, zc + sl / 2); tall(g);
     }
-    const tx = gwx(LOUNGE.x1) + .1, m = 5, step = LEN / m;
-    for (let i = 0; i < m; i++) {
-      const g = new THREE.Group(), zc = lz0 + step / 2 + i * step; g.position.set(tx, 0, zc); house.add(g);
-      pole(g, 0x3a3a40, 0, .36, 0, .05, .72); pole(g, 0x3a3a40, 0, .02, 0, .22, .04); pole(g, 0xf3ead8, 0, .74, 0, .42, .04); pole(g, 0xb08254, 0, .715, 0, .43, .02);   // 小圓桌：黑色單腳、白色圓桌面、木邊
-      pole(g, 0xffffff, .1, .82, -.08, .06, .12); blob(g, 0x7fbf6a, -.12, .8, .1, .08, .8);   // 桌上一杯飲料、一小盆綠植
-      for (const sz of [-1, 1]) {   // 桌子前後各一張咖啡椅
-        const cz = sz * .62; pole(g, 0x3a3a40, 0, .22, cz, .03, .44); pole(g, 0xd9b58a, 0, .46, cz, .2, .05);
-        slab(g, 0x3a3a40, 0, .72, cz + sz * .18, .36, .4, .03); slab(g, 0xd9b58a, 0, .82, cz + sz * .19, .34, .16, .035);
-      }
-      box(lx0 + T + .9, tx + .45, zc - step / 2 + .1, zc + step / 2 - .1); tall(g);   // 跟沙發之間也擋住：人不會走進休閒角
-    }
   }
+  /* 音控室的門：女廁走廊盡頭（東邊）那面牆上一扇木門＋門牌，之後連線版要走進去做音控 */
+  { const r = ROOMS.find(r => r.name === '音控室');
+    if (r) { const x = gwx(r.x0) - TS / 2 - .03, z = gwz(r.y0), g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = -Math.PI / 2; house.add(g);
+      slab(g, 0x9c6a3e, 0, 1.0, 0, .95, 2.0, .06); slab(g, 0xb98352, 0, 1.0, .035, .8, 1.85, .02); blob(g, 0xe6c46b, .3, 1.0, .07, .05);
+      const cv = document.createElement('canvas'); cv.width = 256; cv.height = 72; const c = cv.getContext('2d'); c.fillStyle = '#2b2340'; c.fillRect(0, 0, 256, 72); c.fillStyle = '#fff'; c.font = '900 40px "Noto Sans TC","PingFang TC",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('🎚️ 音控室', 128, 38);
+      const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; const pl = new THREE.Mesh(new THREE.PlaneGeometry(.7, .2), new THREE.MeshBasicMaterial({ map: t })); pl.position.set(0, 2.2, .05); g.add(pl); WALLS.push({ m: g, nx: -1, nz: 0, scr: true }); } }   // 那面牆被鏡頭切低時門一起藏起來
   // 大講堂裡的三根柱子（照平面圖：大講堂正中間那一排，落在格線交點上，前後兩排椅子之間走得過去）
   for (const gx of [6.5, 9.5, 12.5]) { const x = gwx(gx), z = gwz(6.5), pg = new THREE.Group(); house.add(pg); const pm = slab(pg, 0xf6ead6, x, WH / 2, z, .42, WH, .42); pm.material = lam(0xf6ead6, { transparent: true, opacity: .18, depthWrite: false }); pm.castShadow = false; tall(pg);   /* 一直都是半透明（Steven 要的），擋到人時再更淡 */ box(x - .21, x + .21, z - .21, z + .21); }
 }
@@ -735,15 +738,17 @@ for (const [gx, gy] of LVL.seats) {
 
 /* ───────── 庭院布景（固定亂數，每次一樣） ───────── */
 const KX = TS / 1.25;   // 戶外布景跟著格子放大的倍率
+/* 庭院樹叢、石頭、花：全景時道院有自己的松樹、樹籬，這些就淡出（不然兩套造景會疊在一起） */
+const DECOR = new THREE.Group(); scene.add(DECOR);
 function tree(x, z, col, s = 1) {
   x *= KX; z *= KX;
-  const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
+  const g = new THREE.Group(); g.position.set(x, 0, z); DECOR.add(g);
   pole(g, 0x8a5a44, 0, 1.1 * s, 0, .26 * s, 2.2 * s); blob(g, col, 0, 2.9 * s, 0, 1.35 * s, .9); blob(g, lighten(col, .15), .5 * s, 3.4 * s, .3 * s, .8 * s, .9);
   box(x - .35, x + .35, z - .35, z + .35); tall(g); return g;
 }
-function bush(x, z, s = 1, col = 0x58bd4e) { x *= KX; z *= KX; blob(scene, col, x, .45 * s, z, .7 * s, .8); blob(scene, lighten(col, .15), x + .5 * s, .3 * s, z + .2 * s, .45 * s, .8); box(x - .6 * s, x + .9 * s, z - .55 * s, z + .6 * s); }
-function flowers(x, z) { x *= KX; z *= KX; blob(scene, 0x5db548, x, .1, z, 1.1, .16, { cs: false }); const cs = [0xffffff, 0xffd24a, 0xff7ab0, 0xb08fff]; for (let k = 0; k < 8; k++) blob(scene, cs[k % 4], x + rr(-.8, .8), .28, z + rr(-.6, .6), .15, 1, { cs: false }); }
-function rock(x, z, s = 1) { x *= KX; z *= KX; blob(scene, 0x9a96e0, x, .35 * s, z, .7 * s, .7); blob(scene, 0xb4b0ee, x + .6 * s, .22 * s, z + .3 * s, .4 * s, .7); box(x - .6 * s, x + .9 * s, z - .55 * s, z + .6 * s); }
+function bush(x, z, s = 1, col = 0x58bd4e) { x *= KX; z *= KX; blob(DECOR, col, x, .45 * s, z, .7 * s, .8); blob(DECOR, lighten(col, .15), x + .5 * s, .3 * s, z + .2 * s, .45 * s, .8); box(x - .6 * s, x + .9 * s, z - .55 * s, z + .6 * s); }
+function flowers(x, z) { x *= KX; z *= KX; blob(DECOR, 0x5db548, x, .1, z, 1.1, .16, { cs: false }); const cs = [0xffffff, 0xffd24a, 0xff7ab0, 0xb08fff]; for (let k = 0; k < 8; k++) blob(DECOR, cs[k % 4], x + rr(-.8, .8), .28, z + rr(-.6, .6), .15, 1, { cs: false }); }
+function rock(x, z, s = 1) { x *= KX; z *= KX; blob(DECOR, 0x9a96e0, x, .35 * s, z, .7 * s, .7); blob(DECOR, 0xb4b0ee, x + .6 * s, .22 * s, z + .3 * s, .4 * s, .7); box(x - .6 * s, x + .9 * s, z - .55 * s, z + .6 * s); }
 tree(-19, -4, 0x6ccf6a, 1.1); tree(-17, 10, 0xff9fc2, 1); tree(18, 10, 0x58bd4e, 1.2); tree(-9, -13, 0xffb86b, 1.1); tree(9, -13.5, 0x58bd4e, 1); tree(20, -4, 0xff9fc2, .9); tree(-8, 18, 0x58bd4e, .9); tree(9, 19, 0x6ccf6a, 1);
 bush(-12, 14); bush(13, 15); bush(21.5, 4, .9); bush(-21.5, 4, 1.1); bush(0, -12.5); bush(-4, 22, .9);
 flowers(6, 13); flowers(-7, 14.5); flowers(15, -11); flowers(-15, -11);
@@ -751,15 +756,15 @@ rock(-22.5, -2); rock(22.5, 1, .8); rock(-4, -13.5, .9);
 // 大門外：步道一路鋪到廣場（新朋友在這裡排隊，一個一個從大門走進去）
 slab(scene, 0xe8d9bd, DOOR_X, .03, FRONT_Z + 4.5, TS * 3 + 1, .06, 9, { cs: false });
 // 公布欄
-{ const g = new THREE.Group(); g.position.set(-5.4, 0, FRONT_Z + 2.8); g.rotation.y = .35; scene.add(g);
+{ const g = new THREE.Group(); g.position.set(-5.4, 0, FRONT_Z + 5.6); g.rotation.y = .35;   // 在道院樓梯（大門兩側往外爬）前面，不跟樓梯疊在一起 scene.add(g);
   pole(g, 0x8a5a44, -.7, .7, 0, .07, 1.4); pole(g, 0x8a5a44, .7, .7, 0, .07, 1.4); slab(g, 0xc98d55, 0, 1.25, 0, 1.7, 1, .1);
-  slab(g, 0xffffff, -.35, 1.3, .06, .6, .7, .02); slab(g, 0xffe08a, .38, 1.2, .06, .55, .5, .02); box(-6.2, -4.6, FRONT_Z + 2.3, FRONT_Z + 3.3); }
+  slab(g, 0xffffff, -.35, 1.3, .06, .6, .7, .02); slab(g, 0xffe08a, .38, 1.2, .06, .55, .5, .02); box(-6.2, -4.6, FRONT_Z + 5.1, FRONT_Z + 6.1); }
 // 自動販賣機（隱藏運動飲料）
-{ const g = new THREE.Group(); g.position.set(5.6, 0, FRONT_Z + 2.8); scene.add(g);   // 正面朝外（跟講臺同方向），一進場就看得到賣什麼飲料
+{ const g = new THREE.Group(); g.position.set(5.6, 0, FRONT_Z + 5.6); scene.add(g);   // 正面朝外（跟講臺同方向），一進場就看得到賣什麼飲料
   slab(g, 0xe84a5f, 0, 1.05, 0, 1.1, 2.1, .8); slab(g, 0xbfe6ff, -.12, 1.35, .41, .7, 1.1, .02);
   [0x3aa0ff, 0xffd24a, 0x5ac46b, 0xff8a3c].forEach((col, i) => pole(g, col, -.35 + i * .16, 1.2, .42, .05, .22));
   slab(g, 0x2a2a30, -.12, .4, .41, .7, .18, .03); slab(g, 0xffffff, .38, 1.1, .41, .12, .3, .02);
-  box(5.0, 6.2, FRONT_Z + 2.35, FRONT_Z + 3.25); tall(g); }
+  box(5.0, 6.2, FRONT_Z + 5.15, FRONT_Z + 6.05); tall(g); }
 // 小貓（睡在門外）
 const CAT = new THREE.Group(); CAT.position.set(DOOR_X + 3.4, 0, FRONT_Z + .9); scene.add(CAT);   // 睡在大門外、門口右手邊
 {   // 橘色虎斑貓，蜷成一團睡覺：橢圓身體、圓頭、三角耳（粉紅內耳）、白色嘴邊和前腳、閉著的彎眼睛、粉紅鼻子、鬍鬚、尾巴繞到前面、背上一條條虎斑
@@ -784,8 +789,8 @@ const CAT = new THREE.Group(); CAT.position.set(DOOR_X + 3.4, 0, FRONT_Z + .9); 
   box(CAT.position.x - .45, CAT.position.x + .45, CAT.position.z - .4, CAT.position.z + .4); }
 const DECOS = [
   { id: 'cat', name: '小貓', icon: '🐱', x: DOOR_X + 3.4, z: FRONT_Z + .9, hw: .45, hd: .4 },
-  { id: 'board', name: '公布欄', icon: '📌', x: -5.4, z: FRONT_Z + 2.8, hw: .8, hd: .5 },
-  { id: 'vend', name: '販賣機', icon: '🥤', x: 5.6, z: FRONT_Z + 2.8, hw: .6, hd: .45 },
+  { id: 'board', name: '公布欄', icon: '📌', x: -5.4, z: FRONT_Z + 5.6, hw: .8, hd: .5 },
+  { id: 'vend', name: '販賣機', icon: '🥤', x: 5.6, z: FRONT_Z + 5.6, hw: .6, hd: .45 },
 ];
 /* ───────── Q 版人偶（荒誕派對的豆子身體＋服務背心＋小翅膀） ───────── */
 const PROFILE = [[0, .16], [.2, .17], [.28, .22], [.31, .32], [.31, .45], [.33, .55], [.42, .66], [.49, .8], [.51, .96], [.48, 1.12], [.4, 1.26], [.26, 1.36], [.12, 1.41], [0, 1.42]].map(([r, y]) => new THREE.Vector2(r, y));
@@ -1107,7 +1112,7 @@ const me = () => sim && sim.S.players[0];
 
 /* ───────── 尋路（0.5 格的網格 BFS，再拉直） ───────── */
 const CS = TS / 2, GO = -(Math.ceil(ISL_R / CS) * CS + CS / 2), GN = Math.ceil(-GO * 2 / CS);   // 格點對齊格子中心：一格寬的門、走廊中線一定有格點
-const blockedBox = (x, z, r = PR) => Math.hypot(x, z) > ISL_R - 1 || OBS.some(o => x > o.x0 - r && x < o.x1 + r && z > o.z0 - r && z < o.z1 + r);
+const blockedBox = (x, z, r = PR, me = false) => (me && STAGE_R && x > STAGE_R[0] - .8 && x < STAGE_R[1] + .8 && z > STAGE_R[2] - .8 && z < STAGE_R[3] + .8 && (r = .28), false) || Math.hypot(x, z) > ISL_R - 1 || OBS.some(o => !(me && o.stage) && x > o.x0 - r && x < o.x1 + r && z > o.z0 - r && z < o.z1 + r);   // me＝玩家：講臺可以從側邊台階走上去（新朋友、學長不行）
 // 人和人之間以「頭」的大小當邊界（頭比身體寬），站得再近頭也不會疊在一起
 const HEAD = .59;
 let CIRC = [];   // 每幀依新朋友、學長的位置重建
@@ -1284,7 +1289,7 @@ function npcView(n) {
   const k = clock - ENTER.last < 2.5 ? ++ENTER.k : (ENTER.k = 0); ENTER.last = clock;
   let x = 0, z = 0;
   for (let t = 0; t < 20; t++) {   // 找一個沒有東西、也不跟剛出現的人疊在一起的位置
-    x = DOOR_X + (Math.random() * 2 - 1) * (4 + k * .6); z = FRONT_Z + 4.5 + Math.random() * 3 + k * 1.2;
+    x = DOOR_X + (Math.random() * 2 - 1) * 2.6; z = FRONT_Z + 5 + Math.random() * 3.5 + k * 1.3;   // 從兩道樓梯中間的空檔走進來（不穿過樓梯）
     if (!blockedBox(x, z) && ![...VIEW.values()].some(o => Math.hypot(o.x - x, o.z - z) < 1.4)) break;
   }
   const doll = makeFriend(L);
@@ -1550,9 +1555,9 @@ function placePano(show) {
   PANOL.el.style.visibility = show ? 'visible' : 'hidden'; PANOLINE.style.display = show ? '' : 'none'; if (!show) return;
   const W = innerWidth, H = innerHeight, sp = (x, y, z) => { _v.set(x, y, z).project(camera); return [(_v.x + 1) / 2 * W, (1 - _v.y) / 2 * H]; };
   const [dx, dy] = sp(DOOR_X, 1.3, FRONT_Z), [, roofY] = sp(0, 3 * 1.35 * T_SY + 3.4 * T_SY, -T_SZ);
-  const cw = PANOL.el.offsetWidth, ch = PANOL.el.offsetHeight, top = SA.t + (W > H ? 128 : 190);
-  let cy = Math.max(top, roofY - ch - 26), cx = Math.min(W - cw / 2 - 12 - SA.r, Math.max(cw / 2 + 12 + SA.l, dx));
-  if (cy + ch > roofY + 6 && W > H) { cx = Math.min(W - cw / 2 - 12 - SA.r, dx + W * .3); cy = Math.max(top, dy - ch - 60); }   /* 橫式天空太矮：卡片移到旁邊 */
+  const cw = PANOL.el.offsetWidth, ch = PANOL.el.offsetHeight, top = SA.t + (W > H ? 128 : 190);   /* 右邊讓出 ↺ ↻ 旋轉鈕那一欄（72px），卡片不跟按鈕疊 */
+  let cy = Math.max(top, roofY - ch - 26), cx = Math.min(W - cw / 2 - 72 - SA.r, Math.max(cw / 2 + 12 + SA.l, dx));
+  if (cy + ch > roofY + 6 && W > H) { cx = Math.min(W - cw / 2 - 72 - SA.r, dx + W * .3); cy = Math.max(top, dy - ch - 60); }   /* 橫式天空太矮：卡片移到旁邊 */
   PANOL.el.style.transform = `translate(${cx - cw / 2}px, ${cy}px)`;
   const ln = PANOLINE.children; ln[0].setAttribute('x1', cx); ln[0].setAttribute('y1', cy + ch); ln[0].setAttribute('x2', dx); ln[0].setAttribute('y2', dy);
   for (const c of [ln[1], ln[2]]) { c.setAttribute('cx', dx); c.setAttribute('cy', dy); }
@@ -1723,14 +1728,14 @@ function moveStep(dt) {
   P.svx += (-(ax * k) / dt * .004 - P.sloshX * 40 - P.svx * 5) * dt; P.svz += (-(az * k) / dt * .004 - P.sloshZ * 40 - P.svz * 5) * dt;
   P.sloshX += P.svx * dt; P.sloshZ += P.svz * dt;
   let nx = P.x + P.vx * dt, nz = P.z + P.vz * dt;
-  if (!blockedBox(nx, P.z)) P.x = nx; else P.vx *= -.2;
-  if (!blockedBox(P.x, nz)) P.z = nz; else P.vz *= -.2;
+  if (!blockedBox(nx, P.z, PR, true)) P.x = nx; else P.vx *= -.2;
+  if (!blockedBox(P.x, nz, PR, true)) P.z = nz; else P.vz *= -.2;
   // 碰到人：推回邊界外、沿著邊緣滑開；撞得夠快兩人都晃一下
   for (const c of CIRC) {
     const dx = P.x - c.x, dz = P.z - c.z, d = Math.hypot(dx, dz), Rr = c.r + PR;
     if (d >= Rr || d === 0) continue;
     const ux = dx / d, uz = dz / d, px = c.x + ux * Rr, pz = c.z + uz * Rr;
-    if (!blockedBox(px, pz)) { P.x = px; P.z = pz; }
+    if (!blockedBox(px, pz, PR, true)) { P.x = px; P.z = pz; }
     const vn = P.vx * ux + P.vz * uz;
     if (vn < 0) { P.vx -= vn * ux; P.vz -= vn * uz; if (-vn > 1.5 && clock - (P.bumpT || 0) > .5) { P.bumpT = clock; ME.userData.sq = .18; ME.userData.tv += (ux > 0 ? 1 : -1) * 1.5; sfx('bump'); } }
   }
@@ -1767,14 +1772,14 @@ function update(dt) {
   clock += dt;
   const sp = moveStep(dt), walk = sp > .5, u = ME.userData;
   { const l = TRAIL[TRAIL.length - 1]; if (!l || Math.hypot(l[0] - P.x, l[1] - P.z) > .15) { TRAIL.push([P.x, P.z]); if (TRAIL.length > 80) TRAIL.shift(); } }
-  sim.move(0, wgx(P.x), wgy(P.z), sp < .3 && !P.path.length);
+  sim.move(0, wgx(P.x), wgy(Math.max(P.z, STAGE_FRONT)), sp < .3 && !P.path.length);   // 站在講臺上時，規則裡算在講臺前那一排
   sim.update(dt);
   if (!sim) return;
   if (walk !== wasWalk) { u.sq += walk ? -.12 : .14; wasWalk = walk; }
   if (walk) u.ph += dt * sp * 2.6;
   let df = P.face - ME.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); ME.rotation.y += df * Math.min(1, dt * 12);
   u.tilt += (-df * .02);
-  ME.position.set(P.x, 0, P.z);
+  ME.userData.y0 = (ME.userData.y0 || 0) + (stageH(P.x, P.z) - (ME.userData.y0 || 0)) * Math.min(1, dt * 14); ME.position.set(P.x, ME.userData.y0, P.z);   // 走上台階會升高
   const p = me();
   poseDoll(u, walk, sp, clock, carryMode(p.hand, P.fill)); springDoll(u, dt); holdInHand();
   LIQ.rotation.set(-Math.PI / 2 + P.sloshZ * 2.2, 0, -P.sloshX * 2.2);
@@ -1823,12 +1828,13 @@ function crowdStep(dt, t) {
   if (on && (crowdT -= dt) < 0 && CROWD.length < 12) {
     crowdT = .55 + Math.random() * .9;
     let x = 0, z = 0;
-    for (let k = 0; k < 12; k++) { x = DOOR_X + (Math.random() * 2 - 1) * 9; z = FRONT_Z + 11 + Math.random() * 9; if (!blockedBox(x, z) && !CROWD.some(c => Math.hypot(c.x - x, c.z - z) < 1.6)) break; }
+    for (let k = 0; k < 12; k++) { x = DOOR_X + (Math.random() * 2 - 1) * 6.5; z = FRONT_Z + 6.5 + Math.random() * 9; if (!blockedBox(x, z) && !CROWD.some(c => Math.hypot(c.x - x, c.z - z) < 1.6)) break; }
     const d = CROWD_POOL.pop() || makeFriend(pick(FRIEND_LOOKS)); d.visible = true; d.scale.setScalar(1); scene.add(d);
     CROWD.push({ d, x, z, tx: DOOR_X + (Math.random() * 2 - 1) * TS * 1.1, sp: 1.5 + Math.random() * .7, w: Math.random() * 6, a: 0 });
   }
   for (let i = CROWD.length - 1; i >= 0; i--) {
-    const c = CROWD[i], dx = c.tx - c.x + Math.sin(t * .9 + c.w) * .6, dz = FRONT_Z - .4 - c.z, L = Math.hypot(dx, dz) || 1;
+    const c = CROWD[i], wp = Math.abs(c.x - c.tx) > .4 && c.z > FRONT_Z + 4.2, gz = wp ? FRONT_Z + 4.6 : FRONT_Z - .4;   // 先走到兩道樓梯中間的空檔前面，再直直走進大門（不穿過樓梯）
+    const dx = c.tx - c.x + (wp ? Math.sin(t * .9 + c.w) * .6 : 0), dz = gz - c.z, L = Math.hypot(dx, dz) || 1;
     let nx = c.x + dx / L * c.sp * dt, nz = c.z + dz / L * c.sp * dt;
     if (blockedBox(nx, nz)) { nx = c.x + (dx >= 0 ? -1 : 1) * c.sp * dt; nz = c.z; if (blockedBox(nx, nz)) nx = c.x; }   // 碰到布告欄、販賣機就往旁邊繞
     for (const o of CROWD) if (o !== c) { const ox = nx - o.x, oz = nz - o.z, r = Math.hypot(ox, oz); if (r < .9 && r > 0) { nx += ox / r * (.9 - r) * .5; nz += oz / r * (.9 - r) * .5; } }   // 不互相穿過
@@ -1860,7 +1866,7 @@ function camStep(dt) {
   for (const w of WALLS) { if (w.scr) { w.m.visible = w.nx * sy + w.nz * cy >= -.25; continue; } if (!w.isTall) continue; const dp = w.nx * sy + w.nz * cy, want = (w.both ? Math.abs(dp) > .25 : dp < -.25) ? .22 : 1; if (Math.abs(w.a - want) < .002) continue; w.a += (want - w.a) * Math.min(1, dt * 6); w.m.scale.y = w.h * w.a; w.m.position.y = w.h * w.a / 2; }
   /* 道院：鏡頭退出大樓、越拉越遠就慢慢浮現；切回室內時跟著距離慢慢變透明再消失（不會瞬間不見） */
   { const n0 = camera.aspect < 1 ? 94 : 56, want = T_BOX.containsPoint(camera.position) ? 0 : Math.max(0, Math.min(1, (dist - n0) / (camera.aspect < 1 ? 36 : 34)));
-    templeA += (want - templeA) * Math.min(1, dt * 6); setTempleA(templeA); }
+    templeA += (want - templeA) * Math.min(1, dt * 6); setTempleA(templeA); DECOR.visible = templeA < .35; }
   scene.fog.near = Math.max(70, dist * .95); scene.fog.far = Math.max(160, dist * 2.2);   /* 全景時霧往後推，道院才不會白茫茫 */
   placePano(pano && dist > (camera.aspect < 1 ? 118 : 90));
   const off = Math.atan2(Math.sin(yaw - YAW), Math.cos(yaw - YAW)), cp = $('#compass'); cp.classList.toggle('on', running && Math.abs(off) > .06); cp.firstElementChild.style.transform = `rotate(${off}rad)`;
@@ -2039,7 +2045,7 @@ if (LINEUP) {
     LCAM = far.map((v, k) => v + (near[k] - v) * zoom);
   };
 }
-if (location.hash === '#debug') Object.assign(window, { __sim: () => sim, __P: P, __near: () => near && (near.kind + ':' + near.key), __targets: () => targets(), __showHand: showHand, __yaw: () => yaw, __dist: () => distTo_, __views: () => [...VIEW.entries()].map(([id, v]) => ({ id, x: v.x, z: v.z, seated: !!v.seated, wc: v.wc && v.wc.ph, front: v.front, backIn: v.backIn, entering: v.entering, path: v.path && v.path.length, rot: v.doll.rotation.y })), __interact: interact, __goTo: goTo, __findPath: findPath, __start: startGame, __cam: camera, __lens: setLens,
+if (location.hash === '#debug') Object.assign(window, { __scene: scene, __TEMPLE: TEMPLE, __OBS: OBS, __bb: blockedBox, __CIRC: () => CIRC, __sim: () => sim, __P: P, __near: () => near && (near.kind + ':' + near.key), __targets: () => targets(), __showHand: showHand, __yaw: () => yaw, __dist: () => distTo_, __views: () => [...VIEW.entries()].map(([id, v]) => ({ id, x: v.x, z: v.z, seated: !!v.seated, wc: v.wc && v.wc.ph, front: v.front, backIn: v.backIn, entering: v.entering, path: v.path && v.path.length, rot: v.doll.rotation.y })), __interact: interact, __goTo: goTo, __findPath: findPath, __start: startGame, __cam: camera, __lens: setLens,
   __tp: (x, z) => { P.x = x; P.z = z; P.vx = P.vz = 0; P.path = []; }, __w: { gwx, gwz, wgx, wgy, TS, STN }, __NEEDS: SIM.NEEDS, __THANKS: SIM.THANKS, __choice: k => [...document.querySelectorAll('#choiceRow button')].find(b => b.dataset.k === k).click() });
 </script>
 </body>

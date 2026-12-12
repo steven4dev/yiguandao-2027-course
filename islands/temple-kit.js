@@ -191,8 +191,10 @@ export function templeKit(THREE, scene) {
     if (ridgeHalf > 0) {
       mesh(new THREE.BoxGeometry(ridgeHalf * 2 + 0.3, 0.18, 0.18), ridgeMat, 0, h + 0.05, 0, g);
       for (const sx of [-1, 1]) {
-        const curl = mesh(new THREE.TorusGeometry(0.24, 0.07, 6, 12, Math.PI * 1.3), ridgeMat, sx * (ridgeHalf + 0.1), h + 0.32, 0, g);
-        curl.rotation.y = sx > 0 ? Math.PI : 0;
+        // 屋脊兩端的捲尾：弧的缺口朝上朝內、最低點壓進屋脊裡，看起來是從屋脊長出來的（以前缺口在下面，像浮在空中）
+        const curl = mesh(new THREE.TorusGeometry(0.24, 0.07, 6, 12, Math.PI * 1.3), ridgeMat, sx * (ridgeHalf + 0.05), h + 0.3, 0, g);
+        curl.rotation.set(0, sx > 0 ? Math.PI : 0, Math.PI / 2);
+        mesh(new THREE.BoxGeometry(0.16, 0.16, 0.14), ridgeMat, sx * (ridgeHalf + 0.05), h + 0.1, 0, g);   // 捲尾底座
       }
       gourd(0, h + 0.12, 0, 1.6, g);
     } else gourd(0, h - 0.05, 0, 1, g);
@@ -258,7 +260,7 @@ export function templeKit(THREE, scene) {
         mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.0, 8), lam(C.wall), px + ox, TOP + 0.5, pz + oz, T);
       roof(1.7, 1.7, 0.95, 0, 0.2, px, TOP + 1.0, pz, T);
     }
-    mesh(new THREE.BoxGeometry(1.4, 1.7, 1.4), whiteMat, BW / 2 - 1.6, TOP + 0.85, BZ - BD / 2 + 1.0, T);
+    // （頂樓右後方原本有一塊白色方塊，看起來像豆腐、又跟涼亭疊在一起，Steven 說拿掉）
     // 正門前左右對稱的白色樓梯：從地面兩側往中間爬，接到二樓外挑平台；一樓大門在平台底下
     const edgeZ = BZ + BD / 2 + 0.7, SW = 0.95, stairZ = edgeZ + SW / 2, STEPS = 9, X_IN = 1.4, X_OUT = 5.6;
     const run = (X_OUT - X_IN) / STEPS;
