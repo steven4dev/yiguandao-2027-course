@@ -66,7 +66,8 @@ export class Room extends DurableObject {
   watchers() { return this.sockets().filter((w) => this.att(w).watch === true); }
   sendWs(w, obj) { try { w.send(JSON.stringify(obj)); } catch (e) {} }
   toOthers(me, obj) { const t = JSON.stringify(obj); for (const w of this.sockets()) { const a = this.att(w); if (a.pid === me.pid) continue; try { w.send(t); } catch (e) {} } }
-  notifyWatched() { for (const p of this.list()) { const n = this.list().filter((q) => q.spec === p.slot).length; if (n !== (p.watchedN || 0)) { p.watchedN = n; this.sendPid(p.pid, { t: 'watched', n }); } } }
+  // 被觀看的人數＝打完來看的同修＋投影觀摩的導播鏡頭
+  notifyWatched() { const ws = this.watchers().filter((w) => w !== this.closing); for (const p of this.list()) { const n = this.list().filter((q) => q.spec === p.slot).length + ws.filter((w) => this.att(w).spec === p.slot).length; if (n !== (p.watchedN || 0)) { p.watchedN = n; this.sendPid(p.pid, { t: 'watched', n }); } } }
   sendPid(pid, obj) { for (const w of this.sockets()) if (this.att(w).pid === pid) this.sendWs(w, obj); }
   toAll(obj) { const t = JSON.stringify(obj); for (const w of this.sockets()) { try { w.send(t); } catch (e) {} } }
   pairOn() { return this.s.pair && this.list().length === 4; }
@@ -165,7 +166,8 @@ export class Room extends DurableObject {
       this.sendWs(ws, { t: 'welcome', pid: p.pid, slot: p.slot });
       await this.save(); this.broadcast(); return;
     }
-    if (a.watch) return;
+    // 投影觀摩的導播鏡頭：鏡頭跟著誰，就請誰送他附近的心魔過來（v）；同一時間只有被拍的那一位多送，其他人不受影響
+    if (a.watch) { if (m.t === 'spec' && s.phase === 'play') { const tgt = Number.isInteger(m.s) ? this.bySlot(m.s) : null; ws.serializeAttachment({ watch: true, spec: tgt && this.active(tgt) ? tgt.slot : -1 }); this.notifyWatched(); } return; }
     const me = this.byPid(a.pid); if (!me) return;
     const isHost = s.host === me.pid;
     if (m.t === 'set' && s.phase === 'lobby' && isHost) {
@@ -208,6 +210,7 @@ export class Room extends DurableObject {
       if (!Array.isArray(m.e) || m.e.length > 1000) return;
       const out = JSON.stringify({ t: 'v', s: me.slot, x: Math.round(+m.x || 0), y: Math.round(+m.y || 0), fx: +m.fx || 0, fy: +m.fy || 0, mv: m.mv ? 1 : 0, u: Number.isInteger(m.u) ? m.u : -1, e: m.e.map((n) => n | 0) });
       for (const q of this.list()) if (q.spec === me.slot) for (const w of this.sockets()) if (this.att(w).pid === q.pid) { try { w.send(out); } catch (e) {} }
+      for (const w of this.watchers()) if (this.att(w).spec === me.slot) { try { w.send(out); } catch (e) {} }
       return;
     }
     if (m.t === 'st' || m.t === 'dead' || m.t === 'fin') {
@@ -237,6 +240,7 @@ export class Room extends DurableObject {
   async webSocketClose(ws) {
     if (!this.s) return; const a = this.att(ws); this.closing = ws;
     if (a.pid && this.byPid(a.pid) && !this.isConnected(a.pid)) this.byPid(a.pid).dc = Date.now();
+    if (a.watch && a.spec >= 0) this.notifyWatched();   // 投影關掉：被拍的人就不用再送心魔
     await this.save(); this.broadcast(); this.closing = null;
   }
   async webSocketError(ws) { await this.webSocketClose(ws); }
