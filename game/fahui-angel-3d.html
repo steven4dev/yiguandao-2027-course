@@ -642,20 +642,25 @@ LVL.stations.forEach(({ c, x, y }) => BUILD[c](stationGroup(c, x, y)));
 const CHAIRS = [];
 for (const [gx, gy] of LVL.seats) {
   const x = gwx(gx), z = gwz(gy), g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = SEAT_FACE; house.add(g);   // 椅子面向講臺
-  /* 原木折疊椅（Steven 給的樣子）：兩側長斜桿從前腳一路斜上去當椅背柱、三條橫木椅背、木板椅面、後腳斜撐到椅面前緣、下方兩根橫桿。
-     椅背放低放後面：坐下的人背和頭都不會穿進椅背 */
-  const WD = 0xe9b56c, WDD = 0xd09a52;
+  /* 原木折疊椅（照 Steven 給的照片）：兩側長斜桿＝前腳一路斜上去當椅背柱（腳踩在椅面前方）；後腳在椅面後緣底下、幾乎垂直落地，
+     踩在椅背後面，前後跨距約 .8，看起來站得穩；長斜桿之間、後腳之間各兩根圓木橫撐；椅面是前後走向的木條；椅背兩片寬橫板；
+     椅面後緣有一小段弧形連桿掛在長斜桿上。坐下的人背和頭不會穿進椅背 */
+  const WD = 0xc98d4e, WDD = 0x9a6331, WDL = 0xdba366;
   const rod = (c, x, y1, z1, y2, z2, w = .05, d = .045) => { const dy = y2 - y1, dz = z2 - z1, L = Math.hypot(dy, dz); return put(boxU, LM(c), g, x, (y1 + y2) / 2, (z1 + z2) / 2, w, L, d, { rx: Math.atan2(dz, dy) }); };
-  const railZ = y => .32 - y / 1.05 * .82;                                   // 長斜桿：前腳 (y0, z.32) → 椅背頂 (y1.05, z-.5)；腳要踩得比椅面寬，才不會像要翻倒
+  const rung = (c, y, zz, w) => pole(g, c, 0, y, zz, .018, w, { rz: Math.PI / 2 });
+  const railZ = y => .3 - y / 1.05 * .8;                                    // 長斜桿：前腳 (y0, z.3) → 椅背頂 (y1.05, z-.5)
+  const legZ = y => -.48 + y / .44 * .2;                                     // 後腳：地上 (z-.48) → 椅面後緣底下 (y.44, z-.28)，幾乎垂直
   for (const sx of [-1, 1]) {
-    rod(WD, sx * .29, 0, .32, 1.05, -.5, .055, .05);                        // 長斜桿（前腳＋椅背柱）
-    rod(WDD, sx * .25, 0, -.58, .45, .2, .055, .05);                       // 後腳：從椅背後方斜撐到椅面前緣（底下前後跨距 .9，比椅背還外面）
-    slab(g, WDD, sx * .29, .015, .3, .07, .03, .1); slab(g, WDD, sx * .25, .015, -.56, .07, .03, .1);   // 腳底小木墊
+    rod(WD, sx * .29, 0, .3, 1.05, -.5, .055, .06);                         // 長斜桿（前腳＋椅背柱）
+    rod(WDD, sx * .225, 0, -.48, .44, -.28, .05, .05);                     // 後腳
+    rod(WDD, sx * .255, .45, -.25, .7, railZ(.7) + .03, .035, .035);         // 椅面後緣掛到長斜桿的小連桿
   }
-  slab(g, WD, 0, .46, -.06, .56, .05, .56); slab(g, WDD, 0, .43, -.06, .5, .02, .5);   // 木板椅面
-  for (const y of [.7, .83, .96]) put(boxU, LM(WD), g, 0, y, railZ(y) - .03, .62, .07, .025, { rx: Math.atan2(-.82, 1.05) });   // 三條橫木椅背
-  slab(g, WD, 0, .14, railZ(.14), .58, .04, .04); slab(g, WDD, 0, .14, -.58 + .14 / .45 * .78, .5, .04, .04);   // 下方橫桿
-  box(x - .35, x + .35, z - .34, z + .6); CHAIRS.push({ gx, gy, x, z, g });   // 椅背在南邊（+z）
+  for (let k = 0; k < 6; k++) slab(g, k % 2 ? WD : WDL, -.22 + k * .088, .46, -.01, .074, .035, .52);   // 椅面：前後走向的木條
+  slab(g, WDD, 0, .43, .22, .5, .04, .04); slab(g, WDD, 0, .43, -.24, .5, .04, .04);                  // 椅面底下前後兩根托木
+  for (const y of [.8, .96]) put(boxU, LM(WD), g, 0, y, railZ(y) - .035, .6, .1, .025, { rx: Math.atan2(-.8, 1.05) });   // 椅背兩片寬橫板
+  for (const y of [.1, .24]) rung(WDD, y, railZ(y), .58);                  // 長斜桿之間兩根圓木橫撐
+  for (const y of [.1, .26]) rung(WDD, y, legZ(y), .45);                   // 後腳之間兩根圓木橫撐
+  box(x - .35, x + .35, z - .33, z + .52); CHAIRS.push({ gx, gy, x, z, g });   // 椅背在南邊（+z）
 }
 
 /* ───────── 庭院布景（固定亂數，每次一樣） ───────── */
