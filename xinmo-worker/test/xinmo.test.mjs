@@ -122,6 +122,18 @@ console.log('看得到同修：位置、三寶特效、觀看');
   cs.forEach((c) => c.close());
 }
 
+console.log('投影觀摩的導播鏡頭');
+{
+  const { code, cs } = await room(2); const [A, B] = cs; const W = await new C(code, 'W').connect({ watch: true }); await go(cs);
+  A.send({ t: 'fx', k: 0, x: 1, y: 2 }); A.send({ t: 'p', x: 5, y: 6, fx: 0, fy: 100, mv: 1, hp: 100 }); await until(() => W.got('fx').length && W.got('p').length); ok(true, '觀摩收得到三寶特效和位置');
+  W.send({ t: 'spec', s: 0 }); await until(() => A.got('watched').length); ok(A.got('watched').at(-1).n === 1 && !B.got('watched').length, '導播鏡頭跟著誰，誰才收到 watched');
+  A.send({ t: 'v', x: 3, y: 4, e: [1, 0, 5, 5] }); await until(() => W.got('v').length); ok(W.got('v')[0].s === 0 && B.got('v').length === 0, '心魔畫面只轉給投影');
+  W.send({ t: 'spec', s: 1 }); await until(() => A.got('watched').at(-1).n === 0 && B.got('watched').length); ok(B.got('watched').at(-1).n === 1, '換人：前一位停送、下一位開始送');
+  W.send({ t: 'spec', s: 9 }); await until(() => B.got('watched').at(-1).n === 0); ok(true, '不存在的座位：不拍任何人');
+  W.send({ t: 'spec', s: 1 }); await until(() => B.got('watched').at(-1).n === 1); W.close(); await until(() => B.got('watched').at(-1).n === 0); ok(true, '投影關掉：被拍的人自動停送');
+  cs.forEach((c) => c.close());
+}
+
 console.log('五分鐘共修逾時');
 {
   const { cs } = await room(2); await go(cs); cs[0].send({ t: 'fin', score: 10 });

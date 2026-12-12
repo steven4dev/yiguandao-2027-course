@@ -20,6 +20,7 @@ Cloudflare Worker + Durable Objects。一座練功坊＝一個 Durable Object（
 |---|---|---|
 | → | `join {pid?, name, kun}` | 進坊；重連時帶回通行碼 `pid` 拿回原座位 |
 | → | `join {watch:true}` | 投影觀摩，不佔座位、最多 8 個 |
+| → | `spec {s}`（觀摩送） | 投影的導播鏡頭跟著第 s 位；那位同修收到 `watched`，開始送附近的心魔 `v` 給投影（2026/12/12 新增，需重新部署） |
 | → | `set {mode?, pair?}` | 坊主改切磋方式（大家要重新就位） |
 | → | `profile {name?, kun?}` / `ready {ready}` | 改暱稱、乾坤／就位 |
 | → | `st {score, kills, hp, mhp, lv, gt}` | 遊戲中每 0.5 秒回報一次（分數只增不減） |
@@ -44,7 +45,7 @@ HTTP：`POST /api/create` 建坊 → `{code}`；`GET /api/room/<坊號>` 查坊�
 ```bash
 cd xinmo-worker && npm install
 npx wrangler dev --local --port 8788 --var COUNTDOWN_MS:200 --var DC_GRACE_MS:1200 --var GIFT_GAP_MS:300 --var TIMED_CAP_MS:4000
-node test/xinmo.test.mjs     # 32 項：建坊就位、坊主權限、分數、贈一關、兩種結算、收圓、兩兩相扶、斷線重連、觀摩、逾時
+node test/xinmo.test.mjs     # 46 項：建坊就位、坊主權限、分數、贈一關、兩種結算、收圓、兩兩相扶、斷線重連、觀摩、逾時
 ```
 遊戲接本機伺服器：`http://localhost:8765/islands/xinmo-game/?mp=http://localhost:8788`。
 兩個自動駕駛對打：`?mp=…&bot&mpauto&norender&ff=14&mode=timed&name=甲` 建坊，另一個加 `&room=坊號` 加入，就位後自動打完一回。
