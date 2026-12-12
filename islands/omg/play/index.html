@@ -247,13 +247,14 @@ body.play #soundHint{top:calc(62px + env(safe-area-inset-top))}
 #ver{position:fixed;right:8px;bottom:calc(4px + env(safe-area-inset-bottom));font-size:11px;color:#fff;opacity:.55;text-shadow:0 1px 2px rgba(0,0,0,.5);pointer-events:none;font-variant-numeric:tabular-nums;z-index:40}body.touch #ver{right:auto;left:50%;transform:translateX(-50%);bottom:calc(2px + env(safe-area-inset-bottom))}
 #info{position:fixed;left:0;right:0;bottom:4px;text-align:center;font-size:11px;color:#ffffffcc;text-shadow:0 1px 2px rgba(0,0,0,.4);pointer-events:none}
 body.touch #info,body:has(#lobby.on) #info,body:has(#menu.on) #info,body:has(#lobby.on) #touch{display:none}
-/* 開始畫面設定列（v261212.78）：人數、血量、幾分勝各自一個深色框（標題小字收在框裡上緣），加上 ？ 和 LINE，五樣平均分配 */
+/* 開始畫面設定列（v261212.80）：標題小字在框外上方，框裡只放人數滾輪／3、5 按鍵；？和 LINE 對齊框的中線，五樣平均分配 */
 #menu .opts{justify-content:space-between;align-items:flex-end;gap:4px;margin-top:0}
-#menu .og{position:static;flex-direction:column;align-items:center;gap:5px;padding:7px 8px 8px;border-radius:12px;background:rgba(0,0,0,.28)}
-#menu .og .lbl{position:static;font-size:11px;line-height:1.1;opacity:.9;color:var(--sub)}#menu .og .lbl .tp{font-weight:400;margin-right:1px}
-#menu .og .seg{flex:none;background:transparent;padding:0;gap:4px}#menu .og .seg .num,#menu .seg.hps .num{width:32px;height:32px;flex:none;font-size:16px}
-#menu .og .wheel{width:46px;height:32px}
-#menu .opts #qq,#menu .opts .qq.ln{margin-left:0;margin-bottom:5px;width:38px;height:38px}   /* ？和 LINE 對齊框裡數字那一行（不是對齊整個框的中間） */
+#menu .og{position:static;flex-direction:column;align-items:center;gap:4px;padding:0;background:none}
+#menu .og .lbl{position:static;font-size:11.5px;line-height:1.1;opacity:.9;color:var(--sub)}#menu .og .lbl .tp{font-weight:400;margin-right:1px}
+#menu .og .seg{flex:none;background:rgba(0,0,0,.28);padding:6px 8px;gap:4px;border-radius:12px}#menu .og .seg .num,#menu .seg.hps .num{width:32px;height:32px;flex:none;font-size:16px}
+#menu .og .wheel{width:52px;height:44px}
+#menu .opts #qq,#menu .opts .qq.ln{margin:3px 0;width:38px;height:38px}   /* ？（說明）和 LINE（分享）上面也有小字標題，跟左邊三個框同一套 */
+@media (max-width:350px){#menu .og .seg{padding:6px 5px;gap:2px}#menu .og .seg .num,#menu .seg.hps .num{width:28px}#menu .og .wheel{width:44px}#menu .opts #qq,#menu .opts .qq.ln{width:34px;height:34px;margin:5px 0}}   /* 很窄的手機（如 iPhone SE 一代）：按鍵縮一點，五樣才不會黏在一起 */
 @media (max-aspect-ratio:11/10){body.isle #menu .logo,body.embed #menu .logo{margin-top:max(clamp(6px,3.5vh,36px),48px)}}   /* 左上有「回全真島」時，標題往下讓，不被壓到 */
 </style>
 </head>
@@ -298,7 +299,7 @@ const LOOK = await import(`./packs/${PK}/look.js?v=74`);
 const ROSTER = PACK.roster, OBS_DATA = PACK.obs;   // 比賽規則（單機在這裡跑，連線在 Cloudflare 的島上跑，同一份）
 
 /* ───────── 參數與網址測試開關 ───────── */
-const VER = 'v261212.79';   // 格式：v年月日.當天第幾版（每次更新都要改）
+const VER = 'v261212.80';   // 格式：v年月日.當天第幾版（每次更新都要改）
 document.getElementById('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
 const FF = Math.max(1, +Q.get('ff') || 1);      // 快轉倍率（測試用）
@@ -955,7 +956,7 @@ function showMenu() {
     <div id="ring">${ROSTER.map((r, i) => `<div class="cd" data-i="${i}">${LIVE.ok() ? `<canvas width="${LIVE.res}" height="${LIVE.res + LIVE.top}" aria-label="${r.name}"></canvas>` : previews[r.id] ? `<img src="${previews[r.id]}" alt="${r.name}" draggable="false">` : ''}</div>`).join('')}</div>
     <div class="sheet glass">
       <div id="pinfo">${ROSTER.map(r => `<div class="pi"><div class="nm" style="--c:${hex(r.color)}">${r.name}</div><div class="mv"><span><i>普攻</i>${r.atk}</span><span><i>大招</i>${r.ult}</span></div><p>${phr(LOOK.desc[r.id])}</p></div>`).join('')}</div>
-      <div class="opts"><div class="og"><span class="lbl">人數</span><div class="wheel" id="nWh" role="spinbutton" tabindex="0" aria-label="人數" aria-valuemin="2" aria-valuemax="7" aria-valuenow="${G.total}"><div class="wt">${[2, 3, 4, 5, 6, 7].map(n => `<span>${n}</span>`).join('')}</div></div></div><div class="og"><span class="lbl"><b class="ht">♥</b>${HPW}</span><div class="seg hps">${[3, 5].map(n => `<button class="num hpn ${n === G.hp ? 'sel' : ''}" data-hp="${n}" aria-label="每人 ${n} 點${HPW}">${n}</button>`).join('')}</div></div><div class="og"><span class="lbl"><b class="tp">🏆</b>幾分勝</span><div class="seg wns">${[3, 5].map(n => `<button class="num ${n === G.win ? 'sel' : ''}" data-win="${n}" aria-label="先拿到 ${n} 分獲勝">${n}</button>`).join('')}</div></div><button class="qq" id="qq" aria-label="玩法">？</button><button class="qq ln" id="lnM" aria-label="分享到 LINE">${LINE_SVG}</button></div>
+      <div class="opts"><div class="og"><span class="lbl">人數</span><div class="wheel" id="nWh" role="spinbutton" tabindex="0" aria-label="人數" aria-valuemin="2" aria-valuemax="7" aria-valuenow="${G.total}"><div class="wt">${[2, 3, 4, 5, 6, 7].map(n => `<span>${n}</span>`).join('')}</div></div></div><div class="og"><span class="lbl"><b class="ht">♥</b>${HPW}</span><div class="seg hps">${[3, 5].map(n => `<button class="num hpn ${n === G.hp ? 'sel' : ''}" data-hp="${n}" aria-label="每人 ${n} 點${HPW}">${n}</button>`).join('')}</div></div><div class="og"><span class="lbl"><b class="tp">🏆</b>幾分勝</span><div class="seg wns">${[3, 5].map(n => `<button class="num ${n === G.win ? 'sel' : ''}" data-win="${n}" aria-label="先拿到 ${n} 分獲勝">${n}</button>`).join('')}</div></div><div class="og"><span class="lbl">說明</span><button class="qq" id="qq" aria-label="玩法說明">？</button></div><div class="og"><span class="lbl">分享</span><button class="qq ln" id="lnM" aria-label="分享到 LINE">${LINE_SVG}</button></div></div>
       <div class="ctas"><button class="go" id="go">單機開打</button><button class="go tr" id="trM" aria-label="練功坊：對手站著不動，給新手練習">練功坊</button><button class="go alt" id="goNet">揪團上島</button></div>
     </div>
   </div>
