@@ -341,7 +341,7 @@ export function createSim(G, o) {
   }
   function afterEnd() {
     if (G.demo) { startRound(); G.cnt = .2; return; }
-    const champ = G.chars.find(c => c.score >= WIN);
+    const champ = G.chars.find(c => c.score >= (G.win === 3 || G.win === 5 ? G.win : WIN));   // G.win：開打前選的「幾分勝」（3 或 5）
     if (champ) { G.phase = 'over'; big(`🏆 <span style="color:${hex(champ.def.color)}">${champ.def.name}</span> 贏得比賽！`); if (o.over) o.over(champ); }
     else { big(''); startRound(); }
   }

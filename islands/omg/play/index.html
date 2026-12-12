@@ -247,6 +247,14 @@ body.play #soundHint{top:calc(62px + env(safe-area-inset-top))}
 #ver{position:fixed;right:8px;bottom:calc(4px + env(safe-area-inset-bottom));font-size:11px;color:#fff;opacity:.55;text-shadow:0 1px 2px rgba(0,0,0,.5);pointer-events:none;font-variant-numeric:tabular-nums;z-index:40}body.touch #ver{right:auto;left:50%;transform:translateX(-50%);bottom:calc(2px + env(safe-area-inset-bottom))}
 #info{position:fixed;left:0;right:0;bottom:4px;text-align:center;font-size:11px;color:#ffffffcc;text-shadow:0 1px 2px rgba(0,0,0,.4);pointer-events:none}
 body.touch #info,body:has(#lobby.on) #info,body:has(#menu.on) #info,body:has(#lobby.on) #touch{display:none}
+/* 開始畫面設定列（v261212.78）：人數、血量、幾分勝各自一個深色框（標題小字收在框裡上緣），加上 ？ 和 LINE，五樣平均分配 */
+#menu .opts{justify-content:space-between;align-items:center;gap:4px;margin-top:0}
+#menu .og{position:static;flex-direction:column;align-items:center;gap:5px;padding:7px 8px 8px;border-radius:12px;background:rgba(0,0,0,.28)}
+#menu .og .lbl{position:static;font-size:11px;line-height:1.1;opacity:.9;color:var(--sub)}#menu .og .lbl .tp{font-weight:400;margin-right:1px}
+#menu .og .seg{flex:none;background:transparent;padding:0;gap:4px}#menu .og .seg .num,#menu .seg.hps .num{width:32px;height:32px;flex:none;font-size:16px}
+#menu .og .wheel{width:46px;height:32px}
+#menu .opts #qq,#menu .opts .qq.ln{margin-left:0;width:38px;height:38px}
+@media (max-aspect-ratio:11/10){body.isle #menu .logo,body.embed #menu .logo{margin-top:max(clamp(6px,3.5vh,36px),48px)}}   /* 左上有「回全真島」時，標題往下讓，不被壓到 */
 </style>
 </head>
 <body>
@@ -281,24 +289,25 @@ body.touch #info,body:has(#lobby.on) #info,body:has(#menu.on) #info,body:has(#lo
 </script>
 <script type="module">
 import * as THREE from 'three';
-import { S, SPD, APO, HEXV, CR0, ZANG, ZN, hexD, zoneAt, STK, ZS, ZSN, ISLAND_SEED, createSim, MAXF } from './sim.js?v=77';
+import { S, SPD, APO, HEXV, CR0, ZANG, ZN, hexD, zoneAt, STK, ZS, ZSN, ISLAND_SEED, createSim, MAXF } from './sim.js?v=78';
 // 角色包：網址 ?pack= 選哪一包（預設基本款；龍選要加 ?pack=longxuan）。規則（伺服器也用同一份）＋畫面（人偶、布景、特效）
 const PACK_IDS = ['longxuan', 'base'], PK = PACK_IDS.includes(new URLSearchParams(location.search).get('pack')) ? new URLSearchParams(location.search).get('pack') : 'base';   // 沒指定就是基本款
-const PACK = (await import(`./packs/${PK}/rules.js?v=77`)).default;
+const PACK = (await import(`./packs/${PK}/rules.js?v=78`)).default;
 document.title = { longxuan: '荒誕派對・龍選' }[PK] || '荒誕派對';   // 分頁標題：基本款「荒誕派對」，其他角色包加上名字
 const LOOK = await import(`./packs/${PK}/look.js?v=74`);
 const ROSTER = PACK.roster, OBS_DATA = PACK.obs;   // 比賽規則（單機在這裡跑，連線在 Cloudflare 的島上跑，同一份）
 
 /* ───────── 參數與網址測試開關 ───────── */
-const VER = 'v261212.77';   // 格式：v年月日.當天第幾版（每次更新都要改）
+const VER = 'v261212.78';   // 格式：v年月日.當天第幾版（每次更新都要改）
 document.getElementById('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
 const FF = Math.max(1, +Q.get('ff') || 1);      // 快轉倍率（測試用）
 const BOT = Q.has('bot');                        // 玩家也交給 AI（測試用）
 const GOD = Q.has('god');                        // 玩家無敵（測試用）
-const WIN_SCORE = +Q.get('win') || 5;
+const WIN_Q = [3, 5].includes(+Q.get('win')) ? +Q.get('win') : 0;   // 網址 ?win=3 或 5 可以直接指定（測試用）；平常用開始畫面的「幾分勝」
 
 /* ───────── 場地幾何、角色資料、比賽規則都在 sim.js ───────── */
+const HPW = PK === 'longxuan' ? '面子' : '血量', HPOUT = PK === 'longxuan' ? '社死' : '出局';   // 基本款叫「血量」、扣光「出局」；龍選維持「面子」「社死」的梗
 const ICON = { stun: '💫', slow: '🐌', crystal: '🔮', orz: '😵', fear: '😱', ice: '🧊', slip: '🛢️', guilt: '😔', dark: '⚫' };
 
 /* ───────── three 場景：柔和粉彩低多邊形，即時柔影 ───────── */
@@ -326,7 +335,7 @@ function resize() {
 addEventListener('resize', resize); resize();
 
 /* 材質與共用幾何 */
-const { createWorld } = await import('./world.js?v=77');
+const { createWorld } = await import('./world.js?v=78');
 const W = createWorld(LOOK, scene);   // 島（七區地台＋布景）和人偶都在 world.js，群島上的荒誕派對島也用同一份
 const { toonGrad, _m, LM, TM, ico, cylU, boxU, coneU, sphG, octU, lighten, darken, put, blob, pole, slab, cone, glow, rr, faceCenter, PS, pz, pw, TALL, tallReg, OBS, reg, tree, palm, bamboo, rock, bush, flowerBed, groundDetail, _post, after0, LK, decorate, scatter, vertexProps, zones, GRASS, buildIsland, PERSON_PROFILE, personGeo, limbGeo, legGeo, dotGeo, smileGeo, robeGeo, lam, inkMat, blushMat, ARM_REST, RING_Y, bodyR, bandGeo, sceneTint, makeDoll, poseDoll } = W;
 /* 天空與海 */
@@ -409,7 +418,7 @@ const LIVE = (() => {
 })();
 
 /* ───────── 遊戲狀態 ───────── */
-const G = { phase: 'menu', t: 0, rt: 0, cnt: 0, round: 0, chars: [], projs: [], fx: [], timers: [], me: null, centerR: CR0, warnTxt: '', sinkOrder: [], endT: 0, pick: PACK.roster[0].id, total: 4, hp: (() => { try { return localStorage.getItem('omg-hp') === '5' ? 5 : 3; } catch (e) { return 3; } })(), maxf: 5 };
+const G = { phase: 'menu', t: 0, rt: 0, cnt: 0, round: 0, chars: [], projs: [], fx: [], timers: [], me: null, centerR: CR0, warnTxt: '', sinkOrder: [], endT: 0, pick: PACK.roster[0].id, total: 4, win: WIN_Q || (() => { try { return localStorage.getItem('omg-win') === '3' ? 3 : 5; } catch (e) { return 5; } })(), hp: (() => { try { return localStorage.getItem('omg-hp') === '5' ? 5 : 3; } catch (e) { return 3; } })(), maxf: 5 };
 /* 連線對戰：整場由 Cloudflare 伺服器跑（sim.js），每支手機都送操作、收快照（role 'client'） */
 const MP_API = (Q.get('mp') || 'https://omg-room.yiguandao2027.workers.dev').replace(/\/+$/, '');
 const NET = { role: '', ws: null, code: '', slot: -1, st: null, ev: [], mute: 0, snapT: 0, inT: 0, lastIn: '', watch: false, gameId: -1, lastPhase: '', tries: 0, leaving: false, projs: new Map(), age: 0, ids: '', prevPh: '' };
@@ -614,7 +623,7 @@ const sfx = (k, i) => { if ((!G.demo || G.mvd) && sfx0[k]) sfx0[k](i); };   // �
 /* ───────── 比賽（規則在 sim.js；這裡只管人偶、標籤、畫面） ───────── */
 const SIM = createSim(G, {
   pack: PACK,
-  zones, win: WIN_SCORE, god: GOD, bot: BOT,
+  zones, win: 5, god: GOD, bot: BOT,
   emit: (n, ...a) => { const f = FXT[n]; if (f) try { f(...a); } catch (e) { } },
   made: c => { c.mesh = makeDoll(c.def); const lab = document.createElement('div'); lab.className = 'lab' + (c.human ? ' me' : ''); $('labels').appendChild(lab); c.lab = lab; },
   round: onRound, hud: () => updHud(), over: () => setTimeout(showResult, 2400)
@@ -946,12 +955,12 @@ function showMenu() {
     <div id="ring">${ROSTER.map((r, i) => `<div class="cd" data-i="${i}">${LIVE.ok() ? `<canvas width="${LIVE.res}" height="${LIVE.res + LIVE.top}" aria-label="${r.name}"></canvas>` : previews[r.id] ? `<img src="${previews[r.id]}" alt="${r.name}" draggable="false">` : ''}</div>`).join('')}</div>
     <div class="sheet glass">
       <div id="pinfo">${ROSTER.map(r => `<div class="pi"><div class="nm" style="--c:${hex(r.color)}">${r.name}</div><div class="mv"><span><i>普攻</i>${r.atk}</span><span><i>大招</i>${r.ult}</span></div><p>${phr(LOOK.desc[r.id])}</p></div>`).join('')}</div>
-      <div class="opts"><div class="og"><span class="lbl">人數</span><div class="wheel" id="nWh" role="spinbutton" tabindex="0" aria-label="人數" aria-valuemin="2" aria-valuemax="7" aria-valuenow="${G.total}"><div class="wt">${[2, 3, 4, 5, 6, 7].map(n => `<span>${n}</span>`).join('')}</div></div></div><div class="og"><span class="lbl"><b class="ht">♥</b>面子</span><div class="seg hps">${[3, 5].map(n => `<button class="num hpn ${n === G.hp ? 'sel' : ''}" data-hp="${n}" aria-label="每人 ${n} 點面子">${n}</button>`).join('')}</div></div><button class="qq" id="qq" aria-label="玩法">？</button><button class="qq ln" id="lnM" aria-label="分享到 LINE">${LINE_SVG}</button></div>
+      <div class="opts"><div class="og"><span class="lbl">人數</span><div class="wheel" id="nWh" role="spinbutton" tabindex="0" aria-label="人數" aria-valuemin="2" aria-valuemax="7" aria-valuenow="${G.total}"><div class="wt">${[2, 3, 4, 5, 6, 7].map(n => `<span>${n}</span>`).join('')}</div></div></div><div class="og"><span class="lbl"><b class="ht">♥</b>${HPW}</span><div class="seg hps">${[3, 5].map(n => `<button class="num hpn ${n === G.hp ? 'sel' : ''}" data-hp="${n}" aria-label="每人 ${n} 點${HPW}">${n}</button>`).join('')}</div></div><div class="og"><span class="lbl"><b class="tp">🏆</b>幾分勝</span><div class="seg wns">${[3, 5].map(n => `<button class="num ${n === G.win ? 'sel' : ''}" data-win="${n}" aria-label="先拿到 ${n} 分獲勝">${n}</button>`).join('')}</div></div><button class="qq" id="qq" aria-label="玩法">？</button><button class="qq ln" id="lnM" aria-label="分享到 LINE">${LINE_SVG}</button></div>
       <div class="ctas"><button class="go" id="go">單機開打</button><button class="go tr" id="trM" aria-label="練功坊：對手站著不動，給新手練習">練功坊</button><button class="go alt" id="goNet">揪團上島</button></div>
     </div>
   </div>
   <div class="help" id="help" role="dialog" aria-label="說明"><div class="htabs"><button class="on" data-t="rule">玩法</button><button data-t="mv">招式表</button></div><div class="mvlens" role="group" aria-label="示範鏡頭倍數"><button type="button" data-z=".5" aria-label="0.5 倍：看遠一點">.5</button><button type="button" data-z="1" aria-label="1 倍：標準">×1</button><button type="button" data-z="2" aria-label="2 倍：特寫看特效">×2</button></div><button class="hclose" aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/></svg></button>
-    <div class="hpg" data-p="rule">最後還站著的人拿 1 分，先拿到 ${WIN_SCORE} 分獲勝。每人 3 或 5 點面子（開打前自己選），歸零就社死；掉出島外直接淘汰。能量滿了才能放大招。外圍區會一區一區沉入海中，最後在中央決戰。</div>
+    <div class="hpg" data-p="rule">最後還站著的人拿 1 分，先拿到 3 或 5 分獲勝（開打前自己選）。每人 3 或 5 點${HPW}（被打中扣一點），歸零就${HPOUT}；掉出島外直接淘汰。能量滿了才能放大招。外圍區會一區一區沉入海中，最後在中央決戰。</div>
     <div class="hpg" data-p="mv" hidden><div class="mvpick">${ROSTER.map(r => `<button data-id="${r.id}" style="--k:${hex(r.color)}" aria-label="${r.name}">${previews[r.id] ? `<img src="${previews[r.id]}" alt="">` : ''}</button>`).join('')}</div><div class="mvbox"></div></div></div>`;
   let pos = ROSTER.findIndex(r => r.id === G.pick), target = pos, drag = null, lastSel = -1;
   const ring = $('ring'), cards = [...ring.querySelectorAll('.cd')];
@@ -996,6 +1005,7 @@ function showMenu() {
   ring.addEventListener('wheel', e => { e.preventDefault(); target = Math.round(target) + ((e.deltaX || e.deltaY) > 0 ? 1 : -1); }, { passive: false });
   addEventListener('keydown', function kk(e) { if (G.phase !== 'menu' && !G.demo) { removeEventListener('keydown', kk); return; } if (!$('menu').classList.contains('on') || (e.target && e.target.tagName === 'INPUT')) return; if (e.code === 'ArrowLeft') target = Math.round(target) - 1; if (e.code === 'ArrowRight') target = Math.round(target) + 1; if (e.code === 'Enter') $('go').click(); });
   wheelPick($('nWh'), [2, 3, 4, 5, 6, 7], G.total, v => G.total = v);
+  m.querySelectorAll('.num[data-win]').forEach(b => b.onclick = () => { G.win = +b.dataset.win; try { localStorage.setItem('omg-win', G.win); } catch (e) { } m.querySelectorAll('.num[data-win]').forEach(x => x.classList.toggle('sel', x === b)); });
   m.querySelectorAll('.num[data-hp]').forEach(b => b.onclick = () => { G.hp = +b.dataset.hp; try { localStorage.setItem('omg-hp', G.hp); } catch (e) { } m.querySelectorAll('.num[data-hp]').forEach(x => x.classList.toggle('sel', x === b)); });
   $('go').onclick = () => { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume(); } catch (e) { } music.start(); startMatch(G.pick, G.total); };
   $('goNet').onclick = () => { audioOn(); netOpen(''); };
@@ -1455,13 +1465,15 @@ function lobbyRoom() {
   <div class="cols"><div class="colL glass"><div class="ttl">島上的人（${m.players.length}／${Math.max(m.total, m.players.length)}）${m.total > m.players.length ? `・電腦補 ${m.total - m.players.length} 位` : ''}</div>${hexSeats(m)}</div>
   <div class="colR glass"><div class="ttl">選你的角色</div><div class="chg">${chg}</div>
   <div class="opts"><span class="lbl">總人數</span><div class="seg">${nums}</div></div>
-  <div class="opts"><span class="lbl"><b class="ht">♥</b>面子</span><div class="seg hps">${[3, 5].map(n => `<button class="num hpn ${n === (m.hp === 5 ? 5 : 3) ? 'sel' : ''}" data-hp="${n}" ${!isHost ? 'disabled' : ''} aria-label="每人 ${n} 點面子">${n}</button>`).join('')}</div></div>
+  <div class="opts"><span class="lbl"><b class="ht">♥</b>${HPW}</span><div class="seg hps">${[3, 5].map(n => `<button class="num hpn ${n === (m.hp === 5 ? 5 : 3) ? 'sel' : ''}" data-hp="${n}" ${!isHost ? 'disabled' : ''} aria-label="每人 ${n} 點${HPW}">${n}</button>`).join('')}</div></div>
+  <div class="opts"><span class="lbl">🏆幾分勝</span><div class="seg wns">${[3, 5].map(n => `<button class="num ${n === (m.win === 3 ? 3 : 5) ? 'sel' : ''}" data-win="${n}" ${!isHost ? 'disabled' : ''} aria-label="先拿到 ${n} 分獲勝">${n}</button>`).join('')}</div></div>
   ${isHost ? `<button class="go" id="rGo">開打</button>` : `<div class="wait">等島主 👑 開打…</div>`}</div></div>
   <div id="nMsg"></div>
   <button class="back" id="rLeave">離島</button>`);
   $('lobby').querySelectorAll('.chg button').forEach(b => b.onclick = () => { if (b.classList.contains('tk')) { netMsg('這個角色被 ' + taken[b.dataset.ch] + ' 選走了'); return; } G.pick = b.dataset.ch; NET.send({ t: 'pick', ch: b.dataset.ch }); });
   $('lobby').querySelectorAll('.num[data-n]').forEach(b => b.onclick = () => NET.send({ t: 'set', total: +b.dataset.n }));
   $('lobby').querySelectorAll('.num[data-hp]').forEach(b => b.onclick = () => NET.send({ t: 'set', total: m.total, hp: +b.dataset.hp }));
+  $('lobby').querySelectorAll('.num[data-win]').forEach(b => b.onclick = () => NET.send({ t: 'set', total: m.total, win: +b.dataset.win }));
   if (isHost) $('rGo').onclick = () => { audioOn(); NET.send({ t: 'start' }); };
   $('rLeave').onclick = () => { netLeave(); netOpen(''); };
   $('rShare').onclick = async () => {
