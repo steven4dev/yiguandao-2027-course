@@ -80,7 +80,7 @@ body.menu #hud,body.menu #hint,body.menu #banner,body.menu #lens,body.menu #act,
 @media (min-aspect-ratio:11/10){
   #menu{display:none;background:linear-gradient(90deg,rgba(34,28,66,0) 45%,rgba(34,28,66,.5) 70%,rgba(34,28,66,.65))}
   #menu.on{display:block}
-  .logo{position:fixed;left:max(6vw,calc(var(--sa-l) + 16px));top:calc(7vh + var(--sa-t));margin:0;font-size:clamp(44px,min(8vw,16vh),130px);transform-origin:left top}
+  .logo{position:fixed;left:max(6vw,calc(var(--sa-l) + 16px));bottom:calc(6vh + var(--sa-b));margin:0;font-size:clamp(44px,min(8vw,16vh),130px);transform-origin:left bottom}   /* 橫式：標題放左下廣場那塊比較乾淨的地方 */
   .sheet{position:fixed;right:calc(var(--sa-r) + 24px);top:50%;transform:translateY(-50%);width:min(40vw,360px)}
 }
 @media (orientation:landscape) and (max-height:500px){#say{top:calc(calc(var(--sa-t) + 8px) + 42px)}.card{padding:14px 18px}}
@@ -266,7 +266,7 @@ body:not(.touch) .tile kbd{display:block}
   </div>
   <div id="hint"></div>
 </div>
-<span class="ver">3D 測試版 v30</span>
+<span class="ver">3D 測試版 v31</span>
 <div id="banner"></div>
 <div id="lens" role="group" aria-label="鏡頭倍數"><button type="button" data-z="-1" class="pano" aria-label="全景：退到戶外看全真道院">全景</button><button type="button" data-z="0">.5</button><button type="button" data-z="1" class="on">×1</button><button type="button" data-z="2">×2</button></div>
 <div id="say"></div>
@@ -1550,6 +1550,35 @@ function nearestLens(d) { let b = 0, bd = 1e9; for (let i = 0; i < 3; i++) { con
 function zoomTo(d) { const L = [camera.aspect < 1 ? 88 : 52, camera.aspect < 1 ? 11.5 : 10]; distTo_ = Math.min(L[0], Math.max(L[1] * .8, d)); const z = nearestLens(distTo_); if (z !== lens) { setTimeout(placeRot, 200); lens = z; document.querySelectorAll('#lens button').forEach(b => b.classList.toggle('on', +b.dataset.z === z)); try { localStorage.setItem('fahui3d-lens', z); } catch (e) { } } }
 function setLens(z) { setTimeout(placeRot, 200); lens = z; distTo_ = lensDist(); document.body.classList.toggle('pano', z < 0); document.querySelectorAll('#lens button').forEach(b => b.classList.toggle('on', +b.dataset.z === z)); try { localStorage.setItem('fahui3d-lens', z); } catch (e) { } }
 document.querySelectorAll('#lens button').forEach(b => { b.addEventListener('pointerdown', e => e.stopPropagation()); b.addEventListener('click', () => setLens(+b.dataset.z)); });
+/* 起始畫面的移軸景深（像拍模型的微縮攝影）：小天使那一條清楚，上下越遠越糊，玩具感更強。
+   只在起始畫面用（遊戲中不跑，手機不多耗電）：先畫到離屏畫布，再做橫、直兩次模糊，模糊量跟離焦點那一條的距離成正比 */
+const TILT = { ok: !!renderer.capabilities.isWebGL2 };
+if (TILT.ok) {
+  const mk = () => new THREE.WebGLRenderTarget(4, 4, { samples: 4, type: THREE.HalfFloatType });
+  TILT.a = mk(); TILT.b = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
+  const mat = dir => new THREE.ShaderMaterial({
+    uniforms: { tex: { value: null }, px: { value: new THREE.Vector2() }, focus: { value: .5 }, band: { value: .12 }, amt: { value: 6 }, dir: { value: dir } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+    fragmentShader: `uniform sampler2D tex; uniform vec2 px, dir; uniform float focus, band, amt; varying vec2 vUv;
+      void main(){ float d = max(0., abs(vUv.y - focus) - band); float r = amt * smoothstep(0., .35, d);
+        vec4 c = vec4(0.); float w = 0.;
+        for (int i = -4; i <= 4; i++) { float k = exp(-float(i * i) / 8.); c += texture2D(tex, vUv + dir * px * r * float(i) / 4.) * k; w += k; }
+        gl_FragColor = c / w;
+        #include <colorspace_fragment>
+      }`, depthTest: false, depthWrite: false, transparent: true, blending: THREE.NoBlending });
+  TILT.h = mat(new THREE.Vector2(1, 0)); TILT.v = mat(new THREE.Vector2(0, 1));
+  TILT.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); TILT.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); TILT.sc = new THREE.Scene(); TILT.sc.add(TILT.quad); TILT.quad.frustumCulled = false;
+}
+const _tv = new THREE.Vector3(), _ds = new THREE.Vector2();
+function tiltRender() {
+  renderer.getDrawingBufferSize(_ds); const W = _ds.x, H = _ds.y;
+  if (TILT.a.width !== W || TILT.a.height !== H) { TILT.a.setSize(W, H); TILT.b.setSize(W, H); }
+  _tv.set(P.x, 1.2, P.z).project(camera); const f = Math.min(.9, Math.max(.1, (_tv.y + 1) / 2));   // 焦點：小天使在畫面上的高度
+  for (const m of [TILT.h, TILT.v]) { m.uniforms.px.value.set(1 / W, 1 / H); m.uniforms.focus.value = f; m.uniforms.amt.value = 7 * Math.min(2, renderer.getPixelRatio()); }
+  renderer.setRenderTarget(TILT.a); renderer.clear(); renderer.render(scene, camera);
+  TILT.h.uniforms.tex.value = TILT.a.texture; TILT.quad.material = TILT.h; renderer.setRenderTarget(TILT.b); renderer.render(TILT.sc, TILT.cam);
+  TILT.v.uniforms.tex.value = TILT.b.texture; TILT.quad.material = TILT.v; renderer.setRenderTarget(null); renderer.render(TILT.sc, TILT.cam);
+}
 function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); setLens(lens); }
 addEventListener('resize', resize); resize(); dist = distTo_;
 
@@ -1872,7 +1901,7 @@ function crowdStep(dt, t) {
 }
 function camStep(dt) {
   const menu = !running;
-  const MC = window.__MC || (camera.aspect < 1 ? [38, 5, 3, .42] : [30, 4, 1, .36]);   // 起始畫面鏡頭：[距離、看的高度、往前偏移、仰角]，退遠看到道院正面＋門口人潮
+  const MC = window.__MC || (camera.aspect < 1 ? [38, 5, 3, .42] : [30, 4, 4, .36]);   // 起始畫面鏡頭：[距離、看的高度、往前偏移、仰角]，退遠看到道院正面＋門口人潮
   dist += ((menu ? (LINEUP ? 9 : MC[0]) : distTo_) - dist) * Math.min(1, dt * (menu ? 2 : lens < 0 || dist > 70 ? 2.2 : 5));
   const wide = camera.aspect > 1.1;
   const pano = running && lens < 0;
@@ -1914,7 +1943,7 @@ function loop(now) {
     if (LTICK) LTICK(now / 1000);
     if (window.__CAMO) { const o = window.__CAMO; camera.position.set(o[0], o[1], o[2]); camera.lookAt(o[3], o[4], o[5]); }   // 只有 #debug 截圖用
     if (LINEUP && LCAM) { camera.position.set(LCAM[0], LCAM[1], LCAM[2]); camera.lookAt(0, LCAM[3], LCAM[4]); }
-    renderer.render(scene, camera); drawLabels();
+    if (!running && !LINEUP && TILT.ok) tiltRender(); else renderer.render(scene, camera); drawLabels();
   } catch (e) { console.error(e); }
 }
 requestAnimationFrame(loop);
