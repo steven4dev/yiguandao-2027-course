@@ -244,6 +244,8 @@ body.play #lens{display:flex}body.demo #lens{display:none!important}
 @media (orientation:landscape) and (max-height:520px){body.touch #lens{bottom:calc(8px + env(safe-area-inset-bottom))}}
 @media (orientation:portrait){body.touch #lens{bottom:calc(196px + env(safe-area-inset-bottom))}}   /* 直式：搖桿和大招之間 */
 /* 聲音提示：剛進來、或從別的 App 切回來聲音被系統暫停時出現，點一下畫面就恢復 */
+#hurt{position:fixed;inset:0;pointer-events:none;z-index:11;opacity:0;box-shadow:inset 0 0 90px 10px rgba(255,40,70,.75)}#hurt.on{animation:hurtA .45s ease-out}@keyframes hurtA{0%{opacity:1}100%{opacity:0}}
+.chip.hit{animation:chipHit .35s ease-out}@keyframes chipHit{20%{transform:translateX(-4px)}40%{transform:translateX(4px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
 #tut{position:fixed;z-index:34;left:50%;top:calc(62px + env(safe-area-inset-top));transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:8px 10px 8px 8px;border-radius:18px;background:rgba(34,28,66,.82);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#fff;max-width:calc(100vw - 24px);pointer-events:auto;animation:tutIn .35s cubic-bezier(.3,1.6,.5,1)}
 #tut{width:min(360px,calc(100vw - 24px));box-sizing:border-box}#tut .tb{flex:1}#tut[hidden]{display:none}#tut .ti{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-size:21px;background:#ffd24a;box-shadow:0 3px 0 #c98a1a}
 #tut .tb{min-width:0}#tut .tt{font:800 15px/1.25 var(--big);letter-spacing:.04em;color:#fff7c2}#tut .ts{font-size:12px;line-height:1.35;color:var(--sub);margin-top:2px}
@@ -299,7 +301,7 @@ body.touch #info,body:has(#lobby.on) #info,body:has(#menu.on) #info,body:has(#lo
 <div id="lens" role="group" aria-label="鏡頭倍數"><button type="button" aria-label="0.5 倍：看整座島">.5</button><button type="button" aria-label="1 倍：標準">×1</button><button type="button" aria-label="2 倍：特寫">×2</button></div>
 <button id="soundHint" hidden>🔊 點一下畫面就有聲音</button>
 <div id="ver"></div>
-<button id="snd" aria-label="音樂開關"></button><button id="trnX" type="button" aria-label="離開"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div id="xTip" hidden>再按一下離開</div><div id="tut" hidden role="status"></div>
+<button id="snd" aria-label="音樂開關"></button><button id="trnX" type="button" aria-label="離開"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div id="xTip" hidden>再按一下離開</div><div id="tut" hidden role="status"></div><div id="hurt"></div>
 <div id="edgeT"></div><div id="edgeB"></div>
 <div id="menu" class="on"></div>
 <button id="isleBack" type="button" aria-label="回到全真群島">← 回群島</button>
@@ -321,7 +323,7 @@ const LOOK = await import(`./packs/${PK}/look.js?v=74`);
 const ROSTER = PACK.roster, OBS_DATA = PACK.obs;   // 比賽規則（單機在這裡跑，連線在 Cloudflare 的島上跑，同一份）
 
 /* ───────── 參數與網址測試開關 ───────── */
-const VER = 'v261213.89';   // 格式：v年月日.當天第幾版（每次更新都要改）
+const VER = 'v261213.90';   // 格式：v年月日.當天第幾版（每次更新都要改）
 document.getElementById('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
 const FF = Math.max(1, +Q.get('ff') || 1);      // 快轉倍率（測試用）
@@ -856,7 +858,29 @@ function say(text, col) { if (G.demo && !MVD.on) return;   // 開始畫面的示
 function big(html, ms) { if (G.demo) return; const b = $('big'); b.innerHTML = html; if (ms) setTimeout(() => { if (b.innerHTML === html) b.innerHTML = ''; }, ms); }
 // 特效代號（sim.js 用 emit 丟出來；連線時跟著快照送來）
 const bigRaw = big;
+/* ───────── 打擊回饋：打中人、被打中時，手機震一下＋畫面反應 ───────── */
+const HS = { t: 0 };   // 命中停頓（hit-stop）：自己打中人時，畫面頓 0.07 秒，打擊感更紮實（只在單機，連線不停）
+let HAP = null;
+function haptic(ms) {
+  if (G.demo || MVD.on) return;
+  try { if (navigator.vibrate) { navigator.vibrate(ms); return; } } catch (e) { }
+  try {   // iPhone 沒有震動 API：iOS 18 起點一下「開關」核取方塊會有觸覺回饋，用隱藏的開關代替
+    if (!HAP) { HAP = document.createElement('label'); HAP.style.cssText = 'position:fixed;left:-99px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none'; HAP.innerHTML = '<input type="checkbox" switch>'; document.body.appendChild(HAP); }
+    HAP.click();
+  } catch (e) { }
+}
+function hitFb(ti, si, dmg) {
+  const me = G.me; if (!me || G.demo || MVD.on) return; const mi = G.chars.indexOf(me);
+  if (ti === mi) {   // 自己被打：震久一點、畫面邊緣閃紅、自己的計分卡抖一下
+    haptic(40); const h = $('hurt'); h.classList.remove('on'); void h.offsetWidth; h.classList.add('on');
+    if (me.chip) { me.chip.classList.remove('hit'); void me.chip.offsetWidth; me.chip.classList.add('hit'); }
+  } else if (si === mi) {   // 自己打中人：輕震、命中停頓、目標頭上冒出命中星
+    haptic(15); if (NET.role !== 'client') HS.t = .07;
+    const t = G.chars[ti]; if (t) { pop('💥', t.x, t.z, '#fff', 1.9); ringFx(t.x, t.z, .3, 2.2, 0xffd24a, .3, 1.1); }
+  }
+}
 const FXT = { r: (...a) => ringFx(...a), d: (...a) => discFx(...a), b: (...a) => beamFx(...a), u: (...a) => burst(...a), p: (...a) => pop(...a), s: (...a) => say(...a), g: (...a) => big(...a),
+  h: (ti, si, dmg) => hitFb(ti, si, dmg),
   x: (k, i) => sfx(k, i), k: (v, i) => { if (i < 0 || (G.chars[i] && G.chars[i].human)) shake = Math.max(shake, v); },
   ...LOOK.makeFx({ THREE, G, S, HEXV, scene, rnd, ground, addFx, discFx, ringFx, burst, sphG, boxGeo, personGeo, legGeo, limbGeo, dotGeo, inkMat }) };
 
@@ -1383,7 +1407,8 @@ function slowMo(dt) {
 function loop(now) {
   requestAnimationFrame(loop);
   const raw = Math.min(.25, (now - last) / 1000); let dt = Math.min(.05, raw); last = now;
-  if (NET.role !== 'client') dt *= slowMo(raw);   // 慢動作的長短用真實經過的時間算，手機卡卡的也不會拖長
+  if (NET.role !== 'client') dt *= slowMo(raw);
+  if (HS.t > 0) { HS.t -= raw; if (NET.role !== 'client') dt *= .06; }   // 命中停頓   // 慢動作的長短用真實經過的時間算，手機卡卡的也不會拖長
   GT += dt;
   readKeys(); music.fast(G.phase === 'play' && G.sinkIdx >= 6);
   if (MVD.on) mvdTick(dt);

@@ -129,7 +129,7 @@ export function createSim(G, o) {
     if (P.guard && !P.guard(t, src, h, K)) return false;   // 角色包自己的防禦（例如舉盾擋下、蓄力不被擊退）
     if (o.god && t.human) dmg = 0;
     if (t.st.fear > 0) dmg *= 2;
-    if (dmg > 0) { t.inv = 1.3; t.face -= dmg; pop('-' + dmg, t.x, t.z, '#ff6b7a'); burst(t.x, t.z, t.def.color, 7); ringFx(t.x, t.z, .4, 1.6, 0xffffff, .25, 1); sfx('hit'); shk(.5, t); }
+    if (dmg > 0) { t.inv = 1.3; t.face -= dmg; pop('-' + dmg, t.x, t.z, '#ff6b7a'); burst(t.x, t.z, t.def.color, 7); ringFx(t.x, t.z, .4, 1.6, 0xffffff, .25, 1); sfx('hit'); shk(.5, t); emit('h', t.idx, src ? src.idx : -1, dmg); }
     if (h.st) for (const k in h.st) t.st[k] = Math.max(t.st[k], h.st[k]);
     if (h.kx) { t.kx += h.kx; t.kz += h.kz; }
     if (src && dmg > 0) src.energy = Math.min(100, src.energy + 22);
