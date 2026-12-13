@@ -458,7 +458,7 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
   </div>
 </div>
 <div id="cvLoad">玄關開啟中…</div>
-<div class="ver">v261213.2</div>
+<div class="ver">v261213.3</div>
 <script type="module">
 /* ═══════════════════════════════════════════════════════════════
    全真群島：玄關錄《聖凡兼修傳》（Demo 打樣）
@@ -2060,6 +2060,7 @@ function doDash() {
 addEventListener('keydown', (e) => {
   if (e.target && e.target.tagName === 'INPUT') return;
   if (e.repeat) return; keys[e.code] = true; audio();
+  if (G.state === 'gallery') return;   // 圖鑑模式只用左右鍵切換
   if (G.state === 'title') { if (e.code === 'Enter' || e.code === 'Space') startGame(); return; }
   if (G.state === 'ui' && talk && /^Digit[1-3]$/.test(e.code)) { const bb = $('talkBtns').querySelectorAll('button')[+e.code.slice(5) - 1]; if (bb) bb.click(); return; }
   if (e.code === 'Space') { e.preventDefault(); atkDown(); } else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') doDash(); else if (e.code === 'KeyE' || e.code === 'Enter') { if (G.state === 'ui' && talk) { const bb = $('talkBtns').querySelector('button'); if (bb) bb.click(); } else pressAct(); } else if (e.code === 'Digit1') startUlt(0); else if (e.code === 'Digit2') startUlt(1); else if (e.code === 'Digit3') startUlt(2); else if (e.code === 'KeyM') { G.state === 'ui' && !$('map').hidden ? closeMap() : openMap(); } else if (e.code === 'Escape' || e.code === 'KeyP') { if (G.state === 'ui' && !$('map').hidden) closeMap(); else togglePause(); }
@@ -2624,6 +2625,7 @@ function heroVisual(dt, t) {
   if (P.charging && P.hold > 0.5) { const k = clamp((P.hold - 0.5) / 0.9, 0, 1); if (gate('chg', 60)) { const a = rnd() * TAU, r = 3.2; spark(P.x + Math.cos(a) * r, 1, P.z + Math.sin(a) * r, -Math.cos(a) * 9, 0.5, -Math.sin(a) * 9, 0.3, 0.45, k > 0.99 ? '#ffffff' : '#ffd36b', 0, 0); } }
 }
 function camUpdate(dt, t) {
+  if (GAL) { galCam(dt, t); return; }   // 島上圖鑑（?gallery）：鏡頭自己繞
   const fol = 1 - Math.exp(-dt * (G.bt ? 3 : 7)); CAM.x += (P.x - CAM.x) * fol; CAM.z += (P.z - CAM.z) * fol;
   CAM.zoom = lerp(CAM.zoom, G.cine ? G.cine.zoom : DAO.on ? 0.7 : G.bt ? 0.8 : G.trial ? 1.12 : 1, 1 - Math.exp(-dt * (G.cine ? 5 : 2)));
   const d = CAM.dist * CAM.zoom, p = CAM.pitch + (G.bt ? 0.12 : 0);
@@ -2691,6 +2693,88 @@ if (hasSave()) $('btnGo').textContent = '繼續修行';
 try { document.fonts.load('400 80px "Yuji Boku"', '壹貳參玄關錄聖凡兼修傳回憶返本還原第二重守一全真群島'); } catch (e) {}
 window.__xg = { PEER, CAM, G, P, WORLD, HERO, MO, fog, enemies: () => enemies, tp(x, z) { P.x = x; P.z = z; CAM.x = x; CAM.z = z; }, give(o) { Object.assign(G, o); }, startGame, startTrial, endTrial, startUlt, doAttack, doDash, spawn: spawnEnemy, snap: drawMemoir, showEnd, chargedAttack, openShop, openTalk, openMap, pressAct, releaseAct, findAct, respawn: () => respawn(), saveGame, snapshot, cutFlaw, startFinale, fogPct };
 window.__ready = 1; $('cvLoad').style.opacity = 0; setTimeout(() => ($('cvLoad').hidden = true), 700);
+/* ═════════════ 島上圖鑑（?gallery）：房子、物件、人物、心魔一張張看。鏡頭飛過去慢慢繞一圈，上一個／下一個或點名字切換；?gallery=3 直接看第 4 個 ═════════════ */
+const GAL_ITEMS = [
+  { n: '全真道院', k: '建築', d: '跟群島中央全真島同一份模型，群島那邊改，這裡下次打開就跟著變。點傳師在門口等著。', x: 0, z: -52, y: 9, r: 58, h: 30 },
+  { n: '凡聖界門', k: '建築', d: '凡塵界和聖業界的分界牌樓，備齊開荒行囊，金色結界才會打開。', x: 0, z: 0, y: 4, r: 22, h: 9 },
+  { n: '同修道場', k: '建築', d: '聖業界的主建築，三層石台、兩重屋頂，門窗整夜亮著。', x: 46, z: 0, y: 5, r: 28, h: 11 },
+  { n: '渡劫台', k: '建築', d: '八角石台，台面刻著八卦。毛病脾氣降下來、天幣存夠，就能上台渡劫。', x: 16, z: 0, y: 1.5, r: 16, h: 10 },
+  { n: '鐵匠鋪', k: '店鋪', d: '鐵匠老周的鋪子，打造拂塵和忠心箭。走近聽得到打鐵聲，火星跟著每一錘噴出來。', x: -24, z: 14, y: 2, r: 14, h: 6 },
+  { n: '打工攤', k: '店鋪', d: '掌櫃阿發的攤子，貨箱、麻袋、一盞油燈。打工賺踏實的盤纏。', x: -22, z: -14, y: 1.5, r: 11, h: 5 },
+  { n: '素食攤', k: '店鋪', d: '蓮姨顧的攤子，一碗素食 5 盤纏，吃了體力回滿。', x: -12, z: -12, y: 1.5, r: 11, h: 5 },
+  { n: '市集攤位', k: '店鋪', d: '凡塵界西邊的一排攤位，條紋布棚各有各的顏色。', x: -38, z: -6, y: 1.5, r: 12, h: 5 },
+  { n: '奉茶席', k: '物件', d: '茶壺、茶杯、兩盞燈籠。端茶給口渴的同修，得天幣和法喜。', x: 23, z: 20, y: 1.2, r: 9, h: 4 },
+  { n: '定靜洞天', k: '景點', d: '一圈岩壁圍起來的庭院，只留一個入口。點亮三盞石燈，中央就會出現寶箱。', x: 36, z: -30, y: 1.5, r: 26, h: 14 },
+  { n: '玄關石碑', k: '物件', d: '走到碑前就會同步進度，也是傳送點，島上一共七座。', x: -10, z: -22, y: 2, r: 10, h: 4.5 },
+  { n: '同修留言碑', k: '物件', d: '碑面會顯示同修最新留下的幾則留言。', x: 8, z: -33, y: 3, r: 11, h: 4 },
+  { n: '海外開荒碑', k: '景點', d: '島的最西邊，紅柱牌樓通往海外開荒。', x: -86, z: 0, y: 5, r: 20, h: 8 },
+  { n: '前賢', k: '人物', d: '灰藍長袍、白鬍子、手拄金杖，在界門前指點修行的路。', x: 8, z: -9, y: 1.6, r: 6.5, h: 2.6 },
+  { n: '點傳師', k: '人物', d: '兩位點傳師守在全真道院門口。', x: 0, z: -42.2, y: 1.6, r: 10, h: 3.5 },
+  { n: '同修・明德', k: '人物', d: '聖業界的同修，頭上冒茶杯就是渴了，等著你奉茶。', x: 33, z: 12, y: 1.6, r: 6.5, h: 2.6 },
+  { n: '七種心魔', k: '心魔', d: '氣、酒、懶、色、財、疑、傲。每一種都有自己的臉、道具和動作，靠近會說話。', x: -48, z: 42, y: 1.4, r: 13, h: 10, foes: 1, sweep: 1 },
+];
+let GAL = null;
+function galInit() {
+  const q = new URLSearchParams(location.search); if (!q.has('gallery')) return;
+  G.state = 'gallery'; ['title', 'hud', 'pad'].forEach((id) => { const el = $(id); if (el) el.hidden = true; });
+  // 七種心魔排兩排，擺在西北邊荒原那塊空地上（只擺著看，不會追人、不會打人）：前排氣酒懶色、後排財疑傲
+  ['qi', 'jiu', 'lan', 'se', 'cai', 'yi', 'ao'].forEach((k, i) => { const fr = i < 4, e = spawnEnemy(k, -48 + (fr ? i - 1.5 : i - 5) * (fr ? 3.4 : 3.8), fr ? 44 : 39.5); e.st = 'idle'; e.gal = 1; });
+  const st = document.createElement('style');
+  st.textContent = `#gal{position:fixed;left:0;right:0;bottom:0;z-index:20;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(12,6,24,0),rgba(12,6,24,.82) 26%,rgba(12,6,24,.94));color:var(--ink);font-family:var(--sans)}
+#gal .row{display:flex;align-items:center;gap:8px;max-width:760px;margin:0 auto}
+#gal .info{flex:1;min-width:0}
+#gal .k{font-size:12px;color:var(--muted);letter-spacing:2px}
+#gal h3{margin:2px 0 4px;font:400 26px/1.2 var(--brush);color:var(--gold2);letter-spacing:3px}
+#gal p{margin:0;font-size:15px;line-height:1.55;color:var(--ink)}
+#gal .nav{width:48px;height:48px;flex:none;border-radius:50%;border:1px solid rgba(255,233,168,.45);background:rgba(255,233,168,.12);color:var(--gold2);font-size:22px;touch-action:manipulation;cursor:pointer}
+#gal .nav:active{background:rgba(255,233,168,.3)}
+#gal .chips{display:flex;gap:8px;overflow-x:auto;max-width:760px;margin:10px auto 0;padding-bottom:2px;scrollbar-width:none}
+#gal .chips::-webkit-scrollbar{display:none}
+#gal .chip{flex:none;min-height:44px;padding:0 14px;border-radius:22px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:var(--ink);font-size:14px;touch-action:manipulation;cursor:pointer}
+#gal .chip.on{background:var(--gold);color:#2a1630;border-color:var(--gold);font-weight:700}
+#gal .num{font-size:12px;color:var(--muted);margin-left:6px;letter-spacing:0}
+#galTop{position:fixed;top:calc(10px + env(safe-area-inset-top));left:12px;z-index:20;font:400 20px var(--brush);color:var(--gold2);text-shadow:0 2px 8px #000;letter-spacing:4px;pointer-events:none}
+#gal .nav:focus-visible,#gal .chip:focus-visible{outline:3px solid var(--sky);outline-offset:2px}`;
+  document.head.appendChild(st);
+  const top = document.createElement('div'); top.id = 'galTop'; top.textContent = '玄關錄・島上圖鑑'; document.body.appendChild(top);
+  const box = document.createElement('div'); box.id = 'gal';
+  box.innerHTML = `<div class="row"><button class="nav" id="galPrev" aria-label="上一個">‹</button><div class="info" aria-live="polite"><div class="k" id="galK"></div><h3 id="galN"></h3><p id="galD"></p></div><button class="nav" id="galNext" aria-label="下一個">›</button></div><div class="chips" id="galChips"></div>`;
+  document.body.appendChild(box);
+  const chips = $('galChips');
+  GAL_ITEMS.forEach((it, i) => { const b = document.createElement('button'); b.className = 'chip'; b.textContent = it.n; b.onclick = () => galGo(i); chips.appendChild(b); });
+  $('galPrev').onclick = () => galGo(GAL.i - 1); $('galNext').onclick = () => galGo(GAL.i + 1);
+  addEventListener('keydown', (e) => { if (e.code === 'ArrowLeft') galGo(GAL.i - 1); else if (e.code === 'ArrowRight') galGo(GAL.i + 1); });
+  { let sx = null; cv.addEventListener('pointerdown', (e) => { sx = e.clientX; }); cv.addEventListener('pointerup', (e) => { if (sx == null) return; const d = e.clientX - sx; sx = null; if (Math.abs(d) > 50) galGo(GAL.i + (d < 0 ? 1 : -1)); }); }   // 在畫面上左右滑也能切換
+  const it0 = GAL_ITEMS[0];
+  GAL = { i: -1, a: 0.6, fx: it0.x, fz: it0.z, fy: it0.y, fr: it0.r, fh: it0.h, sx: 0 };
+  galGo(Math.max(0, Math.min(GAL_ITEMS.length - 1, parseInt(q.get('gallery'), 10) || 0)), true);
+}
+function galGo(i, snap) {
+  const n = GAL_ITEMS.length; i = ((i % n) + n) % n; GAL.i = i; const it = GAL_ITEMS[i];
+  $('galK').innerHTML = `${it.k}<span class="num">${i + 1} / ${n}</span>`; $('galN').textContent = it.n; $('galD').textContent = it.d;
+  $('galChips').querySelectorAll('.chip').forEach((c, j) => { c.classList.toggle('on', j === i); if (j === i) c.scrollIntoView({ block: 'nearest', inline: 'center', behavior: snap || RMOTION ? 'auto' : 'smooth' }); });
+  if (it.sweep) GAL.a = Math.PI / 2;   // 心魔排排站：從正前方看
+  if (snap) Object.assign(GAL, { fx: it.x, fz: it.z, fy: it.y, fr: it.r, fh: it.h });
+  if (!snap && A.ac && !SAVE.muted) SFX.ok();
+}
+function galCam(dt, t) {
+  const it = GAL_ITEMS[GAL.i], k = 1 - Math.exp(-dt * 2.4);
+  GAL.fx += (it.x - GAL.fx) * k; GAL.fz += (it.z - GAL.fz) * k; GAL.fy += (it.y - GAL.fy) * k; GAL.fr += (it.r - GAL.fr) * k; GAL.fh += (it.h - GAL.fh) * k;
+  const spin = RMOTION ? 0.04 : 0.16;
+  const a = it.sweep ? Math.PI / 2 + Math.sin(t * spin * 2.2) * 0.5 : (GAL.a += dt * spin);
+  const narrow = cam.aspect < 1 ? Math.min(2, 0.95 / cam.aspect) : 1;   // 直拿手機：畫面窄，鏡頭退遠一點才裝得下
+  cam.position.set(GAL.fx + Math.cos(a) * GAL.fr * narrow, GAL.fh * narrow, GAL.fz + Math.sin(a) * GAL.fr * narrow);
+  cam.lookAt(GAL.fx, GAL.fy - GAL.fr * narrow * 0.14, GAL.fz);   // 看的點往下壓一點，東西會落在畫面上半部，不被下面的說明卡擋住
+  P.x = GAL.fx; P.z = GAL.fz; HERO.root.visible = false; heroLight.position.set(GAL.fx, 3, GAL.fz + 2);
+  for (const e of enemies) {
+    if (!e.gal) continue;
+    const R = e.r * 1.25, ysc = e.type === 'lan' ? 0.84 : e.type === 'cai' ? 0.9 : 1, xsc = e.type === 'cai' ? 1.12 : 1, sq = 1 + Math.sin(t * 4 + e.ph) * 0.05;
+    e.g.position.set(e.x, 0.45 + Math.sin(t * 4 + e.ph) * 0.12, e.z); e.nm.position.y = e.nmY + Math.sin(t * 3 + e.ph) * 0.12;
+    e.g.rotation.y = Math.atan2(cam.position.x - e.x, cam.position.z - e.z); e.body.scale.set(R / sq * xsc, R * sq * ysc, R / sq * xsc);
+    foeAnim(e, t, dt, it.foes === 1, false);
+  }
+}
+galInit();
 CAM.x = P.x; CAM.z = P.z; requestAnimationFrame(frame);
 </script>
 </body>
