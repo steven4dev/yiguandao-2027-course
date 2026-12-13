@@ -91,7 +91,7 @@ export function createSim(G, o) {
     return G.chars;
   }
   function startRound() {
-    G.round++; G.rt = 0; G.timers = []; G.fields = []; G.centerR = CR0; G.projs = []; G.warnTxt = '';
+    G.round++; G.rt = 0; G.timers = []; G.fields = []; G.centerR = CR0; G.projs = []; G.warnTxt = ''; G.items = []; G.itemT = 7;
     for (const z of zones) { z.state = 'ok'; z.sinkT = 0; z.warnT = 0; }
     G.finalShown = false;
     G.sinkOrder = [1, 2, 3, 4, 5, 6].sort(() => Math.random() - .5); G.sinkIdx = 0; G.nextWarn = 25; G.finalAt = 25 + 11 * 5 + 3;
@@ -160,6 +160,32 @@ export function createSim(G, o) {
     const d = c.def, es = foes(c); if (!es.length) return;
     c.energy = 0; c.cast = .9; G.ults = (G.ults || 0) + 1; c.ults++; say(d.shout, d.color); sfx('ult', c.idx); shk(1); pop(d.ult, c.x, c.z, '#ff5ad2', 2.6);
     own = c; P.ult(c, es, K); own = null;
+  }
+
+  /* ───────── 元氣包：場上隨機掉落，走過去就撿（♥ 補一點血量、⚡ 大招能量 +50）───────── */
+  let itemN = 0;
+  function itemSpot() {
+    for (let k = 0; k < 40; k++) {
+      const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * APO * .9, x = Math.cos(a) * r, z = Math.sin(a) * r;
+      const zi = zoneAt(x, z); if (!ground(x, z) || (zi && zones[zi].state !== 'ok') || (zi === 0 && Math.hypot(x, z) > G.centerR - 1)) continue;
+      if (OBS.some(b => { const w = obsNow(b); return w && Math.hypot(x - w[0], z - w[1]) < w[2] + 1.3; })) continue;
+      if (G.chars.some(c => c.alive && Math.hypot(c.x - x, c.z - z) < 2.5) || G.items.some(i => Math.hypot(i.x - x, i.z - z) < 4)) continue;
+      return [x, z];
+    }
+    return null;
+  }
+  function itemTick(dt) {
+    if (G.mvd) return; G.items = G.items || [];
+    if ((G.itemT -= dt) <= 0) { G.itemT = rnd(7, 11); if (G.items.length < 2) { const p = itemSpot(); if (p) { const k = Math.random() < .5 ? 0 : 1; G.items.push({ id: ++itemN, k, x: R2(p[0]), z: R2(p[1]), life: 20 }); ringFx(p[0], p[1], .3, 1.8, k ? 0xffd24a : 0xff6b8a, .5, .2); } } }
+    for (let i = G.items.length - 1; i >= 0; i--) {
+      const it = G.items[i]; it.life -= dt;
+      if (it.life <= 0 || !ground(it.x, it.z)) { G.items.splice(i, 1); continue; }
+      const c = G.chars.find(c => c.alive && !c.fall && Math.hypot(c.x - it.x, c.z - it.z) < 1.25); if (!c) continue;
+      if (it.k === 0) { c.face = Math.min(G.maxf || MAXF, c.face + 1); pop('+1 ♥', c.x, c.z, '#ff8fa8', 2.6); }
+      else { c.energy = Math.min(100, c.energy + 50); pop('+50 ⚡', c.x, c.z, '#ffd24a', 2.6); }
+      ringFx(it.x, it.z, .3, 2, it.k ? 0xffd24a : 0xff6b8a, .4, 1); burst(it.x, it.z, it.k ? 0xffd24a : 0xff8fa8, 8, 1.2, 5); sfx('pick', c.idx); emit('i', c.idx, it.k);
+      G.items.splice(i, 1); hud();
+    }
   }
 
   /* ───────── 下沉 ───────── */
@@ -280,6 +306,8 @@ export function createSim(G, o) {
       if (c.energy >= 100 && dist < 13 && Math.random() < .5 + a.skill * .4) inp.ult = true;
       if (dist < 2.8 && Math.random() < .1 * a.skill && c.cd.dash <= 0) { inp.dash = true; mx = -nx; mz = -nz; }
     }
+    // 元氣包：附近有用得到的就過去撿（缺血撿 ♥、大招沒滿撿 ⚡）
+    for (const it of G.items || []) { const dx = it.x - c.x, dz = it.z - c.z, dd = Math.hypot(dx, dz) || 1; if (dd < 7 && (it.k ? c.energy < 100 : c.face < (G.maxf || MAXF)) && a.skill > .55) { mx = dx / dd; mz = dz / dd; a.pathT = 0; break; } }
     // 繞路：前方被布景擋住就轉個角度；一秒內幾乎沒前進就換邊繞
     let look = 3; if (t) look = Math.max(.8, Math.min(3, Math.hypot(t.x - c.x, t.z - c.z) - .8));
     const ml = Math.hypot(mx, mz);
@@ -302,7 +330,7 @@ export function createSim(G, o) {
   /* ───────── 主更新 ───────── */
   function step(dt) {
     for (let i = G.timers.length - 1; i >= 0; i--) { const tm = G.timers[i]; tm.t -= dt; if (tm.t <= 0) { G.timers.splice(i, 1); own = tm.own; tm.fn(); own = null; } }
-    G.rt += dt; sinkTick(dt); G.mt = (G.mt || 0) + dt;   // mt：整場比賽打了多久
+    G.rt += dt; sinkTick(dt); itemTick(dt); G.mt = (G.mt || 0) + dt;   // mt：整場比賽打了多久
     for (const c of G.chars) { if (c.alive && !c.fall) c.live += dt;   // 存活時間：每回合還站在島上的秒數加總
       if (c.ctl === 'ai') think(c, dt); updChar(c, dt); }
     // 碰撞推擠
@@ -358,6 +386,7 @@ export function createSim(G, o) {
       z: zones.slice(1).map(z => ZS[z.state]), zt: zones.slice(1).map(z => R2(z.sinkT || 0)), w: G.warnTxt || '',
       ids: G.chars.map(c => c.def.id).join(','), own: G.chars.map(c => c.own), nm: G.chars.map(c => c.pname), ak: G.chars.map(c => c.ack || 0),
       c: G.chars.map(c => [R2(c.x), R2(c.z), R2(c.y), R2(c.fx), R2(c.fz), R2(c.vx + c.kx), R2(c.vz + c.kz), c.face, Math.round(c.energy), c.alive ? 1 : 0, c.fall ? 1 : 0, R2(c.inv), R2(c.jump), R2(c.cast), c.score, R2(c.deadT), R2(c.dashT), ...STK.map(k => R2(c.st[k])), c.ko, c.ults, Math.round(c.live)]),
+      it: (G.items || []).flatMap(i => [i.id, i.k, i.x, i.z]),
       p: G.projs.flatMap(p => [p.id, R2(p.x), R2(p.z), R2(p.dx), R2(p.dz), p.sp, p.col, p.size, p.len]), e: ev || [] };
   }
   return { ground, obsNow, solid, mkChar, newMatch, startRound, tick, snapshot, OBS };
