@@ -13,25 +13,6 @@ const gotMerge = (a, b, lim = 500) => { const o = {}; for (const src of [a, b]) 
 // 今天抽到哪一支：以日期比較新的那一份為準
 const todayMerge = (r, a, b) => { const da = str(a.day, 20), db = str(b.day, 20); const w = db > da ? b : a; r.day = str(w.day, 20); r.today = num(w.today) || 0; };
 
-// 屋頂題庫的合併：每題取改動時間較新的那筆，最多 2000 題；上次做到的位置取較新的
-function cleanRoof(a, b) {
-  const int = (x) => (Number.isInteger(x) ? x : null), r = {}; let last = null;
-  for (const src of [a, b]) {
-    if (!isObj(src) || src.v !== 2) continue;
-    if (isObj(src.r)) for (const [k, v] of Object.entries(src.r)) {
-      if (!/^\d{1,4}$/.test(k) || !Array.isArray(v) || v.length !== 3) continue;
-      const [t, c, w] = v.map(int);
-      if (t == null || t < 0 || c == null || c < 0 || c > 4 || (w !== 0 && w !== 1)) continue;
-      if (r[k] && r[k][0] >= t) continue;
-      if (!r[k] && Object.keys(r).length >= 2000) continue;
-      r[k] = [t, c, w];
-    }
-    const L = src.last;
-    if (Array.isArray(L) && L.length === 2 && int(L[0]) != null && int(L[1]) != null && L[1] > 0 && (!last || L[0] > last[0])) last = [L[0], L[1]];
-  }
-  const o = { v: 2, r }; if (last) o.last = last; return o;
-}
-
 export const SYNC_RULES = {
   // 徽章：got＝徽章 id → 解鎖時間（毫秒），seen＝逛過哪些地方，days＝有上島的日子
   'islands-badges': { ok: (o) => isObj(o) && o.v === 1, strip: ({ fresh, ...o }) => o, merge(a, b) {   // fresh（新徽章小紅點）只留在各自的手機
@@ -81,10 +62,6 @@ export const SYNC_RULES = {
     if (typeof a.fog === 'string' && typeof b.fog === 'string' && a.fog.length === b.fog.length && a.fog.length < 4000) { try { const x = atob(a.fog), y = atob(b.fog); let s = ''; for (let i = 0; i < x.length; i++) s += String.fromCharCode(x.charCodeAt(i) | y.charCodeAt(i)); r.fog = btoa(s); } catch (e) { r.fog = A.fog; } } else r.fog = A.fog || B.fog;
     return r;
   } },
-  // 勞安證照・屋頂作業主管題庫（steven4dev.github.io/osh-quiz/roof/，和群島同一個網站、同一個登入）：只記做題進度。
-  // r＝題號 → [改動時間(秒), 選的答案 0=沒作答/1~4, 在錯題本 1/0]，每題取改動時間較新的那筆；last＝[時間, 上次做到的題號]。
-  // 題庫那邊的同一份規則在 osh-quiz 的 roof/study.js（mergeRoof），兩邊要一致
-  'osh-roof': { ok: (o) => isObj(o) && o.v === 2 && isObj(o.r), strip: (o) => cleanRoof(o, null), merge: (a, b) => cleanRoof(a, b) },
   // 自己寫過的瓶中信、祈福卡（本來就是公開貼出去的內容）：用時間戳記去重，留最近 20 封
   'islands-mybottles': { ok: (o) => Array.isArray(o), merge(a, b) {
     const by = new Map(); for (const x of [...a, ...b]) if (isObj(x) && num(x.ts) != null && !by.has(x.ts)) by.set(x.ts, x);
