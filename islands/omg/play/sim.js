@@ -22,6 +22,7 @@ export function zoneAt(x, z) {
 
 export const STK = ['stun', 'slow', 'crystal', 'orz', 'fear', 'ice', 'slip', 'guilt', 'dark'];
 export const ZS = { ok: 0, warn: 1, sunk: 2, gone: 3 }, ZSN = ['ok', 'warn', 'sunk', 'gone'];
+export const TEAM = [{ n: '紅隊', col: 0xff5d6c, css: '#ff5d6c' }, { n: '藍隊', col: 0x4aa3ff, css: '#4aa3ff' }];   // 團隊模式（2 對 2、3 對 3）
 export const ISLAND_SEED = 20271208;   // 島上布景的隨機種子：每支手機、伺服器的石頭樹木位置都一樣
 
 /* 角色包（packs/<名稱>/rules.js）：角色名單、各區名稱、招式、碰撞資料都在角色包裡，這裡是共用的本體 */
@@ -76,7 +77,7 @@ export function createSim(G, o) {
     const c = {
       def, human, idx, x: 0, z: 0, vx: 0, vz: 0, kx: 0, kz: 0, fx: 0, fz: 1, y: 0, vy: 0, face: G.maxf || MAXF, energy: 0, alive: true, fall: false,
       cd: { atk: 0, dash: 0 }, ko: 0, ults: 0, live: 0, ack: 0, hitBy: null, hitT: -9, inv: 0, dashT: 0, dashX: 0, dashZ: 1, lastDash: -9, cast: 0, st: {}, score: 0, jump: 0, deadT: 0,
-      own: -1, pname: '', input: { mx: 0, mz: 0, ax: 0, az: 0, atk: false, dash: false, ult: false }, ai: { t: Math.random() * .3, skill: rnd(.45, 1), strafe: Math.random() < .5 ? 1 : -1 }, walk: 0, ctl: human && !o.bot ? 'human' : 'ai'
+      own: -1, team: -1, pname: '', input: { mx: 0, mz: 0, ax: 0, az: 0, atk: false, dash: false, ult: false }, ai: { t: Math.random() * .3, skill: rnd(.45, 1), strafe: Math.random() < .5 ? 1 : -1 }, walk: 0, ctl: human && !o.bot ? 'human' : 'ai'
     };
     STK.forEach(k => c.st[k] = 0);
     if (o.made) o.made(c);
@@ -85,9 +86,9 @@ export function createSim(G, o) {
   // list：[{ def, human, own, name, ctl }]，依各角色的主場區排好位置
   function newMatch(list) {
     G.chars = list.slice().sort((a, b) => a.def.zone - b.def.zone).map((e, i) => {
-      const c = mkChar(e.def, !!e.human, i); c.own = e.own ?? -1; c.pname = e.name || ''; if (e.ctl) c.ctl = e.ctl; return c;
+      const c = mkChar(e.def, !!e.human, i); c.own = e.own ?? -1; c.pname = e.name || ''; if (e.ctl) c.ctl = e.ctl; if (e.team === 0 || e.team === 1) c.team = e.team; return c;
     });
-    G.me = G.chars.find(c => c.human) || null; G.round = 0; G.mt = 0;
+    G.me = G.chars.find(c => c.human) || null; G.round = 0; G.mt = 0; G.teams = G.chars.some(c => c.team >= 0) ? 2 : 0;
     return G.chars;
   }
   function startRound() {
@@ -99,6 +100,7 @@ export function createSim(G, o) {
       const d = c.def, a = ZANG[d.zone] * Math.PI / 180;
       c.x = d.zone === 0 ? 0 : Math.cos(a) * 9.5 * S; c.z = d.zone === 0 ? 1.5 : -Math.sin(a) * 9.5 * S;
       c.vx = c.vz = c.kx = c.kz = 0; c.y = 0; c.vy = 0; c.fall = false; c.hitBy = null; c.alive = true; c.face = G.maxf || MAXF; if (!(o.online && P.keepUlt)) c.energy = 0;   // G.maxf：開場選的 3 或 5 點面子；連線比賽且角色包有 keepUlt 時，大招能量跨回合保留（新的一場 newMatch 才歸零）
+      if (G.teams) { const mates = G.chars.filter(e => e.team === c.team), k = mates.indexOf(c), a2 = ((c.team ? -90 : 90) + (k - (mates.length - 1) / 2) * 34) * Math.PI / 180; c.x = Math.cos(a2) * 9.5 * S; c.z = -Math.sin(a2) * 9.5 * S; }   // 團隊：同隊站同一邊，兩隊面對面
       solid(c); solid(c); solid(c);
       c.fx = -c.x * .1; c.fz = -c.z * .1; const l = Math.hypot(c.fx, c.fz) || 1; c.fx /= l; c.fz /= l;
       c.cd.atk = 0; c.cd.dash = 0; c.inv = 0; c.dashT = 0; c.cast = 0; c.jump = 0; c.deadT = 0; c.lastDash = -9; STK.forEach(k => c.st[k] = 0);
@@ -110,7 +112,7 @@ export function createSim(G, o) {
   }
 
   /* ───────── 戰鬥 ───────── */
-  const foes = c => G.chars.filter(e => e !== c && e.alive);
+  const foes = c => G.chars.filter(e => e !== c && e.alive && !(G.teams && e.team === c.team));   // 團隊模式：隊友打不到
   function nearest(c, maxD = 99) { let b = null, bd = maxD; for (const e of foes(c)) { const d = Math.hypot(e.x - c.x, e.z - c.z); if (d < bd) { bd = d; b = e; } } return b; }
   function aim(c, range) {
     let best = null, bd = 1e9;
@@ -124,6 +126,7 @@ export function createSim(G, o) {
   }
   function hurt(t, dmg, src, h = {}) {
     if (!t.alive || G.phase !== 'play') return false;
+    if (G.teams && src && src !== t && src.team === t.team) return false;
     if (t.dashT > 0) { pop('閃!', t.x, t.z, '#9ff'); return false; }
     if (t.inv > 0 && !h.unblock && !(own && own === src)) return false;   // 大招（own 是出招的人）無視被打後的無敵時間，不然剛打完普攻接大招會整招落空
     if (P.guard && !P.guard(t, src, h, K)) return false;   // 角色包自己的防禦（例如舉盾擋下、蓄力不被擊退）
@@ -350,7 +353,7 @@ export function createSim(G, o) {
       const p = G.projs[i]; p.x += p.dx * p.sp * dt; p.z += p.dz * p.sp * dt; p.life -= dt;
       let gone = p.life <= 0;
       if (!gone) for (const b of OBS) { const w = obsNow(b); if (w && Math.hypot(p.x - w[0], p.z - w[1]) < w[2]) { gone = true; ringFx(R2(p.x), R2(p.z), .2, .9, 0xffffff, .25, 1); break; } }
-      if (!gone) for (const e of G.chars) if (e !== p.owner && e.alive && Math.hypot(e.x - p.x, e.z - p.z) < p.r + .65) { if (e.dashT > 0) continue;
+      if (!gone) for (const e of G.chars) if (e !== p.owner && e.alive && !(G.teams && p.owner && e.team === p.owner.team) && Math.hypot(e.x - p.x, e.z - p.z) < p.r + .65) { if (e.dashT > 0) continue;
         if (e.block > G.rt && !p.ult && -(p.dx * e.fx + p.dz * e.fz) > .3) { pop('擋！', e.x, e.z, '#cfe0ff', 2.4); ringFx(R2(p.x), R2(p.z), .3, 1.6, 0xcfe0ff, .35, 1); sfx('clang'); gone = true; break; }   // 盾擊舉起的盾：正面飛來的普攻（氣功波、鼻毛等）整顆擋掉，不會穿過去打到後面的人
         if (p.pierce) { p.hit = p.hit || new Set(); if (!p.hit.has(e)) { p.hit.add(e); own = p.ult ? p.owner : null; p.onHit(e); own = null; } continue; } own = p.ult ? p.owner : null; p.onHit(e); own = null; gone = true; break; }   // pierce：穿過去繼續飛，每人只打一次
       if (gone) G.projs.splice(i, 1);
@@ -358,19 +361,22 @@ export function createSim(G, o) {
     for (let i = G.fields.length - 1; i >= 0; i--) { const f = G.fields[i]; f.life -= dt; own = f.own; f.upd(Math.min(1, 1 - Math.max(0, f.life) / f.max)); own = null; if (f.life <= 0) G.fields.splice(i, 1); }
     // 回合結束判斷
     const alive = G.chars.filter(c => c.alive);
-    if (!G.train && (alive.length <= 1 || G.rt > 170)) endRound(alive.length === 1 ? alive[0] : null);   // 練功坊不分勝負，回合不會結束
+    if (G.teams) { const ts = new Set(alive.map(c => c.team)); if (!G.train && (ts.size <= 1 || G.rt > 170)) endRound(ts.size === 1 ? alive[0] : null); }
+    else if (!G.train && (alive.length <= 1 || G.rt > 170)) endRound(alive.length === 1 ? alive[0] : null);   // 練功坊不分勝負，回合不會結束
   }
   const hex = c => '#' + c.toString(16).padStart(6, '0');
   function endRound(w) {
     if (G.phase !== 'play') return; G.phase = 'end'; G.endT = G.demo ? 1.6 : 3; G.warnTxt = '';
-    if (w) { w.score++; big(`<span style="color:${hex(w.def.color)}">${w.def.name}</span> 勝！<small>第 ${G.round} 回合</small>`); sfx('win'); }
+    if (w && G.teams) { const T = TEAM[w.team]; G.chars.forEach(c => { if (c.team === w.team) c.score++; }); G.winTeam = w.team; big(`<span style="color:${T.css}">${T.n}</span> 勝！<small>第 ${G.round} 回合</small>`); sfx('win'); }
+    else if (w) { w.score++; big(`<span style="color:${hex(w.def.color)}">${w.def.name}</span> 勝！<small>第 ${G.round} 回合</small>`); sfx('win'); }
     else big('同歸於盡！<small>這回合沒有人得分</small>');
     hud();
   }
   function afterEnd() {
     if (G.demo) { startRound(); G.cnt = .2; return; }
     const champ = G.chars.find(c => c.score >= (G.win === 3 || G.win === 5 ? G.win : WIN));   // G.win：開打前選的「幾分勝」（3 或 5）
-    if (champ) { G.phase = 'over'; big(`🏆 <span style="color:${hex(champ.def.color)}">${champ.def.name}</span> 贏得比賽！`); if (o.over) o.over(champ); }
+    if (champ && G.teams) { G.phase = 'over'; G.winTeam = champ.team; const T = TEAM[champ.team]; big(`🏆 <span style="color:${T.css}">${T.n}</span> 贏得比賽！`); if (o.over) o.over(champ); }
+    else if (champ) { G.phase = 'over'; big(`🏆 <span style="color:${hex(champ.def.color)}">${champ.def.name}</span> 贏得比賽！`); if (o.over) o.over(champ); }
     else { big(''); startRound(); }
   }
   // 一個畫面（或伺服器一拍）的更新：倒數 → 開打 → 回合結束 → 下一回合／冠軍
@@ -384,7 +390,7 @@ export function createSim(G, o) {
   function snapshot(ev) {
     return { t: 'g', ph: G.phase, mt: Math.round(G.mt || 0), cn: R2(G.cnt), rd: G.round, rt: R2(G.rt), sk: G.sinkIdx, cr: R2(G.centerR),
       z: zones.slice(1).map(z => ZS[z.state]), zt: zones.slice(1).map(z => R2(z.sinkT || 0)), w: G.warnTxt || '',
-      ids: G.chars.map(c => c.def.id).join(','), own: G.chars.map(c => c.own), nm: G.chars.map(c => c.pname), ak: G.chars.map(c => c.ack || 0),
+      ids: G.chars.map(c => c.def.id).join(','), tm: G.teams ? G.chars.map(c => c.team) : 0, own: G.chars.map(c => c.own), nm: G.chars.map(c => c.pname), ak: G.chars.map(c => c.ack || 0),
       c: G.chars.map(c => [R2(c.x), R2(c.z), R2(c.y), R2(c.fx), R2(c.fz), R2(c.vx + c.kx), R2(c.vz + c.kz), c.face, Math.round(c.energy), c.alive ? 1 : 0, c.fall ? 1 : 0, R2(c.inv), R2(c.jump), R2(c.cast), c.score, R2(c.deadT), R2(c.dashT), ...STK.map(k => R2(c.st[k])), c.ko, c.ults, Math.round(c.live)]),
       it: (G.items || []).flatMap(i => [i.id, i.k, i.x, i.z]),
       p: G.projs.flatMap(p => [p.id, R2(p.x), R2(p.z), R2(p.dx), R2(p.dz), p.sp, p.col, p.size, p.len]), e: ev || [] };
