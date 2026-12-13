@@ -266,7 +266,7 @@ body:not(.touch) .tile kbd{display:block}
   </div>
   <div id="hint"></div>
 </div>
-<span class="ver">3D 測試版 v32</span>
+<span class="ver">3D 測試版 v33</span>
 <div id="banner"></div>
 <div id="lens" role="group" aria-label="鏡頭倍數"><button type="button" data-z="-1" class="pano" aria-label="全景：退到戶外看全真道院">全景</button><button type="button" data-z="0">.5</button><button type="button" data-z="1" class="on">×1</button><button type="button" data-z="2">×2</button></div>
 <div id="say"></div>
@@ -1579,7 +1579,7 @@ function tiltRender() {
   TILT.h.uniforms.tex.value = TILT.a.texture; TILT.quad.material = TILT.h; renderer.setRenderTarget(TILT.b); renderer.render(TILT.sc, TILT.cam);
   TILT.v.uniforms.tex.value = TILT.b.texture; TILT.quad.material = TILT.v; renderer.setRenderTarget(null); renderer.render(TILT.sc, TILT.cam);
 }
-function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); setLens(lens); }
+function resize() { renderer.setSize(innerWidth, innerHeight, false); setTimeout(() => { if (!running && document.querySelector("#end").hidden) menuSpot(); }, 0);   /* 起始畫面轉直、橫式時重新擺位置 */ camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); setLens(lens); }
 addEventListener('resize', resize); resize(); dist = distTo_;
 
 /* ───────── 標籤（HTML 疊在 3D 上） ───────── */
@@ -1861,7 +1861,8 @@ function setTempleA(a) {
   for (const m of T_MATS) { const solid = a > .99; m.transparent = solid ? m.userData.tr0 : true; m.opacity = m.userData.op0 * a; m.needsUpdate = m.transparent !== m.userData.trNow; m.userData.trNow = m.transparent; }
 }
 /* 全景時的上學人潮：門外廣場有新朋友陸陸續續、稍微分散地走進大門（只是背景，不算在遊戲裡） */
-const CROWD = [], CROWD_POOL = [], MENU_K = 1.5;   // MENU_K：起始畫面人物放大倍數（小天使、新朋友同一個）
+const CROWD = [], CROWD_POOL = [], MENU_K = 1.5; let crowdFill = 0;
+const MSIDE = () => camera.aspect > 1.1 ? -1 : 1;   // 起始畫面人潮走哪一邊：直式在小天使右手邊；橫式右邊被選單擋住，改走左手邊   // MENU_K：起始畫面人物放大倍數（小天使、新朋友同一個）
 const NEED_MATS = {};
 function needMat(em) {   // 需要泡泡（跟遊戲裡 NPC 頭上的泡泡同款：半透明奶油色圓角＋下方小尾巴）
   if (NEED_MATS[em]) return NEED_MATS[em];
@@ -1876,14 +1877,16 @@ function needMat(em) {   // 需要泡泡（跟遊戲裡 NPC 頭上的泡泡同�
 let crowdT = 0;
 function crowdStep(dt, t) {
   const on = running ? lens < 0 && dist > 60 : !LINEUP;   // 全景時，或在起始畫面
-  if (on && (crowdT -= dt) < 0 && CROWD.length < 12) {
-    crowdT = .55 + Math.random() * .9;
+  crowdT -= dt;
+  for (let n = 0; n < 10 && on && (crowdT < 0 || crowdFill > 0) && CROWD.length < (running ? 12 : 10); n++) {   // crowdFill：剛進起始畫面時先一次擺好幾個人，不用等他們慢慢走進畫面
+    const fill = crowdFill > 0; if (fill) crowdFill--;
+    crowdT = running ? .55 + Math.random() * .9 : .45 + Math.random() * .5;   // 起始畫面人潮多一點（不是效能問題：人偶很省，18 個也跑得動）
     let x = 0, z = 0;
-    for (let k = 0; k < 12; k++) { x = DOOR_X + (running ? (Math.random() * 2 - 1) * 6.5 : .5 + Math.random() * 5); z = FRONT_Z + 6.5 + Math.random() * 9; if (!blockedBox(x, z) && !CROWD.some(c => Math.hypot(c.x - x, c.z - z) < 1.6)) break; }
+    for (let k = 0; k < 12; k++) { x = DOOR_X + (running ? (Math.random() * 2 - 1) * 6.5 : (.3 + Math.random() * (MSIDE() < 0 ? 3.6 : 6.5)) * MSIDE()); z = FRONT_Z + (running ? 6.5 + Math.random() * 9 : fill ? 1 + Math.random() * 9 : 6 + Math.random() * 5.5); if (!blockedBox(x, z) && !CROWD.some(c => Math.hypot(c.x - x, c.z - z) < 1.6)) break; }
     const d = CROWD_POOL.pop() || makeFriend(pick(FRIEND_LOOKS)); d.visible = true; d.scale.setScalar(1); scene.add(d);
     if (d.userData.needS) { d.remove(d.userData.needS); d.userData.needS = null; }
     if (!running) { const sp = new THREE.Sprite(needMat(pick(['☕', '💧', '🍵', '🍱', '🧭', '🚻', '👋', '🥛']))); sp.scale.set(.8, .9, 1); sp.position.set(0, 2.1, 0); sp.renderOrder = 5; d.add(sp); d.userData.needS = sp; }   // 起始畫面：頭上帶著需要的泡泡
-    CROWD.push({ d, x, z, tx: DOOR_X + (Math.random() * 2 - 1) * TS * 1.1, sp: 1.5 + Math.random() * .7, w: Math.random() * 6, a: 0 });
+    CROWD.push({ d, x, z, tx: DOOR_X + (Math.random() * 2 - 1) * TS * 1.1, sp: running ? 1.5 + Math.random() * .7 : 1.05 + Math.random() * .4, w: Math.random() * 6, a: 0 });
   }
   for (let i = CROWD.length - 1; i >= 0; i--) {
     const c = CROWD[i], wp = Math.abs(c.x - c.tx) > .4 && c.z > FRONT_Z + 4.2, gz = wp ? FRONT_Z + 4.6 : FRONT_Z - .4;   // 先走到兩道樓梯中間的空檔前面，再直直走進大門（不穿過樓梯）
@@ -1891,10 +1894,10 @@ function crowdStep(dt, t) {
     let nx = c.x + dx / L * c.sp * dt, nz = c.z + dz / L * c.sp * dt;
     if (blockedBox(nx, nz)) { nx = c.x + (dx >= 0 ? -1 : 1) * c.sp * dt; nz = c.z; if (blockedBox(nx, nz)) nx = c.x; }   // 碰到布告欄、販賣機就往旁邊繞
     if (!running) { const ox = nx - P.x, oz = nz - P.z, r = Math.hypot(ox, oz); if (r < 1.5 && r > 0) { nx += ox / r * (1.5 - r); nz += oz / r * (1.5 - r); } }   // 起始畫面：繞過站在門口的小天使
-    for (const o of CROWD) if (o !== c) { const ox = nx - o.x, oz = nz - o.z, r = Math.hypot(ox, oz); { const R = running ? .9 : 1.3; if (r < R && r > 0) { nx += ox / r * (R - r) * .5; nz += oz / r * (R - r) * .5; } } }   // 不互相穿過
+    for (const o of CROWD) if (o !== c) { const ox = nx - o.x, oz = nz - o.z, r = Math.hypot(ox, oz); { const R = running ? .9 : 1.15; if (r < R && r > 0) { nx += ox / r * (R - r) * .5; nz += oz / r * (R - r) * .5; } } }   // 不互相穿過
     c.x = nx; c.z = nz; c.d.position.set(c.x, 0, c.z); c.d.rotation.y = Math.atan2(dx, dz);
     const u = c.d.userData; poseDoll(u, true, c.sp, t + c.w, false); springDoll(u, dt);
-    const gone = !on || c.z < FRONT_Z + .2;   // 走進門口（或離開全景）就淡出
+    const gone = !on || c.z < FRONT_Z + (running ? .2 : 1.6);   // 起始畫面：走到平台下的陰影就淡出，門口不會塞成一團   // 走進門口（或離開全景）就淡出
     c.a = Math.min(1, c.a + dt * 2); const K = running ? 1 : MENU_K, s = gone ? Math.max(0, c.d.scale.x - dt * 3 * K) : Math.min(K, c.a * 1.2 * K);
     c.d.scale.setScalar(s);
     if (gone && s <= 0) { scene.remove(c.d); c.d.visible = false; CROWD_POOL.push(c.d); CROWD.splice(i, 1); }
@@ -1906,7 +1909,7 @@ function camStep(dt) {
   dist += ((menu ? (LINEUP ? 9 : MC[0]) : distTo_) - dist) * Math.min(1, dt * (menu ? 2 : lens < 0 || dist > 70 ? 2.2 : 5));
   const wide = camera.aspect > 1.1;
   const pano = running && lens < 0;
-  const tx = menu ? P.x + (wide && !LINEUP ? 7 : 0) : lens <= 0 ? 0 : P.x, tz = menu ? P.z + (LINEUP ? 0 : MC[2]) : lens < 0 ? 4 : lens === 0 ? 0 : P.z;
+  const tx = menu ? P.x + (wide && !LINEUP ? 4 : 0) : lens <= 0 ? 0 : P.x, tz = menu ? P.z + (LINEUP ? 0 : MC[2]) : lens < 0 ? 4 : lens === 0 ? 0 : P.z;
   camTgt.y += ((pano ? 6 : menu && !LINEUP ? MC[1] : .8) - camTgt.y) * Math.min(1, dt * 3); el += ((pano ? .36 : menu && !LINEUP ? MC[3] : EL) - el) * Math.min(1, dt * 3);
   camTgt.x += (tx - camTgt.x) * Math.min(1, dt * 4); camTgt.z += (tz - camTgt.z) * Math.min(1, dt * 4);
   if (yawTo !== null) { let d = yawTo - yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); yaw += d * Math.min(1, dt * 7); if (Math.abs(d) < .003) { yaw = yawTo; yawTo = null; } }
@@ -2019,7 +2022,7 @@ $('#lineBtn').addEventListener('click', () => {
   window.open(url, '_blank', 'noopener');
 });
 /* 起始畫面：小天使站在道院大門外的廣場迎接，新朋友頭上帶著需要（☕💧🍱🧭…）陸續走進大門，後面是全真道院，一看就知道是接待新朋友的遊戲 */
-function menuSpot() { if (LINEUP) { const [sx, sy] = LVL.SPOTS.start; P.x = gwx(sx); P.z = gwz(sy); } else { P.x = DOOR_X - 3.2; P.z = FRONT_Z + 6.5;   /* 站在人潮路線左邊，新朋友從右手邊經過，不會擋到小天使 */ } ME.userData.y0 = 0; ME.position.set(P.x, 0, P.z); camTgt.set(P.x, .8, P.z); }
+function menuSpot() { if (LINEUP) { const [sx, sy] = LVL.SPOTS.start; P.x = gwx(sx); P.z = gwz(sy); } else { P.x = DOOR_X - 3.2 * MSIDE(); P.z = FRONT_Z + 6.5;   /* 站在人潮路線左邊，新朋友從右手邊經過，不會擋到小天使 */ } ME.userData.y0 = 0; ME.position.set(P.x, 0, P.z); camTgt.set(P.x, .8, P.z); crowdFill = LINEUP ? 0 : 8; }
 queueMicrotask(menuSpot);   // LINEUP 在後面才宣告，等這一段程式跑完再擺位置
 // 造型預覽：網址加 ?lineup，六位新道親排成一排
 const LINEUP = new URLSearchParams(location.search).has('lineup'); let LCAM = null, LTICK = null;
@@ -2107,7 +2110,7 @@ if (LINEUP) {
     LCAM = far.map((v, k) => v + (near[k] - v) * zoom);
   };
 }
-if (location.hash === '#debug') Object.assign(window, { __scene: scene, __TEMPLE: TEMPLE, __OBS: OBS, __bb: blockedBox, __CIRC: () => CIRC, __sim: () => sim, __P: P, __near: () => near && (near.kind + ':' + near.key), __targets: () => targets(), __showHand: showHand, __yaw: () => yaw, __dist: () => distTo_, __views: () => [...VIEW.entries()].map(([id, v]) => ({ id, x: v.x, z: v.z, seated: !!v.seated, wc: v.wc && v.wc.ph, front: v.front, backIn: v.backIn, entering: v.entering, path: v.path && v.path.length, rot: v.doll.rotation.y })), __interact: interact, __goTo: goTo, __findPath: findPath, __start: startGame, __cam: camera, __lens: setLens,
+if (location.hash === '#debug') Object.assign(window, { __scene: scene, __TEMPLE: TEMPLE, __OBS: OBS, __bb: blockedBox, __CROWD: () => CROWD.map(c => [+c.x.toFixed(2), +c.z.toFixed(2), +c.tx.toFixed(2)]), __FZ: () => [DOOR_X, FRONT_Z], __CIRC: () => CIRC, __sim: () => sim, __P: P, __near: () => near && (near.kind + ':' + near.key), __targets: () => targets(), __showHand: showHand, __yaw: () => yaw, __dist: () => distTo_, __views: () => [...VIEW.entries()].map(([id, v]) => ({ id, x: v.x, z: v.z, seated: !!v.seated, wc: v.wc && v.wc.ph, front: v.front, backIn: v.backIn, entering: v.entering, path: v.path && v.path.length, rot: v.doll.rotation.y })), __interact: interact, __goTo: goTo, __findPath: findPath, __start: startGame, __cam: camera, __lens: setLens,
   __tp: (x, z) => { P.x = x; P.z = z; P.vx = P.vz = 0; P.path = []; }, __w: { gwx, gwz, wgx, wgy, TS, STN }, __NEEDS: SIM.NEEDS, __THANKS: SIM.THANKS, __choice: k => [...document.querySelectorAll('#choiceRow button')].find(b => b.dataset.k === k).click() });
 </script>
 </body>
