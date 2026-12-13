@@ -323,7 +323,7 @@ const LOOK = await import(`./packs/${PK}/look.js?v=74`);
 const ROSTER = PACK.roster, OBS_DATA = PACK.obs;   // 比賽規則（單機在這裡跑，連線在 Cloudflare 的島上跑，同一份）
 
 /* ───────── 參數與網址測試開關 ───────── */
-const VER = 'v261213.93';   // 格式：v年月日.當天第幾版（每次更新都要改）
+const VER = 'v261213.94';   // 格式：v年月日.當天第幾版（每次更新都要改）
 document.getElementById('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
 const FF = Math.max(1, +Q.get('ff') || 1);      // 快轉倍率（測試用）
@@ -1237,7 +1237,8 @@ function stickMove(px, py) {
   const r = base.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2; let dx = px - cx, dy = py - cy; const l = Math.hypot(dx, dy), mx = 45;
   if (l > mx) { dx = dx / l * mx; dy = dy / l * mx; } knob.style.transform = `translate(${dx}px,${dy}px)`; stick.x = dx / mx; stick.z = dy / mx;
 }
-addEventListener('touchstart', e => { document.body.classList.add('touch'); for (const t of e.changedTouches) { const el = document.elementFromPoint(t.clientX, t.clientY); if (el && el.closest('#bAtk')) { btnAtk = true; $('bAtk').classList.add('on'); t.target._a = 1; stick.atkId = t.identifier; aimStart(t, 'a', $('bAtk')); } else if (el && el.closest('#bDash')) { G.me && (G.me.input.dash = true); } else if (el && el.closest('#bUlt')) { aimStart(t, 'u', $('bUlt')); $('bUlt').classList.add('on'); } else if (el && el.closest('#lens')) { } else if (t.clientX < innerWidth * .55 && stick.id === null && G.phase !== 'menu' && !G.demo) { stick.id = t.identifier; stickFloat(t.clientX, t.clientY); stickMove(t.clientX, t.clientY); } } }, { passive: true });
+addEventListener('touchstart', e => { document.body.classList.add('touch'); for (const t of e.changedTouches) { const el = document.elementFromPoint(t.clientX, t.clientY); if (el && el.closest('#bAtk,#bDash,#bUlt')) haptic(10);   // 按下攻擊／衝刺／大招鈕：手指觸發的震動，iPhone 也有機會震
+  if (el && el.closest('#bAtk')) { btnAtk = true; $('bAtk').classList.add('on'); t.target._a = 1; stick.atkId = t.identifier; aimStart(t, 'a', $('bAtk')); } else if (el && el.closest('#bDash')) { G.me && (G.me.input.dash = true); } else if (el && el.closest('#bUlt')) { aimStart(t, 'u', $('bUlt')); $('bUlt').classList.add('on'); } else if (el && el.closest('#lens')) { } else if (t.clientX < innerWidth * .55 && stick.id === null && G.phase !== 'menu' && !G.demo) { stick.id = t.identifier; stickFloat(t.clientX, t.clientY); stickMove(t.clientX, t.clientY); } } }, { passive: true });
 addEventListener('touchmove', e => { for (const t of e.changedTouches) { if (t.identifier === stick.id) stickMove(t.clientX, t.clientY); if (t.identifier === aim.id) aimMove(t.clientX, t.clientY); } }, { passive: true });
 function tend(e) { for (const t of e.changedTouches) { if (t.identifier === stick.id) { stick.id = null; stick.x = stick.z = 0; knob.style.transform = ''; base.classList.remove('float'); base.style.left = base.style.bottom = ''; } if (t.identifier === stick.atkId) { btnAtk = false; stick.atkId = null; $('bAtk').classList.remove('on'); }
   if (t.identifier === aim.id) { if (aim.kind === 'u') { $('bUlt').classList.remove('on'); if (e.type === 'touchend' && G.me) { G.me.input.ult = true; aim.keepT = performance.now() + 250; } } aimEnd(); } } }   // 大招放開後瞄準方向再留 0.25 秒，確保這一拍（連線時這一包）帶著方向放出去
