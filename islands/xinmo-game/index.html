@@ -478,7 +478,7 @@ body:has(#castUI:not([hidden])) #banner h2{font-size:clamp(44px,6vw,96px)}body:h
 <script src="../../game/qrcode.js"></script>
 <script type="module">
 'use strict';
-const VER = 'v261212.04';
+const VER = 'v261213.01';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
@@ -572,6 +572,8 @@ function hiss(o) {
 }
 const gates = {};
 const gate = (k, ms) => { const n = performance.now(); if (gates[k] && n - gates[k] < ms) return false; gates[k] = n; return true; };
+// 鐘聲：幾個不成整數倍的泛音一起響、慢慢消失（守時篇「鐘聲響起」）
+const bellSnd = (at = 0, f = 660, vol = 0.18) => { for (const [m, v, d] of [[1, 1, 1.8], [2, 0.5, 1.2], [2.76, 0.35, 0.9], [5.4, 0.18, 0.5]]) voice({ f: f * m, dur: d, vol: vol * v, at, att: 0.004, rev: 0.4 }); };
 const taiko = (at = 0, vol = 0.55, bus) => { voice({ f: 120, f2: 48, slide: 0.25, dur: 0.7, vol, at, bus, rev: 0.25 }); hiss({ dur: 0.07, vol: vol * 0.45, lp: 1100, at, bus }); };
 // 和弦（銅管／弦樂）：幾把微微走音的鋸齒波，濾波器慢慢打開
 function chord(freqs, { at = 0, dur = 2.4, vol = 0.05, att = 0.25, lp = 400, lp2 = 3200, rev = 0.5, bus } = {}) {
@@ -981,7 +983,8 @@ const crown = new THREE.Group(); scene.add(crown); crown.visible = false;
 // 金龍的頭
 const dragonHead = new THREE.Group(); scene.add(dragonHead); dragonHead.visible = false;   // 舊的龍頭（已改用 dragon.js，保留不用）
 const { makeDragon } = await import('../dragon.js');
-const { makeNaga } = PACK === 'shoushi' ? await import('../naga.js') : {};   // 守時篇：大招的金龍換成泰國那伽（三頭蛇神）
+const { makeNaga } = PACK === 'shoushi' ? await import('../naga.js') : {};
+const { makeBell } = PACK === 'shoushi' ? await import('../bell.js') : {};   // 守時篇：第一招「鐘聲響起」的光柱換成從天而降的金鐘 🔔   // 守時篇：大招的金龍換成泰國那伽（三頭蛇神）
 const DRAGONS = [];
 function getDragon(i) { if (!DRAGONS[i]) { const D = (makeNaga || makeDragon)(THREE, { r: 36, N: 110, glow: 1.1 }); D.sp = []; D.setOpacity(0); scene.add(D.group); DRAGONS[i] = D; } return DRAGONS[i]; }
 {
@@ -996,6 +999,8 @@ function getDragon(i) { if (!DRAGONS[i]) { const D = (makeNaga || makeDragon)(TH
     const mane = new THREE.Mesh(new THREE.ConeGeometry(0.35, 1.3, 6), red); mane.position.set(sx * 0.7, 0.2, -1.2); mane.rotation.set(-1.9, 0, sx * 0.6); dragonHead.add(mane);
   }
 }
+// 守時篇・鐘聲響起：從天而降的金鐘（每道光柱配一顆鐘，光柱變細當成落下的光軌）
+const BELLS = makeBell ? (() => { const B = makeBell(THREE); return Array.from({ length: 26 }, () => { const g = B.clone(); g.visible = false; g.renderOrder = 9; scene.add(g); return g; }); })() : null;
 // 壹・金光萬丈 的光柱
 const pillarMeshes = Array.from({ length: 26 }, () => { const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 28, 1, true), new THREE.MeshBasicMaterial({ map: TX.pillar, color: '#ffd36b', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false })); m.visible = false; m.renderOrder = 8; scene.add(m); return m; });
 
@@ -1519,7 +1524,7 @@ function updUlt(rdt) {
   G.slow = t < INTRO ? 0.08 : 1;
   if (t < INTRO) { if (Math.random() < 0.8) { const a = rand(0, TAU), R = rand(120, 260); parts.push({ x: P.x + Math.cos(a) * R, y: P.y + Math.sin(a) * R, vx: -Math.cos(a) * R * 1.6, vy: -Math.sin(a) * R * 1.6, life: 0.5, max: 0.5, col: '#ffe9a8', s: 4 }); } return; }
   if (!U.boomed) { U.boomed = true; shake(22); flash('#fff6d6', 1); burst(P.x, P.y, '#ffe9a8', 80, 700, 5); }
-  const A = t - INTRO, vr = viewR(), F = U.k === 3, OFF = F ? [0, 0.9, 2.0] : [0, 0, 0], ud = F ? 6.2 : U.k === 0 ? 2.6 : U.k === 1 ? 3.4 : 3.0, has = (i) => (U.k === i || F) && A >= OFF[i];
+  const A = t - INTRO, vr = viewR(), F = U.k === 3, OFF = F ? [0, 0.9, 2.0] : [0, 0, 0], ud = F ? 6.2 : U.k === 0 ? (SS ? 3.9 : 2.6) : U.k === 1 ? 3.4 : 3.0, has = (i) => (U.k === i || F) && A >= OFF[i];
   const onScreen = (e) => inView(e.x, e.y);
   if (has(0)) {   // 壹・金光萬丈
     const at = A - OFF[0];   // ：二十道金色光柱接連轟下，最後一道巨柱照亮全場
@@ -1528,12 +1533,12 @@ function updUlt(rdt) {
       const [gx, gy] = randGround(), x = e ? e.x : gx, y = e ? e.y : gy;
       U.pillars.push({ x, y, t: 0 });
       query(x, y, 130, (en, dx, dy) => { const d = Math.hypot(dx, dy) || 1; hurt(en, ultDmg(260), (dx / d) * 380, (dy / d) * 380); });
-      burst(x, y, '#ffcf5a', 26, 420, 4); shake(9); taiko(0, 0.45); hiss({ dur: 0.3, vol: 0.2, lp: 1800 });
+      burst(x, y, '#ffcf5a', 26, 420, 4); shake(9); if (SS) bellSnd(0.14, 660 + (U.pillars.length % 4) * 110, 0.16); else { taiko(0, 0.45); hiss({ dur: 0.3, vol: 0.2, lp: 1800 }); }
     }
     if (at > 2.25 && !U.f0) {
       U.f0 = true; U.pillars.push({ x: P.x, y: P.y, t: 0, big: true });
       for (const e of enemies) if (!e.dead && onScreen(e)) { hurt(e, ultDmg(900), 0, 0, true); if (e.boss && !e.dead) { for (let i = 0; i < 3; i++) hurt(e, ultDmg(900), 0, 0, true); e.stun = 3; nums.push({ x: e.x, y: e.y - e.r - 24, v: '暈眩', life: 1.2, heal: true }); } }   // 重擊型：對魔王多打三下並暈眩 3 秒
-      flash('#fff6d6', 1); shake(26); burst(P.x, P.y, '#fff6d6', 120, 900, 6); SFX.boom(); taiko(0, 1);
+      flash('#fff6d6', 1); shake(26); burst(P.x, P.y, '#fff6d6', 120, 900, 6); SFX.boom(); if (SS) { bellSnd(0.28, 330, 0.4); bellSnd(0.28, 495, 0.2); } else taiko(0, 1);
     }
     for (const p of U.pillars) p.t += rdt;
   }
@@ -1828,6 +1833,7 @@ function render(now, rdt) {
 function ult3D(now) {
   const U = G.ult;
   for (const m of pillarMeshes) m.visible = false;
+  if (BELLS) for (const b of BELLS) b.visible = false;
   dragonHead.visible = false;
   for (const D of DRAGONS) { if (!D) continue; if (!D.used) D.setOpacity(0); D.used = false; }   // 稀疏陣列：同修的龍先建（索引 1～3）時，索引 0 是空的
   if (!U) return;
@@ -1836,7 +1842,20 @@ function ult3D(now) {
   if (has(0)) {
     U.pillars.forEach((p, i) => {
       const life = p.big ? 1.5 : 0.7, a = Math.max(0, 1 - p.t / life), m = pillarMeshes[i % pillarMeshes.length];
-      if (a <= 0 || !m) return;
+      if ((a <= 0 && !(BELLS && p.t < (p.big ? 1.9 : 1.0))) || !m) return;
+      if (BELLS) {   // 守時篇：金鐘從天上砸下來（0.16 秒落地，大鐘 0.3 秒），落地後左右晃、鐘聲一圈圈擴散，最後往下沉、縮小
+        const b = BELLS[i % BELLS.length], tf = p.big ? 0.3 : 0.16, k = Math.min(1, p.t / tf), sz = p.big ? 420 : 120, lifeB = p.big ? 1.9 : 1.0;
+        if (p.t < lifeB) {
+          const after = Math.max(0, p.t - tf), out = Math.max(0, (p.t - (lifeB - 0.25)) / 0.25), sc = sz * (1 - out) * (1 + Math.exp(-after * 14) * Math.sin(after * 40) * 0.08 * (after > 0));
+          b.visible = true; b.scale.setScalar(Math.max(0.01, sc)); b.position.set(p.x, (1 - k * k) * (p.big ? 1500 : 900) - out * sz * 0.3, p.y);
+          b.rotation.set(Math.exp(-after * 5) * Math.sin(after * 22) * 0.35 * (after > 0), (p.x * 0.013) % Math.PI, Math.exp(-after * 5) * Math.cos(after * 19) * 0.3 * (after > 0));
+          if (after > 0) for (let r = 0; r < 3; r++) { const q = after * 1.6 - r * 0.18; if (q > 0 && q < 1) P_RING.flat(p.x, p.y, 5, sz * (1.2 + q * 4), sz * (1.2 + q * 4), 0, C_.gold, (1 - q) * 1.4); }   // 鐘聲：三圈金色聲波
+        }
+        const tw = (p.big ? 60 : 14) * a, th = 1600 * Math.min(1, p.t / 0.05) * (k < 1 ? 1 : a);   // 落下的光軌（細）
+        if (tw > 0.5) { m.visible = true; m.scale.set(tw, th, tw); m.position.set(p.x, 1600 - th / 2, p.y); m.material.opacity = a * 0.7; }
+        P_GLOWF.flat(p.x, p.y, 3, (p.big ? 700 : 200) * (0.6 + a * 0.5), (p.big ? 700 : 200) * (0.6 + a * 0.5), 0, C_.white, a * (k < 1 ? 0.3 : 1));
+        return;
+      }
       const w = (p.big ? 190 : 46) * (0.35 + a * 0.85), grow = Math.min(1, p.t / 0.07), h = 2200 * grow;
       m.visible = true; m.scale.set(w, h, w); m.position.set(p.x, 2200 - h / 2, p.y); m.material.opacity = a;
       P_RING.flat(p.x, p.y, 4, (p.big ? 900 : 260) * (1.1 - a * 0.7), (p.big ? 900 : 260) * (1.1 - a * 0.7), 0, C_.gold, a * 1.6);
@@ -1909,7 +1928,7 @@ function overlay(now) {
 }
 function drawUltScreen(now) {
   const U = G.ult; if (!U || G.demo) return;
-  const t = U.t, total = (U.k === 0 ? 2.6 : U.k === 1 ? 3.4 : 3.0) + 1.45;
+  const t = U.t, total = (U.k === 0 ? (SS ? 3.9 : 2.6) : U.k === 1 ? 3.4 : 3.0) + 1.45;
   const inK = Math.min(1, t / 0.35), outK = Math.min(1, Math.max(0, (total - t) / 0.4)), lb = Math.min(inK, outK);
   if (U.k === 2 && t > 0.6) { const a = Math.min(1, (t - 0.6) * 2) * outK; ctx.fillStyle = '#fff'; for (let i = 0; i < 110; i++) { const x = (i * 97.3) % W, y = ((i * 53.7 + i * i) % (H * 0.6)); ctx.globalAlpha = a * (0.4 + 0.6 * Math.abs(Math.sin(now * 3 + i))); ctx.fillRect(x, y, 2, 2); } ctx.globalAlpha = 1; }
   if (t < 1.0) { ctx.fillStyle = `rgba(0,0,0,${Math.min(0.5, t * 1.1)})`; ctx.fillRect(0, 0, W, H); }
