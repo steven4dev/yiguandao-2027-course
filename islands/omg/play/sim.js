@@ -367,8 +367,8 @@ export function createSim(G, o) {
   const hex = c => '#' + c.toString(16).padStart(6, '0');
   function endRound(w) {
     if (G.phase !== 'play') return; G.phase = 'end'; G.endT = G.demo ? 1.6 : 3; G.warnTxt = '';
-    if (w && G.teams) { const T = TEAM[w.team]; G.chars.forEach(c => { if (c.team === w.team) c.score++; }); G.winTeam = w.team; big(`<span style="color:${T.css}">${T.n}</span> 勝！<small>第 ${G.round} 回合</small>`); sfx('win'); }
-    else if (w) { w.score++; big(`<span style="color:${hex(w.def.color)}">${w.def.name}</span> 勝！<small>第 ${G.round} 回合</small>`); sfx('win'); }
+    if (w && G.teams) { const T = TEAM[w.team]; G.chars.forEach(c => { if (c.team === w.team) c.score++; }); G.winTeam = w.team; big(`<span style="color:${T.css}">${T.n}</span> Win!<small>第 ${G.round} 回合</small>`); sfx('win'); }
+    else if (w) { w.score++; big(`<span style="color:${hex(w.def.color)}">${w.def.name}</span> Win!<small>第 ${G.round} 回合</small>`); sfx('win'); }
     else big('同歸於盡！<small>這回合沒有人得分</small>');
     hud();
   }
