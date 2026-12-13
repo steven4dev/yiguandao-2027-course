@@ -357,7 +357,21 @@
   .navpop button { display: grid; grid-template-columns: 10px 1fr auto; align-items: center; gap: 8px; width: 100%; text-align: left;
     border: 0; background: transparent; border-radius: 10px; padding: 7px 10px; font-size: 14px; }
   .navpop button:hover, .navpop button[aria-current="true"] { background: var(--chip); }
-  .navpop button.sub { padding-left: 28px; font-size: 13px; }
+  .navpop button.sub { font-size: 13px; }
+  /* 母層（可展開）＋子層（縮排、左邊一條細線）：島底下掛下午島和小遊戲 */
+  .navpop .ngrp { display: grid; gap: 2px; }
+  .navpop button.gh { grid-template-columns: 1fr auto 16px; margin-top: 6px; padding: 9px 10px; font-weight: 700; font-size: 14px; color: var(--ink); background: var(--chip); }
+  .navpop button.gh small { font-weight: 500; }
+  .navpop button.gh svg { color: var(--muted); transition: transform 0.2s ease; }
+  .navpop button.gh[aria-expanded="true"] svg { transform: rotate(90deg); }
+  .navpop .gb { display: grid; gap: 2px; padding: 2px 0 4px 6px; }
+  .navpop .gb[hidden] { display: none; }
+  .navpop .kids { display: grid; gap: 2px; margin: 0 0 2px 15px; padding-left: 6px; border-left: 2px solid var(--line); }
+  .navpop a.sub { display: grid; grid-template-columns: 16px 1fr auto; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 10px;
+    font-size: 13px; color: var(--ink); text-decoration: none; }
+  .navpop a.sub:hover { background: var(--chip); }
+  .navpop a.sub small { font-size: 12px; color: var(--muted); }
+  @media (prefers-reduced-motion: reduce) { .navpop button.gh svg { transition: none; } }
   .navpop button.home { grid-template-columns: 18px 1fr; font-weight: 700; }
   .navpop button i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
   .navpop button i[data-s="today"] { background: var(--brick); } .navpop button i[data-s="soon"] { background: var(--gold); } .navpop button i[data-s="done"] { background: var(--jade); }
@@ -565,7 +579,9 @@
     .soundpop { top: calc(14px + env(safe-area-inset-top, 0px)); right: calc(64px + env(safe-area-inset-right, 0px)); }
     /* 手機：島嶼目錄從底部滑出，好點選 */
     .navpop { top: auto; left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); width: auto;
-      bottom: calc(14px + env(safe-area-inset-bottom, 0px)); max-height: 62%; z-index: 5; }
+      bottom: calc(14px + env(safe-area-inset-bottom, 0px)); max-height: 62%; z-index: 5; overscroll-behavior: contain; }
+    /* 手機：每一列至少 44px 高，手指好點 */
+    .navpop button, .navpop a.sub, .navpop a.board-item { min-height: 44px; }
     .ptour .pos { display: none; }
     /* 手機：搜尋框放上面，打字時才不會被鍵盤蓋住 */
     .searchpop { top: calc(14px + env(safe-area-inset-top, 0px)); bottom: auto; left: max(16px, env(safe-area-inset-left, 0px));
@@ -826,7 +842,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine">👣 已經有 <img id="hitsImg" alt="累計造訪人次" height="18" src="https://hits.sh/steven4dev.github.io/yiguandao-2027-course/islands.svg?style=flat-square&amp;label=%E4%BA%BA%E6%AC%A1&amp;color=d9a43a&amp;labelColor=3a3f5a" onerror="this.parentNode.hidden = true"> 來逛過群島</p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v261213.7</span>
+  <span class="ver">v261213.8</span>
   </div></div>
 </div>
 
@@ -8910,17 +8926,52 @@ function navItem(key, text, extra = '', cls = '') {
 const islandOf2 = (sel) => { const s = String(sel); return s.startsWith('m:') ? SLOTS[+s.slice(2)].key : s.startsWith('p:') ? homeOf(realPeople[+s.slice(2)] || {}) : s.startsWith('d:') ? 'temple' : s.startsWith('b:') ? 'bottle' : s.startsWith('t:') ? TEACHERS[+s.slice(2)].key : s; };
 // 已經從桌面圖示打開時，就不用再提示怎麼加到桌面
 const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+// 目錄分五個母層（全真島／一年的課程路線／幹部島／外海遊戲島／活動與交流）：點母層展開或收起，點島飛過去；
+// 島底下縮排的子層是當天的下午島（點了飛過去）和島上的小遊戲（點了直接開遊戲）。
+// 開著哪幾個母層只記在這一頁；每次打開目錄，目前所在那座島的母層會自動展開。
+const NAV_GROUP_OF = (k) => ['temple', 'yoga', 'hope', 'bottle', 'dock'].includes(k) ? 'main'
+  : /^[cp]\d$/.test(k) ? 'course' : /^g\d$/.test(k) ? 'cadre'
+  : ['zhongyi', 'truth', 'newisle'].includes(k) ? 'meet' : 'games';
+let navOpen = null, navLastCur = '';
+function navGame(icon, text, url, extra = '', blank = true) {
+  return `<a class="sub" href="${url}"${blank ? ' target="_blank" rel="noopener"' : ''} data-navlink><span aria-hidden="true">${icon}</span><span>${esc(text)}</span><small>${esc(extra)}</small></a>`;
+}
+function navGroup(id, title, n, rows) {
+  const open = navOpen.has(id);
+  return `<section class="ngrp"><button class="gh" data-tog="${id}" aria-expanded="${open}" aria-controls="ng-${id}"><span>${esc(title)}</span><small>${n} 座</small><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button><div class="gb" id="ng-${id}"${open ? '' : ' hidden'}>${rows}</div></section>`;
+}
+const navKids = (html) => html ? `<div class="kids">${html}</div>` : '';
 function renderNav() {
   const md = (d) => `${+d.slice(5, 7)}/${+d.slice(8)}`;
+  const cur = islandOf2(selected) || 'temple';
+  if (!navOpen) navOpen = new Set(['course']);
+  if (cur !== navLastCur) { navOpen.add(NAV_GROUP_OF(cur)); navLastCur = cur; }
+  const wip = (open, key, text, extra = '') => open ? navItem(key, text, extra) : navItem(key, `🚧 ${text.replace(/^\S+\s/, '').split('・')[0]}・施工中`);
+  const main = navItem('temple', '⛩️ 全真道院', peopleReady() ? `${peopleNow().filter((p) => p.date <= curISO()).length} 人` : (dataState === 'error' ? '讀不到' : '讀取中'))
+    + navItem('yoga', '🧘 瑜伽島・每堂課早上的第一堂') + navItem('hope', '🍎 希望島・祈福樹與噴泉')
+    + navItem('bottle', '🍾 漂流瓶島・匿名留言', bottles.length ? `${bottles.length} 瓶` : '') + navItem('dock', '🛶 渡口島・登島報名處');
+  const course = COURSES.map((c) => navItem(c.key, c.isle, `${md(c.date)} ${c.name}`) + navKids(
+    (c.pm ? navItem(c.pm.key, `${c.pm.emoji} ${c.pm.isle}`, `下午・${c.pm.name}`, 'sub') : '')
+    + (c.game ? navGame('🎮', c.game.name + (c.game.alt ? '・2.5D' : ''), c.game.url, '小遊戲') : '')
+    + (c.game && c.game.alt ? navGame('🧊', `${c.game.name}・3D`, c.game.alt.url, '測試中') : ''))).join('');
+  const cadre = CADRE.map((o) => navItem(o.key, o === GATE ? `${o.isle}・迎賓` : o.isle, `已登島 ${islands[o.key].joined}/${o.size}`)).join('');
+  const games = wip(jsOpen, 'jishi', '⛰️ 濟世靈山島・濟公活佛體感抽籤', JS_DAILY && jsTodayFortune() ? '今日已抽' : '')
+    + wip(ptOpen, 'puti', '🪷 清淨菩提島・吹散無明、雲開見日', ptToday() ? '今日已雲開' : '')
+    + wip(fcOpen, 'fuchen', '🪶 拂塵淨心島・拂塵試煉（體感打怪）')
+    + wip(ckOpen, 'chef', '🍳 廚神養成島・體感料理＋雜誌封面')
+    + wip(thOpen, 'touhu', '🏺 投壺島・三輪十二矢對戰')
+    + wip(stOpen, 'stage', '🎸 青春舞台島・主題曲 MV《回來佛堂》')
+    + wip(omOpen, 'omg', '🎉 荒誕派對島・島嶼大亂鬥')
+    + navItem('xinmo', '⚔️ 心魔島・持守八德、淨化心魔') + navKids(navGame('🎮', '基本款', 'xinmo-game/', '', false) + navGame('🔔', '守信篇', 'xinmo-game/?pack=shoushi', '', false))
+    + navItem('xuanguan', '⛩️ 玄關錄・聖凡兼修傳');
+  const meet = navItem('zhongyi', '🏮 中一島・凝聚晚會 11/28')
+    + navItem('truth', '🎤 真心話冒險島・對全真、忠恕青年說真心話', truthMsgs.length ? `${truthMsgs.length} 則` : '')
+    + navItem('newisle', '🚧 忠恕島・施工中');
   navPop.innerHTML = `<button class="home" data-home><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/></svg><span>回到初始視角</span></button>
     <a class="board-item" href="${SIGNUP_URL}" target="_blank" rel="noopener"><span>🛶</span><span>我要登島</span></a>
     <button class="home" data-howto><span aria-hidden="true">👆</span><span>操作說明：旋轉、平移、縮放</span></button>
     <button class="home" data-map><span aria-hidden="true">🗺️</span><span>尋寶圖：整片群島一眼看完</span></button>
-    <h3>中央</h3>${navItem('temple', '全真島・全真道院', peopleReady() ? `${peopleNow().filter((p) => p.date <= curISO()).length} 人` : (dataState === 'error' ? '讀不到' : '讀取中'))}${navItem('yoga', '🧘 瑜伽島・每堂課早上的第一堂')}${navItem('hope', '🍎 希望島・祈福樹與噴泉')}${navItem('bottle', '🍾 漂流瓶島・匿名留言', bottles.length ? `${bottles.length} 瓶` : '')}${jsOpen ? navItem('jishi', '⛰️ 濟世靈山島・濟公活佛體感抽籤', JS_DAILY && jsTodayFortune() ? '今日已抽' : '') : navItem('jishi', '🚧 濟世靈山島・施工中')}${ptOpen ? navItem('puti', '🪷 清淨菩提島・吹散無明、雲開見日', ptToday() ? '今日已雲開' : '') : navItem('puti', '🚧 清淨菩提島・施工中')}${fcOpen ? navItem('fuchen', '🪶 拂塵淨心島・拂塵試煉（體感打怪）') : navItem('fuchen', '🚧 拂塵淨心島・施工中')}${ckOpen ? navItem('chef', '🍳 廚神養成島・體感料理＋雜誌封面') : navItem('chef', '🚧 廚神養成島・施工中')}${navItem('newisle', '🚧 忠恕島・施工中')}${navItem('zhongyi', '🏮 中一島・凝聚晚會 11/28')}${navItem('truth', '🎤 真心話冒險島・對全真、忠恕青年說真心話', truthMsgs.length ? `${truthMsgs.length} 則` : '')}${navItem('dock', '🛶 渡口島・登島報名處')}
-    <h3>一年的課程路線</h3>${COURSES.map((c) => navItem(c.key, `${c.isle}${c.game ? ' 🎮' : ''}`, `${md(c.date)} ${c.name}`) +
-      (c.pm ? navItem(c.pm.key, `${c.pm.emoji} ${c.pm.isle}`, c.pm.name, 'sub') : '')).join('')}
-    <h3>幹部島</h3>${CADRE.map((o) => navItem(o.key, o === GATE ? `${o.isle}・迎賓` : o.isle, `已登島 ${islands[o.key].joined}/${o.size}`)).join('')}
-    <h3>小遊戲</h3>${navItem('c5', '法會小天使 🎮', '法會島')}${navItem('c9', '褪下仙衣 🎮', '歡樂島')}
+    ${navGroup('main', '全真島', 5, main)}${navGroup('course', '一年的課程路線', COURSES.length, course)}${navGroup('cadre', '幹部島', CADRE.length, cadre)}${navGroup('games', '外海遊戲島', 9, games)}${navGroup('meet', '活動與交流', 3, meet)}
     ${standalone ? '' : '<p class="tip">📱 加到手機桌面：iPhone 用 Safari 打開，點下方「分享」→「加入主畫面」；Android 用 Chrome 打開，點右上角選單 →「加到主畫面」。</p>'}`;
 }
 /* ---------- 尋寶圖：全真群島俯視圖（導覽地圖）----------
@@ -9071,11 +9122,19 @@ function showNavPop(open) {
   if (open) { renderNav(); showSoundPop(false); showSearchPop(false); }
   navPop.hidden = !open;
   menuBtn.setAttribute('aria-expanded', String(open));
+  if (open) { navPop.scrollTop = 0; const c = navPop.querySelector('[aria-current="true"]'); if (c) c.scrollIntoView({ block: 'nearest' }); }
 }
 menuBtn.addEventListener('click', () => showNavPop(navPop.hidden));
 navPop.addEventListener('click', (e) => {
+  if (e.target.closest('a[data-navlink]')) { showNavPop(false); return; }   // 小遊戲連結：照常打開，目錄收起來
   const b = e.target.closest('button');
   if (!b) return;
+  if (b.dataset.tog) {   // 母層：展開／收起，目錄不關
+    const id = b.dataset.tog, body = $('ng-' + id), open = body.hidden;
+    body.hidden = !open; b.setAttribute('aria-expanded', String(open));
+    if (open) { navOpen.add(id); b.parentElement.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); } else navOpen.delete(id);
+    return;
+  }
   showNavPop(false);
   if (b.hasAttribute('data-home')) { setUI({ panel: 'closed', dock: false }); goHome(); return; }
   if (b.hasAttribute('data-howto')) { showHowto(); return; }
