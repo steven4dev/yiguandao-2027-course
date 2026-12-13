@@ -575,7 +575,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const $ = (s) => document.querySelector(s);
-const VER = 'v261207.02';
+const VER = 'v261213.01';
 $('#ver').textContent = VER;
 
 /* =========================================================
@@ -893,20 +893,24 @@ const lanternMats = [];
   }
 }
 // 小人偶賓客：站在草蓆邊看你投，投完會有反應
+// 2026/12/13 起換成跟全真群島一樣的學員小人偶（乾道、淡藍色豆子頭，不另外穿衣服）；原本的青綠長袍、黑髮髻、金腰帶拿掉。
 const guest = { g: new THREE.Group(), mode: 'idle', t0: 0 };
 {
-  const G = guest.g, robe = mat(0x3f7f78), skin = mat(0xf2c9a0), hair = mat(0x2a1d14), sash = mat(0xe3b44f, { metalness: 0.3, roughness: 0.4 });
+  const G = guest.g, body = mat(0xb3d4f2, { roughness: 0.9 }), ink = mat(0x1f1a1a), blush = mat(0xf4a9b5, { transparent: true, opacity: 0.75 });
+  const PROFILE = [[0, 0.16], [0.2, 0.17], [0.28, 0.22], [0.31, 0.32], [0.31, 0.45], [0.33, 0.55], [0.42, 0.66], [0.49, 0.8], [0.51, 0.96], [0.48, 1.12], [0.4, 1.26], [0.26, 1.36], [0.12, 1.41], [0, 1.42]].map(([r, y]) => new THREE.Vector2(r, y));
+  const dotG = new THREE.SphereGeometry(1, 12, 10);
   G.position.set(-0.9, 0.0, 0.42); G.scale.setScalar(0.8); scene.add(G);
-  add(G, new THREE.CylinderGeometry(0.085, 0.16, 0.5, 16), robe, 0, 0.27, 0);
-  add(G, new THREE.TorusGeometry(0.115, 0.017, 6, 20), sash, 0, 0.3, 0, false).rotation.x = Math.PI / 2;
-  const head = new THREE.Group(); head.position.y = 0.62; G.add(head); guest.head = head;
-  add(head, new THREE.SphereGeometry(0.088, 18, 14), skin, 0, 0, 0);
-  const cap = add(head, new THREE.SphereGeometry(0.094, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), hair, 0, 0.012, -0.004, false);
-  add(head, new THREE.SphereGeometry(0.04, 10, 8), hair, 0, 0.115, -0.02, false);
-  for (const s of [-1, 1]) { add(head, new THREE.SphereGeometry(0.0115, 8, 6), new THREE.MeshBasicMaterial({ color: 0x1b120a }), s * 0.034, 0.005, 0.082, false); add(head, new THREE.SphereGeometry(0.016, 8, 6), mat(0xf0a09a), s * 0.056, -0.025, 0.07, false).scale.set(1, 0.6, 0.5); }
-  guest.arms = [1, -1].map((s) => {
-    const a = new THREE.Group(); a.position.set(s * 0.105, 0.5, 0); G.add(a);
-    add(a, new THREE.CylinderGeometry(0.03, 0.036, 0.24, 10), robe, 0, -0.12, 0, false); add(a, new THREE.SphereGeometry(0.034, 10, 8), skin, 0, -0.26, 0, false); a.userData.s = s; return a;
+  const B = new THREE.Group(); B.scale.setScalar(0.44); G.add(B); guest.head = B;   // 頭和身體是一體的豆子：歪頭、搖頭時整顆一起動
+  add(B, new THREE.LatheGeometry(PROFILE, 28), body, 0, 0, 0);
+  for (const s of [-1, 1]) add(B, new THREE.CapsuleGeometry(0.11, 0.12, 4, 10), body, s * 0.15, 0.13, 0.02).rotation.z = s * 0.2;
+  for (const s of [-1, 1]) {
+    const e = add(B, dotG, ink, s * 0.15, 0.99, 0.48, false); e.scale.set(0.052, 0.078, 0.03); e.rotation.y = s * 0.3;
+    const c = add(B, dotG, blush, s * 0.3, 0.88, 0.41, false); c.scale.set(0.06, 0.04, 0.02); c.rotation.y = s * 0.6;
+  }
+  const sm = add(B, new THREE.TorusGeometry(0.12, 0.026, 6, 16, Math.PI), ink, 0, 0.88, 0.5, false); sm.rotation.set(-0.15, 0, Math.PI); sm.scale.set(1.15, 0.85, 1);
+  guest.arms = [1, -1].map((s) => {   // 手臂掛在肩膀上，舉手歡呼時從這裡轉
+    const a = new THREE.Group(); a.position.set(s * 0.3, 0.52, 0); B.add(a);
+    add(a, new THREE.CapsuleGeometry(0.09, 0.16, 4, 10), body, 0, -0.14, 0); a.userData.s = s; return a;
   });
   G.lookAt(0, 0, 0);
 }
@@ -957,7 +961,7 @@ function fineTick(t, dt) {
   else if (G.mode === 'cheer2') { hop = Math.abs(Math.sin(k * 8)) * 0.17 * fade; const a = (k < 1.6 ? 2.8 : 0.16); up = [a, a]; }
   else if (G.mode === 'oops') { yaw = Math.sin(k * 9) * 0.45 * fade; up = [0.16 + 1.1 * Math.min(1, k * 5) * (k < 1.3 ? 1 : 0), 0.16 + 1.1 * Math.min(1, k * 5) * (k < 1.3 ? 1 : 0)]; }
   G.g.position.y = hop + 0.006 * Math.sin(ts * 2); G.head.rotation.y = yaw; G.head.rotation.z = G.mode === 'oops' ? Math.sin(k * 5) * 0.1 * fade : 0;
-  G.arms.forEach((a, i) => { a.rotation.z = a.userData.s * (up[i] + 0.03 * Math.sin(ts * 2 + i)); });
+  G.arms.forEach((a, i) => { a.rotation.z = a.userData.s * (Math.min(2.3, Math.max(up[i], 0.9)) + 0.03 * Math.sin(ts * 2 + i)); });   // 豆子身體胖、頭大：手臂平常往外張，舉手歡呼時斜斜往兩邊舉成 V 字，才不會插進肚子或藏到頭後面
 }
 function buzz(p) { try { if (navigator.vibrate && SND.on) navigator.vibrate(p); } catch (e) {} }   // 手機輕震（只有 Android 會震）
 let ambT = 0;   // 背景：偶爾幾聲五聲音階的撥弦，輕輕的
