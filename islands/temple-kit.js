@@ -51,10 +51,11 @@ export function templeKit(THREE, scene) {
      深一點的樹叢、暖棕土層、較深的藍海。只改顏色和草地貼圖，島的造型、位置、玩法都沒動 */
   const PAL = { grass: '#84c255', spots: ['#5e9a40', '#b6dc78', '#6faa46', '#d8eaa0'], soft: true, hedge: '#4f8a3c', hill: '#5a9146', hill2: '#79ad55',
     soil: '#a8703f', soilDark: '#7a4e2e', water: '#3fa2e6' };
+  /* 道院配色（2026/12/13 Steven 選定「宮崎駿配色」）：暖赤陶磚牆（立面加深淺磚點）、暖奶油白、更橘的屋瓦、映天空的藍綠窗、亮一點的松樹 */
   const C = {
-    wall: '#a9473b', wallDark: '#8e3a30', slab: '#f4efe6', railGreen: '#3f8a6a', tile: '#d9774a', tileDark: '#b65a36',
-    ridge: '#c4603a', gourd: '#9b4a2c', glass: '#3d4c55', frame: '#f4efe6', grass: '#9fdc5c', soil: '#b47c50', soilDark: '#8f5f3c',
-    pave: '#ece2cc', hedge: '#58bd4e', pine: '#3f7a4a', pineLight: '#4f8f56', hill: '#4f9a3e', water: '#5fbfee', concrete: '#d8d3c8',
+    wall: '#d07a4e', wallDark: '#a95c3b', slab: '#fbf3e1', railGreen: '#4c9a7a', tile: '#ee9656', tileDark: '#cc7340',
+    ridge: '#d4733f', gourd: '#a85a34', glass: '#84b7c3', frame: '#fbf3e1', grass: '#9fdc5c', soil: '#b47c50', soilDark: '#8f5f3c',
+    pave: '#f1e6c9', hedge: '#58bd4e', pine: '#3f7d47', pineLight: '#62a258', hill: '#4f9a3e', water: '#5fbfee', concrete: '#d8d3c8',
     globe: '#f2a93b', wood: '#c89a6a', trunk: '#7a5236',
   };
   Object.assign(C, { grass: PAL.grass, hedge: PAL.hedge, hill: PAL.hill }, PAL.soil ? { soil: PAL.soil, soilDark: PAL.soilDark } : {}, PAL.water ? { water: PAL.water } : {});
@@ -80,6 +81,7 @@ export function templeKit(THREE, scene) {
     if (door) wins.push({ kind: 'door', x: (widthU / 2 - 1.2) * PX, y: (floors - 1) * floorH * PX + floorH * PX * 0.18, w: 2.4 * PX, h: floorH * PX * 0.82 });
     const map = canvasTex(W, H, (g) => {
       g.fillStyle = C.wall; g.fillRect(0, 0, W, H);
+      for (let i = 0; i < W * H / 260; i++) { g.fillStyle = Math.random() < .5 ? 'rgba(255,214,170,.10)' : 'rgba(120,50,30,.10)'; g.fillRect(Math.random() * W, Math.random() * H, 10 + Math.random() * 14, 5); }   // 磚面深淺不一
       g.globalAlpha = 0.08;
       for (let i = 0; i < 700; i++) { g.fillStyle = i % 2 ? '#000' : '#fff'; g.fillRect(Math.random() * W, Math.random() * H, 3, 2); }
       g.globalAlpha = 1;
@@ -125,7 +127,7 @@ export function templeKit(THREE, scene) {
     g.position.set((x1 + x2) / 2, y, (z1 + z2) / 2);
     g.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
     mesh(new THREE.BoxGeometry(len + 0.08, 0.07, 0.12), whiteMat, 0, h, 0, g);
-    mesh(scaleUV(new THREE.BoxGeometry(len, h - 0.07, 0.05), len / 0.55), railPanelMat, 0, (h - 0.07) / 2, 0, g);
+    mesh(scaleUV(new THREE.BoxGeometry(len, h - 0.03, 0.05), len / 0.55), railPanelMat, 0, (h - 0.03) / 2, 0, g);   // 面板頂到扶手底，中間不留縫（原本斜著看會露出一條深色細縫）
     parent.add(g);
   }
   function railRect(cx, cz, w, d, y, parent, frontGap = 0) {
@@ -138,11 +140,12 @@ export function templeKit(THREE, scene) {
   }
   // 斜的欄杆（樓梯用）：沿著 x 方向從 (x1, y1) 爬到 (x2, y2)
   function railSlope(x1, y1, x2, y2, z, parent, h = 0.36) {
+    if (x2 < x1) [x1, y1, x2, y2] = [x2, y2, x1, y1];   // 一律由左往右算角度：右側樓梯原本從右往左算，整組欄杆被翻成倒過來、藏到台階底下（看起來像沒有護欄）
     const len = Math.hypot(x2 - x1, y2 - y1), g = new THREE.Group();
     g.position.set((x1 + x2) / 2, (y1 + y2) / 2, z);
     g.rotation.z = Math.atan2(y2 - y1, x2 - x1);
     mesh(new THREE.BoxGeometry(len + 0.08, 0.07, 0.12), whiteMat, 0, h, 0, g);
-    mesh(scaleUV(new THREE.BoxGeometry(len, h - 0.07, 0.05), len / 0.55), railPanelMat, 0, (h - 0.07) / 2, 0, g);
+    mesh(scaleUV(new THREE.BoxGeometry(len, h - 0.03, 0.05), len / 0.55), railPanelMat, 0, (h - 0.03) / 2, 0, g);   // 面板頂到扶手底，中間不留縫（原本斜著看會露出一條深色細縫）
     parent.add(g);
   }
 
@@ -271,9 +274,15 @@ export function templeKit(THREE, scene) {
         const h = (FH * i) / STEPS, x = sx * (X_OUT - (i - 0.5) * run);
         mesh(new THREE.BoxGeometry(run + 0.01, h, SW), whiteMat, x, h / 2, stairZ, T);
       }
-      railSlope(sx * X_OUT, 0.15, sx * X_IN, FH, edgeZ + SW - 0.04, T);
+      // 護欄沿著每一階的外角（踏步前緣連線）爬上去：底下一條白色斜樑把鋸齒狀的台階側邊包起來，欄杆面板就坐在斜樑上，跟台階接得齊
+      const xo = sx * X_OUT, xt = sx * (X_IN + run), y0 = FH / STEPS, ang = Math.atan2(FH - y0, Math.abs(xt - xo)), L = Math.hypot(FH - y0, xt - xo), SH = 0.34;
+      const beam = mesh(new THREE.BoxGeometry(L + 0.1, SH, 0.14), whiteMat, (xo + xt) / 2 - Math.sin(ang) * SH / 2 * sx, (y0 + FH) / 2 - Math.cos(ang) * SH / 2, edgeZ + SW - 0.06, T);
+      beam.rotation.z = -sx * ang;
+      railSlope(xo, y0, xt, FH, edgeZ + SW - 0.04, T);
+      mesh(new THREE.BoxGeometry(0.16, y0 + 0.44, 0.16), whiteMat, xo - sx * 0.02, (y0 + 0.44) / 2, edgeZ + SW - 0.06, T);   // 樓梯口的白色小柱
+      mesh(new THREE.BoxGeometry(0.14, 0.46, 0.15), whiteMat, xt, FH + 0.21, edgeZ + SW - 0.05, T);   // 斜欄杆和平台欄杆轉折處的小柱，把接縫蓋住
     }
-    railSide(-X_IN, edgeZ + SW - 0.04, X_IN, edgeZ + SW - 0.04, FH, T);
+    railSide(-X_IN - run, edgeZ + SW - 0.04, X_IN + run, edgeZ + SW - 0.04, FH, T);
 
     const treeZ = BZ + BD / 2 + 2.6;
     [-6.6, -5.1, -3.6, 3.6, 5.1, 6.6].forEach((x, i) => pine(x, treeZ + (i % 2) * 0.3, 2.8 + ((i * 7) % 3) * 0.35, T));
