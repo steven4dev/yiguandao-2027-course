@@ -71,4 +71,13 @@ const xm2 = r.j.data['islands-xinmo']; ok(xm2.best.win === true && xm2.best.t ==
 r = await post('/api/sync', { t: tE, data: { 'islands-xinmo': { v: 1, best: { win: false, t: 900, kills: 99999 }, plays: 1 } } });
 ok(r.j.data['islands-xinmo'].best.win === true, '心魔島：沒收圓的紀錄撐再久，也不會蓋掉收圓的紀錄');
 ok((await post('/api/sync', { t: tE, data: { 'islands-xinmo': { best: { win: true, t: 9999 } } } })).j.data['islands-xinmo'].best.t === 380, '心魔島：格式看不懂的那一份丟掉');
+// 勞安證照・屋頂作業主管題庫（osh-quiz/roof/）：每題取改動時間較新的那筆；上次做到的位置取較新的
+const tF = await sign({ u: 'userF-' + Date.now(), e: Date.now() + 3600e3 });
+r = await post('/api/sync', { t: tF, data: { 'osh-roof': { v: 2, r: { 5: [100, 2, 1], 7: [90, 3, 0], abc: [1, 1, 1], 9: [1, 2], 10: [5, 7, 0] }, last: [100, 5] } } });
+const or1 = r.j.data['osh-roof']; ok(r.s === 200 && or1.r[5][1] === 2 && or1.r[7][1] === 3 && !('abc' in or1.r) && !('9' in or1.r) && !('10' in or1.r) && or1.last[1] === 5, '屋頂題庫：第一支手機上傳成功，格式不對的題目紀錄丟掉');
+r = await post('/api/sync', { t: tF, data: { 'osh-roof': { v: 2, r: { 5: [130, 4, 0], 7: [80, 1, 1], 11: [95, 1, 0] }, last: [130, 5] } } });
+const or2 = r.j.data['osh-roof']; ok(or2.r[5][1] === 4 && or2.r[5][2] === 0 && or2.r[7][1] === 3 && or2.r[11][1] === 1 && or2.last[0] === 130, '屋頂題庫：另一支手機同步後，每題取改動時間較新的那筆');
+r = await post('/api/sync', { t: tF, data: { 'osh-roof': { v: 2, r: { 5: [140, 0, 0] }, last: [120, 11] } } });
+const or3 = r.j.data['osh-roof']; ok(or3.r[5][1] === 0 && or3.last[1] === 5, '屋頂題庫：按重試清掉的作答也會同步；上次位置取較新的');
+ok((await post('/api/sync', { t: tF, data: { 'osh-roof': { v: 1, z: 0, r: { 5: [999, 1, 1, 0, 0] } } } })).j.data['osh-roof'].r[5][0] === 140, '屋頂題庫：舊格式（v1）丟掉');
 console.log(`\n${pass} 通過，${fail} 失敗`); process.exit(fail ? 1 : 0);
