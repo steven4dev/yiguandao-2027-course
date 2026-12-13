@@ -880,7 +880,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine" hidden></p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v261213.13</span>
+  <span class="ver">v261213.14</span>
   </div></div>
 </div>
 
@@ -1399,9 +1399,15 @@ const { nightFacades, facade, balusterTex, railPanelMat, railSide, railRect, rai
 const { OBST, obstOf, addObst } = K;   // 障礙物：人偶走路時要繞開（座標是島上的區域座標）
 const BODY_R = 0.45;   // 人偶身體的半徑（含一點空隙）
 // 人偶在 z 這條線上、從 x-roam 走到 x+roam，會不會碰到任何障礙物
-function pathClear(parent, x, z, roam) {
+function pathClear(parent, x, z, roam, onlyFixed = false) {
   const a = x - roam - BODY_R, b = x + roam + BODY_R;
+  if (autoHit(parent, a, b, z - BODY_R, z + BODY_R)) return false;
   return obstOf(parent).every((o) => {
+    if (onlyFixed && o.walker) return true;   // 只看固定的東西，不管別的人偶
+    if (o.ring) {   // 一圈跑道（例如重啟島的慢跑路線）：走動的這段路離島中心的遠近，跟跑道重疊就不行
+      const near = Math.hypot(Math.min(Math.max(0, x - roam), x + roam), z), far = Math.max(Math.hypot(x - roam, z), Math.hypot(x + roam, z));
+      return near > o.r1 + BODY_R || far < o.r0 - BODY_R;
+    }
     if (o.r != null) {
       const cx = Math.min(Math.max(o.x, x - roam), x + roam);
       return Math.hypot(o.x - cx, o.z - z) > o.r + BODY_R;
@@ -1409,17 +1415,117 @@ function pathClear(parent, x, z, roam) {
     return b < o.x0 || a > o.x1 || z + BODY_R < o.z0 || z - BODY_R > o.z1;
   });
 }
-// 原本的位置被擋住，就在附近繞圈找一個空位（不能超出島的邊緣）
-function freeSpot(parent, x, z, roam, maxR) {
-  if (pathClear(parent, x, z, roam)) return [x, z];
-  for (let d = 0.4; d < 6; d += 0.4) {
-    for (let k = 0; k < 12; k++) {
-      const a = (k / 12) * Math.PI * 2, nx = x + Math.sin(a) * d, nz = z + Math.cos(a) * d;
-      if (maxR && Math.hypot(nx, nz) + roam > maxR) continue;
-      if (pathClear(parent, nx, nz, roam)) return [nx, nz];
+// 原本的位置被擋住，就在附近繞圈找一個空位（不能超出島的邊緣）；回傳 [x, z, 走動範圍]，真的沒位子回傳 null
+// 人多、附近都滿了：先改成站著不走再找一次，還是沒有就往整座島更遠的地方找，不會退回原位站進樹叢、建築裡。
+// squeeze：報名的人一定要出現（可以點來看是誰），最後一步允許跟別的人偶擠在一起，但還是不站進樹叢、建築
+function freeSpot(parent, x, z, roam, maxR, squeeze = false) {
+  if (pathClear(parent, x, z, roam)) return [x, z, roam];
+  const ring = (rm, dMax, n, onlyFixed = false) => {
+    for (let d = 0.4; d < dMax; d += 0.4) {
+      for (let k = 0; k < n; k++) {
+        const a = (k / n) * Math.PI * 2, nx = x + Math.sin(a) * d, nz = z + Math.cos(a) * d;
+        if (maxR && Math.hypot(nx, nz) + rm > maxR) continue;
+        if (pathClear(parent, nx, nz, rm, onlyFixed)) return [nx, nz, rm];
+      }
     }
+    return null;
+  };
+  return ring(roam, 6, 12) || ring(0, 6, 16) || ring(0, (maxR || 12) * 2, 32) || (squeeze && ring(0, (maxR || 12) * 2, 32, true)) || null;
+}
+
+/* ---------- 自動障礙登記：每座島蓋好後，把站在地上、比腳踝高的東西（建築、樹、道具、看板）都畫進一張 0.25 格的障礙格子 ----------
+   人偶擺位置、繞圈跑、飄來飄去的角色都查這一份，新的島、新的道具不用再一個一個手動登記（2026/12/13）。
+   走來走去的人偶、會動的東西（noMerge、noObst）、透明的光暈不算；太大片的底座、平台（超過 7×7）交給手動登記。 */
+const AUTO_CS = 0.25, AUTO_GRID = new WeakMap();
+const AUTO_SKIP = ['noMerge', 'noObst'];   // 站著不動的講師、點傳師、小廚師也算障礙；會走動的人偶（walkers）、會動的東西不算
+const autoKey = (i, j) => (i + 4096) * 8192 + (j + 4096);
+function ensureAutoObst(parent) {
+  let grid = AUTO_GRID.get(parent);
+  if (grid) return grid;
+  grid = new Map(); AUTO_GRID.set(parent, grid);
+  parent.updateMatrixWorld(true);
+  const inv = parent.matrixWorld.clone().invert(), m4 = new THREE.Matrix4(), v = new THREE.Vector3(), wk = new Set(walkers);
+  const addMesh = (o) => {
+    const mt = o.material;
+    if (!mt || (!Array.isArray(mt) && mt.transparent && mt.opacity < 0.6)) return;
+    const geo = o.geometry; if (!geo.boundingBox) geo.computeBoundingBox();
+    const bb = geo.boundingBox; if (bb.isEmpty()) return;
+    m4.multiplyMatrices(inv, o.matrixWorld);
+    const pts = []; let y0 = Infinity, y1 = -Infinity, x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (let k = 0; k < 8; k++) {
+      v.set(k & 1 ? bb.max.x : bb.min.x, k & 2 ? bb.max.y : bb.min.y, k & 4 ? bb.max.z : bb.min.z).applyMatrix4(m4);
+      pts.push([v.x, v.z]); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y);
+      x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); z0 = Math.min(z0, v.z); z1 = Math.max(z1, v.z);
+    }
+    if (y1 < 0.3 || y0 > 2.4) return;                 // 踩得過去的地面、步道，或比頭還高的屋簷、旗子
+    if (x1 - x0 > 7 && z1 - z0 > 7) return;           // 島的底座、大平台
+    // 八個角投影到地上取凸包，格子中心離凸包不到半格就算占用（細細的樹幹也不會漏掉）
+    pts.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+    const cr = (o2, a2, b2) => (a2[0] - o2[0]) * (b2[1] - o2[1]) - (a2[1] - o2[1]) * (b2[0] - o2[0]);
+    const lo = [], up = [];
+    for (const pt of pts) { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], pt) <= 0) lo.pop(); lo.push(pt); }
+    for (let k = pts.length - 1; k >= 0; k--) { const pt = pts[k]; while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], pt) <= 0) up.pop(); up.push(pt); }
+    const hull = lo.slice(0, -1).concat(up.slice(0, -1)), pad = AUTO_CS * 0.71;
+    const inside = (px, pz) => {
+      if (hull.length < 3) return Math.hypot(px - (x0 + x1) / 2, pz - (z0 + z1) / 2) <= pad + Math.hypot(x1 - x0, z1 - z0) / 2;
+      for (let k = 0; k < hull.length; k++) {
+        const [ax, az] = hull[k], [bx, bz] = hull[(k + 1) % hull.length], len = Math.hypot(bx - ax, bz - az) || 1;
+        if (((bx - ax) * (pz - az) - (bz - az) * (px - ax)) / len < -pad) return false;
+      }
+      return true;
+    };
+    for (let i = Math.floor(x0 / AUTO_CS - 1); i <= Math.ceil(x1 / AUTO_CS + 1); i++) {
+      for (let j = Math.floor(z0 / AUTO_CS - 1); j <= Math.ceil(z1 / AUTO_CS + 1); j++) {
+        if (!inside((i + 0.5) * AUTO_CS, (j + 0.5) * AUTO_CS)) continue;
+        const key = autoKey(i, j);
+        if (!(grid.get(key) >= y1)) grid.set(key, y1);   // 記下這一格最高的東西有多高
+      }
+    }
+  };
+  const walk = (o) => {
+    if (o.visible === false) return;
+    if (o !== parent) {
+      if (wk.has(o) || (o.userData.isle && o.isGroup)) return;
+      if (AUTO_SKIP.some((k) => o.userData[k] != null && o.userData[k] !== false)) return;
+    }
+    if (o.isMesh && !o.isInstancedMesh && o.geometry && o.geometry.attributes.position) addMesh(o);
+    for (const c of o.children) walk(c);
+  };
+  walk(parent);
+  return grid;
+}
+// 這個長方形範圍（島上的區域座標）裡有沒有自動登記的障礙
+function autoHit(parent, xa, xb, za, zb) {
+  const grid = ensureAutoObst(parent);
+  if (!grid.size) return false;
+  for (let i = Math.floor(xa / AUTO_CS); i <= Math.floor(xb / AUTO_CS); i++)
+    for (let j = Math.floor(za / AUTO_CS); j <= Math.floor(zb / AUTO_CS); j++) if (grid.has(autoKey(i, j))) return true;
+  return false;
+}
+// (x, z) 半徑 r 之內，自動登記的東西最高到多高（飄的角色用來往上飄過去）
+function autoTop(parent, x, z, r) {
+  const grid = ensureAutoObst(parent);
+  let top = 0;
+  for (let i = Math.floor((x - r) / AUTO_CS); i <= Math.floor((x + r) / AUTO_CS); i++)
+    for (let j = Math.floor((z - r) / AUTO_CS); j <= Math.floor((z + r) / AUTO_CS); j++) {
+      const h = grid.get(autoKey(i, j));
+      if (h > top && Math.hypot((i + 0.5) * AUTO_CS - x, (j + 0.5) * AUTO_CS - z) <= r + AUTO_CS * 0.71) top = h;
+    }
+  return top;
+}
+// 繞圈飄的角色：沿著 frame 裡半徑 rr 的圓一圈 360 份，算出每個角度底下要飄多高才不會碰到東西，前後各留一段慢慢升降
+function ringLift(parent, frame, rr, body) {
+  const N = 360, need = new Float32Array(N), v = new THREE.Vector3();
+  parent.updateMatrixWorld(true);
+  for (let k = 0; k < N; k++) {
+    const a = (k / N) * Math.PI * 2;
+    v.set(Math.sin(a) * rr, 0, Math.cos(a) * rr); frame.localToWorld(v); parent.worldToLocal(v);
+    need[k] = autoTop(parent, v.x, v.z, body);
   }
-  return [x, z];
+  const W = 15, held = new Float32Array(N), out = new Float32Array(N);
+  for (let k = 0; k < N; k++) { let m = 0; for (let d = -W; d <= W; d++) m = Math.max(m, need[(k + d + N) % N]); held[k] = m; }
+  for (let k = 0; k < N; k++) { let s = 0; for (let d = -W; d <= W; d++) s += held[(k + d + N) % N]; out[k] = Math.max(need[k], s / (2 * W + 1)); }
+  return (a) => { const f = ((a / (Math.PI * 2)) % 1 + 1) % 1 * N, k = Math.floor(f) % N, t2 = f - Math.floor(f); return out[k] * (1 - t2) + out[(k + 1) % N] * t2; };
 }
 const { pine, treeTrunkMat, crownMat, bush } = K;   // 松樹、圓樹（跟荒誕派對島同一種畫法）
 
@@ -1728,15 +1834,18 @@ function offscreen(o) {
   offV.setFromMatrixPosition(o.matrixWorld);
   return !viewFrustum.intersectsSphere(offS);
 }
-function placeWalker(p, parent, x, z, roam = 0.6, maxR = 0) {
-  [x, z] = freeSpot(parent, x, z, roam, maxR);
-  p.userData.obst = addObst(parent, { x0: x - roam - BODY_R * 0.6, x1: x + roam + BODY_R * 0.6, z0: z - BODY_R * 0.6, z1: z + BODY_R * 0.6 });
+// 回傳 false：島上真的沒有空位，這個人偶就不放（上課當天的人群寧可少幾個，也不要站進樹叢、建築或疊在別人身上）
+function placeWalker(p, parent, x, z, roam = 0.6, maxR = 0, squeeze = false) {
+  const spot = freeSpot(parent, x, z, roam, maxR, squeeze);
+  if (!spot) { if (!squeeze) return false; roam = 0; } else [x, z, roam] = spot;
+  p.userData.obst = addObst(parent, { x0: x - roam - BODY_R * 0.6, x1: x + roam + BODY_R * 0.6, z0: z - BODY_R * 0.6, z1: z + BODY_R * 0.6, walker: true });
   p.position.set(x, 0, z);
   p.userData.home = new THREE.Vector3(x, 0, z);
   p.userData.roam = roam;
   p.scale.setScalar(0.001);
   parent.add(p);
   walkers.push(p);
+  return true;
 }
 function clearWalkers(list) {
   for (const p of list) {
@@ -1792,7 +1901,7 @@ function syncVisitors(list) {
     f.userData.person = realPeople.indexOf(d);
     f.traverse((m) => { if (m.isMesh) visitorHit.push(m); });
     const a = k * 2.39996 + 0.8, r = 2.6 + (k % 3) * 0.9;
-    placeWalker(f, dockIsl.group, Math.sin(a) * r, Math.cos(a) * r, 0.35, dockIsl.R * COS30 - 0.8);
+    placeWalker(f, dockIsl.group, Math.sin(a) * r, Math.cos(a) * r, 0.35, dockIsl.R * COS30 - 0.8, true);
     f.userData.grow = 1.25;
     visitorPeople.push(f);
   });
@@ -1823,7 +1932,7 @@ function syncPlaza(list) {
       x = plaza.x0 + rnd() * (plaza.x1 - plaza.x0); z = plaza.z0 + rnd() * (plaza.z1 - plaza.z0);
       if (pathClear(TEMPLE.group, x, z, 0.6)) break;
     }
-    placeWalker(p, TEMPLE.group, x, z, 0.6, TEMPLE.R * COS30 - 1);
+    placeWalker(p, TEMPLE.group, x, z, 0.6, TEMPLE.R * COS30 - 1, true);
     p.userData.grow = 1.35;
     if (AURA_NAMES.some((n) => d.m === n || d.m === mask(n))) addAura(p);
     plazaPeople.push(p);
@@ -2481,7 +2590,12 @@ COURSES.forEach((c, i) => {
   isl.mark = mark;
   // 小步道與樹
   mesh(new THREE.BoxGeometry(1.4, 0.05, R_COURSE * 0.8), lam(C.pave), 0, 0.03, 0, g, false).rotation.y = ang;
-  for (let k = 0; k < 4; k++) { const a = ang + 1.0 + k * 1.3, r = R_COURSE * 0.68; bush(Math.sin(a) * r, Math.cos(a) * r, 0.7 + (k % 2) * 0.2, g); }
+  // 重啟島（c6）何珈貞老師繞著半徑 5.9 慢跑：四棵樹改種到跑道外側的島角（90°、150°、210°、270°，離中心 7.25），
+  // 讓出跑道，裡圈也留給上課當天的人群；原本種在半徑 5.44，剛好在跑道上，每圈都穿過樹叢
+  for (let k = 0; k < 4; k++) {
+    const a = c.key === 'c6' ? ((90 + k * 60) * Math.PI) / 180 : ang + 1.0 + k * 1.3, r = c.key === 'c6' ? 7.25 : R_COURSE * 0.68;
+    bush(Math.sin(a) * r, Math.cos(a) * r, 0.7 + (k % 2) * 0.2, g);
+  }
   // 完成後：開花
   const flowers = new THREE.Group(); g.add(flowers);
   const petals = ['#f2a7b0', '#f4d35e', '#ffffff', '#c9a2e0'];
@@ -2699,7 +2813,7 @@ function buildOuter(o, x, z, ang, faceY) {
       // 圍著建築站一圈，從哪個角度看都看得到幾位
       const a = ang + 0.4 + (k / o.size) * Math.PI * 2, r = o.R * 0.72;
       const p = figure(ghostPersonMat, slot.role, false, { juggle: slot.group === '活動組' && slot.role === '組長', popper: slot.group === '公關禮節組', trick: TRICK_OF(slot), scarf: o.color, flowerSlot: true });
-      placeWalker(p, isl.group, Math.sin(a) * r, Math.cos(a) * r, 0.15, o.R * COS30 - 0.6);
+      placeWalker(p, isl.group, Math.sin(a) * r, Math.cos(a) * r, 0.15, o.R * COS30 - 0.6, true);
       p.userData.grow = 1.4;
       p.scale.setScalar(1.4);
       p.userData.slot = slot.id;
@@ -3121,6 +3235,10 @@ COURSES.forEach((c) => {
     stand.remove(f); isl.mark.add(f);
     f.position.set(0, 0, 0.9); f.rotation.y = 0; f.userData.restRotY = 0;
     f.scale.setScalar(1.45 * 1.15);
+    // 講台拿掉了，改把米其林寶寶本人登記成障礙，上課當天的小人偶不會跟她站在一起
+    isl.group.updateMatrixWorld(true);
+    const fp = isl.group.worldToLocal(f.getWorldPosition(new THREE.Vector3()));
+    addObst(isl.group, { x: fp.x, z: fp.z, r: 0.8 });
   }
 }
 
@@ -3134,11 +3252,13 @@ COURSES.forEach((c) => {
     const start = f.parent.position;
     let th = Math.atan2(start.x, start.z);
     f.parent.remove(f); isl.group.add(f);
+    f.userData.noObst = true;   // 會繞島跑，不登記成障礙
     f.scale.setScalar(1.45 * 1.3);
     // 副班長原本的拍手換成跑步，手臂交給下面的動畫
     for (let i = TRICKS.length - 1; i >= 0; i--) if (TRICKS[i].f === f) TRICKS.splice(i, 1);
     TRICKS.push({ f, kind: 'runner' });   // 留著冒泡泡（💫）的功能
     const RUN_R = 5.9, SPEED = 0.6;
+    addObst(isl.group, { ring: true, r0: RUN_R - 0.6, r1: RUN_R + 0.6 });   // 上課當天的人群不站在跑道上
     let nextFall = 18 + Math.random() * 10, fallT = -9, lastT = null;
     // 小天使翅膀：左右各三片白色羽毛疊成一片，掛在背後的樞紐上拍動
     const wingMat = new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#fff6d8', emissiveIntensity: 0.35 });
@@ -7109,9 +7229,15 @@ const xmIsl = makeIsland('xinmo', XM_R, Math.sin(XM_ANG) * 118, Math.cos(XM_ANG)
     for (const x of [-1.5, 1.5]) mesh(new THREE.CylinderGeometry(0.08, 0.1, 2.2, 8), stoneD, x, 1.1, 0, S);
     mesh(new THREE.BoxGeometry(3.6, 1.4, 0.1), [stoneD, stoneD, stoneD, stoneD, new THREE.MeshLambertMaterial({ map: tx, emissive: '#1a1000' }), stoneD], 0, 1.55, 0, S); }
   // —— 動起來：心魔繞島飄、金龍盤旋、原靈輕輕浮動、金光呼吸 ——
+  // 心魔飄到石燈、立牌附近時往上飄過去（查島上的障礙登記），不會穿過去；兩種半徑各算一次高度表
+  const lifts = {};
   animators.push((t) => {
     if (!g.visible) return;
-    for (const o of GH) { const a = o.ph + t * 0.35; o.G.position.set(Math.sin(a) * o.r, 1.0 + Math.sin(t * 2 + o.ph * 3) * 0.35, Math.cos(a) * o.r); o.G.rotation.y = a + Math.PI; }
+    for (const o of GH) {
+      const a = o.ph + t * 0.35, lift = lifts[o.r] || (lifts[o.r] = ringLift(g, AN, o.r, 0.9));
+      const bob = Math.sin(t * 2 + o.ph * 3) * 0.35;
+      o.G.position.set(Math.sin(a) * o.r, Math.max(1.0 + bob, lift(a) + 0.5 + bob), Math.cos(a) * o.r); o.G.rotation.y = a + Math.PI;
+    }
     for (let i = 0; i < spine.length; i++) dragonAt(t * 0.7 - i * 0.075, spine[i]);
     DRAGON.update(spine);
     hero.position.y = TOP + Math.sin(t * 2) * 0.06; hero.rotation.y = Math.sin(t * 0.5) * 0.5;
@@ -8452,14 +8578,15 @@ function courseStatus(c, now) {
 }
 
 // 課程當天聚在島上的人：當時已報名的人數，最多 40 位
+// 島太小、站不下的人就不放（不站進道具、樹叢裡），所以用 crowdN 記要幾位，不用實際放了幾位比
 function syncCrowd(isl, n) {
-  if (isl.crowd.length === n) return;
+  if (isl.crowdN === n) return;
+  isl.crowdN = n;
   clearWalkers(isl.crowd);
   for (let k = 0; k < n; k++) {
     const a = k * 2.39996, r = isl.R * (0.33 + (k % 6) * 0.06);
     const p = figure(k % 2 ? kunMat : qianMat, '', k % 2 === 1);
-    placeWalker(p, isl.group, Math.sin(a) * r, Math.cos(a) * r, 0.3, isl.R * COS30 - 0.8);
-    isl.crowd.push(p);
+    if (placeWalker(p, isl.group, Math.sin(a) * r, Math.cos(a) * r, 0.3, isl.R * COS30 - 0.8)) isl.crowd.push(p);
   }
 }
 
@@ -10595,6 +10722,22 @@ $('status').addEventListener('click', () => loadData());
 setUI({});
 // 料理島的小縮圖只有 90 KB 左右，頁面閒下來就先在背景下載，點開時馬上就有
 setTimeout(() => COURSES.forEach((c) => (c.pm && c.pm.photos || []).forEach((f) => { new Image().src = `photos/${f}.webp`; })), 4000);
+// 自動障礙登記：每座島都蓋好了，重新量一次（有些人偶比火把、招牌更早擺上島，那時候量的不算數；之後靜態合併會把東西併成大塊，就量不準了）
+// 量完再檢查一遍已經站好的人偶：站的地方後來被擺了東西（例如火把），就挪到旁邊空的地方
+for (const k in islands) {
+  const g = islands[k].group;
+  AUTO_GRID.delete(g); ensureAutoObst(g);
+  for (const p of walkers) {
+    if (p.parent !== g || !p.userData.home) continue;
+    const h = p.userData.home, roam = p.userData.roam || 0;
+    if (pathClear(g, h.x, h.z, roam, true)) continue;
+    const ob = obstOf(g), j = ob.indexOf(p.userData.obst); if (j >= 0) ob.splice(j, 1);
+    const spot = freeSpot(g, h.x, h.z, roam, 0, true);
+    const [x, z, r] = spot || [h.x, h.z, 0];
+    p.userData.obst = addObst(g, { x0: x - r - BODY_R * 0.6, x1: x + r + BODY_R * 0.6, z0: z - BODY_R * 0.6, z1: z + BODY_R * 0.6, walker: true });
+    p.position.set(x, p.position.y, z); h.set(x, 0, z); p.userData.roam = r;
+  }
+}
 applyDate();
 setStatus();
 loadData();
