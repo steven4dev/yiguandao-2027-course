@@ -478,7 +478,7 @@ body:has(#castUI:not([hidden])) #banner h2{font-size:clamp(44px,6vw,96px)}body:h
 <script src="../../game/qrcode.js"></script>
 <script type="module">
 'use strict';
-const VER = 'v261213.09';
+const VER = 'v261213.10';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
@@ -542,6 +542,7 @@ function audio() {
   A.sfx = ac.createGain(); A.sfx.gain.value = 0.75; A.sfx.connect(A.out);
   A.rev = ac.createConvolver(); A.rev.buffer = impulse(ac, 3.2, 2.4);
   const rg = ac.createGain(); rg.gain.value = 0.42; A.rev.connect(rg); rg.connect(A.out);
+  A.echo = ac.createDelay(2); A.echo.delayTime.value = 0.34; { const fb = ac.createGain(), lp = ac.createBiquadFilter(), o = ac.createGain(); fb.gain.value = 0.52; lp.type = 'lowpass'; lp.frequency.value = 1800; o.gain.value = 0.8; A.echo.connect(lp); lp.connect(fb); fb.connect(A.echo); lp.connect(o); o.connect(A.out); o.connect(A.rev); }   // 回音：0.34 秒一聲、一聲比一聲遠（大鐘用）
   const len = ac.sampleRate; A.nb = ac.createBuffer(1, len, ac.sampleRate); const d = A.nb.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
   return ac;
 }
@@ -558,6 +559,7 @@ function voice(o) {
   if (o.lp) { const f = ac.createBiquadFilter(); f.type = o.ft || 'lowpass'; f.frequency.setValueAtTime(o.lp, t); if (o.lp2) f.frequency.exponentialRampToValueAtTime(o.lp2, t + (o.lpT || dur)); f.Q.value = o.q || 0.8; os.connect(f); n = f; }
   n.connect(g); g.connect(o.bus || A.sfx);
   if (o.rev) { const s = ac.createGain(); s.gain.value = o.rev; g.connect(s); s.connect(A.rev); }
+  if (o.echo && A.echo) { const s = ac.createGain(); s.gain.value = o.echo; g.connect(s); s.connect(A.echo); }
   os.start(t); os.stop(t + dur + 0.05);
 }
 function hiss(o) {
@@ -573,7 +575,14 @@ function hiss(o) {
 const gates = {};
 const gate = (k, ms) => { const n = performance.now(); if (gates[k] && n - gates[k] < ms) return false; gates[k] = n; return true; };
 // 鐘聲：幾個不成整數倍的泛音一起響、慢慢消失（守信篇「鐘聲響起」）
-const bellSnd = (at = 0, f = 660, vol = 0.18) => { for (const [m, v, d] of [[1, 1, 1.8], [2, 0.5, 1.2], [2.76, 0.35, 0.9], [5.4, 0.18, 0.5]]) voice({ f: f * m, dur: d, vol: vol * v, at, att: 0.004, rev: 0.4 }); };
+const bellSnd = (at = 0, f = 660, vol = 0.18) => { for (const [m, v, d] of [[1, 1, 1.8], [2, 0.5, 1.2], [2.76, 0.35, 0.9], [5.4, 0.18, 0.5]]) voice({ f: f * m, dur: d, vol: vol * v, at, att: 0.004, rev: 0.5, echo: 0.2 }); };
+// 大鐘：低沉的「噹——」，泛音照真的鐘（hum／prime／tierce／quint／nominal），每個泛音兩支微微走音互相拍打出「嗡嗡」的餘韻，拖很長，再加一串回音
+const bigBell = (at = 0, f = 110, vol = 0.34) => {
+  for (const [m, v, d] of [[0.5, 0.9, 7], [1, 1, 6], [1.19, 0.45, 4.5], [1.5, 0.35, 3.5], [2, 0.5, 3], [2.52, 0.22, 2], [3.01, 0.16, 1.4], [4.2, 0.1, 0.8]])
+    for (const det of [-4, 4]) voice({ f: f * m, det, dur: d, vol: vol * v * 0.6, at, att: 0.006, rev: 0.8, echo: 0.55 });
+  voice({ f: 70, f2: 38, slide: 0.4, dur: 0.9, vol: vol * 1.2, at, rev: 0.4 });   // 撞下去的那一下悶響
+  hiss({ dur: 0.12, vol: vol * 0.5, lp: 3500, ft: 'bandpass', q: 1.2, at, rev: 0.5 });   // 鐘槌敲到銅的「鏘」
+};
 const taiko = (at = 0, vol = 0.55, bus) => { voice({ f: 120, f2: 48, slide: 0.25, dur: 0.7, vol, at, bus, rev: 0.25 }); hiss({ dur: 0.07, vol: vol * 0.45, lp: 1100, at, bus }); };
 // 和弦（銅管／弦樂）：幾把微微走音的鋸齒波，濾波器慢慢打開
 function chord(freqs, { at = 0, dur = 2.4, vol = 0.05, att = 0.25, lp = 400, lp2 = 3200, rev = 0.5, bus } = {}) {
@@ -673,7 +682,7 @@ const addMat = (map) => new THREE.MeshBasicMaterial({ map, transparent: true, de
 
 /* 大量物件用 InstancedMesh 一次畫完（心魔、功德、光點都是） */
 const _m4 = new THREE.Matrix4(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _c = new THREE.Color();
-const Y_AXIS = new THREE.Vector3(0, 1, 0), X_AXIS = new THREE.Vector3(1, 0, 0), qFlat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2), camQ = new THREE.Quaternion(), qI = new THREE.Quaternion();
+const Y_AXIS = new THREE.Vector3(0, 1, 0), X_AXIS = new THREE.Vector3(1, 0, 0), Z_AXIS = new THREE.Vector3(0, 0, 1), qFlat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2), camQ = new THREE.Quaternion(), qI = new THREE.Quaternion();
 const RGBC = {};
 const RGB = (h) => RGBC[h] || (RGBC[h] = (_c.set(h), [_c.r, _c.g, _c.b]));
 const POOLS = [];
@@ -1069,6 +1078,33 @@ function poseFigure(F, walk, ph, t) {
   F.g.rotation.x = walk ? 0.08 : 0; F.g.rotation.z = walk ? sw * 0.05 : 0;
 }
 let HM = null;
+// 守信篇：武器的畫面要跟名字一樣（鬧鐘彈＝飛出去的小鬧鐘、提醒迴旋＝旋轉的日曆卡、夥伴環＝繞著你跑的小夥伴）
+function makeCalendar() {
+  const cv = mk(256, 288), g = cv.getContext('2d');
+  const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+  rr(0, 0, 256, 288, 34); g.fillStyle = '#ffffff'; g.fill();
+  g.save(); rr(0, 0, 256, 288, 34); g.clip(); g.fillStyle = '#ff3b47'; g.fillRect(0, 0, 256, 84); g.restore();
+  g.fillStyle = '#7a0f18'; for (const x of [70, 186]) { g.beginPath(); g.arc(x, 26, 11, 0, TAU); g.fill(); }
+  g.fillStyle = '#ffffff'; g.font = `900 40px ${SANS}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('12', 128, 60);
+  g.fillStyle = '#2a1630'; g.font = `900 150px ${SANS}`; g.fillText('26', 128, 192);
+  const tex = texOf(cv), grp = new THREE.Group();
+  const card = new THREE.Mesh(new THREE.BoxGeometry(1, 1.125, 0.1), [0, 0, 0, 0, 0, 0].map(() => new THREE.MeshLambertMaterial({ color: '#f4f0ea' })));
+  grp.add(card);
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(1, 1.125), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
+  face.position.z = 0.052; grp.add(face);
+  const back = face.clone(); back.rotation.y = Math.PI; back.position.z = -0.052; grp.add(back);
+  const ringM = new THREE.MeshLambertMaterial({ color: '#ffd36b', emissive: '#5a3a00' });
+  for (const x of [-0.226, 0.226]) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.022, 8, 16), ringM); r.position.set(x, 0.56, 0); r.rotation.y = Math.PI / 2; grp.add(r); }
+  card.material.forEach((m) => { m.transparent = false; });
+  return grp;
+}
+const SSW = PACK === 'shoushi' ? (() => {
+  const hide = (o) => { o.visible = false; scene.add(o); return o; };
+  const clk = CLOCKS ? (() => { const C = makeClock(THREE); return Array.from({ length: 48 }, () => hide(C.clone())); })() : [];
+  const C0 = makeCalendar(); const cal = Array.from({ length: 12 }, () => hide(C0.clone()));
+  const pal = Array.from({ length: 8 }, (_, i) => { const F = makeFigure(['k', 'q', 'n'][i % 3]); F.root.visible = false; scene.add(F.root); return F; });
+  return { clk, cal, pal };
+})() : null;
 function setHero(kun) { if (HM) scene.remove(HM.root); HM = makeFigure(kun); HM.root.scale.setScalar(92); HM.root.visible = false; scene.add(HM.root); }
 // 標題畫面的人偶預覽：另開一個小畫布即時轉動
 let PV = null;
@@ -1160,7 +1196,7 @@ function trDom(root) {
 if (SS) {
   const w = (id, o) => Object.assign(WEP[id], o), p = (id, o) => Object.assign(PAS[id], o);
   w('xiao', { ch: '⏰', name: '鬧鐘彈', desc: '提早設好鬧鐘。鬧鐘自動射向最近的心魔', evoName: '鬧鐘交響曲', evoDesc: '滿天鬧鐘化成流星雨，自動追蹤', kd: '發射鬧鐘，打最近的心魔', ke: '鬧鐘變流星雨，追著心魔跑' });
-  w('ti', { ch: '🤝', name: '夥伴環', desc: '約朋友一起去。夥伴繞著你轉，碰到就淨化', evoName: '好友一起來', evoDesc: '八個夥伴像潮汐一樣伸縮', kd: '夥伴轉圈圈，保護你', ke: '夥伴變多變大，一伸一縮' });
+  w('ti', { ch: '🤝', name: '夥伴環', desc: '約朋友一起去。夥伴繞著你轉，碰到就打倒', evoName: '好友一起來', evoDesc: '八個夥伴像潮汐一樣伸縮', kd: '夥伴轉圈圈，保護你', ke: '夥伴變多變大，一伸一縮' });
   w('zhong', { ch: '🏃', name: '出發箭', desc: '時間到就出門。朝前方射出，貫穿一切', evoName: '說走就走', evoDesc: '前後貫穿全場的金色光柱', kd: '向前射箭，打穿一整排心魔', ke: '前後都射出金色光柱' });
   w('xin', { ch: '🔗', name: '約定鏈', desc: '說到做到。約定化成光鏈，在心魔之間連鎖跳躍', evoName: '一言為定', evoDesc: '兩道光鏈，各跳十四次', kd: '光鏈在心魔之間跳來跳去', ke: '兩條光鏈，跳得更多次' });
   w('li', { ch: '📵', name: '放下手機波', desc: '手機先放一邊。向外擴散的震波，推開心魔', evoName: '手機關機', evoDesc: '雙重巨型震波', kd: '向四周放光波，把心魔推開', ke: '兩個超大光波' });
@@ -1570,7 +1606,7 @@ function updUlt(rdt) {
     if (at > 2.25 && !U.f0) {
       U.f0 = true; U.pillars.push({ x: P.x, y: P.y, t: 0, big: true });
       for (const e of enemies) if (!e.dead && onScreen(e)) { hurt(e, ultDmg(900), 0, 0, true); if (e.boss && !e.dead) { for (let i = 0; i < 3; i++) hurt(e, ultDmg(900), 0, 0, true); e.stun = 3; nums.push({ x: e.x, y: e.y - e.r - 24, v: '暈眩', life: 1.2, heal: true }); } }   // 重擊型：對魔王多打三下並暈眩 3 秒
-      flash('#fff6d6', 1); shake(26); burst(P.x, P.y, '#fff6d6', 120, 900, 6); SFX.boom(); if (SS) { bellSnd(0.28, 330, 0.4); bellSnd(0.28, 495, 0.2); } else taiko(0, 1);
+      flash('#fff6d6', 1); shake(26); burst(P.x, P.y, '#fff6d6', 120, 900, 6); SFX.boom(); if (SS) { bigBell(0.28, 110, 0.36); bellSnd(0.28, 330, 0.3); } else taiko(0, 1);
     }
     for (const p of U.pillars) p.t += rdt;
   }
@@ -1830,12 +1866,25 @@ function render(now, rdt) {
     P_RING.flat(p.x, p.y, 2, 56, 56, now, c, 0.8); P_SHADOW.flat(p.x, p.y, 0.7, 22, 14, 0, C_.one);
   }
   for (const p of picks) if (near(p.x, p.y) && !p.k.startsWith('bao')) { const big = p.k === 'chest', y = (big ? 30 : 20) + Math.sin(now * 3 + p.x) * 4; P_PICK[p.k].bb(p.x, y, p.y, big ? 46 : 30, C_.one); if (big) { P_GLOW.bb(p.x, y, p.y, 110, C_.gold, 0.8); P_RING.flat(p.x, p.y, 2, 70, 70, now, C_.gold, 0.8); } P_SHADOW.flat(p.x, p.y, 0.7, 24, 16, 0, C_.one); }
+  if (SSW) { for (const c of SSW.clk) c.visible = false; for (const c of SSW.cal) c.visible = false; for (const F of SSW.pal) F.root.visible = false; }
   // 八德
   for (const w of P.weps || []) {
     if (w.id === 'lian' && w.R) { P_GLOWF.flat(P.x, P.y, 2, w.R * 2.1, w.R * 2.1, 0, C_.jade, w.evo ? 0.4 : 0.28); P_RING.flat(P.x, P.y, 2.5, w.R * 2, w.R * 2, now, C_.jade, 0.55); }
+    if (w.id === 'ti' && SSW) { w.orbs.forEach((o, i) => { const F = SSW.pal[i % SSW.pal.length]; F.root.visible = true; F.root.scale.setScalar(o.r * 5); F.root.position.set(o.x, 0, o.y); const dx = o.x - P.x, dy = o.y - P.y; F.root.rotation.y = Math.atan2(-dy, dx); poseFigure(F, true, now * 11 + i, now); P_GLOW.bb(o.x, o.r * 2, o.y, o.r * 3.6, w.evo ? C_.white : C_.gold, 0.35); P_SHADOW.flat(o.x, o.y, 0.8, o.r * 2, o.r * 1.4, 0, C_.one); }); continue; }
     if (w.id === 'ti') for (const o of w.orbs) { P_GLOW.bb(o.x, 26, o.y, o.r * 4.4, w.evo ? C_.white : C_.gold); P_GLOW.bb(o.x, 26, o.y, o.r * 1.6, C_.white); P_SHADOW.flat(o.x, o.y, 0.8, o.r * 1.6, o.r * 1.2, 0, C_.one); }
   }
+  let nClk = 0, nCal = 0;
   for (const p of projs) {
+    if (SSW && p.k === 'bolt' && nClk < SSW.clk.length) {   // 鬧鐘彈：小鬧鐘一邊翻滾一邊飛，後面拖一道金光
+      const c = SSW.clk[nClk++], a = Math.atan2(p.vy, p.vx), t = now * 9 + p.x * 0.01, sz = p.evo ? 40 : 32;
+      c.visible = true; c.scale.setScalar(sz); c.position.set(p.x, 30, p.y); c.quaternion.copy(camQ); _q.setFromAxisAngle(Z_AXIS, Math.sin(t) * 0.5); c.quaternion.multiply(_q);
+      c.userData.min.rotation.z = -now * 24; c.userData.hr.rotation.z = -now * 2;
+      P_STREAK.flat(p.x - Math.cos(a) * 30, p.y - Math.sin(a) * 30, 24, 56, 12, a, p.evo ? C_.white : C_.gold, 0.6); P_SHADOW.flat(p.x, p.y, 0.7, 26, 16, 0, C_.one); continue;
+    }
+    if (SSW && p.k === 'mirror' && nCal < SSW.cal.length) {   // 提醒迴旋：日曆卡（12 月 26 日）面朝鏡頭轉圈飛出去再飛回來
+      const c = SSW.cal[nCal++]; c.visible = true; c.scale.setScalar(p.r * 2.6); c.position.set(p.x, 30, p.y); c.quaternion.copy(camQ); _q.setFromAxisAngle(Z_AXIS, -p.spin); c.quaternion.multiply(_q);
+      P_GLOW.bb(p.x, 24, p.y, p.r * 3.4, C_.red, 0.45); P_SHADOW.flat(p.x, p.y, 0.8, p.r * 1.6, p.r, 0, C_.one); continue;
+    }
     if (p.k === 'bolt') { const a = Math.atan2(p.vy, p.vx); P_STREAK.flat(p.x - Math.cos(a) * 26, p.y - Math.sin(a) * 26, 24, 64, 14, a, p.evo ? C_.white : C_.gold, 0.9); P_GLOW.bb(p.x, 24, p.y, 36, p.evo ? C_.white : C_.gold); }
     else if (p.k === 'lance') { const l = 70 * S.area, c = Math.cos(p.a), s = Math.sin(p.a); P_STREAK.flat(p.x - c * l * 0.45, p.y - s * l * 0.45, 22, l, 26 * S.area, p.a, C_.orange); P_STREAK.flat(p.x - c * l * 0.4, p.y - s * l * 0.4, 23, l * 0.9, 9 * S.area, p.a, C_.white); P_GLOW.bb(p.x, 22, p.y, 44, C_.gold); }
     else if (p.k === 'ring' && p.age >= p.delay) { const k2 = Math.min(1, (p.age - p.delay) / 0.45), a = (1 - k2) * 0.9 + 0.1 - (p.fade || 0) * 5; if (a > 0) { P_RING.flat(p.x, p.y, 3, p.R * 2.1, p.R * 2.1, 0, C_.gold, a * 1.4); P_RING.flat(p.x, p.y, 3.2, p.R * 1.9, p.R * 1.9, 0, C_.orange, a * 0.7); } }
@@ -2642,6 +2691,8 @@ window.__musSec = () => (A.mus ? (A.ac && A.ac.state) + ':' + musSection() : 'no
 window.__xmSetup = () => { P.weps = []; P.pas = []; addWep('xiao'); addWep('zhong'); addWep('li'); P.weps[0].lv = 5; P.weps[1].lv = 3; P.weps[2].lv = 2; P.pas.push({ id: 'qingkou', lv: 2 }, { id: 'hengxin', lv: 1 }, { id: 'jingjin', lv: 3 }, { id: 'yonggong', lv: 1 }); recalc(); refreshSlots(); };
 window.__xmOddsTest = () => { const c = {}; for (let i = 0; i < 3000; i++) for (const o of options(1)) c[o.k + ':' + o.id] = (c[o.k + ':' + o.id] || 0) + 1; const c2 = {}; for (let i = 0; i < 3000; i++) for (const o of options(1, true)) c2[o.k + ':' + o.id] = (c2[o.k + ':' + o.id] || 0) + 1; return JSON.stringify({ levelup: { 讀經配禮: c['pas:dujing'], 誠心不配: c['pas:chengxin'], 進化: c['evo:xiao'] }, chest: { 讀經配禮: c2['pas:dujing'], 誠心不配: c2['pas:chengxin'] } }); };
 window.__xmEnd = (win) => { G.won = !!win; endGame(!!win); };
+window.__xmWeps = (ids, lv = 5) => { P.weps = []; P.next = 1e9; for (const id of ids) { addWep(id); P.weps[P.weps.length - 1].lv = lv; } };   // 測試：只帶指定的武器
+window.__bellTest = () => { audio(); bigBell(0, 110, 0.36); bellSnd(0.1, 660, 0.16); return A.echo ? 'echo' : 'no-echo'; };   // 測試：敲一下大鐘
 window.__mpPeers = () => MP.peers || {};
 window.__ultT = () => (G.ult ? +G.ult.t.toFixed(2) : null);
 window.__mpGift = (n) => { MP.giftAt = 0; mpGift(n); };
@@ -2938,7 +2989,7 @@ function cardBase(land = cardLand()) {
     g.font = `900 58px ${SERIF}`; glowStroke(g, SUBT, 56, 126, 58, '255,138,46'); g.fillStyle = '#ffe9a8'; g.fillText(SUBT, 56, 126);
     // 右下：邀請＋QR code
     g.fillStyle = 'rgba(255,255,255,.06)'; g.beginPath(); g.roundRect(1060, 860, 520, 190, 24); g.fill();
-    g.textAlign = 'left'; g.font = `900 36px ${SERIF}`; g.fillStyle = '#fff6e6'; g.fillText(SS ? thL('一起來淨化心魔 →') : '一起來淨化心魔 →', 1090, 920);
+    g.textAlign = 'left'; g.font = `900 36px ${SERIF}`; g.fillStyle = '#fff6e6'; g.fillText(SS ? thL('一起來打倒心魔 →') : '一起來淨化心魔 →', 1090, 920);
     g.font = `500 22px ${SANS}`; g.fillStyle = '#b9a8c9'; g.fillText(SS ? thL('掃 QR code，或到全真群島') : '掃 QR code，或到全真群島', 1090, 972); g.fillText(SS ? thL('找「心魔島」') : '找「心魔島」', 1090, 1006);
     cardQR(g, extUrl(GAME_URL), 1580 - 30 - 150, 880, 150);
     return { c, g, W2, H2, land, RX: 1060, RW: 520 };
@@ -2950,7 +3001,7 @@ function cardBase(land = cardLand()) {
   g.font = `900 64px ${SERIF}`; glowStroke(g, SUBT, W2 / 2, 140, 64, '255,138,46'); g.fillStyle = '#ffe9a8'; g.fillText(SUBT, W2 / 2, 140);
   // 頁尾：邀請＋QR code
   g.fillStyle = 'rgba(255,255,255,.06)'; g.beginPath(); g.roundRect(48, 1150, W2 - 96, 160, 24); g.fill();
-  g.textAlign = 'left'; g.font = `900 40px ${SERIF}`; g.fillStyle = '#fff6e6'; g.fillText(SS ? thL('一起來淨化心魔 →') : '一起來淨化心魔 →', 84, 1205);
+  g.textAlign = 'left'; g.font = `900 40px ${SERIF}`; g.fillStyle = '#fff6e6'; g.fillText(SS ? thL('一起來打倒心魔 →') : '一起來淨化心魔 →', 84, 1205);
   g.font = `500 26px ${SANS}`; g.fillStyle = '#b9a8c9'; g.fillText(SS ? thL('掃 QR code，或到全真群島找「心魔島」') : '掃 QR code，或到全真群島找「心魔島」', 84, 1258);
   cardQR(g, extUrl(GAME_URL), W2 - 96 - 140 - 12, 1160, 140);
   return { c, g, W2, H2, land };
@@ -2992,7 +3043,7 @@ function makeSoloCard(land = cardLand()) {
     g.textAlign = 'left'; g.font = `44px ${SANS}`; for (const p of P.pas) { g.fillText(PAS[p.id].ic, x + 4, cy + 40); x += 58; }
     if (ultN) { g.textAlign = 'right'; g.font = `700 26px ${SANS}`; g.fillStyle = '#ffd9a8'; g.fillText(SS ? thL(`大招施展 ${ultN} 次`) : `三寶施展 ${ultN} 次`, W2 - 60, cy + 36); }
   }
-  return { c, text: `我在〈心魔島〉${win ? '收圓了！' : `撐了 ${mmss(Math.min(t, 5999))}`}淨化 ${G.kills.toLocaleString()} 隻心魔，你能撐多久？` };
+  return { c, text: SS ? thL(`我在〈心魔島：守信篇〉${win ? '過關了！' : `撐了 ${mmss(Math.min(t, 5999))}，`}打倒 ${G.kills.toLocaleString()} 隻心魔，你能撐多久？`) : `我在〈心魔島〉${win ? '收圓了！' : `撐了 ${mmss(Math.min(t, 5999))}`}淨化 ${G.kills.toLocaleString()} 隻心魔，你能撐多久？` };
 }
 function makeMpCard(land = cardLand()) {
   const { c, g, W2, land: L, RX, RW } = cardBase(land), st = MP.st, r = st && st.result; if (!r) return null;
