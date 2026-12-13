@@ -279,7 +279,7 @@ body:not(.touch) .tile kbd{display:block}
   </div>
   <div id="hint"></div>
 </div>
-<span class="ver">3D 測試版 v39</span>
+<span class="ver">3D 測試版 v40</span>
 <div id="banner"></div>
 <div id="lens" role="group" aria-label="鏡頭倍數"><button type="button" data-z="-1" class="pano" aria-label="全景：退到戶外看全真道院">全景</button><button type="button" data-z="0">.5</button><button type="button" data-z="1" class="on">×1</button><button type="button" data-z="2">×2</button></div>
 <div id="say"></div>
@@ -650,7 +650,7 @@ for (const r of SCREENS) {
       const cv = document.createElement('canvas'); cv.width = 256; cv.height = 72; const c = cv.getContext('2d'); c.fillStyle = '#2b2340'; c.fillRect(0, 0, 256, 72); c.fillStyle = '#fff'; c.font = '900 40px "Noto Sans TC","PingFang TC",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('🎚️ 音控室', 128, 38);
       const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; const pl = new THREE.Mesh(new THREE.PlaneGeometry(.7, .2), new THREE.MeshBasicMaterial({ map: t })); pl.position.set(0, 2.2, .05); g.add(pl); WALLS.push({ m: g, nx: -1, nz: 0, scr: true }); } }   // 那面牆被鏡頭切低時門一起藏起來
   // 大講堂裡的三根柱子（照平面圖：大講堂正中間那一排，落在格線交點上，前後兩排椅子之間走得過去）
-  for (const gx of [6.5, 9.5, 12.5]) { const x = gwx(gx), z = gwz(6.5), pg = new THREE.Group(); house.add(pg); const pm = slab(pg, 0xf6ead6, x, WH / 2, z, .42, WH, .42); pm.material = lam(0xf6ead6, { transparent: true, opacity: .18, depthWrite: false }); pm.castShadow = false; tall(pg);   /* 一直都是半透明（Steven 要的），擋到人時再更淡 */ box(x - .21, x + .21, z - .21, z + .21); }
+  for (const gx of [6.5, 9.5, 12.5]) { const x = gwx(gx), z = gwz(6.5), pg = new THREE.Group(); house.add(pg); const pm = slab(pg, 0xf6ead6, x, WH / 2, z, .42, WH, .42); pm.material = lam(0xf6ead6, { transparent: true, opacity: .18, depthWrite: false }); pm.castShadow = false; tall(pg);   /* 一直都是半透明（Steven 要的），擋到人時再更淡；不算碰撞，人可以直接穿過去（Steven：免得跑任務卡住） */; }
 }
 /* 站點：每一個都蓋在地圖上的那一格，面向房間裡面（貼左牆朝右、貼右牆朝左、貼後牆朝前） */
 const STN_COL = { R: '#D97706', S: '#0284C7', T: '#0D9488', K: '#92400E', M: '#0EA5E9', B: '#059669', F: '#EA580C', L: '#7C3AED', U: '#2563EB', V: '#DB2777' };
@@ -1829,7 +1829,8 @@ function update(dt) {
   clock += dt;
   const sp = moveStep(dt), walk = sp > .5, u = ME.userData;
   { const l = TRAIL[TRAIL.length - 1]; if (!l || Math.hypot(l[0] - P.x, l[1] - P.z) > .15) { TRAIL.push([P.x, P.z]); if (TRAIL.length > 80) TRAIL.shift(); } }
-  sim.move(0, wgx(P.x), wgy(Math.max(P.z, STAGE_FRONT)), sp < .3 && !P.path.length);   // 站在講臺上時，規則裡算在講臺前那一排
+  const onStage = STAGE_R && P.x > STAGE_R[0] - .5 && P.x < STAGE_R[1] + .5;   // 只有在講臺左右範圍內才壓回講臺前那一排（原本整張地圖都壓，走到女廁走廊時規則裡的位置被拉到下一排，離女廁太遠、送不進去）
+  sim.move(0, wgx(P.x), wgy(onStage ? Math.max(P.z, STAGE_FRONT) : P.z), sp < .3 && !P.path.length);   // 站在講臺上時，規則裡算在講臺前那一排
   sim.update(dt);
   if (!sim) return;
   if (walk !== wasWalk) { u.sq += walk ? -.12 : .14; wasWalk = walk; }
@@ -1949,6 +1950,13 @@ function ringInfo(o) {
   el.querySelector('.ask').textContent = '「' + n.ask + '」'; el.querySelector('.how').textContent = n.hint;
   el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
 }
+function infoFit() {   // 說明框固定高度：量過每一種需要的說明，取最高的當高度（文字多寡不同時，框不會忽高忽低，輸送帶的人也就不會跟著上下跳）
+  const el = $('#npcInfo'); if (!el || !el.offsetWidth) return;
+  const keep = [...el.querySelectorAll('.ni,.nn,.ask,.how')].map(e => e.textContent); el.style.minHeight = '0px'; let mx = 0;
+  for (const k of NEED_KEYS) { const n = SIM.NEEDS[k]; el.querySelector('.nn').textContent = NEED_NAME[k] || ''; el.querySelector('.ask').textContent = '「' + n.ask + '」'; el.querySelector('.how').textContent = n.hint; mx = Math.max(mx, el.offsetHeight); }
+  [...el.querySelectorAll('.ni,.nn,.ask,.how')].forEach((e, i) => e.textContent = keep[i]); el.style.minHeight = mx + 'px';
+}
+addEventListener('resize', () => setTimeout(infoFit, 50));
 function ringInit() {
   const R = RING, cv = $('#ringCv');
   try { R.rr = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); } catch (e) { $('#ring').hidden = true; return false; }
@@ -1959,7 +1967,8 @@ function ringInit() {
 }
 function ringStep(dt, t) {
   const R = RING; if (running || LINEUP || !$('#menu').classList.contains('on')) return;
-  if (!R.built) { R.built = true; if (!ringInit()) return; R.idle = performance.now(); }
+  if (!R.built) { R.built = true; infoFit(); if (!ringInit()) return; R.idle = performance.now(); }
+  if (!R.fit && $('#npcInfo').offsetWidth) { R.fit = true; infoFit(); }   // 字型載入後再量一次
   if (!R.rr) return;
   const cv = R.rr.domElement, w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return;
   if (w !== R.w || h !== R.h) { R.w = w; R.h = h; R.rr.setSize(w, h, false); R.cam.aspect = w / h; R.cam.updateProjectionMatrix(); }
