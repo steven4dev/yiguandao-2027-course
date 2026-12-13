@@ -867,7 +867,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine">👣 已經有 <img id="hitsImg" alt="累計造訪人次" height="18" src="https://hits.sh/steven4dev.github.io/yiguandao-2027-course/islands.svg?style=flat-square&amp;label=%E4%BA%BA%E6%AC%A1&amp;color=d9a43a&amp;labelColor=3a3f5a" onerror="this.parentNode.hidden = true"> 來逛過群島</p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v261213.9</span>
+  <span class="ver">v261213.10</span>
   </div></div>
 </div>
 
@@ -1220,10 +1220,92 @@ scene.add(sun);
 
 /* ---------- 小工具 ---------- */
 const K = templeKit(THREE, scene);   // 建模工具和全真道院本體在 temple-kit.js（法會小天使 3D 也用同一份）
-const { lam, mesh, canvasTex, scaleUV, stripes } = K;
+const { lam: lamK, mesh, canvasTex: canvasTexK, scaleUV, stripes: stripesK } = K;
 
 /* ---------- 色票（取自全真道院照片）：在 temple-kit.js ---------- */
 const { PAL, C, whiteMat, trunkMat, hedgeMat, hillMat, hillMat2, glowMats, glow } = K;
+
+/* ---------- 宮崎駿配色・各島（2026/12/13）：草地、海（12/11）和全真道院（12/13）換過之後，其他島的建築、擺設、道具、人偶也換成同一套暖色調 ----------
+   不一個一個改色碼，而是用同一個公式把原本的顏色「翻譯」成宮崎駿風（方向跟道院換色一樣）：
+   紅磚、橘、褐往暖橘靠、提亮；白色→暖奶油白；灰→暖灰；暗部稍微提亮（動畫裡沒有死黑）；灰藍帶一點映著天空的藍綠；太刺眼的螢光色收一點；金黃色維持金黃。
+   不動的：道院和草地已經挑好的色票（C、PAL）原樣保留；荒誕派對島維持遊戲原本的樣子；燈光、火焰、光圈、舞台 LED 這類自己發光的（MeshBasic、自己畫的畫布）不動。
+   網址加 ?pal=old 可以看換之前的樣子對照。 */
+const GHIBLI = new URLSearchParams(location.search).get('pal') !== 'old';
+const GHIBLI_KEEP = new Set([...Object.values(C), PAL.grass, ...PAL.spots, PAL.hedge, PAL.hill, PAL.hill2, PAL.soil, PAL.soilDark, PAL.water].flatMap((h) => [String(h).toLowerCase(), '#' + new THREE.Color(h).getHexString()]));
+function ghibliRGB(r, g, b) {   // 0～1 的 sRGB → 宮崎駿風
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; let h = 0, s = 0, l = (mx + mn) / 2;
+  if (d > 1e-6) { s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn); h = 60 * (mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4); }
+  const CREAM = [251 / 255, 243 / 255, 225 / 255], mix = (a, k) => a.map((v, i) => v + (CREAM[i] - v) * k);
+  const hsl = (H, S, L) => { const f = (n) => { const k = (n + H / 30) % 12, a = S * Math.min(L, 1 - L); return L - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); }; return [f(0), f(8), f(4)]; };
+  if (s < 0.12 || d < 0.04) {   // 白、灰、黑
+    if (l > 0.86) { const k = Math.min(1, (l - 0.86) / 0.14) * 0.85; return mix([r, g, b], k * 0.9 + 0.1 * (1 - k)); }   // 白→暖奶油白
+    if (l < 0.14) { l += 0.035; h = 30; s = Math.max(s, 0.08); }   // 黑：只提一點點，保留對比
+    else { l += (0.93 - l) * (l < 0.3 ? 0.05 : 0.1); h = 34; s = Math.max(s, 0.08) + 0.05; }   // 灰→暖灰（深灰只提一點）
+  } else {
+    const warm = h < 70 || h > 330, green = h >= 70 && h < 170;
+    l += (0.92 - l) * (l < 0.16 ? 0.07 : warm ? 0.2 : green ? 0.08 : 0.14);   // 中間調、暗部提亮
+    const dh = ((24 - h + 540) % 360) - 180;
+    if (dh > -14 && dh < 40) h += dh * 0.5;   // 紅、橘、褐往暖橘靠（金黃色不動）
+    if (h >= 185 && h <= 235 && s < 0.4) { h += (198 - h) * 0.3; s += 0.06; }   // 灰藍→帶一點藍綠
+    if (warm) s = Math.min(0.86, s * (l > 0.55 ? 1.12 : 1)); else if (green) s = Math.min(0.75, s * 0.95); else s = Math.min(s, 0.8);
+    if (l > 0.84 && h > 15 && h < 65 && s < 0.6) return mix(hsl(h, s, l), 0.75 * (l - 0.84) / 0.16);   // 米色、奶油色往奶油白靠
+  }
+  return hsl(((h % 360) + 360) % 360, Math.min(1, s), Math.min(0.97, l));
+}
+const ghibliMemo = new Map();
+// CSS 顏色字串（#rgb、#rrggbb、rgb()、rgba()）→ 宮崎駿風；認不得的（漸層、圖樣、顏色名稱）原樣傳回
+function ghibliCss(v) {
+  if (!GHIBLI || typeof v !== 'string') return v;
+  const key = v.trim().toLowerCase();
+  if (ghibliMemo.has(key)) return ghibliMemo.get(key);
+  let out = v, m;
+  if (GHIBLI_KEEP.has(key)) out = v;
+  else if ((m = key.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/))) {
+    const x = m[1].length === 3 ? m[1].replace(/./g, '$&$&') : m[1], n = parseInt(x, 16);
+    out = '#' + ghibliRGB(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255).map((c) => Math.round(Math.max(0, Math.min(1, c)) * 255).toString(16).padStart(2, '0')).join('');
+  } else if ((m = key.match(/^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*(?:,\s*([\d.]+)\s*)?\)$/))) {
+    const o = ghibliRGB(m[1] / 255, m[2] / 255, m[3] / 255).map((c) => Math.round(Math.max(0, Math.min(1, c)) * 255));
+    out = m[4] != null ? `rgba(${o[0]},${o[1]},${o[2]},${m[4]})` : `rgb(${o[0]},${o[1]},${o[2]})`;
+  }
+  ghibliMemo.set(key, out);
+  return out;
+}
+const ghibliDone = new WeakSet();   // 已經換過色的材質，不會換第二次
+function ghibliMat(m) {
+  if (!m || ghibliDone.has(m)) return m;
+  ghibliDone.add(m);
+  if (GHIBLI && m.color && !m.map && (m.isMeshLambertMaterial || m.isMeshStandardMaterial || m.isMeshPhongMaterial)) m.color.set(ghibliCss('#' + m.color.getHexString()));
+  return m;
+}
+// 建模工具換成會自動換色的版本：材質一建好就是新顏色；畫布貼圖上的填色、線條、漸層也一起換（之後重畫也一樣）
+const lam = (color, extra = {}) => ghibliMat(lamK(color, extra));
+const stripes = (a, b, n) => stripesK(ghibliCss(a), ghibliCss(b), n);
+function ghibliCtx(c) {
+  if (!GHIBLI || c.ghibli) return c;
+  c.ghibli = true;
+  const P = CanvasRenderingContext2D.prototype;
+  for (const p of ['fillStyle', 'strokeStyle', 'shadowColor']) {
+    const d = Object.getOwnPropertyDescriptor(P, p);
+    if (d) Object.defineProperty(c, p, { configurable: true, get() { return d.get.call(this); }, set(v) { d.set.call(this, ghibliCss(v)); } });
+  }
+  for (const f of ['createLinearGradient', 'createRadialGradient', 'createConicGradient']) {
+    if (!c[f]) continue;
+    const orig = c[f];
+    c[f] = function (...a) { const gr = orig.apply(this, a), add = gr.addColorStop; gr.addColorStop = (k, col) => add.call(gr, k, ghibliCss(col)); return gr; };
+  }
+  return c;
+}
+const canvasTex = (w, h, draw, repeat) => canvasTexK(w, h, (c, ...a) => draw(ghibliCtx(c), ...a), repeat);
+// 直接用 new THREE.MeshLambertMaterial 建的材質：整個場景掃一遍補換（荒誕派對島的遊戲模型跳過）；之後才載入的東西（報名名單的人偶、瓶中信⋯）每隔幾秒再掃
+function ghibliScene() {
+  if (!GHIBLI) return;
+  const walk = (o) => {
+    if (o === omIsl.world) return;
+    if (o.isMesh) for (const m of Array.isArray(o.material) ? o.material : [o.material]) ghibliMat(m);
+    for (const ch of o.children) walk(ch);
+  };
+  walk(scene);
+}
 
 /* ---------- 六角形小島（平邊朝前） ---------- */
 const COS30 = Math.cos(Math.PI / 6);
@@ -1231,7 +1313,7 @@ const soilMat = lam(C.soil), soilDarkMat = lam(C.soilDark);
 // 草皮：底色上散著一塊塊邊緣暈開的明暗草色，再刷上細細的草筆觸（PAL.soft；關掉就是荒誕派對島那種硬邊圓色斑）
 // 色斑畫在可以無縫重複的貼圖上（一格約 8×8），依島的大小重複，大島小島的色斑看起來一樣大；只是貼圖，島上的東西位置、形狀都不變
 const GRASS_TILE = 8;
-const grassTex = canvasTex(512, 512, (c, W) => {
+const grassTex = canvasTexK(512, 512, (c, W) => {   // 草地是 12/11 挑好的宮崎駿色，直接畫、不再換色
   c.fillStyle = C.grass; c.fillRect(0, 0, W, W);
   let s = 7; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);   // 固定種子：每次打開色斑都一樣
   const px = W / GRASS_TILE;
@@ -5521,7 +5603,7 @@ function jsSyncCollection(fresh) {
     c.fillText(`${got} / ${list.length}`, W / 2, H - 46);
     st.tex.needsUpdate = true;
     JS3.tags[i].emissiveIntensity = full ? 0.6 : got ? 0.15 : 0;
-    JS3.tags[i].color.set(full ? '#e8b84a' : '#c89a6a');
+    JS3.tags[i].color.set(ghibliCss(full ? '#e8b84a' : '#c89a6a'));
   });
 }
 // 字型載入後再畫一次，石碑上的字才會是楷體
@@ -11038,6 +11120,7 @@ function staticMerge() {
     console.info(`全真群島：靜態合併 ${before} 個物件 → ${after} 塊`);
   }, 500);
 }
+ghibliScene(); setInterval(ghibliScene, 3000);   // 宮崎駿配色：合併前先把整個場景換好色
 setTimeout(staticMerge, 1500);
 /* ---------- 依實際順暢度自動調畫質：開場 14 秒後（靜態合併完）量 4 秒，每秒不到 40 格就降一級，最多兩級；
    只動畫質（解析度、移軸景深），人偶、動作、可以點的東西都不變；電腦和順的手機維持原樣 ---------- */
