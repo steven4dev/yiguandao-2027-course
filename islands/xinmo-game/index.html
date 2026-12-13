@@ -478,7 +478,7 @@ body:has(#castUI:not([hidden])) #banner h2{font-size:clamp(44px,6vw,96px)}body:h
 <script src="../../game/qrcode.js"></script>
 <script type="module">
 'use strict';
-const VER = 'v261213.03';
+const VER = 'v261213.04';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
@@ -828,34 +828,54 @@ function faceCanvas(w, h, draw) {
   };
   draw(g, K); return texOf(c);
 }
-// 😴 貪睡魔：胖胖的枕頭，四角翹起，閉眼打呼、頭上飄 Zzz
+// 😴 貪睡魔：白色蓬鬆羽絨枕（中間鼓、四邊收薄、四個角尖尖的，周圍一圈滾邊），枕面上畫大中小三個 Z，閉眼打呼
+const PILLOW = { w: 0.52, h: 0.33, t: 0.25, cy: 0.43 };   // 半寬、半高、中間最厚處的一半、中心高度
 function makePillowGeo() {
-  const c = '#9fb2c8', d = '#7a8ea6', body = new THREE.ExtrudeGeometry(rrShape(0.84, 0.46, 0.2), { depth: 0.36, bevelEnabled: true, bevelThickness: 0.14, bevelSize: 0.1, bevelSegments: 6, curveSegments: 10 });
-  body.translate(0, 0.36, -0.18); const parts = [[body, c]];
-  for (const sx of [-1, 1]) for (const sy of [-1, 1]) { const k = new THREE.ConeGeometry(0.08, 0.16, 10); k.rotateZ(-sx * (Math.PI / 2 + sy * 0.6)); k.translate(sx * 0.54, 0.36 + sy * 0.27, 0); parts.push([k, c]); }   // 四個角翹起來
-  return mergeColored([...parts, ...feet(d, 0.26, 0.06, 0.08)]);
+  const { w, h, t, cy } = PILLOW, c = '#f6f4ef', d = '#d9dbe4', puff = (side) => {   // 一面：細分平面往外鼓，邊緣厚度歸零，兩面在接縫處接起來
+    const g = new THREE.PlaneGeometry(2, 2, 28, 18), P_ = g.attributes.position;
+    for (let i = 0; i < P_.count; i++) {
+      const u = P_.getX(i), v = P_.getY(i), k = Math.pow(Math.max(0, (1 - u * u) * (1 - v * v)), 0.3);
+      const ear = 1 + 0.16 * Math.pow(Math.abs(u * v), 3);   // 四個角往外拉，像真的枕頭角；四邊中段往內收一點
+      P_.setXYZ(i, u * w * ear * (1 - 0.08 * v * v * (1 - u * u)), v * h * ear * (1 - 0.1 * u * u * (1 - v * v)) + cy, side * t * k * (1 + 0.04 * Math.sin(u * 7) * Math.sin(v * 5)));
+    }
+    if (side < 0) g.index.array.reverse();   // 背面翻過來（三角形方向相反）
+    g.computeVertexNormals(); return g;
+  };
+  const edge = new THREE.CatmullRomCurve3(Array.from({ length: 48 }, (_, i) => { const a = (i / 48) * TAU, cx = Math.cos(a), sy = Math.sin(a), q = 6; const u = Math.sign(cx) * Math.pow(Math.abs(cx), 2 / q), v = Math.sign(sy) * Math.pow(Math.abs(sy), 2 / q), ear = 1 + 0.16 * Math.pow(Math.abs(u * v), 3); return new THREE.Vector3(u * w * ear * (1 - 0.08 * v * v * (1 - u * u)), v * h * ear * (1 - 0.1 * u * u * (1 - v * v)) + cy, 0); }), true);
+  const pipe = new THREE.TubeGeometry(edge, 96, 0.022, 6, true);   // 滾邊
+  return mergeColored([[puff(1), c], [puff(-1), c], [pipe, d], ...feet('#c9ccd8', 0.24, 0.04, 0.08)]);
 }
 const pillowFace = () => faceCanvas(256, 256, (g, K) => {
-  K.arc(92, 150, 22, 0.15 * Math.PI, 0.85 * Math.PI, 7); K.arc(164, 150, 22, 0.15 * Math.PI, 0.85 * Math.PI, 7);   // 閉眼
-  g.beginPath(); g.ellipse(128, 196, 14, 18, 0, 0, TAU); g.fillStyle = '#3a0f1e'; g.fill();   // 打呼的 o 嘴
-  g.beginPath(); g.arc(160, 200, 13, 0, TAU); g.fillStyle = 'rgba(200,235,255,.85)'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke();   // 鼻涕泡泡
-  K.blush(70, 178, 14); K.blush(186, 178, 14);
-  K.text('Z', 186, 60, 46, '#6a5ad8', -0.2); K.text('z', 222, 30, 32, '#6a5ad8', -0.2);
+  K.arc(96, 142, 20, 0.15 * Math.PI, 0.85 * Math.PI, 7); K.arc(160, 142, 20, 0.15 * Math.PI, 0.85 * Math.PI, 7);   // 閉眼
+  g.beginPath(); g.ellipse(128, 184, 12, 15, 0, 0, TAU); g.fillStyle = '#3a0f1e'; g.fill();   // 打呼的 o 嘴
+  g.beginPath(); g.arc(156, 186, 11, 0, TAU); g.fillStyle = 'rgba(190,228,255,.9)'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#8ab8e0'; g.stroke();   // 鼻涕泡泡
+  K.blush(74, 166, 13); K.blush(182, 166, 13);
+  const Z = (x, y, sz, rot) => { g.save(); g.translate(x, y); g.rotate(rot); g.font = `900 ${sz}px ${SANS}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#5b6cff'; g.fillText('Z', 0, 0); g.restore(); };
+  Z(66, 78, 58, -0.18); Z(122, 58, 40, -0.1); Z(164, 44, 26, -0.04);   // 枕面上的 Z：大、中、小
 });
-// 🎮 貪玩魔：直立的紅色遊戲手把，左邊十字鍵、右邊四顆彩色按鈕，中間一雙興奮的大眼睛
+// 🎮 貪玩魔：白色遊戲手把（兩邊握把往下），左上搖桿、左下十字鍵、右下搖桿（藍色防滑套）、右上四顆黑色按鈕；中間不放標誌，改成一雙興奮的大眼睛
 function makePadGeo() {
-  const c = '#ff4d3d', d = '#d6302a', cy = 0.55, ext = (sh, z) => { const g = new THREE.ExtrudeGeometry(sh, { depth: 0.22, bevelEnabled: true, bevelThickness: 0.07, bevelSize: 0.07, bevelSegments: 4, curveSegments: 10 }); return at(g, 0, 0, z); };
-  const grip = (sx) => { const s_ = new THREE.Shape(); s_.absellipse(sx * 0.33, cy - 0.17, 0.2, 0.26, 0, TAU); return ext(s_, -0.11); };
-  const body = new THREE.ExtrudeGeometry(rrShape(0.96, 0.4, 0.18), { depth: 0.22, bevelEnabled: true, bevelThickness: 0.07, bevelSize: 0.07, bevelSegments: 4, curveSegments: 10 }); body.translate(0, cy + 0.04, -0.11);
-  const fz = 0.11 + 0.07 + 0.02, bt = [['#ffd23d', 0, 0.07], ['#4cc26a', 0.07, 0], ['#3a9cff', -0.07, 0], ['#ff7ab0', 0, -0.07]];
+  const c = '#f2f1ee', d = '#dcdad6', k = '#1c1a22', cy = 0.56, fz = 0.18;
+  const ext = (sh, z, dep = 0.22) => { const g = new THREE.ExtrudeGeometry(sh, { depth: dep, bevelEnabled: true, bevelThickness: 0.07, bevelSize: 0.07, bevelSegments: 5, curveSegments: 14 }); return at(g, 0, 0, z); };
+  const grip = (sx) => { const s_ = new THREE.Shape(); s_.absellipse(sx * 0.38, cy - 0.2, 0.18, 0.27, 0, TAU); const g = ext(s_, -0.11); g.rotateZ(-sx * 0.0); return g; };
+  const body = ext(rrShape(1.06, 0.44, 0.2), -0.11); body.translate(0, cy + 0.02, 0);
+  const stick = (x, y, ring) => { const out = [[CYL(0.085, 0.085, 0.04, x, y, fz + 0.005, Math.PI / 2), k], [CYL(0.04, 0.04, 0.08, x, y, fz + 0.05, Math.PI / 2), k], [CYL(0.075, 0.07, 0.035, x, y, fz + 0.1, Math.PI / 2), k]]; if (ring) out.push([CYL(0.079, 0.079, 0.012, x, y, fz + 0.088, Math.PI / 2), '#2f9bff']); return out; };
+  const btn = (x, y) => [CYL(0.036, 0.036, 0.03, x, y, fz - 0.012, Math.PI / 2), k];   // 按鈕本體（字母畫在臉的貼圖上，蓋在按鈕前面）
+  const bx = 0.37, by = cy + 0.07, bs = 0.065;
   return mergeColored([[body, c], [grip(-1), c], [grip(1), c],
-    [BOX(0.2, 0.065, 0.05, -0.33, cy + 0.06, fz), '#2a2230'], [BOX(0.065, 0.2, 0.05, -0.33, cy + 0.06, fz), '#2a2230'],
-    ...bt.map(([col, x, y]) => [SPH(0.042, 1, 1, 0.7, 0.33 + x, cy + 0.06 + y, fz), col]),
-    [CAP(0.07, 0.08, -0.33, 0.13, 0), d], [CAP(0.07, 0.08, 0.33, 0.13, 0), d], ...feet(d, 0.33, 0.04, 0.09)]);
+    ...stick(-0.37, cy + 0.07), ...stick(0.17, cy - 0.11, true),
+    [BOX(0.17, 0.056, 0.04, -0.17, cy - 0.11, fz + 0.012), k], [BOX(0.056, 0.17, 0.04, -0.17, cy - 0.11, fz + 0.012), k],
+    btn(bx, by + bs), btn(bx + bs, by), btn(bx - bs, by), btn(bx, by - bs),
+    [CAP(0.07, 0.06, -0.38, 0.12, 0), d], [CAP(0.07, 0.06, 0.38, 0.12, 0), d], ...feet(d, 0.38, 0.04, 0.09)]);
 }
-const padFace = () => faceCanvas(256, 192, (g, K) => {
-  K.eye(98, 80, 31, 0.2, -0.1); K.eye(158, 80, 31, -0.2, -0.1);
-  K.mouth(128, 128, 56, 18, true);
+const PAD = { fw: 1.0, fh: 0.5, fy: 0.58 };   // 臉貼圖的範圍（寬 1.0、高 0.5，中心高 0.58）：按鈕字母要對準上面的按鈕位置
+const padFace = () => faceCanvas(320, 160, (g, K) => {
+  const px = (x) => 160 + x * 320, py = (y) => 80 - (y - PAD.fy) * 320;
+  K.eye(px(-0.075), py(0.63), 21, 0.25, -0.1); K.eye(px(0.075), py(0.63), 21, -0.25, -0.1);   // 中間不放標誌，改成眼睛
+  K.mouth(px(0), py(0.5), 40, 12, true);
+  const cy = 0.56, bx = 0.37, by = cy + 0.07, bs = 0.065;
+  for (const [l, col, x, y] of [['Y', '#ffd23d', bx, by + bs], ['B', '#ff4d3d', bx + bs, by], ['X', '#3a9cff', bx - bs, by], ['A', '#5ad04a', bx, by - bs]]) { g.font = `900 17px ${SANS}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = col; g.fillText(l, px(x), py(y) + 1); }
+  for (const [x, y] of [[-0.075, 0.5], [0.075, 0.5]]) { g.beginPath(); g.arc(px(x) + (x < 0 ? -24 : 24), py(y + 0.13), 7, 0, TAU); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#b8b6b0'; g.stroke(); }   // 兩顆小白鈕
 });
 // 🐌 拖延魔：紫色蝸牛，背上的殼是一個時鐘（鐘面朝上，從上面也看得到），半睜著眼懶洋洋
 function makeSnailGeo() {
@@ -930,14 +950,14 @@ const alarmFace = () => faceCanvas(256, 256, (g, K) => {
   g.beginPath(); g.arc(128, 140, 10, 0, TAU); g.fillStyle = '#ff3355'; g.fill();
 });
 // 💔 失信大魔：兩隻兇巴巴的大拳頭碰在一起，中間一道發光的裂痕（約定被撕裂）
-function makeFistsGeo() {
+function makeFistsGeo() {   // 一對拳擊手套：圓滾滾的手套本體、拇指貼在上方內側、白色護腕袖口往外，兩隻碰在中間
   const parts = [];
-  for (const [sx, c, d] of [[-1, '#8a2440', '#6a1a32'], [1, '#ff2a44', '#c81a34']]) {
-    const f = new THREE.ExtrudeGeometry(rrShape(0.4, 0.44, 0.14), { depth: 0.3, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.07, bevelSegments: 4, curveSegments: 8 });
-    f.translate(sx * 0.27, 0.5, -0.15); parts.push([f, c]);   // 拳頭
-    for (let k = 0; k < 4; k++) parts.push([SPH(0.07, 0.8, 1, 1.5, sx * 0.05, 0.66 - k * 0.11, 0), c]);   // 指節朝中間，碰在一起
-    parts.push([CAP(0.065, 0.16, sx * 0.2, 0.33, 0.2, Math.PI / 2), d]);   // 大拇指橫在前面下方
-    { const cf = new THREE.CylinderGeometry(0.2, 0.22, 0.16, 18); cf.rotateZ(sx * Math.PI / 2); cf.translate(sx * 0.6, 0.5, 0); parts.push([cf, d]); }   // 袖口
+  for (const [sx, c, d] of [[-1, '#a8203e', '#7a1630'], [1, '#ff2a44', '#c81a34']]) {
+    parts.push([SPH(0.3, 1.0, 1.08, 0.95, sx * 0.27, 0.52, 0, 24), c]);                         // 手套本體
+    parts.push([SPH(0.17, 1.05, 0.8, 0.95, sx * 0.1, 0.6, 0.02, 18), c]);                        // 拳面往中間鼓出來（兩隻碰在一起）
+    parts.push([CAP(0.075, 0.16, sx * 0.2, 0.74, 0.16, sx * 0.9, -0.3), d]);                     // 大拇指：貼在上方前面
+    { const cf = new THREE.CylinderGeometry(0.19, 0.21, 0.2, 20); cf.rotateZ(sx * Math.PI / 2); cf.translate(sx * 0.6, 0.5, 0); parts.push([cf, '#fff4e8']); }   // 白色護腕
+    { const st = new THREE.CylinderGeometry(0.215, 0.215, 0.045, 20); st.rotateZ(sx * Math.PI / 2); st.translate(sx * 0.53, 0.5, 0); parts.push([st, d]); }    // 護腕上的一圈色條
     parts.push([SPH(0.09, 1, 0.75, 1.2, sx * 0.27, 0.07, 0.03), d]);   // 腳
   }
   return mergeColored(parts);
@@ -950,14 +970,14 @@ const fistsFace = () => faceCanvas(288, 192, (g, K) => {
 const MODEL = PACK === 'shoushi' ? {
   // vs：外觀再放大的倍率（只放大外觀，碰撞範圍不變）；手機、手把本身體型最小，放大最多
   se: { vs: 1.5, geo: makePhoneGeo, face: phoneScreenTex, fw: PHONE.w + 0.02, fh: PHONE.h + 0.02, fz: PHONE.d / 2 + PHONE.bevel + 0.004, fy: PHONE.y0 + PHONE.h / 2 },
-  lan: { geo: makePillowGeo, face: pillowFace, fw: 0.9, fh: 0.9, fz: 0.33, fy: 0.42, at: true },
-  qi: { vs: 1.4, geo: makePadGeo, face: padFace, fw: 0.72, fh: 0.54, fz: 0.2, fy: 0.62, at: true },
+  lan: { geo: makePillowGeo, face: pillowFace, fw: 0.8, fh: 0.8, fz: PILLOW.t + 0.01, fy: PILLOW.cy, at: true },
+  qi: { vs: 1.4, geo: makePadGeo, face: padFace, fw: PAD.fw, fh: PAD.fh, fz: 0.205, fy: PAD.fy, at: true },
   jiu: { geo: makeSnailGeo, face: snailFace, fw: 0.5, fh: 0.42, fz: 0.6, fy: 0.52, at: true },
   yi: { vs: 1.2, geo: makeBubbleGeo, face: bubbleFace, fw: 0.72, fh: 0.63, fz: 0.32, fy: 0.6, at: true },
   cai: { vs: 1.2, geo: makeCandyGeo, face: candyFace, fw: 0.7, fh: 0.6, fz: 0.34, fy: 0.47, at: true },
   ao: { geo: makeCrowdGeo, face: crowdFace, fw: 1.05, fh: 0.52, fz: 0.34, fy: 0.53, at: true },
   kao: { geo: makeAlarmGeo, face: alarmFace, fw: 0.8, fh: 0.8, fz: 0.19, fy: 0.62, at: true },
-  jie: { geo: makeFistsGeo, face: fistsFace, fw: 0.95, fh: 0.63, fz: 0.25, fy: 0.55, at: true },
+  jie: { geo: makeFistsGeo, face: fistsFace, fw: 0.95, fh: 0.63, fz: 0.3, fy: 0.52, at: true },
 } : {};
 const EP = {};
 function buildEnemyMeshes() {
@@ -1154,6 +1174,7 @@ if (SS) {
     { n: '合', t: '一諾千金', name: '守時守約，萬魔退散', sub: '守約・齊發' });
   BAO_NAME.splice(0, 3, '鈴鐺珠', '翡翠珠', '集合珠');
   ET.kao.name = '失約大魔王'; ET.jie.name = '失信大魔';
+  ET.qi.col = '#cfd6e6'; ET.lan.col = '#c8d0e0';   // 白色手把、白色枕頭：底色改成淡灰藍，身上才不會透出紅色
   if (TH) {
     for (const id in THD.WEP_TH) Object.assign(WEP[id], THD.WEP_TH[id]);
     for (const id in THD.PAS_TH) Object.assign(PAS[id], THD.PAS_TH[id]);
