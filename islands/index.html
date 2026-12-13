@@ -742,6 +742,20 @@
   .ride-hint .ride-txt { overflow: hidden; text-overflow: ellipsis; }
   body.riding #brand, body.riding #dock { opacity: 0; pointer-events: none; transition: opacity 0.4s; }   /* 搭乘時品牌卡、時光捲軸先淡出 */
   .ride-off { flex: none; border: 0; border-radius: 999px; padding: 6px 14px; background: var(--brick); color: #fff; font: inherit; font-size: 13px; cursor: pointer; }
+  /* 搭乘時畫面下方：「轉手機看」開關＋「回正」（v261213.12；只有讀得到陀螺儀的手機、平板才出現）。搭乘時時光捲軸淡出，下方是空的，大拇指好按 */
+  .look-bar { position: fixed; z-index: 6; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; gap: 8px; padding: 6px; border-radius: 999px; }
+  .look-bar[hidden] { display: none; }
+  .look-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--chip); color: var(--ink);
+    font: inherit; font-size: 14px; font-weight: 700; white-space: nowrap; cursor: pointer; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  .look-btn svg { flex: none; width: 20px; height: 20px; }
+  .look-btn:active { transform: scale(0.96); }
+  /* 打開時：玉綠底（混一點墨色，白字對比 4.9:1；夜晚是淺綠底深字）＋文字多一個「開」，不只靠顏色分辨 */
+  .look-btn[aria-pressed="true"] { background: color-mix(in srgb, var(--jade) 85%, var(--ink)); border-color: transparent; color: var(--on-brick); }
+  .look-btn .on { display: none; }
+  .look-btn[aria-pressed="true"] .on { display: inline; }
+  .look-btn[aria-busy="true"] { opacity: 0.6; pointer-events: none; }
+  @media (prefers-reduced-motion: reduce) { .look-btn:active { transform: none; } }
+  .look-btn:focus-visible { outline: 2px solid var(--jade); outline-offset: 2px; }
   /* 清淨菩提島：資訊卡裡的吹氣步驟（沿用濟世靈山島的樣式）、音量條、按住吹氣的雲朵 */
   .pt-ui .js-steps { grid-template-columns: repeat(3, 1fr); }
   .pt-ui .js-btn { justify-self: start; display: inline-flex; align-items: baseline; gap: 6px; padding: 7px 16px; border-radius: 999px; border: 0;
@@ -866,7 +880,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine" hidden></p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v261213.11</span>
+  <span class="ver">v261213.12</span>
   </div></div>
 </div>
 
@@ -7912,6 +7926,7 @@ function rideStart() {
   rideBtn.setAttribute('aria-pressed', 'true'); rideBtn.setAttribute('aria-label', '下雲：結束搭乘');
   rideHint.hidden = false; rideSay('☁️ 大聖：「坐穩了，出發！」');
   document.body.classList.add('riding');
+  lookRideStart();
   measureFree();
   rideWind(true);
   ptGc('動作/搭筋斗雲');
@@ -7925,6 +7940,7 @@ function rideEnd(done, keepCam) {
   rideLens(FOV0);
   rideBtn.setAttribute('aria-pressed', 'false'); rideBtn.setAttribute('aria-label', '搭筋斗雲：跟著大聖繞群島一圈');
   document.body.classList.remove('riding');
+  lookRideEnd();
   measureFree();
   rideWind(false);
   const now = clock.elapsedTime;
@@ -7982,9 +7998,10 @@ function rideKinto(t) {
 function rideCam(dt) {
   if (!RIDE.on) return;
   if (tween) { rideEnd(false, true); return; }   // 點了某座島、標籤、導覽：下雲飛過去
-  if (!RIDE.drag) { RIDE.look *= Math.exp(-dt * 1.4); RIDE.lookP *= Math.exp(-dt * 1.4); }
+  if (!RIDE.drag) { const back = Math.exp(-dt * (LOOK.snap ? 6 : 1.4)); RIDE.look *= back; RIDE.lookP *= back; }
+  lookTick(dt);
   // 鏡頭在雲的後上方往下俯瞰：畫面中心俯角約 25°、大聖在畫面下方三分之一，前方的島佔滿畫面，地平線推到最上緣
-  const yaw = kinto.rotation.y + Math.PI + RIDE.look;   // 鏡頭在雲的後方
+  const yaw = kinto.rotation.y + Math.PI + RIDE.look + LOOK.yaw;   // 鏡頭在雲的後方（轉動手機看四周時再加上手機轉的角度）
   const tall = innerWidth < innerHeight, dist = tall ? 15 : 12, up = tall ? 11 : 9;
   rideCamWant.set(kinto.position.x + Math.sin(yaw) * dist, kinto.position.y + up + RIDE.lookP * 6, kinto.position.z + Math.cos(yaw) * dist);
   rideTgtWant.copy(kinto.position).addScaledVector(rideFwd.set(Math.sin(yaw + Math.PI), 0, Math.cos(yaw + Math.PI)), dist * 2).setY(kinto.position.y + up - dist * 1.4 - RIDE.lookP * 12);
@@ -7992,6 +8009,7 @@ function rideCam(dt) {
   RIDE.camPos.lerp(rideCamWant, k); RIDE.camTgt.lerp(rideTgtWant, k);
   camera.position.copy(RIDE.camPos); controls.target.copy(RIDE.camTgt);
   camera.lookAt(RIDE.camTgt);
+  if (LOOK.pitch) camera.rotateX(THREE.MathUtils.clamp(LOOK.pitch, -1.0, 1.45));   // 轉動手機看四周：手機舉高就抬頭看天空、往下就看海和島
   camera.rotateZ(RIDE.bank * 0.35);   // 鏡頭也跟著壓一點點（只有雲朵的三分之一多），比較有感覺又不會暈
   // 路過提示：下面哪座島最近就說正在飛過哪裡
   if (clock.elapsedTime - RIDE.last > 0.3) {
@@ -7999,12 +8017,103 @@ function rideCam(dt) {
     let best = null, bd = 1e9;
     for (const isl of Object.values(islands)) { const d = Math.hypot(isl.x - kinto.position.x, isl.z - kinto.position.z) - isl.R; if (d < bd) { bd = d; best = isl; } }
     const key = best && bd < 12 ? best.key : '';
-    if (key !== RIDE.hintKey && clock.elapsedTime - RIDE.t0 > 2.5) { RIDE.hintKey = key; rideSay(key ? `☁️ 正在飛過 ${isleName2(key).replace(/^[🚧]\s*/u, '')}` : '☁️ 跟著大聖騰雲駕霧中⋯　拖曳畫面可以轉頭看'); }
+    if (key !== RIDE.hintKey && clock.elapsedTime - RIDE.t0 > 2.5) { RIDE.hintKey = key; rideSay(key ? `☁️ 正在飛過 ${isleName2(key).replace(/^[🚧]\s*/u, '')}` : `☁️ 跟著大聖騰雲駕霧中⋯　${lookTip()}`); }
   }
 }
 // 搭乘時把視野放寬一點，俯瞰時看得到更多島；下來後恢復
 const FOV0 = camera.fov, NEAR0 = camera.near;
 function rideLens(fov, near = NEAR0) { camera.fov = fov; camera.near = near; camera.updateProjectionMatrix(); }
+
+/* ---------- 搭乘時轉動手機看四周（v261213.12） ----------
+   坐上筋斗雲或熱氣球時，畫面下方多一排「轉手機看」開關和「回正」鈕（只有手機、平板這類讀得到陀螺儀的裝置才出現，電腦照舊用拖曳）。
+   打開後把手機當成一扇窗：手機往左轉就看左邊（可以轉一整圈）、舉高看天空、往下看海和島。左右歪手機不會讓地平線跟著歪，比較不會暈。
+   打開或按「回正」的那一刻，手機拿的姿勢就是正前方；手指拖曳照樣能用，放開後回到手機指的方向。
+   iPhone 一定要使用者按一下才能拿到陀螺儀權限，所以第一次要自己按開關；打開過之後，下次選筋斗雲／熱氣球的那一下就會自動打開（記在 localStorage islands-ride-gyro）。
+   權限被拒、或手機其實讀不到陀螺儀：開關關回去，提示改用手指拖曳。 */
+const LOOK = { on: false, busy: false, yaw: 0, pitch: 0, wantYaw: 0, wantPitch: 0, ref: null, last: null, snap: false, sensing: false, tipT: 0 };
+const lookCan = matchMedia('(pointer: coarse)').matches && 'DeviceOrientationEvent' in window && window.isSecureContext;
+let lookPref = false; try { lookPref = localStorage.getItem('islands-ride-gyro') === '1'; } catch (e) {}
+function lookSavePref(on) { lookPref = on; try { localStorage.setItem('islands-ride-gyro', on ? '1' : '0'); } catch (e) {} }
+const lookQ = new THREE.Quaternion(), lookE = new THREE.Euler(), lookQs = new THREE.Quaternion(), lookZ = new THREE.Vector3(0, 0, 1), lookF = new THREE.Vector3();
+const lookQ1 = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5));   // 鏡頭朝手機背面看（不是朝螢幕上方）
+const lookWrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+// 手機的方向（alpha/beta/gamma）換成鏡頭的朝向，再取出水平方位（左正右負）和仰角（往上正）
+function lookRead(e) {
+  const D = Math.PI / 180;
+  lookE.set(e.beta * D, e.alpha * D, -e.gamma * D, 'YXZ');
+  lookQ.setFromEuler(lookE).multiply(lookQ1).multiply(lookQs.setFromAxisAngle(lookZ, -jsScreenAngle() * D));
+  lookF.set(0, 0, -1).applyQuaternion(lookQ);
+  return { yaw: Math.atan2(-lookF.x, -lookF.z), pitch: Math.asin(THREE.MathUtils.clamp(lookF.y, -1, 1)) };
+}
+function lookOri(e) {
+  if (e.alpha === null || e.beta === null || e.gamma === null) return;
+  const r = lookRead(e);
+  if (Math.abs(r.pitch) > 1.4 && LOOK.last) r.yaw = LOOK.last.yaw;   // 手機幾乎正對天空或地面時，水平方位算不準，沿用上一次的
+  LOOK.last = r;
+  if (!LOOK.ref) LOOK.ref = { ...r };
+  LOOK.wantYaw = lookWrap(r.yaw - LOOK.ref.yaw);
+  LOOK.wantPitch = THREE.MathUtils.clamp(r.pitch - LOOK.ref.pitch, -1.45, 1.45);
+}
+const lookReorient = () => { LOOK.ref = null; };   // 手機轉橫、轉直：重新以現在的姿勢當正前方
+function lookSensors(on) {
+  if (on === LOOK.sensing) return;
+  LOOK.sensing = on;
+  const f = on ? addEventListener : removeEventListener;
+  f('deviceorientation', lookOri); f('orientationchange', lookReorient);
+  if (screen.orientation && screen.orientation.addEventListener) screen.orientation[on ? 'addEventListener' : 'removeEventListener']('change', lookReorient);
+  if (on) LOOK.ref = null;
+}
+// 每一幀（rideCam、balCam 裡呼叫）：手機的角度抹平一點再給鏡頭，手抖不會跟著抖
+function lookTick(dt) {
+  const k = 1 - Math.exp(-dt * 10);
+  if (LOOK.on) { LOOK.yaw += lookWrap(LOOK.wantYaw - LOOK.yaw) * k; LOOK.pitch += (LOOK.wantPitch - LOOK.pitch) * k; }
+  else { LOOK.yaw = lookWrap(LOOK.yaw) * (1 - k); LOOK.pitch *= 1 - k; }   // 關掉時順順地轉回原本的方向
+  if (LOOK.snap && Math.abs(RIDE.look) + Math.abs(RIDE.lookP) + Math.abs(BAL.look) + Math.abs(BAL.lookP) < 0.01) LOOK.snap = false;
+  if (LOOK.tipT && clock.elapsedTime > LOOK.tipT) { LOOK.tipT = 0; RIDE.hintKey = BAL.hintKey = '-'; }   // 提示講完，換回「正在飛過哪裡」
+}
+const lookTip = () => (LOOK.on ? '轉動手機看四周' : '拖曳畫面可以轉頭看');
+function lookSay(text) { rideSay(text); LOOK.tipT = clock.elapsedTime + 4; }
+const lookBar = document.createElement('div');
+lookBar.className = 'card look-bar'; lookBar.hidden = true;
+lookBar.innerHTML = '<button type="button" class="look-btn" id="lookGyro" aria-pressed="false" aria-label="轉動手機看四周">'
+  + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="18" rx="1.8"/><path d="M11 18h2"/><path d="M4.5 8.5a8 8 0 0 0 0 7M19.5 8.5a8 8 0 0 1 0 7"/></svg><span>轉手機看<span class="on">：開</span></span></button>'
+  + '<button type="button" class="look-btn" id="lookCenter" aria-label="回正：視線轉回正前方">'
+  + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg><span>回正</span></button>';
+document.body.appendChild(lookBar);
+const lookGyroBtn = lookBar.querySelector('#lookGyro');
+function lookUI() { lookGyroBtn.setAttribute('aria-pressed', String(LOOK.on)); lookGyroBtn.setAttribute('aria-busy', String(LOOK.busy)); }
+function lookFail(msg) { LOOK.on = LOOK.busy = false; lookSensors(false); lookSavePref(false); lookUI(); lookSay(msg); }
+// 打開：一定要在按下去的那一下「同步」要權限（iPhone 的規定），拿到之後再確認真的收得到數值
+function lookOn() {
+  if (LOOK.on || LOOK.busy) return;
+  LOOK.busy = true; lookUI();
+  jsRequestPermission().then((r) => {
+    if (r !== 'granted') { lookFail('要允許「動作與方向」才能轉手機看；先用手指拖曳畫面看四周'); return; }
+    lookSensors(true);
+    return jsProbe().then((ok) => {
+      if (!ok) { lookFail('這支手機讀不到陀螺儀，請用手指拖曳畫面看四周'); return; }
+      LOOK.busy = false;
+      if (!RIDE.on && !BAL.on) { lookSensors(false); lookUI(); return; }   // 等權限的時候已經下來了
+      LOOK.on = true; LOOK.ref = null; lookUI();
+      lookSay('📱 轉動手機看四周：往左轉看左邊、舉高看天空、往下看海和島');
+    });
+  });
+}
+function lookOff() { LOOK.on = false; lookSensors(false); lookUI(); }
+lookGyroBtn.addEventListener('click', () => {
+  if (LOOK.on) { lookOff(); lookSavePref(false); lookSay('已關掉轉手機看，改用手指拖曳畫面看四周'); }
+  else { lookSavePref(true); lookOn(); }
+});
+// 回正：手機現在的姿勢當正前方、拖曳轉的角度也收回來（鏡頭順順地轉回去，不會跳）
+lookBar.querySelector('#lookCenter').addEventListener('click', () => { if (LOOK.last) LOOK.ref = { ...LOOK.last }; LOOK.snap = true; });
+// 搭乘開始（在使用者選筋斗雲／熱氣球的那一下呼叫，iPhone 才能自動要權限）、結束
+function lookRideStart() {
+  if (!lookCan) return;
+  LOOK.yaw = LOOK.pitch = LOOK.wantYaw = LOOK.wantPitch = 0; LOOK.snap = false; LOOK.tipT = 0;
+  lookBar.hidden = false;
+  if (lookPref) lookOn();
+}
+function lookRideEnd() { lookBar.hidden = true; lookOff(); LOOK.busy = false; lookUI(); LOOK.tipT = 0; }
 
 /* ---------- 搭熱氣球：右上角 🎈 按鈕，站在瞭望氣球的吊籃裡，以全真島為中心順時針繞群島（第一人稱） ----------
    從瞭望氣球現在的位置升空、往外飄到高空的航道，然後依課程島的順序（順時針）一直繞，直到自己按「✕ 降落」。
@@ -8050,6 +8159,7 @@ function balStart() {
   rideHint.hidden = false; rideHint.querySelector('.ride-off').textContent = '✕ 降落';
   rideSay('🎈 瞭望員：「抓緊籃子，升空囉！」');
   document.body.classList.add('riding');
+  lookRideStart();
   measureFree();
   rideWind(true);
   if (lookBurner) lookBurner.next = clock.elapsedTime + 0.6;   // 一上去就先噴一把火
@@ -8065,6 +8175,7 @@ function balEnd(keepCam) {
   camera.up.set(0, 1, 0);
   balBtn.setAttribute('aria-pressed', 'false'); balBtn.setAttribute('aria-label', '搭熱氣球：坐進瞭望氣球繞群島');
   document.body.classList.remove('riding');
+  lookRideEnd();
   measureFree();
   rideWind(false);
   rideHint.hidden = true; rideHint.querySelector('.ride-off').textContent = '✕ 下雲';
@@ -8167,14 +8278,16 @@ function balPose(t) {
 function balCam(dt) {
   if (!BAL.on) return;
   if (tween) { balEnd(true); return; }   // 點了某座島、標籤、導覽：下來飛過去
-  if (!BAL.drag) { BAL.look *= Math.exp(-dt * 1.2); BAL.lookP *= Math.exp(-dt * 1.2); }
+  if (!BAL.drag) { const back = Math.exp(-dt * (LOOK.snap ? 6 : 1.2)); BAL.look *= back; BAL.lookP *= back; }
+  lookTick(dt);
   balMove(dt);
   const e = clock.elapsedTime - BAL.t0;
   const S = innerWidth < innerHeight ? BAL_SHOT.tall : BAL_SHOT.wide;
   lookout.updateMatrixWorld();
   const eye = lookout.localToWorld(balTmp.copy(S.eye));
   // 朝向：籃子的前方（朝群島中央）往下看；拖曳可以左右轉頭、上下多看一點。用籃子自己的姿態，籃子晃鏡頭就跟著晃
-  balE.set(-THREE.MathUtils.clamp(S.pitch + BAL.lookP, -1.2, 1.2), BAL.look, 0); balQ.setFromEuler(balE).premultiply(lookout.quaternion);
+  // 轉動手機看四周時：左右轉多少就轉多少（可以轉一整圈），上下可以從抬頭看燃燒器一路低頭看到正下方的海
+  balE.set(LOOK.on ? -THREE.MathUtils.clamp(S.pitch + BAL.lookP - LOOK.pitch, -1.35, 1.5) : -THREE.MathUtils.clamp(S.pitch + BAL.lookP, -1.2, 1.2), BAL.look + LOOK.yaw, 0); balQ.setFromEuler(balE).premultiply(lookout.quaternion);
   balFwd.set(0, 0, -1).applyQuaternion(balQ);
   balTgt.copy(eye).addScaledVector(balFwd, 60);
   // 一開始從原本的鏡頭位置滑進籃子（約 1.5 秒），之後跟著籃子
@@ -8189,7 +8302,7 @@ function balCam(dt) {
     let best = null, bd = 1e9;
     for (const isl of Object.values(islands)) { const d = Math.hypot(isl.x - p.x, isl.z - p.z) - isl.R; if (d < bd) { bd = d; best = isl; } }
     const key = best && bd < 14 ? best.key : '';
-    if (key !== BAL.hintKey && e > 3) { BAL.hintKey = key; rideSay(key ? `🎈 正在經過 ${isleName2(key).replace(/^[🚧]\s*/u, '')}` : '🎈 熱氣球隨風繞著群島⋯　拖曳畫面可以轉頭看'); }
+    if (key !== BAL.hintKey && e > 3) { BAL.hintKey = key; rideSay(key ? `🎈 正在經過 ${isleName2(key).replace(/^[🚧]\s*/u, '')}` : `🎈 熱氣球隨風繞著群島⋯　${lookTip()}`); }
   }
 }
 
