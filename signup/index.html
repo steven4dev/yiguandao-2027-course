@@ -278,7 +278,7 @@
   .twmap-fig { margin: 0; }
   .twmap-fig figcaption { font-weight: 600; font-size: 0.95rem; margin: 0 0 8px; }
   .twmap-fig figcaption small { font-weight: 400; color: var(--text-muted); margin-left: 8px; font-size: 0.82rem; }
-  .twmap .mini-line { stroke: #3A3550; stroke-width: 0.6; stroke-linejoin: round; }
+  .twmap .mini-line, .latest .mini-line { stroke: #3A3550; stroke-width: 0.6; stroke-linejoin: round; }
   .twmap .crowd-shadow { fill: rgba(30,50,60,.22); }
   .twmap .crowd-more { fill: var(--m-ink); font-size: 9px; font-weight: 700; font-family: var(--sans); paint-order: stroke; stroke: var(--m-pill); stroke-width: 2.5px; stroke-linejoin: round; }
   /* 地圖上的區塊、人偶、標籤被點到（取得焦點）時不畫瀏覽器的方框，改由發光外框標出那一區（鍵盤選到時一樣會亮） */
@@ -441,6 +441,15 @@
   th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
   th { font-size: 0.82rem; color: var(--text-muted); font-weight: 500; background: var(--bg-soft); }
   td.num { font-variant-numeric: tabular-nums; }
+  /* 最新報名 */
+  .latest { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+  .latest li { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px; background: var(--bg-soft); }
+  .latest .av { width: 30px; height: 36px; flex: none; }
+  .latest .who-l { flex: 1; min-width: 0; }
+  .latest .who-l b { font-size: 1rem; margin-right: 4px; }
+  .latest .who-l .meta { display: block; font-size: 0.82rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .latest .when { flex: none; text-align: right; font-size: 0.85rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+  .latest .when .new { display: block; font-size: 0.72rem; font-weight: 700; color: var(--accent); }
   .badge { font-size: 0.8rem; padding: 2px 8px; border-radius: 6px; white-space: nowrap; }
   .badge.q { color: var(--qian); background: var(--qian-soft); }
   .badge.k { color: var(--kun); background: var(--kun-soft); }
@@ -553,7 +562,7 @@
     <button type="button" class="live" id="live" data-state="loading" title="點一下立即重新讀取">
       <span class="dot" aria-hidden="true">…</span><span id="liveText">正在連線最新資料…</span>
     </button>
-    <div class="ver">版本 <span id="ver">v261211.10</span></div>
+    <div class="ver">版本 <span id="ver">v261213.01</span></div>
   </div>
 </header>
 
@@ -585,6 +594,12 @@
       <div class="num"><span id="sKids">–</span><small>位</small></div>
       <div class="note" id="sKidsNote">&nbsp;</div>
     </div>
+  </section>
+
+  <section class="card" id="latest">
+    <h2>最新報名<span class="auto">⚙ 自動計算</span></h2>
+    <p class="sub">最近第一次報名的 5 位夥伴，依報名時間由新到舊。重複填寫的以第一次報名為準。</p>
+    <ol class="latest" id="latestList"></ol>
   </section>
 
   <div class="two">
@@ -991,6 +1006,8 @@
           last: ymd(p.time),
           // 第一次報名的日期：時間軸算「人數」用
           first: ymd(p.first || p.time),
+          // 第一次報名的日期時間（到分鐘）：「最新報名」排序用
+          firstAt: `${ymd(p.first || p.time)} ${String((p.first || p.time).getHours()).padStart(2, '0')}:${String((p.first || p.time).getMinutes()).padStart(2, '0')}`,
         };
       }).sort((a, b) => a.last.localeCompare(b.last)),
       timeline: Object.keys(days).sort().map(date => ({ date, n: days[date] })),
@@ -1429,8 +1446,34 @@
   const openIntro = new Set();
   let current = '全部';
 
+  // 最新報名：依第一次報名時間取最後 5 位，每位配一個群島小人偶
+  function renderLatest(list) {
+    const at = p => p.firstAt || p.first || '';
+    const now = new Date();
+    const today = ymd(now), yest = ymd(new Date(now.getTime() - 864e5));
+    const whenTxt = p => {
+      const [d, t] = at(p).split(' ');
+      const day = d === today ? '今天' : d === yest ? '昨天' : md(d);
+      return t ? `${day} ${t}` : day;
+    };
+    const top = [...list].sort((a, b) => at(b).localeCompare(at(a))).slice(0, 5);
+    $('latestList').innerHTML = '';
+    top.forEach(p => {
+      const li = document.createElement('li');
+      const sv = svgEl('svg', { class: 'av', viewBox: '-7 -16 14 18', 'aria-hidden': 'true' });
+      sv.appendChild(mini(p, 0, 0));
+      const where = [p.dist || p.city, p.unit !== '未填寫' ? p.unit : ''].filter(Boolean).join('・');
+      const intro = p.isCadre ? '' : p.intro ? `介紹人 ${p.intro}` : '自己報名';
+      const fresh = at(p).startsWith(today) || at(p).startsWith(yest);
+      li.innerHTML = `<span class="who-l"><b>${esc(p.name)}</b>${isQian(p) ? '<span class="badge q">乾</span>' : isKun(p) ? '<span class="badge k">坤</span>' : ''}${p.isCadre ? `<span class="badge role">${esc(p.cadreTitle || '幹部')}</span>` : ''}<span class="meta">${esc([where, intro].filter(Boolean).join('・'))}</span></span><span class="when">${fresh ? '<span class="new">NEW</span>' : ''}${whenTxt(p)}</span>`;
+      li.prepend(sv);
+      $('latestList').appendChild(li);
+    });
+    if (!top.length) $('latestList').innerHTML = '<li class="empty">目前還沒有人報名</li>';
+  }
   function render(d) {
     people = d.people;
+    renderLatest(people);
     const n = people.length;
     const qian = people.filter(isQian), kun = people.filter(isKun);
     const other = people.filter(p => !isQian(p) && !isKun(p));
