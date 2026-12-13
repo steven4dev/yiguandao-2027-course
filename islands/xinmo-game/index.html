@@ -478,7 +478,7 @@ body:has(#castUI:not([hidden])) #banner h2{font-size:clamp(44px,6vw,96px)}body:h
 <script src="../../game/qrcode.js"></script>
 <script type="module">
 'use strict';
-const VER = 'v261213.10';
+const VER = 'v261213.11';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
@@ -1103,7 +1103,27 @@ const SSW = PACK === 'shoushi' ? (() => {
   const clk = CLOCKS ? (() => { const C = makeClock(THREE); return Array.from({ length: 48 }, () => hide(C.clone())); })() : [];
   const C0 = makeCalendar(); const cal = Array.from({ length: 12 }, () => hide(C0.clone()));
   const pal = Array.from({ length: 8 }, (_, i) => { const F = makeFigure(['k', 'q', 'n'][i % 3]); F.root.visible = false; scene.add(F.root); return F; });
-  return { clk, cal, pal };
+  // 出發箭：一支真的箭（箭桿、箭頭、尾羽），沿 +X 長 1
+  const shaft = new THREE.CylinderGeometry(0.035, 0.035, 0.78, 8); shaft.rotateZ(Math.PI / 2); shaft.translate(-0.11, 0, 0);
+  const head = new THREE.ConeGeometry(0.11, 0.24, 10); head.rotateZ(-Math.PI / 2); head.translate(0.38, 0, 0);
+  const fl = (r) => { const g = new THREE.BoxGeometry(0.2, 0.13, 0.012); g.translate(-0.42, 0.075, 0); g.rotateX(r); return g; };
+  const arrow = new Pool(mergeColored([[shaft, '#c98a4a'], [head, '#ffd36b'], [fl(0), '#ff5a5a'], [fl(TAU / 3), '#ff5a5a'], [fl(-TAU / 3), '#ff5a5a']]), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#3a2000' }), 40, 4);
+  // 約定鏈：一節一節的金屬鏈環
+  const link = new Pool(new THREE.TorusGeometry(1, 0.3, 6, 14), new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#4a3a10' }), 900, 4);
+  // 專注力場：地上的紅白標靶
+  const tc = mk(256, 256), tg = tc.getContext('2d');
+  for (let i = 0; i < 5; i++) { tg.beginPath(); tg.arc(128, 128, 126 - i * 25, 0, TAU); tg.fillStyle = i % 2 ? '#ffffff' : '#ff3b47'; tg.fill(); }
+  tg.strokeStyle = 'rgba(42,22,48,.55)'; tg.lineWidth = 3; for (const [x0, y0, x1, y1] of [[128, 0, 128, 40], [128, 216, 128, 256], [0, 128, 40, 128], [216, 128, 256, 128]]) { tg.beginPath(); tg.moveTo(x0, y0); tg.lineTo(x1, y1); tg.stroke(); }
+  const target = new Pool(PLANE, new THREE.MeshBasicMaterial({ map: texOf(tc), transparent: true, opacity: 0.42, depthWrite: false }), 4, 1);
+  // 放下手機波：一支手機從頭上翻面蓋到地上
+  const phone = new THREE.Group();
+  phone.add(new THREE.Mesh(new THREE.ExtrudeGeometry(rrShape(0.5, 1, 0.1), { depth: 0.06, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 2 }).translate(0, 0, -0.03), new THREE.MeshLambertMaterial({ color: '#ff4fa8' })));
+  const scr = mk(100, 200), sg = scr.getContext('2d'); sg.fillStyle = '#20122e'; sg.fillRect(0, 0, 100, 200); sg.font = `70px ${SANS}`; sg.textAlign = 'center'; sg.textBaseline = 'middle'; sg.fillText('📵', 50, 100);
+  const sm = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.88), new THREE.MeshBasicMaterial({ map: texOf(scr) })); sm.position.z = 0.055; phone.add(sm);
+  hide(phone);
+  // 鈴鐺珠：掉在地上的小金鈴
+  const bells = makeBell ? (() => { const B = makeBell(THREE); return Array.from({ length: 24 }, () => hide(B.clone())); })() : [];
+  return { clk, cal, pal, arrow, link, target, phone, bells };
 })() : null;
 function setHero(kun) { if (HM) scene.remove(HM.root); HM = makeFigure(kun); HM.root.scale.setScalar(92); HM.root.visible = false; scene.add(HM.root); }
 // 標題畫面的人偶預覽：另開一個小畫布即時轉動
@@ -1857,18 +1877,21 @@ function render(now, rdt) {
     }
   }
   for (const b of ebul) if (near(b.x, b.y)) { P_GLOW.bb(b.x, 22, b.y, 46, C_.red); P_GLOW.bb(b.x, 22, b.y, 16, C_.white, 0.7); }
+  if (SSW) { for (const c of SSW.clk) c.visible = false; for (const c of SSW.cal) c.visible = false; for (const F of SSW.pal) F.root.visible = false; for (const b of SSW.bells) b.visible = false; SSW.phone.visible = false; }
   // 功德與掉落物
   for (const g of gems) if (near(g.x, g.y)) { const s = [6, 8, 10][g.k]; _q.setFromAxisAngle(Y_AXIS, now * 3 + g.x); P_GEM.put(g.x, 9 + Math.sin(now * 4 + g.x) * 2, g.y, _q, s, s * 1.35, s, GEMC[g.k]); P_GLOWF.flat(g.x, g.y, 1.1, s * 4, s * 4, 0, GEMC[g.k], 0.4); }
+  let nBell = 0;
   for (const p of picks) if (near(p.x, p.y) && p.k.startsWith('bao')) {   // 三寶寶珠：旋轉的寶石＋光暈＋地上光圈
     const c = BAOC[+p.k[3]], y = 26 + Math.sin(now * 3 + p.x) * 5;
-    _q.setFromAxisAngle(Y_AXIS, now * 2.5 + p.x); P_GEM.put(p.x, y, p.y, _q, 11, 16, 11, c);
-    P_GLOW.bb(p.x, y, p.y, 90 + Math.sin(now * 5 + p.y) * 12, c, 0.9); P_GLOW.bb(p.x, y, p.y, 26, C_.white, 0.8);
+    if (SSW && p.k === 'bao0' && nBell < SSW.bells.length) { const b = SSW.bells[nBell++]; b.visible = true; b.scale.setScalar(40); b.position.set(p.x, y - 18, p.y); b.rotation.set(0, now * 1.5 + p.x, Math.sin(now * 7 + p.x) * 0.3); }   // 鈴鐺珠：搖來搖去的小金鈴
+    else { _q.setFromAxisAngle(Y_AXIS, now * 2.5 + p.x); P_GEM.put(p.x, y, p.y, _q, 11, 16, 11, c); }
+    const isB = SSW && p.k === 'bao0'; P_GLOW.bb(p.x, y, p.y, 90 + Math.sin(now * 5 + p.y) * 12, c, isB ? 0.35 : 0.9); if (!isB) P_GLOW.bb(p.x, y, p.y, 26, C_.white, 0.8);
     P_RING.flat(p.x, p.y, 2, 56, 56, now, c, 0.8); P_SHADOW.flat(p.x, p.y, 0.7, 22, 14, 0, C_.one);
   }
   for (const p of picks) if (near(p.x, p.y) && !p.k.startsWith('bao')) { const big = p.k === 'chest', y = (big ? 30 : 20) + Math.sin(now * 3 + p.x) * 4; P_PICK[p.k].bb(p.x, y, p.y, big ? 46 : 30, C_.one); if (big) { P_GLOW.bb(p.x, y, p.y, 110, C_.gold, 0.8); P_RING.flat(p.x, p.y, 2, 70, 70, now, C_.gold, 0.8); } P_SHADOW.flat(p.x, p.y, 0.7, 24, 16, 0, C_.one); }
-  if (SSW) { for (const c of SSW.clk) c.visible = false; for (const c of SSW.cal) c.visible = false; for (const F of SSW.pal) F.root.visible = false; }
   // 八德
   for (const w of P.weps || []) {
+    if (w.id === 'lian' && w.R && SSW) { const R = w.R * 2.05; SSW.target.flat(P.x, P.y, 2, R, R, now * 0.4, C_.one); P_RING.flat(P.x, P.y, 2.5, w.R * 2, w.R * 2, now, C_.red, 0.5); continue; }
     if (w.id === 'lian' && w.R) { P_GLOWF.flat(P.x, P.y, 2, w.R * 2.1, w.R * 2.1, 0, C_.jade, w.evo ? 0.4 : 0.28); P_RING.flat(P.x, P.y, 2.5, w.R * 2, w.R * 2, now, C_.jade, 0.55); }
     if (w.id === 'ti' && SSW) { w.orbs.forEach((o, i) => { const F = SSW.pal[i % SSW.pal.length]; F.root.visible = true; F.root.scale.setScalar(o.r * 5); F.root.position.set(o.x, 0, o.y); const dx = o.x - P.x, dy = o.y - P.y; F.root.rotation.y = Math.atan2(-dy, dx); poseFigure(F, true, now * 11 + i, now); P_GLOW.bb(o.x, o.r * 2, o.y, o.r * 3.6, w.evo ? C_.white : C_.gold, 0.35); P_SHADOW.flat(o.x, o.y, 0.8, o.r * 2, o.r * 1.4, 0, C_.one); }); continue; }
     if (w.id === 'ti') for (const o of w.orbs) { P_GLOW.bb(o.x, 26, o.y, o.r * 4.4, w.evo ? C_.white : C_.gold); P_GLOW.bb(o.x, 26, o.y, o.r * 1.6, C_.white); P_SHADOW.flat(o.x, o.y, 0.8, o.r * 1.6, o.r * 1.2, 0, C_.one); }
@@ -1885,6 +1908,16 @@ function render(now, rdt) {
       const c = SSW.cal[nCal++]; c.visible = true; c.scale.setScalar(p.r * 2.6); c.position.set(p.x, 30, p.y); c.quaternion.copy(camQ); _q.setFromAxisAngle(Z_AXIS, -p.spin); c.quaternion.multiply(_q);
       P_GLOW.bb(p.x, 24, p.y, p.r * 3.4, C_.red, 0.45); P_SHADOW.flat(p.x, p.y, 0.8, p.r * 1.6, p.r, 0, C_.one); continue;
     }
+    if (SSW && p.k === 'lance') {   // 出發箭：一支箭帶著橘色尾光
+      const l = 80 * S.area, c = Math.cos(p.a), sn = Math.sin(p.a); _q.setFromAxisAngle(Y_AXIS, -p.a);
+      SSW.arrow.put(p.x, 26, p.y, _q, l, l * 0.9, l * 0.9, C_.one); P_STREAK.flat(p.x - c * l * 0.9, p.y - sn * l * 0.9, 22, l * 1.1, 14 * S.area, p.a, C_.orange, 0.6); P_SHADOW.flat(p.x, p.y, 0.7, l * 0.8, 10, p.a, C_.one); continue;
+    }
+    if (SSW && p.k === 'ring' && !p.delay && p.age < 0.9) {   // 放下手機波：手機從頭上翻面蓋到地上，波從那裡散開
+      const k = Math.min(1, p.age / 0.22), ph = SSW.phone, sz = 90, fade = Math.max(0, (p.age - 0.6) / 0.3);
+      ph.visible = true; ph.scale.setScalar(sz * (1 - fade) + 0.01); ph.position.set(p.x, 150 * (1 - k) * (1 - k) + 4, p.y + 60 * k);
+      ph.quaternion.copy(camQ); _q.setFromAxisAngle(X_AXIS, -k * (Math.PI / 2 + 0.5)); ph.quaternion.multiply(_q);
+      if (k >= 1) ph.quaternion.setFromAxisAngle(X_AXIS, Math.PI / 2);   // 落地：螢幕朝下平躺
+    }
     if (p.k === 'bolt') { const a = Math.atan2(p.vy, p.vx); P_STREAK.flat(p.x - Math.cos(a) * 26, p.y - Math.sin(a) * 26, 24, 64, 14, a, p.evo ? C_.white : C_.gold, 0.9); P_GLOW.bb(p.x, 24, p.y, 36, p.evo ? C_.white : C_.gold); }
     else if (p.k === 'lance') { const l = 70 * S.area, c = Math.cos(p.a), s = Math.sin(p.a); P_STREAK.flat(p.x - c * l * 0.45, p.y - s * l * 0.45, 22, l, 26 * S.area, p.a, C_.orange); P_STREAK.flat(p.x - c * l * 0.4, p.y - s * l * 0.4, 23, l * 0.9, 9 * S.area, p.a, C_.white); P_GLOW.bb(p.x, 22, p.y, 44, C_.gold); }
     else if (p.k === 'ring' && p.age >= p.delay) { const k2 = Math.min(1, (p.age - p.delay) / 0.45), a = (1 - k2) * 0.9 + 0.1 - (p.fade || 0) * 5; if (a > 0) { P_RING.flat(p.x, p.y, 3, p.R * 2.1, p.R * 2.1, 0, C_.gold, a * 1.4); P_RING.flat(p.x, p.y, 3.2, p.R * 1.9, p.R * 1.9, 0, C_.orange, a * 0.7); } }
@@ -1893,6 +1926,14 @@ function render(now, rdt) {
   for (const f of fxs) {
     const a = f.life / f.max;
     if (f.k === 'chain') {
+      if (SSW) {   // 約定鏈：一節一節金屬鏈環串起來，橫直交錯
+        for (let i = 1; i < f.pts.length; i++) {
+          const [x0, z0] = f.pts[i - 1], [x1, z1] = f.pts[i], d = Math.hypot(x1 - x0, z1 - z0), n = Math.max(2, Math.ceil(d / 15)), an = Math.atan2(z1 - z0, x1 - x0), s2 = (f.evo ? 11 : 9.5) * (0.7 + a * 0.3);
+          for (let j = 0; j <= n; j++) { const t = j / n; _q2.setFromAxisAngle(Y_AXIS, -an); _q.setFromAxisAngle(X_AXIS, j % 2 ? Math.PI / 2 : 0); _q2.multiply(_q); SSW.link.put(x0 + (x1 - x0) * t, 24, z0 + (z1 - z0) * t, _q2, s2 * 1.4, s2, s2, f.evo ? C_.white : C_.gold, 0.6 + a * 0.6); }
+          P_GLOW.bb(x1, 24, z1, 40, C_.white, a);
+        }
+        continue;
+      }
       for (let i = 1; i < f.pts.length; i++) {
         const [x0, z0] = f.pts[i - 1], [x1, z1] = f.pts[i], d = Math.hypot(x1 - x0, z1 - z0), n = Math.max(2, Math.ceil(d / 16));
         for (let j = 0; j <= n; j++) { const t = j / n, jit = j && j < n ? rand(-9, 9) : 0; P_GLOW.bb(x0 + (x1 - x0) * t + jit, 24 + jit, z0 + (z1 - z0) * t + jit, f.evo ? 22 : 16, C_.cyan, a); }
@@ -2693,6 +2734,7 @@ window.__xmOddsTest = () => { const c = {}; for (let i = 0; i < 3000; i++) for (
 window.__xmEnd = (win) => { G.won = !!win; endGame(!!win); };
 window.__xmWeps = (ids, lv = 5) => { P.weps = []; P.next = 1e9; for (const id of ids) { addWep(id); P.weps[P.weps.length - 1].lv = lv; } };   // 測試：只帶指定的武器
 window.__bellTest = () => { audio(); bigBell(0, 110, 0.36); bellSnd(0.1, 660, 0.16); return A.echo ? 'echo' : 'no-echo'; };   // 測試：敲一下大鐘
+window.__xmBao = (n = 4) => { for (let i = 0; i < n; i++) picks.push({ k: 'bao' + (i % 3), x: P.x - 150 + i * 60, y: P.y + 260 }); };   // 測試：在旁邊丟幾顆寶珠
 window.__mpPeers = () => MP.peers || {};
 window.__ultT = () => (G.ult ? +G.ult.t.toFixed(2) : null);
 window.__mpGift = (n) => { MP.giftAt = 0; mpGift(n); };
