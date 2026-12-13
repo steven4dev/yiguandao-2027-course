@@ -266,7 +266,7 @@ body:not(.touch) .tile kbd{display:block}
   </div>
   <div id="hint"></div>
 </div>
-<span class="ver">3D 測試版 v31</span>
+<span class="ver">3D 測試版 v32</span>
 <div id="banner"></div>
 <div id="lens" role="group" aria-label="鏡頭倍數"><button type="button" data-z="-1" class="pano" aria-label="全景：退到戶外看全真道院">全景</button><button type="button" data-z="0">.5</button><button type="button" data-z="1" class="on">×1</button><button type="button" data-z="2">×2</button></div>
 <div id="say"></div>
@@ -1866,11 +1866,12 @@ const NEED_MATS = {};
 function needMat(em) {   // 需要泡泡（跟遊戲裡 NPC 頭上的泡泡同款：半透明奶油色圓角＋下方小尾巴）
   if (NEED_MATS[em]) return NEED_MATS[em];
   const cv = document.createElement('canvas'); cv.width = 120; cv.height = 134; const c = cv.getContext('2d');
-  c.fillStyle = 'rgba(255,250,242,.92)'; c.strokeStyle = '#fff'; c.lineWidth = 6;
-  c.beginPath(); c.roundRect(6, 6, 108, 104, 30); c.moveTo(48, 108); c.lineTo(60, 128); c.lineTo(72, 108); c.fill(); c.stroke();
-  c.font = '64px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(em, 60, 62);
+  const shape = (dx, dy) => { c.beginPath(); c.roundRect(8 + dx, 8 + dy, 104, 98, 28); c.moveTo(47 + dx, 104 + dy); c.lineTo(60 + dx, 124 + dy); c.lineTo(73 + dx, 104 + dy); };
+  c.fillStyle = 'rgba(58,46,79,.35)'; shape(0, 5); c.fill();   // 底下一層淡影子
+  c.fillStyle = '#FFF8EC'; c.strokeStyle = '#3A2E4F'; c.lineWidth = 6; c.lineJoin = 'round'; shape(0, 0); c.fill(); c.stroke();   // 深色粗外框：跟後面米白色的建築分得開（同標題字的描邊）
+  c.font = '64px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(em, 60, 59);
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
-  return NEED_MATS[em] = new THREE.SpriteMaterial({ map: t, depthWrite: false });
+  return NEED_MATS[em] = new THREE.SpriteMaterial({ map: t, depthWrite: false, depthTest: false });   // 永遠畫在最上層，不會插進建築裡
 }
 let crowdT = 0;
 function crowdStep(dt, t) {
@@ -1881,7 +1882,7 @@ function crowdStep(dt, t) {
     for (let k = 0; k < 12; k++) { x = DOOR_X + (running ? (Math.random() * 2 - 1) * 6.5 : .5 + Math.random() * 5); z = FRONT_Z + 6.5 + Math.random() * 9; if (!blockedBox(x, z) && !CROWD.some(c => Math.hypot(c.x - x, c.z - z) < 1.6)) break; }
     const d = CROWD_POOL.pop() || makeFriend(pick(FRIEND_LOOKS)); d.visible = true; d.scale.setScalar(1); scene.add(d);
     if (d.userData.needS) { d.remove(d.userData.needS); d.userData.needS = null; }
-    if (!running) { const sp = new THREE.Sprite(needMat(pick(['☕', '💧', '🍵', '🍱', '🧭', '🚻', '👋', '🥛']))); sp.scale.set(.8, .9, 1); sp.position.set(0, 2.1, 0); d.add(sp); d.userData.needS = sp; }   // 起始畫面：頭上帶著需要的泡泡
+    if (!running) { const sp = new THREE.Sprite(needMat(pick(['☕', '💧', '🍵', '🍱', '🧭', '🚻', '👋', '🥛']))); sp.scale.set(.8, .9, 1); sp.position.set(0, 2.1, 0); sp.renderOrder = 5; d.add(sp); d.userData.needS = sp; }   // 起始畫面：頭上帶著需要的泡泡
     CROWD.push({ d, x, z, tx: DOOR_X + (Math.random() * 2 - 1) * TS * 1.1, sp: 1.5 + Math.random() * .7, w: Math.random() * 6, a: 0 });
   }
   for (let i = CROWD.length - 1; i >= 0; i--) {
