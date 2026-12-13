@@ -478,7 +478,7 @@ body:has(#castUI:not([hidden])) #banner h2{font-size:clamp(44px,6vw,96px)}body:h
 <script src="../../game/qrcode.js"></script>
 <script type="module">
 'use strict';
-const VER = 'v261213.11';
+const VER = 'v261213.12';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
@@ -874,12 +874,15 @@ function makePadGeo() {
     else { sh.bezierCurveTo(...P(0.1, -0.18), ...P(0.22, -0.17), ...P(0.32, -0.19)); sh.bezierCurveTo(...P(0.4, -0.21), ...P(0.44, -0.29), ...P(0.48, -0.37)); sh.bezierCurveTo(...P(0.52, -0.45), ...P(0.62, -0.45), ...P(0.66, -0.38)); sh.bezierCurveTo(...P(0.7, -0.31), ...P(0.67, -0.2), ...P(0.65, -0.08)); sh.bezierCurveTo(...P(0.64, 0.06), ...P(0.6, 0.19), ...P(0.5, 0.25)); sh.bezierCurveTo(...P(0.4, 0.31), ...P(0.2, 0.31), ...P(0, 0.3)); }
   };
   side(1); side(-1);
-  const body = new THREE.ExtrudeGeometry(sh, { depth: 0.2, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.06, bevelSegments: 6, curveSegments: 24 }); body.translate(0, oy, -0.1);
+  const body = new THREE.ExtrudeGeometry(sh, { depth: 0.14, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.06, bevelSegments: 6, curveSegments: 24 }); body.translate(0, oy, -0.02);   // 前半：白色機身
+  const back = new THREE.ExtrudeGeometry(sh, { depth: 0.1, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.05, bevelSegments: 4, curveSegments: 24 }); back.translate(0, oy, -0.17);   // 後半：黑色跳色（照實物，背殼和握把底下是黑的）
+  const sk = '#0e0d12', bump = (m) => CAP(0.042, 0.2, m * 0.4, oy + 0.33, -0.05, Math.PI / 2 - m * 0.28);   // 上緣肩鍵（LB／RB）
+  const trig = (m) => { const g = new THREE.CapsuleGeometry(0.06, 0.12, 4, 10); g.scale(1.25, 1, 1); g.rotateX(Math.PI / 2 - 0.5); return at(g, m * 0.4, oy + 0.27, -0.25); };   // 背面板機（LT／RT），往後下方翹
   const disc = (x, y, r) => [CYL(r, r, 0.02, x, oy + y, fz - 0.004, Math.PI / 2, 28), ring];   // 搖桿、十字鍵外圈的淺色凹槽
   const stick = (x, y, grip) => { const out = [disc(x, y, 0.1), [CYL(0.075, 0.075, 0.03, x, oy + y, fz + 0.01, Math.PI / 2), k], [CYL(0.035, 0.035, 0.08, x, oy + y, fz + 0.05, Math.PI / 2), k], [CYL(0.07, 0.066, 0.035, x, oy + y, fz + 0.1, Math.PI / 2), k]]; if (grip) out.push([CYL(0.074, 0.074, 0.012, x, oy + y, fz + 0.088, Math.PI / 2), '#2f9bff']); return out; };
   const btn = (x, y) => [CYL(0.032, 0.032, 0.03, x, oy + y, fz - 0.012, Math.PI / 2), k];   // 按鈕本體（字母畫在臉的貼圖上，蓋在按鈕前面）
   const [bx, by] = L.ab, bs = L.bs, [dx, dy] = L.dp;
-  return mergeColored([[body, c],
+  return mergeColored([[body, c], [back, sk], [bump(1), sk], [bump(-1), sk], [trig(1), sk], [trig(-1), sk],
     ...stick(...L.ls), ...stick(...L.rs, true), disc(dx, dy, 0.1),
     [BOX(0.15, 0.05, 0.04, dx, oy + dy, fz + 0.012), k], [BOX(0.05, 0.15, 0.04, dx, oy + dy, fz + 0.012), k],
     btn(bx, by + bs), btn(bx + bs, by), btn(bx - bs, by), btn(bx, by - bs),
@@ -3244,7 +3247,7 @@ setHero(myGen()); buildPreview(myGen());
 startDemo();
 // 測試用：?gallery 心魔圖鑑，九種心魔排排站（看角色包模型用，搭配 ?pack=shoushi）
 if (GALLERY) {
-  newRun(); G.state = 'title'; enemies = []; P.x = 0; P.y = 330;
+  newRun(); G.state = 'title'; enemies = []; P.x = +(Q.get('gpx') || 0); P.y = +(Q.get('gpy') || 330);   // ?gpx/gpy：主角站的位置，心魔會轉過去看（看側面、背面用）
   const row = (ts, y, gap) => ts.forEach((t, i) => { const e = makeEnemy(t, (i - (ts.length - 1) / 2) * gap, y); e.ox = e.x; e.oy = e.y; e.ph = 0; if (e.boss) e.r *= 0.55; });   // 魔王縮小才排得進同一個畫面
   const solo = Q.get('gallery');   // ?gallery=se：只擺一隻，放在正中間（印海報用）
   if (ET[solo]) { const vs = (MODEL[solo] && MODEL[solo].vs) || 1, e = makeEnemy(solo, 0, +(Q.get('gy') || 10)); e.ox = e.x; e.oy = e.y; e.ph = 0; e.r = +(Q.get('gr') || 34) / vs; }   // ?gallery=empty：只有地板（印海報時拿來去背）
