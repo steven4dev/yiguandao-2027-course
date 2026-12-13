@@ -279,7 +279,7 @@ body:not(.touch) .tile kbd{display:block}
   </div>
   <div id="hint"></div>
 </div>
-<span class="ver">3D 測試版 v39</span>
+<span class="ver">3D 測試版 v40</span>
 <div id="banner"></div>
 <div id="lens" role="group" aria-label="鏡頭倍數"><button type="button" data-z="-1" class="pano" aria-label="全景：退到戶外看全真道院">全景</button><button type="button" data-z="0">.5</button><button type="button" data-z="1" class="on">×1</button><button type="button" data-z="2">×2</button></div>
 <div id="say"></div>
@@ -1949,6 +1949,13 @@ function ringInfo(o) {
   el.querySelector('.ask').textContent = '「' + n.ask + '」'; el.querySelector('.how').textContent = n.hint;
   el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
 }
+function infoFit() {   // 說明框固定高度：量過每一種需要的說明，取最高的當高度（文字多寡不同時，框不會忽高忽低，輸送帶的人也就不會跟著上下跳）
+  const el = $('#npcInfo'); if (!el || !el.offsetWidth) return;
+  const keep = [...el.querySelectorAll('.ni,.nn,.ask,.how')].map(e => e.textContent); el.style.minHeight = '0px'; let mx = 0;
+  for (const k of NEED_KEYS) { const n = SIM.NEEDS[k]; el.querySelector('.nn').textContent = NEED_NAME[k] || ''; el.querySelector('.ask').textContent = '「' + n.ask + '」'; el.querySelector('.how').textContent = n.hint; mx = Math.max(mx, el.offsetHeight); }
+  [...el.querySelectorAll('.ni,.nn,.ask,.how')].forEach((e, i) => e.textContent = keep[i]); el.style.minHeight = mx + 'px';
+}
+addEventListener('resize', () => setTimeout(infoFit, 50));
 function ringInit() {
   const R = RING, cv = $('#ringCv');
   try { R.rr = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); } catch (e) { $('#ring').hidden = true; return false; }
@@ -1959,7 +1966,8 @@ function ringInit() {
 }
 function ringStep(dt, t) {
   const R = RING; if (running || LINEUP || !$('#menu').classList.contains('on')) return;
-  if (!R.built) { R.built = true; if (!ringInit()) return; R.idle = performance.now(); }
+  if (!R.built) { R.built = true; infoFit(); if (!ringInit()) return; R.idle = performance.now(); }
+  if (!R.fit && $('#npcInfo').offsetWidth) { R.fit = true; infoFit(); }   // 字型載入後再量一次
   if (!R.rr) return;
   const cv = R.rr.domElement, w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return;
   if (w !== R.w || h !== R.h) { R.w = w; R.h = h; R.rr.setSize(w, h, false); R.cam.aspect = w / h; R.cam.updateProjectionMatrix(); }
