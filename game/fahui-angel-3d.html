@@ -650,7 +650,7 @@ for (const r of SCREENS) {
       const cv = document.createElement('canvas'); cv.width = 256; cv.height = 72; const c = cv.getContext('2d'); c.fillStyle = '#2b2340'; c.fillRect(0, 0, 256, 72); c.fillStyle = '#fff'; c.font = '900 40px "Noto Sans TC","PingFang TC",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('🎚️ 音控室', 128, 38);
       const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; const pl = new THREE.Mesh(new THREE.PlaneGeometry(.7, .2), new THREE.MeshBasicMaterial({ map: t })); pl.position.set(0, 2.2, .05); g.add(pl); WALLS.push({ m: g, nx: -1, nz: 0, scr: true }); } }   // 那面牆被鏡頭切低時門一起藏起來
   // 大講堂裡的三根柱子（照平面圖：大講堂正中間那一排，落在格線交點上，前後兩排椅子之間走得過去）
-  for (const gx of [6.5, 9.5, 12.5]) { const x = gwx(gx), z = gwz(6.5), pg = new THREE.Group(); house.add(pg); const pm = slab(pg, 0xf6ead6, x, WH / 2, z, .42, WH, .42); pm.material = lam(0xf6ead6, { transparent: true, opacity: .18, depthWrite: false }); pm.castShadow = false; tall(pg);   /* 一直都是半透明（Steven 要的），擋到人時再更淡 */ box(x - .21, x + .21, z - .21, z + .21); }
+  for (const gx of [6.5, 9.5, 12.5]) { const x = gwx(gx), z = gwz(6.5), pg = new THREE.Group(); house.add(pg); const pm = slab(pg, 0xf6ead6, x, WH / 2, z, .42, WH, .42); pm.material = lam(0xf6ead6, { transparent: true, opacity: .18, depthWrite: false }); pm.castShadow = false; tall(pg);   /* 一直都是半透明（Steven 要的），擋到人時再更淡；不算碰撞，人可以直接穿過去（Steven：免得跑任務卡住） */; }
 }
 /* 站點：每一個都蓋在地圖上的那一格，面向房間裡面（貼左牆朝右、貼右牆朝左、貼後牆朝前） */
 const STN_COL = { R: '#D97706', S: '#0284C7', T: '#0D9488', K: '#92400E', M: '#0EA5E9', B: '#059669', F: '#EA580C', L: '#7C3AED', U: '#2563EB', V: '#DB2777' };
@@ -1829,7 +1829,8 @@ function update(dt) {
   clock += dt;
   const sp = moveStep(dt), walk = sp > .5, u = ME.userData;
   { const l = TRAIL[TRAIL.length - 1]; if (!l || Math.hypot(l[0] - P.x, l[1] - P.z) > .15) { TRAIL.push([P.x, P.z]); if (TRAIL.length > 80) TRAIL.shift(); } }
-  sim.move(0, wgx(P.x), wgy(Math.max(P.z, STAGE_FRONT)), sp < .3 && !P.path.length);   // 站在講臺上時，規則裡算在講臺前那一排
+  const onStage = STAGE_R && P.x > STAGE_R[0] - .5 && P.x < STAGE_R[1] + .5;   // 只有在講臺左右範圍內才壓回講臺前那一排（原本整張地圖都壓，走到女廁走廊時規則裡的位置被拉到下一排，離女廁太遠、送不進去）
+  sim.move(0, wgx(P.x), wgy(onStage ? Math.max(P.z, STAGE_FRONT) : P.z), sp < .3 && !P.path.length);   // 站在講臺上時，規則裡算在講臺前那一排
   sim.update(dt);
   if (!sim) return;
   if (walk !== wasWalk) { u.sq += walk ? -.12 : .14; wasWalk = walk; }
