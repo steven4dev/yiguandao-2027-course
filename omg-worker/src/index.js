@@ -73,7 +73,7 @@ export default {
 export class Room extends DurableObject {
   constructor(ctx, env) { super(ctx, env); this.s = null; this.cfg = CFG(env); ctx.blockConcurrencyWhile(async () => { this.s = (await ctx.storage.get('s')) || null; }); }
   async save() { await this.ctx.storage.put('s', this.s); await this.schedule(); }
-  newState(pack) { return { pack: PACKS[pack] ? pack : DEF_PACK, phase: 'lobby', host: null, total: 4, hp: 3, win: 5, roster: null, game: 0, players: {}, touched: Date.now() }; }
+  newState(pack) { return { pack: PACKS[pack] ? pack : DEF_PACK, phase: 'lobby', host: null, total: 4, tm: 0, hp: 3, win: 5, roster: null, game: 0, players: {}, touched: Date.now() }; }
 
   list() { return Object.values(this.s.players).sort((a, b) => a.slot - b.slot); }
   byPid(pid) { return this.s.players[pid] || null; }
@@ -89,7 +89,7 @@ export class Room extends DurableObject {
 
   snapshot(forPid) {
     const s = this.s, me = forPid ? this.byPid(forPid) : null;
-    return { t: 'state', pack: s.pack || DEF_PACK, phase: s.phase, game: s.game, total: s.total, hp: s.hp === 5 ? 5 : 3, win: s.win === 3 ? 3 : 5, host: this.hostSlot(), you: me ? me.slot : -1, roster: s.roster,
+    return { t: 'state', pack: s.pack || DEF_PACK, phase: s.phase, game: s.game, total: s.total, tm: s.tm === 2 || s.tm === 3 ? s.tm : 0, hp: s.hp === 5 ? 5 : 3, win: s.win === 3 ? 3 : 5, host: this.hostSlot(), you: me ? me.slot : -1, roster: s.roster,
       players: this.list().map((p) => ({ slot: p.slot, name: p.name, ch: p.ch, on: this.online(p.pid) })), watchers: this.watchers().length };
   }
   broadcast() { for (const w of this.sockets()) this.sendWs(w, this.snapshot(this.att(w).pid)); }
@@ -113,7 +113,10 @@ export class Room extends DurableObject {
     const G = { phase: 'menu', chars: [], projs: [], timers: [], fields: [], fx: [], maxf: s.hp === 5 ? 5 : 3, win: s.win === 3 ? 3 : 5 }, zones = Array.from({ length: 7 }, () => ({ state: 'ok', sinkT: 0, warnT: 0 }));
     this.ev = []; this.overAt = 0;
     const sim = createSim(G, { pack: P, zones, online: true, emit: (n, ...a) => { if (this.ev.length < 150) this.ev.push([n, ...a.map(R2)]); }, over: () => { this.overAt = Date.now(); } });
-    sim.newMatch([...s.roster.map((r) => ({ def: def(r.ch), own: r.slot, name: r.name, ctl: 'net' })), ...bots.map((id) => ({ def: def(id) }))]);
+    const tm = s.tm === 2 || s.tm === 3 ? s.tm : 0, ros = s.roster.slice().sort((a, b) => a.slot - b.slot);   // 團隊模式：依座位順序輪流分紅、藍隊，電腦補到兩隊一樣多
+    const hum = ros.map((r, i) => ({ def: def(r.ch), own: r.slot, name: r.name, ctl: 'net', team: tm ? i % 2 : -1 }));
+    const cnt = [0, 1].map((t) => hum.filter((h) => h.team === t).length);
+    sim.newMatch([...hum, ...bots.map((id) => { let team = -1; if (tm) { team = cnt[0] <= cnt[1] ? 0 : 1; cnt[team]++; } return { def: def(id), team }; })]);
     sim.startRound();
     this.sim = sim; this.G = G; this.simGame = s.game; this.last = Date.now(); this.n = 0;
     this.timer = setInterval(() => { try { this.stepSim(); } catch (e) { this.stopSim(); } }, TICK_MS);
@@ -173,10 +176,10 @@ export class Room extends DurableObject {
       await this.save(); this.broadcast(); return;
     }
     if (m.t === 'name') { me.name = cleanName(m.name); await this.save(); this.broadcast(); return; }
-    if (m.t === 'set' && isHost && s.phase === 'lobby') { const n = m.total | 0; if (n >= 2 && n <= MAXP) s.total = n; if (m.hp === 3 || m.hp === 5) s.hp = m.hp; if (m.win === 3 || m.win === 5) s.win = m.win; await this.save(); this.broadcast(); return; }
+    if (m.t === 'set' && isHost && s.phase === 'lobby') { if ((m.tm === 0 || m.tm === 2 || m.tm === 3) && !(m.tm && this.list().length > m.tm * 2)) s.tm = m.tm; const n = m.total | 0; if (s.tm) s.total = s.tm * 2; else if (n >= 2 && n <= MAXP) s.total = n; if (m.hp === 3 || m.hp === 5) s.hp = m.hp; if (m.win === 3 || m.win === 5) s.win = m.win; await this.save(); this.broadcast(); return; }
     if (m.t === 'start' && isHost && s.phase === 'lobby') {
       const ps = this.list().filter((p) => this.online(p.pid)); if (!ps.length) return;
-      s.phase = 'game'; s.game++; s.roster = ps.map((p) => ({ slot: p.slot, ch: p.ch, name: p.name })); s.total = Math.max(s.total, ps.length);
+      s.phase = 'game'; s.game++; s.roster = ps.map((p) => ({ slot: p.slot, ch: p.ch, name: p.name })); if (s.tm && ps.length > s.tm * 2) s.tm = 0; s.total = s.tm ? s.tm * 2 : Math.max(s.total, ps.length);
       this.runSim(); await this.save(); this.broadcast(); return;
     }
     if (m.t === 'end' && isHost && s.phase === 'game') { this.backToLobby(); await this.save(); this.broadcast(); return; }
