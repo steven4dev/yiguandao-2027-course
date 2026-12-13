@@ -51,10 +51,11 @@ export function templeKit(THREE, scene) {
      深一點的樹叢、暖棕土層、較深的藍海。只改顏色和草地貼圖，島的造型、位置、玩法都沒動 */
   const PAL = { grass: '#84c255', spots: ['#5e9a40', '#b6dc78', '#6faa46', '#d8eaa0'], soft: true, hedge: '#4f8a3c', hill: '#5a9146', hill2: '#79ad55',
     soil: '#a8703f', soilDark: '#7a4e2e', water: '#3fa2e6' };
+  /* 道院配色（2026/12/13 Steven 選定「宮崎駿配色」）：暖赤陶磚牆（立面加深淺磚點）、暖奶油白、更橘的屋瓦、映天空的藍綠窗、亮一點的松樹 */
   const C = {
-    wall: '#a9473b', wallDark: '#8e3a30', slab: '#f4efe6', railGreen: '#3f8a6a', tile: '#d9774a', tileDark: '#b65a36',
-    ridge: '#c4603a', gourd: '#9b4a2c', glass: '#3d4c55', frame: '#f4efe6', grass: '#9fdc5c', soil: '#b47c50', soilDark: '#8f5f3c',
-    pave: '#ece2cc', hedge: '#58bd4e', pine: '#3f7a4a', pineLight: '#4f8f56', hill: '#4f9a3e', water: '#5fbfee', concrete: '#d8d3c8',
+    wall: '#d07a4e', wallDark: '#a95c3b', slab: '#fbf3e1', railGreen: '#4c9a7a', tile: '#ee9656', tileDark: '#cc7340',
+    ridge: '#d4733f', gourd: '#a85a34', glass: '#84b7c3', frame: '#fbf3e1', grass: '#9fdc5c', soil: '#b47c50', soilDark: '#8f5f3c',
+    pave: '#f1e6c9', hedge: '#58bd4e', pine: '#3f7d47', pineLight: '#62a258', hill: '#4f9a3e', water: '#5fbfee', concrete: '#d8d3c8',
     globe: '#f2a93b', wood: '#c89a6a', trunk: '#7a5236',
   };
   Object.assign(C, { grass: PAL.grass, hedge: PAL.hedge, hill: PAL.hill }, PAL.soil ? { soil: PAL.soil, soilDark: PAL.soilDark } : {}, PAL.water ? { water: PAL.water } : {});
@@ -80,6 +81,7 @@ export function templeKit(THREE, scene) {
     if (door) wins.push({ kind: 'door', x: (widthU / 2 - 1.2) * PX, y: (floors - 1) * floorH * PX + floorH * PX * 0.18, w: 2.4 * PX, h: floorH * PX * 0.82 });
     const map = canvasTex(W, H, (g) => {
       g.fillStyle = C.wall; g.fillRect(0, 0, W, H);
+      for (let i = 0; i < W * H / 260; i++) { g.fillStyle = Math.random() < .5 ? 'rgba(255,214,170,.10)' : 'rgba(120,50,30,.10)'; g.fillRect(Math.random() * W, Math.random() * H, 10 + Math.random() * 14, 5); }   // 磚面深淺不一
       g.globalAlpha = 0.08;
       for (let i = 0; i < 700; i++) { g.fillStyle = i % 2 ? '#000' : '#fff'; g.fillRect(Math.random() * W, Math.random() * H, 3, 2); }
       g.globalAlpha = 1;
