@@ -12,6 +12,8 @@ import LONGXUAN from '../../islands/omg/play/packs/longxuan/rules.js';
 import BASE from '../../islands/omg/play/packs/base/rules.js';
 const PACKS = { longxuan: LONGXUAN, base: BASE }, DEF_PACK = 'longxuan';
 const packOf = (s) => PACKS[s && s.pack] || PACKS[DEF_PACK];
+// 上島人次之外，另外幫全真群島記「累計造訪人次」（每打開一次群島加 1，只存數字）
+const EXTRA_STATS = ['islands'];
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const CODE_LEN = 5, MAXP = 7, MAX_WATCHERS = 8, IDLE_MS = 30 * 60 * 1000, MAX_MSG = 600, TICK_MS = 33, OVER_KEEP_MS = 8000;
@@ -50,7 +52,7 @@ export default {
       if (req.method === 'POST') {
         if (!allowed(env, req.headers.get('Origin'))) return json({ error: 'forbidden' }, 403, c);
         let body = {}; try { body = await req.json(); } catch (e) {}
-        r = await stub.fetch('https://room/stat-add?pack=' + (PACKS[body.pack] ? body.pack : DEF_PACK), { method: 'POST' });
+        r = await stub.fetch('https://room/stat-add?pack=' + (PACKS[body.pack] || EXTRA_STATS.includes(body.pack) ? body.pack : DEF_PACK), { method: 'POST' });
       } else r = await stub.fetch('https://room/stat');
       return new Response(r.body, { status: r.status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...c } });
     }
