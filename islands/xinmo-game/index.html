@@ -478,7 +478,7 @@ body:has(#castUI:not([hidden])) #banner h2{font-size:clamp(44px,6vw,96px)}body:h
 <script src="../../game/qrcode.js"></script>
 <script type="module">
 'use strict';
-const VER = 'v261213.01';
+const VER = 'v261213.02';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
@@ -984,7 +984,8 @@ const crown = new THREE.Group(); scene.add(crown); crown.visible = false;
 const dragonHead = new THREE.Group(); scene.add(dragonHead); dragonHead.visible = false;   // 舊的龍頭（已改用 dragon.js，保留不用）
 const { makeDragon } = await import('../dragon.js');
 const { makeNaga } = PACK === 'shoushi' ? await import('../naga.js') : {};
-const { makeBell } = PACK === 'shoushi' ? await import('../bell.js') : {};   // 守時篇：第一招「鐘聲響起」的光柱換成從天而降的金鐘 🔔   // 守時篇：大招的金龍換成泰國那伽（三頭蛇神）
+const { makeBell } = PACK === 'shoushi' ? await import('../bell.js') : {};
+const { makeClock } = PACK === 'shoushi' ? await import('../clock.js') : {};   // 守時篇：第三招「準時集合」的流星換成從天而降的鬧鐘隕石 ⏰   // 守時篇：第一招「鐘聲響起」的光柱換成從天而降的金鐘 🔔   // 守時篇：大招的金龍換成泰國那伽（三頭蛇神）
 const DRAGONS = [];
 function getDragon(i) { if (!DRAGONS[i]) { const D = (makeNaga || makeDragon)(THREE, { r: 36, N: 110, glow: 1.1 }); D.sp = []; D.setOpacity(0); scene.add(D.group); DRAGONS[i] = D; } return DRAGONS[i]; }
 {
@@ -1001,6 +1002,8 @@ function getDragon(i) { if (!DRAGONS[i]) { const D = (makeNaga || makeDragon)(TH
 }
 // 守時篇・鐘聲響起：從天而降的金鐘（每道光柱配一顆鐘，光柱變細當成落下的光軌）
 const BELLS = makeBell ? (() => { const B = makeBell(THREE); return Array.from({ length: 26 }, () => { const g = B.clone(); g.visible = false; g.renderOrder = 9; scene.add(g); return g; }); })() : null;
+// 守時篇・準時集合：鬧鐘隕石（流星每顆配一個鬧鐘）＋最後砸在腳下的巨大鬧鐘
+const CLOCKS = makeClock ? (() => { const C = makeClock(THREE); const pool = Array.from({ length: 30 }, () => { const g = C.clone(); g.visible = false; g.renderOrder = 9; scene.add(g); return g; }); const big = C.clone(); big.visible = false; scene.add(big); return { pool, big }; })() : null;
 // 壹・金光萬丈 的光柱
 const pillarMeshes = Array.from({ length: 26 }, () => { const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 28, 1, true), new THREE.MeshBasicMaterial({ map: TX.pillar, color: '#ffd36b', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false })); m.visible = false; m.renderOrder = 8; scene.add(m); return m; });
 
@@ -1524,7 +1527,7 @@ function updUlt(rdt) {
   G.slow = t < INTRO ? 0.08 : 1;
   if (t < INTRO) { if (Math.random() < 0.8) { const a = rand(0, TAU), R = rand(120, 260); parts.push({ x: P.x + Math.cos(a) * R, y: P.y + Math.sin(a) * R, vx: -Math.cos(a) * R * 1.6, vy: -Math.sin(a) * R * 1.6, life: 0.5, max: 0.5, col: '#ffe9a8', s: 4 }); } return; }
   if (!U.boomed) { U.boomed = true; shake(22); flash('#fff6d6', 1); burst(P.x, P.y, '#ffe9a8', 80, 700, 5); }
-  const A = t - INTRO, vr = viewR(), F = U.k === 3, OFF = F ? [0, 0.9, 2.0] : [0, 0, 0], ud = F ? 6.2 : U.k === 0 ? (SS ? 3.9 : 2.6) : U.k === 1 ? 3.4 : 3.0, has = (i) => (U.k === i || F) && A >= OFF[i];
+  const A = t - INTRO, vr = viewR(), F = U.k === 3, OFF = F ? [0, 0.9, 2.0] : [0, 0, 0], ud = F ? 6.2 : U.k === 0 ? (SS ? 3.9 : 2.6) : U.k === 1 ? 3.4 : (SS ? 3.7 : 3.0), has = (i) => (U.k === i || F) && A >= OFF[i];
   const onScreen = (e) => inView(e.x, e.y);
   if (has(0)) {   // 壹・金光萬丈
     const at = A - OFF[0];   // ：二十道金色光柱接連轟下，最後一道巨柱照亮全場
@@ -1563,17 +1566,22 @@ function updUlt(rdt) {
     while (U.stars.length < 70 && at > U.stars.length * 0.03) {
       const live = enemies.filter((e) => !e.dead && onScreen(e)), e = live.length && Math.random() < 0.7 ? live[(Math.random() * live.length) | 0] : null;
       const [gx, gy] = randGround(), tx = e ? e.x : gx, ty = e ? e.y : gy;
-      U.stars.push({ tx, ty, t: 0, dur: rand(0.35, 0.55), hit: false, col: ['#ffe9a8', '#9fd8ff', '#ffb0e8', '#b8a8ff'][(Math.random() * 4) | 0] });
+      U.stars.push({ tx, ty, t: 0, dur: rand(0.35, 0.55), hit: false, col: (SS ? ['#ffb347', '#ff7a3a', '#ffd36b', '#ff5a3a'] : ['#ffe9a8', '#9fd8ff', '#ffb0e8', '#b8a8ff'])[(Math.random() * 4) | 0] });
     }
     for (const s of U.stars) {
       s.t += rdt;
       if (!s.hit && s.t >= s.dur) {
         s.hit = true; query(s.tx, s.ty, 100, (e, dx, dy) => { const d = Math.hypot(dx, dy) || 1; hurt(e, ultDmg(200), (dx / d) * 260, (dy / d) * 260, true); });
-        burst(s.tx, s.ty, s.col, 14, 300, 3); shake(5); if (gate('st', 60)) { hiss({ dur: 0.25, vol: 0.15, lp: 2500 }); voice({ f: rand(60, 90), f2: 30, dur: 0.3, vol: 0.2 }); }
+        burst(s.tx, s.ty, s.col, 14, 300, 3); shake(5); if (gate('st', 60)) { hiss({ dur: 0.25, vol: 0.15, lp: 2500 }); voice({ f: rand(60, 90), f2: 30, dur: 0.3, vol: 0.2 }); if (SS && gate('stb', 140)) bellSnd(0, rand(900, 1400), 0.05); }
       }
     }
+    if (SS && at > 2.3 && at < 2.75) {   // 守時篇：巨大鬧鐘落地、指針轉向 12 點，畫面上的心魔被「收」到你身邊集合（魔王不動）
+      const k = Math.min(1, rdt * 7);
+      for (const e of enemies) if (!e.dead && !e.boss && onScreen(e)) { e.x += (P.x - e.x) * k; e.y += (P.y - e.y) * k; }
+      if (gate('tick', 90)) voice({ f: 2400, dur: 0.03, vol: 0.06, att: 0.001 });
+    }
     if (at > 2.3 && !U.conv) { U.conv = true; for (let i = 0; i < 160; i++) { const a = rand(0, TAU), R = rand(200, vr); parts.push({ x: P.x + Math.cos(a) * R, y: P.y + Math.sin(a) * R, vx: -Math.cos(a) * R * 2.2, vy: -Math.sin(a) * R * 2.2, life: 0.45, max: 0.45, col: '#ffffff', s: 3 }); } }
-    if (at > 2.75 && !U.f2) { U.f2 = true; for (const g of gems) g.m = true; for (const e of enemies) if (!e.dead && onScreen(e)) hurt(e, ultDmg(1000), 0, 0, true); flash('#ffffff', 1); shake(28); burst(P.x, P.y, '#ffe9a8', 140, 1000, 6); SFX.boom(); taiko(0, 1); }
+    if (at > 2.75 && !U.f2) { U.f2 = true; for (const g of gems) g.m = true; for (const e of enemies) if (!e.dead && onScreen(e)) hurt(e, ultDmg(1000), 0, 0, true); flash('#ffffff', 1); shake(28); burst(P.x, P.y, '#ffe9a8', 140, 1000, 6); SFX.boom(); taiko(0, 1); if (SS) for (let i = 0; i < 10; i++) bellSnd(i * 0.07, i % 2 ? 1320 : 1180, 0.09); }
   }
   if (F && A > 5.5 && !U.f3) {   // 萬法歸一：三招收尾之後的總爆發——全畫面心魔淨化、魔王重挫（約三成血，不會一擊斃命）
     U.f3 = true;
@@ -1834,6 +1842,7 @@ function ult3D(now) {
   const U = G.ult;
   for (const m of pillarMeshes) m.visible = false;
   if (BELLS) for (const b of BELLS) b.visible = false;
+  if (CLOCKS) { for (const c of CLOCKS.pool) c.visible = false; CLOCKS.big.visible = false; }
   dragonHead.visible = false;
   for (const D of DRAGONS) { if (!D) continue; if (!D.used) D.setOpacity(0); D.used = false; }   // 稀疏陣列：同修的龍先建（索引 1～3）時，索引 0 是空的
   if (!U) return;
@@ -1876,6 +1885,28 @@ function ult3D(now) {
   }
   if (has(2)) {
     const at = A - OFF[2];
+    if (CLOCKS) U.stars.forEach((s, i) => {   // 鬧鐘隕石：拖著火尾斜斜砸下來，落地插在地上晃一下、往下沉
+      const c = CLOCKS.pool[i % CLOCKS.pool.length], k = Math.min(1, s.t / s.dur), after = Math.max(0, s.t - s.dur), sz = 95;
+      if (after > 0.45) return;
+      const out = Math.max(0, (after - 0.25) / 0.2);
+      c.visible = true; c.scale.setScalar(sz * (1 - out) + 0.01);
+      c.position.set(s.tx - 420 * (1 - k), 1100 * (1 - k) + sz * 0.45 - out * sz * 0.4, s.ty - 560 * (1 - k));
+      const sp = s.dur * 7 + i;   // 落下時翻滾，落地後臉朝鏡頭、斜插在地上抖動
+      if (k < 1) c.rotation.set(-0.6 + s.t * 9 + sp, s.t * 5 + sp, s.t * 4);
+      else c.rotation.set(-0.5 + Math.exp(-after * 8) * Math.sin(after * 40) * 0.3, ((i * 0.7) % 1.2) - 0.6, Math.exp(-after * 8) * Math.cos(after * 36) * 0.25);
+      c.userData.min.rotation.z = -s.t * 30; c.userData.hr.rotation.z = -s.t * 3;
+    });
+    if (CLOCKS && U.conv) {   // 巨大鬧鐘平躺砸在腳下，指針飛快轉、停在 12 點，噹一聲大家集合完成
+      const bt = at - 2.3, fall = Math.min(1, bt / 0.3), C = CLOCKS.big, end = 3.7 - 2.3, out = Math.min(1, Math.max(0, (bt - (end - 0.35)) / 0.35)), S = Math.min(VIEW_R * 1.5, 1300) * (1 - out) + 0.01;
+      const land = Math.max(0, bt - 0.3);
+      if (out < 1) C.visible = true; C.scale.set(S, S, S * 0.18);
+      C.position.set(P.x, (1 - fall * fall) * 1800 - S * 0.18 * 0.125 + 3, P.y);
+      C.rotation.set(-Math.PI / 2 + Math.exp(-land * 7) * Math.sin(land * 30) * 0.06 * (land > 0), 0, 0);
+      const spin = bt < 0.45 ? bt * 40 : 0;   // 0.45 秒後指針停在 12 點（0）
+      C.userData.min.rotation.z = -spin * 1.0; C.userData.hr.rotation.z = -spin * 0.25;
+      if (U.f2) { const ring = Math.max(0, 1 - (at - 2.75) * 1.4); C.rotation.z = Math.sin((at - 2.75) * 70) * 0.04 * ring; }
+      if (land > 0) P_GLOWF.flat(P.x, P.y, 2, S * 1.25, S * 1.25, 0, C_.gold, 0.35 * (1 - out));
+    }
     for (const s of U.stars) {
       const c = RGB(s.col);
       if (s.hit) { const a = Math.max(0, 1 - (s.t - s.dur) * 2.5); if (a > 0) { P_GLOWF.flat(s.tx, s.ty, 3, 260 * (1.3 - a), 260 * (1.3 - a), 0, C_.white, a); P_RING.flat(s.tx, s.ty, 4, 240 * (1.2 - a), 240 * (1.2 - a), 0, c, a * 1.4); } continue; }
@@ -1928,7 +1959,7 @@ function overlay(now) {
 }
 function drawUltScreen(now) {
   const U = G.ult; if (!U || G.demo) return;
-  const t = U.t, total = (U.k === 0 ? (SS ? 3.9 : 2.6) : U.k === 1 ? 3.4 : 3.0) + 1.45;
+  const t = U.t, total = (U.k === 0 ? (SS ? 3.9 : 2.6) : U.k === 1 ? 3.4 : (SS ? 3.7 : 3.0)) + 1.45;
   const inK = Math.min(1, t / 0.35), outK = Math.min(1, Math.max(0, (total - t) / 0.4)), lb = Math.min(inK, outK);
   if (U.k === 2 && t > 0.6) { const a = Math.min(1, (t - 0.6) * 2) * outK; ctx.fillStyle = '#fff'; for (let i = 0; i < 110; i++) { const x = (i * 97.3) % W, y = ((i * 53.7 + i * i) % (H * 0.6)); ctx.globalAlpha = a * (0.4 + 0.6 * Math.abs(Math.sin(now * 3 + i))); ctx.fillRect(x, y, 2, 2); } ctx.globalAlpha = 1; }
   if (t < 1.0) { ctx.fillStyle = `rgba(0,0,0,${Math.min(0.5, t * 1.1)})`; ctx.fillRect(0, 0, W, H); }
