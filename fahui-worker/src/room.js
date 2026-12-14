@@ -3,7 +3,7 @@
    - 伺服器主控：用 game/fahui-sim.js（和單機同一份規則）每 50 毫秒算一拍，約每 0.1 秒把快照送給每支手機
    - 手機自己走路、每秒回報約 10 次位置（伺服器檢查不能瞬移）；拿東西、送東西、喊話都是一個小訊息，伺服器先確認人在旁邊才算
    - 斷線的小天使由電腦暫代（game/fahui-bot.js），15 秒內回來拿回座位
-   - 開房要暗號（Worker secret PASS，不寫進檔案）；拿到房號或 LINE 邀請連結的人直接進房
+   - 人人都能開房（12/14 Steven：不用暗號）；拿到房號或 LINE 邀請連結的人直接進房
    - 只存暱稱，不存任何個資；房間閒置 30 分鐘自動清掉 */
 import { createSim, makeRng, SHOUTS, SPEED } from '../../game/fahui-sim.js';
 import { createBot } from '../../game/fahui-bot.js';
@@ -19,25 +19,18 @@ export const json = (obj, status = 200, extra = {}) => new Response(JSON.stringi
 export const normCode = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, CODE_LEN);
 const genCode = () => [...crypto.getRandomValues(new Uint8Array(CODE_LEN))].map((x) => ALPHABET[x % ALPHABET.length]).join('');
 export const cleanName = (s) => String(s || '').replace(/[\u0000-\u001f<>&"'\\]/g, '').trim().slice(0, 8) || '小天使';
-// 暗號比對：長度不同也走完整流程，避免從回應時間猜出來；沒設定暗號時一律不通過
-export const samePass = (a, b) => { a = String(a || ''); b = String(b || ''); if (!b) return false; let d = a.length ^ b.length; for (let i = 0; i < Math.max(a.length, b.length); i++) d |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0); return d === 0; };
 
 /* ───── Worker 入口（HTTP） ───── */
 export async function handleFetch(req, env) {
   const url = new URL(req.url), c = cors(env, req);
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: c });
-  if (url.pathname === '/api/create' && req.method === 'POST') {   // 開房要暗號（Q21）
-    let body = {}; try { body = await req.json(); } catch (e) {}
-    if (!samePass(body.pass, env.PASS)) return json({ error: 'bad_pass' }, 403, c);
+  if (url.pathname === '/api/create' && req.method === 'POST') {   // 人人都能開房（Steven 12/14：「不用暗號」，比照荒誕派對）
+    if (!allowed(env, req.headers.get('Origin'))) return json({ error: 'forbidden_origin' }, 403, c);   // 只接受正式網站來的開房
     for (let i = 0; i < 8; i++) {
       const code = genCode(), r = await env.ROOMS.get(env.ROOMS.idFromName(code)).fetch('https://room/init', { method: 'POST' });
       if (r.status === 200) return json({ code }, 200, c);
     }
     return json({ error: 'busy' }, 503, c);
-  }
-  if (url.pathname === '/api/pass' && req.method === 'POST') {   // 只驗暗號
-    let body = {}; try { body = await req.json(); } catch (e) {}
-    return samePass(body.pass, env.PASS) ? json({ ok: true }, 200, c) : json({ ok: false }, 403, c);
   }
   const m = url.pathname.match(/^\/api\/room\/([A-Za-z0-9]{3,8})(\/ws)?$/);
   if (m) {

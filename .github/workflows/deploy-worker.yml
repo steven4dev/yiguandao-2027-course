@@ -1,7 +1,6 @@
 # 手機也能部署 Cloudflare 伺服器（Worker）：GitHub App／網頁 → Actions → 「部署伺服器」→ Run workflow → 選要部署哪一個
 # 需要先在 repo 的 Settings → Secrets and variables → Actions 加兩個 secret：
 #   CLOUDFLARE_API_TOKEN（Cloudflare 的「Edit Cloudflare Workers」範本建立）、CLOUDFLARE_ACCOUNT_ID（Cloudflare 首頁右側的帳戶 ID）
-# fahui-worker 的開房暗號：在同一個地方加 secret FAHUI_PASS，部署時會順便設定成 Worker 的 PASS（暗號不寫進任何檔案）
 # 只會在有人手動按下時執行，不會因為推程式就自動部署
 name: 部署伺服器
 
@@ -51,13 +50,3 @@ jobs:
         run: |
           if [ -f package-lock.json ]; then npm ci; elif [ -f package.json ]; then npm install; fi
           npx wrangler deploy
-      - name: 設定法會小天使開房暗號
-        if: ${{ inputs.worker == 'fahui-worker' }}
-        working-directory: fahui-worker
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          P: ${{ secrets.FAHUI_PASS }}
-        run: |
-          if [ -z "$P" ]; then echo "::warning::還沒設定 FAHUI_PASS，房間開不了（可以之後再補，重新部署一次就好）"; exit 0; fi
-          printf '%s' "$P" | npx wrangler secret put PASS

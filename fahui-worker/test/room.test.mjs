@@ -62,13 +62,12 @@ async function playTogether(room, phones, { maxSec = 20 * 60, onTick } = {}) {
   return room.sim && room.sim.S;
 }
 
-await check('HTTP：沒設暗號、暗號錯不能開房；暗號對拿到 5 碼房號；/health', async () => {
-  const rooms = new Map(), env = { PASS: 'abc', ALLOWED_ORIGINS: 'https://steven4dev.github.io',
+await check('HTTP：不用暗號就能開房（只收正式網站來源）、拿到 5 碼房號；/health', async () => {
+  const rooms = new Map(), env = { ALLOWED_ORIGINS: 'https://steven4dev.github.io',
     ROOMS: { idFromName: (n) => n, get: (id) => ({ fetch: (u, init) => { if (!rooms.has(id)) rooms.set(id, makeRoom()); return rooms.get(id).then((rm) => rm.fetch(new Request(u, init))); } }) } };
-  const post = (path, body, e = env) => handleFetch(new Request('https://x' + path, { method: 'POST', body: JSON.stringify(body), headers: { Origin: 'https://steven4dev.github.io' } }), e);
-  assert.equal((await post('/api/create', { pass: 'abc' }, { ...env, PASS: '' })).status, 403);
-  assert.equal((await post('/api/create', { pass: 'nope' })).status, 403);
-  const r = await post('/api/create', { pass: 'abc' }); assert.equal(r.status, 200);
+  const post = (path, body, o = 'https://steven4dev.github.io') => handleFetch(new Request('https://x' + path, { method: 'POST', body: JSON.stringify(body), headers: { Origin: o } }), env);
+  assert.equal((await post('/api/create', {}, 'https://evil.example')).status, 403);
+  const r = await post('/api/create', {}); assert.equal(r.status, 200);
   const { code } = await r.json(); assert.match(code, /^[A-Z2-9]{5}$/);
   const info = await (await handleFetch(new Request('https://x/api/room/' + code.toLowerCase()), env)).json();
   assert.equal(info.exists, true); assert.equal(info.players, 0);
