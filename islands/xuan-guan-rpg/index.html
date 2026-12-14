@@ -465,7 +465,7 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
   </div>
 </div>
 <div id="cvLoad">玄關開啟中…</div>
-<div class="ver">v261214.8</div>
+<div class="ver">v261214.9</div>
 <script type="module">
 /* ═══════════════════════════════════════════════════════════════
    全真群島：玄關錄《聖凡兼修傳》（Demo 打樣）
@@ -1849,7 +1849,7 @@ const GHOST = (() => {
 const FOE_BODY = { qi: '#f0382e', jiu: '#9a5cf0', lan: '#5fcf96', se: '#ff5fae', cai: '#ffb21e', yi: '#4f93ff', ao: '#ff7a22' };
 function foeMat(type) {
   const col = new THREE.Color(FOE_BODY[type] || ET[type].col), W = new THREE.Color('#ffffff');
-  const m = new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.14, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.04,
+  const m = new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.08, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.02, specularIntensity: 1, ior: 1.6,
     transparent: true, emissive: new THREE.Color(ET[type].col).multiplyScalar(0.08) });
   m.userData.u = { glowCol: { value: col.clone().lerp(W, 0.18) }, rimColor: { value: col.clone().lerp(W, 0.72) } };
   m.onBeforeCompile = sh => { Object.assign(sh.uniforms, m.userData.u);
@@ -1860,8 +1860,13 @@ function foeMat(type) {
        diffuseColor.a = mix(0.64, 0.96, fr);                                          // 中間透、邊緣實
        totalEmissiveRadiance += glowCol * pow(nv, 1.6) * 0.32;                        // 光從裡面透出來
        totalEmissiveRadiance += rimColor * pow(1.0 - nv, 5.0) * 0.5;                 // 邊緣亮一圈
-       totalEmissiveRadiance += vec3(1.0) * pow(max(dot(normal, normalize(vec3(-0.45, 0.62, 0.65))), 0.0), 60.0) * 2.0;   // 左上大反光點
-       totalEmissiveRadiance += vec3(1.0) * pow(max(dot(normal, normalize(vec3(0.42, -0.3, 0.86))), 0.0), 160.0) * 0.6;   // 右下小反光點`); };
+       vec3 rv = reflect(-normalize(vViewPosition), normal);                          // 映著天空：朝上的面反出一片亮、朝下的面暗一點，像沾了水
+       float sky = smoothstep(0.2, 0.8, rv.y) * pow(1.0 - nv, 1.3);
+       totalEmissiveRadiance += vec3(0.95, 0.97, 1.0) * sky * 0.75;
+       totalEmissiveRadiance += vec3(1.0) * smoothstep(0.93, 0.975, dot(normal, normalize(vec3(-0.45, 0.62, 0.65)))) * 1.9;   // 左上大反光點（邊緣清楚，像水晶）
+       totalEmissiveRadiance += vec3(1.0) * pow(max(dot(normal, normalize(vec3(-0.45, 0.62, 0.65))), 0.0), 30.0) * 0.5;      // 反光點外圍的柔光
+       totalEmissiveRadiance += vec3(1.0) * smoothstep(0.975, 0.99, dot(normal, normalize(vec3(0.42, -0.3, 0.86)))) * 1.1;    // 右下小反光點
+       totalEmissiveRadiance += vec3(1.0) * smoothstep(0.985, 0.995, dot(normal, normalize(vec3(0.15, 0.75, 0.64)))) * 0.9;   // 頭頂一小點`); };
   m.customProgramCacheKey = () => 'foeJelly'; m.userData.base = col.clone(); m.userData.emi = m.emissive.clone();
   return m;
 }
