@@ -4,7 +4,7 @@ Cloudflare Worker + Durable Objects。一個房間＝一個 Durable Object（名
 部署後的網址會是 `https://fahui-room.yiguandao2027.workers.dev`（和荒誕派對的 omg-room 各自獨立，互不影響）。
 
 ## 運作方式
-- **開房要暗號**（Worker secret `PASS`，不寫進任何檔案，Q21）；拿到房號或 LINE 邀請連結的人直接進房。
+- **人人都能開房**（12/14 Steven：「不用暗號」；只收 `ALLOWED_ORIGINS` 的網頁來源）；拿到房號或 LINE 邀請連結的人直接進房。
 - 一個房間最多 **7 位小天使＋8 個投影畫面**（人數比照荒誕派對）。先到的是房主，選挑戰／輕鬆、按開始；結算後可以直接再來一局。
 - **伺服器主控**：規則用 `game/fahui-sim.js`（和單機版同一份），每 0.05 秒算一拍、約每 0.1 秒送快照。新朋友人數依上場人數增加。
 - 手機自己走路（不用等網路），每 0.1 秒回報位置；伺服器檢查不能瞬移、不能走出地圖，不對就送 `fix` 拉回。
@@ -25,18 +25,17 @@ Cloudflare Worker + Durable Objects。一個房間＝一個 Durable Object（名
 | ← | `s {…}` | 快照：玩家 `p`、新朋友 `n`、執事 `st`、事件 `e`（只含給你的）；有變才附新朋友的固定資料 `nd` |
 | ← | `fix {x, y}` | 位置被拉回 |
 
-HTTP：`POST /api/create {pass}` 開房 → `{code}`（暗號錯或沒設暗號 403）；`POST /api/pass {pass}` 只驗暗號；`GET /api/room/<房號>` 查房；`GET /api/room/<房號>/ws` 升級成 WebSocket（只接受 `ALLOWED_ORIGINS` 的網頁來源）；`GET /health`。
+HTTP：`POST /api/create` 開房 → `{code}`（不是正式網站來源 403）；`GET /api/room/<房號>` 查房；`GET /api/room/<房號>/ws` 升級成 WebSocket（只接受 `ALLOWED_ORIGINS` 的網頁來源）；`GET /health`。
 
 手機端在 `game/fahui-net.js`：把快照變成和 `createSim` 一樣的物件，3D 畫面不用改寫。
 
 ## 測試（不用安裝任何套件）
 ```bash
-node fahui-worker/test/room.test.mjs   # 假的 Durable Object 環境：暗號、房主、2～7 人一起玩完、斷線代打、重連、投影、防瞬移
+node fahui-worker/test/room.test.mjs   # 假的 Durable Object 環境：開房、房主、2～7 人一起玩完、斷線代打、重連、投影、防瞬移
 node game/tests/fahui-mp.test.mjs      # 規則：2～7 位電腦小天使玩 168 局
 ```
 
 ## 部署（手機也可以）
-1. GitHub repo → Settings → Secrets and variables → Actions，加 secret **`FAHUI_PASS`**（開房暗號）。
-2. Actions →「部署伺服器」→ Run workflow → 選 `fahui-worker`。部署完會順便把暗號設定進去。
+1. Actions →「部署伺服器」→ Run workflow → 選 `fahui-worker`。
 
-在電腦上也可以：`cd fahui-worker && npx wrangler deploy && npx wrangler secret put PASS`。
+在電腦上也可以：`cd fahui-worker && npx wrangler deploy`。

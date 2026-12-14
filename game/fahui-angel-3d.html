@@ -316,7 +316,7 @@ body.watch #act,body.watch #hand,body.watch #stickbase,body.watch #dropTip{displ
   </div>
   <div id="hint"></div>
 </div>
-<span class="ver">3D 測試版 v42</span>
+<span class="ver">3D 測試版 v43</span>
 <div id="banner"></div>
 <div id="lens" role="group" aria-label="鏡頭倍數"><button type="button" data-z="-1" class="pano" aria-label="全景：退到戶外看全真道院">全景</button><button type="button" data-z="0">.5</button><button type="button" data-z="1" class="on">×1</button><button type="button" data-z="2">×2</button></div>
 <div id="say"></div>
@@ -360,7 +360,7 @@ body.watch #act,body.watch #hand,body.watch #stickbase,body.watch #dropTip{displ
     <li>大圓鈕旁的小圓鈕是<b>手上的東西</b>，空手時是 <b>🤲</b>；點一下可以<b>放回去</b></li>
     <li>畫面下方中間切換鏡頭 <b>全景／.5／×1／×2</b>（全景會退到戶外，看我們所在的全真道院）；<b>雙指捏合</b>可以拉近拉遠</li>
     <li><b>雙指旋轉</b>（或兩指一起左右拖）可以轉視角；轉過之後點 <b>指南針</b>（直式在焦距列下方、橫式在互動鈕上方）轉回正面。電腦用 <b>Q／E</b> 或按住滑鼠右鍵拖曳</li>
-    <li><b>👥 和朋友一起玩</b>（2～7 人）：學長用暗號開房，把房間碼或 LINE 邀請傳給大家；頭上有名字的是夥伴，泡泡下寫「某某在幫忙」就換下一位。左邊四顆鈕可以喊話（🔑 拿鑰匙、🙋 交給我、🆘 要幫忙、🙏 謝謝）；投影連結用電腦或電視打開就能看全場</li>
+    <li><b>👥 和朋友一起玩</b>（2～7 人）：一位按「開一間新房間」，把房間碼或 LINE 邀請傳給大家；頭上有名字的是夥伴，泡泡下寫「某某在幫忙」就換下一位。左邊四顆鈕可以喊話（🔑 拿鑰匙、🙋 交給我、🆘 要幫忙、🙏 謝謝）；投影連結用電腦或電視打開就能看全場</li>
     <li>焦距列兩旁的 <b>↺ ↻</b> 一按轉 25 度看不同角度（雙指也能轉），轉歪了按指南針回正；背景音樂在開始畫面的 <b>🔊</b> 開關</li>
   </ul>
 </div>
@@ -389,7 +389,7 @@ body.watch #act,body.watch #hand,body.watch #stickbase,body.watch #dropTip{displ
     <p class="rsub">2～7 人一起接待新朋友，還能接投影畫面</p>
     <label class="rf">你的名字<input id="rName" maxlength="8" autocomplete="nickname" placeholder="例如：小明"></label>
     <div class="rbox"><b>加入房間</b><div class="rrow"><input id="rCode" maxlength="5" placeholder="房間碼" autocapitalize="characters" autocomplete="off" spellcheck="false"><button class="go" id="rJoin" type="button">加入</button></div></div>
-    <div class="rbox"><b>開新房間</b><div class="rrow"><input id="rPass" type="password" placeholder="開房暗號" autocomplete="off"><button class="go ghost" id="rCreate" type="button">開房</button></div><small>暗號請問負責的學長；加入房間不用暗號</small></div>
+    <div class="rbox"><b>開新房間</b><div class="rrow"><button class="go ghost" id="rCreate" type="button" style="flex:1">🏠 開一間新房間</button></div><small>開好之後把房間碼或 LINE 邀請傳給大家</small></div>
     <p class="rerr" id="rErr" role="alert"></p>
   </div>
   <div id="roomLobby" hidden>
@@ -2347,7 +2347,7 @@ function leaveRoom(msg) {
   if (msg) { openRoom(); roomErr(msg); } else { $('#room').hidden = true; $('#menu').classList.add('on'); }
 }
 
-/* 房間畫面：名字、加入、開房（要暗號）→ 大廳（房間碼、邀請、名單、模式、開始） */
+/* 房間畫面：名字、加入、開房（12/14 起不用暗號）→ 大廳（房間碼、邀請、名單、模式、開始） */
 function openRoom(code) {
   $('#menu').classList.remove('on'); $('#room').hidden = false;
   const inLobby = !!NET; $('#roomJoin').hidden = inLobby; $('#roomLobby').hidden = !inLobby;
@@ -2376,12 +2376,10 @@ async function joinRoom(code, watch) {
   connect(code, watch); openRoom(); renderLobby();
 }
 async function createRoom() {
-  const pass = $('#rPass').value.trim(); if (!pass) return roomErr('請輸入開房暗號');
   roomErr('開房中…');
-  const { status, j } = await api('/api/create', { pass });
-  if (status === 403) return roomErr('暗號不對，請再確認一次');
+  const { status, j } = await api('/api/create', {});
   if (status !== 200 || !j.code) return roomErr('現在開不了房，請稍後再試');
-  $('#rPass').value = ''; saveName(); connect(j.code, false); openRoom(); renderLobby();
+  saveName(); connect(j.code, false); openRoom(); renderLobby();
 }
 const roomUrl = (watch) => GAME_URL + '?room=' + ROOM.code + (watch ? '&watch=1' : '');
 function renderLobby() {
@@ -2422,7 +2420,6 @@ $('#room').addEventListener('pointerdown', e => e.stopPropagation());
 $('#rJoin').addEventListener('click', () => joinRoom($('#rCode').value));
 $('#rCode').addEventListener('keydown', e => { if (e.key === 'Enter') joinRoom($('#rCode').value); });
 $('#rCreate').addEventListener('click', createRoom);
-$('#rPass').addEventListener('keydown', e => { if (e.key === 'Enter') createRoom(); });
 $('#rStart').addEventListener('click', () => { ac(); wsSend({ t: 'start' }); });
 $('#rLeave').addEventListener('click', () => leaveRoom());
 $('#rMode').querySelectorAll('button').forEach(b => b.addEventListener('click', () => wsSend({ t: 'set', mode: b.dataset.m })));
