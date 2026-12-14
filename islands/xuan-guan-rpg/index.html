@@ -465,7 +465,7 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
   </div>
 </div>
 <div id="cvLoad">玄關開啟中…</div>
-<div class="ver">v261214.7</div>
+<div class="ver">v261214.8</div>
 <script type="module">
 /* ═══════════════════════════════════════════════════════════════
    全真群島：玄關錄《聖凡兼修傳》（Demo 打樣）
@@ -1834,8 +1834,8 @@ const ET = {
   yi: { ch: '疑', hp: 38, spd: 3.1, dmg: 7, r: 0.95, col: '#6fa8ff', flaw: 3, orb: 2, pan: 3, blink: 1, tip: '閃現・分身' },
   ao: { ch: '傲', hp: 90, spd: 2.7, dmg: 20, r: 1.3, col: '#ff9a3a', flaw: 4, orb: 2, pan: 6, armor: 1, tip: '硬殼・震地' },
 };
-/* 心魔的身體（v261214.6 重做，參考拂塵試煉的塵靈）：不透明的絨毛麻糬身形，下襬微微波浪；
-   材質是有絨毛貼圖、凹凸、絨光（sheen）和輪廓光的實心布偶，不再是暗色發光的半透明史萊姆 */
+/* 心魔的身體：麻糬身形，下襬微微波浪（v261214.6 定的外形）；
+   材質在 v261214.8 改成水晶寶寶般晶亮半透明的果凍，見 foeMat */
 const GHOST = (() => {
   const P = [[0.001, 0.06], [0.4, 0.03], [0.76, 0.08], [0.88, 0.2], [0.9, 0.4], [0.87, 0.62], [0.77, 0.84], [0.6, 1.02], [0.34, 1.15], [0.001, 1.2]];
   const pts = new THREE.SplineCurve(P.map(([r, y]) => new THREE.Vector2(r, y))).getPoints(36).map(v => new THREE.Vector2(Math.max(0.001, v.x), v.y));
@@ -1845,25 +1845,34 @@ const GHOST = (() => {
     const k = 1 + 0.018 * Math.sin(5 * x + 3 * y) * Math.sin(4 * z + 1); pos.setX(i, x * k); pos.setZ(i, z * k * 0.94); }   // 一點點不規則，像手縫的布偶
   g.computeVertexNormals(); return g;
 })();
-const FOE_SPECK = (() => { const c = mk(256, 256), g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 256);   // 絨毛＋塵點（乘上心魔的顏色）
-  for (let i = 0; i < 2200; i++) { g.strokeStyle = `rgba(${170 + rnd() * 60 | 0},${160 + rnd() * 60 | 0},${150 + rnd() * 60 | 0},${0.06 + rnd() * 0.12})`; g.lineWidth = 0.6 + rnd() * 0.8; const x = rnd() * 256, y = rnd() * 256, a = rnd() * TAU, l = 2 + rnd() * 5; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
-  for (let i = 0; i < 120; i++) { g.fillStyle = `rgba(90,78,66,${0.1 + rnd() * 0.22})`; g.beginPath(); g.arc(rnd() * 256, rnd() * 256, 0.6 + rnd() * 1.8, 0, TAU); g.fill(); }
-  const t = texOf(c, 1); t.repeat.set(3, 2); return t; })();
-const FOE_BUMP = (() => { const c = mk(256, 256), g = c.getContext('2d'); g.fillStyle = '#808080'; g.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 4000; i++) { const v = 90 + rnd() * 80 | 0; g.strokeStyle = `rgba(${v},${v},${v},0.35)`; g.lineWidth = 0.7 + rnd() * 0.8; const x = rnd() * 256, y = rnd() * 256, a = rnd() * TAU, l = 2 + rnd() * 4; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 2); return t; })();
-// 每一種心魔的布偶底色（比招牌色柔一點，才看得出明暗）
-const FOE_BODY = { qi: '#e0463c', jiu: '#9a6ad8', lan: '#86bf9c', se: '#ef78b4', cai: '#eeb23e', yi: '#6c9be2', ao: '#e2853c' };
+// 每一種心魔的底色（v261214.8 起：外形不變，身體改成像水晶寶寶、果凍那樣晶亮半透明，裡面透出光和小氣泡）
+const FOE_BODY = { qi: '#f0382e', jiu: '#9a5cf0', lan: '#5fcf96', se: '#ff5fae', cai: '#ffb21e', yi: '#4f93ff', ao: '#ff7a22' };
 function foeMat(type) {
   const col = new THREE.Color(FOE_BODY[type] || ET[type].col), W = new THREE.Color('#ffffff');
-  const m = new THREE.MeshPhysicalMaterial({ color: col, map: FOE_SPECK, bumpMap: FOE_BUMP, bumpScale: 1.6, roughness: 0.66, metalness: 0,
-    sheen: 1, sheenRoughness: 0.42, sheenColor: col.clone().lerp(W, 0.65), clearcoat: 0.12, clearcoatRoughness: 0.55, emissive: new THREE.Color(ET[type].col).multiplyScalar(0.08) });
-  m.userData.u = { rimColor: { value: col.clone().lerp(new THREE.Color('#fff0d8'), 0.55) }, rimStr: { value: 0.45 } };
-  m.onBeforeCompile = sh => { Object.assign(sh.uniforms, m.userData.u);   // 輪廓光：邊緣亮一圈，暗處也看得出形狀
-    sh.fragmentShader = 'uniform vec3 rimColor; uniform float rimStr;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>',
-      '#include <emissivemap_fragment>\n float fr = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.3);\n totalEmissiveRadiance += rimColor * fr * rimStr;'); };
-  m.customProgramCacheKey = () => 'foeRim'; m.userData.base = col.clone(); m.userData.emi = m.emissive.clone();
+  const m = new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.14, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.04,
+    transparent: true, emissive: new THREE.Color(ET[type].col).multiplyScalar(0.08) });
+  m.userData.u = { glowCol: { value: col.clone().lerp(W, 0.18) }, rimColor: { value: col.clone().lerp(W, 0.72) } };
+  m.onBeforeCompile = sh => { Object.assign(sh.uniforms, m.userData.u);
+    sh.fragmentShader = 'uniform vec3 glowCol; uniform vec3 rimColor;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>
+       float nv = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), fr = pow(1.0 - nv, 2.0);
+       diffuseColor.rgb *= mix(1.0, 0.55, fr);                                       // 邊緣顏色比較濃，像果凍越厚越深
+       diffuseColor.a = mix(0.64, 0.96, fr);                                          // 中間透、邊緣實
+       totalEmissiveRadiance += glowCol * pow(nv, 1.6) * 0.32;                        // 光從裡面透出來
+       totalEmissiveRadiance += rimColor * pow(1.0 - nv, 5.0) * 0.5;                 // 邊緣亮一圈
+       totalEmissiveRadiance += vec3(1.0) * pow(max(dot(normal, normalize(vec3(-0.45, 0.62, 0.65))), 0.0), 60.0) * 2.0;   // 左上大反光點
+       totalEmissiveRadiance += vec3(1.0) * pow(max(dot(normal, normalize(vec3(0.42, -0.3, 0.86))), 0.0), 160.0) * 0.6;   // 右下小反光點`); };
+  m.customProgramCacheKey = () => 'foeJelly'; m.userData.base = col.clone(); m.userData.emi = m.emissive.clone();
   return m;
+}
+// 身體裡面一顆比較亮的核心和幾顆小氣泡，隔著半透明的外皮看得到，才有水晶寶寶的厚度
+const FOE_CORE = {}, FOE_BUB = new THREE.SphereGeometry(1, 10, 8), FOE_BUBM = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.55, depthWrite: false });
+function foeCore(type, body) {
+  const W = new THREE.Color('#ffffff');
+  const cm = FOE_CORE[type] || (FOE_CORE[type] = new THREE.MeshBasicMaterial({ color: new THREE.Color(FOE_BODY[type] || ET[type].col).lerp(W, 0.35), transparent: true, opacity: 0.55, depthWrite: false }));
+  const c = new THREE.Mesh(GHOST, cm); c.scale.set(0.6, 0.55, 0.6); c.position.y = 0.2; c.renderOrder = -1; body.add(c);
+  for (const [x, y, z, r] of [[-0.32, 0.78, 0.22, 0.07], [0.28, 0.42, 0.3, 0.05], [0.1, 0.95, -0.1, 0.04], [-0.18, 0.3, -0.25, 0.06]]) {
+    const b = new THREE.Mesh(FOE_BUB, FOE_BUBM); b.position.set(x, y, z); b.scale.setScalar(r); b.renderOrder = -1; body.add(b); }
 }
 // 臉貼在身體正面：和身體同一個形狀、往外一點點，從正面投影貼圖，所以臉會跟著身體轉、跟著弧面彎，不再是一張永遠對著鏡頭的貼紙
 const FACE_GEO = (() => { const g = GHOST.clone(), pos = g.attributes.position, uv = g.attributes.uv, CY = 0.66, HS = 0.56;
@@ -1931,7 +1940,7 @@ function spawnEnemy(type, x, z, small) {
   const pv = new THREE.Group(); g.add(pv);   // 身體、臉、道具都掛在 pv 上，搖搖晃晃時影子與名牌不跟著歪
   const P2 = {};   // 會動的零件
   const mat = foeMat(type);
-  const body = new THREE.Mesh(GHOST, mat); body.scale.setScalar(R * 1.25); pv.add(body);
+  const body = new THREE.Mesh(GHOST, mat); body.scale.setScalar(R * 1.25); pv.add(body); foeCore(type, body);
   const face = new THREE.Mesh(FACE_GEO, new THREE.MeshStandardMaterial({ map: FACE[type], transparent: true, depthWrite: false, roughness: 0.5, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   face.scale.setScalar(1.012); face.renderOrder = 2; body.add(face);
   const acc = mat;   // 手和腳跟身體同一塊布
