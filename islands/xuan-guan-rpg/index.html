@@ -465,7 +465,7 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
   </div>
 </div>
 <div id="cvLoad">玄關開啟中…</div>
-<div class="ver">v261214.5</div>
+<div class="ver">v261214.6</div>
 <script type="module">
 /* ═══════════════════════════════════════════════════════════════
    全真群島：玄關錄《聖凡兼修傳》（Demo 打樣）
@@ -1833,12 +1833,43 @@ const ET = {
   yi: { ch: '疑', hp: 38, spd: 3.1, dmg: 7, r: 0.95, col: '#6fa8ff', flaw: 3, orb: 2, pan: 3, blink: 1, tip: '閃現・分身' },
   ao: { ch: '傲', hp: 90, spd: 2.7, dmg: 20, r: 1.3, col: '#ff9a3a', flaw: 4, orb: 2, pan: 6, armor: 1, tip: '硬殼・震地' },
 };
+/* 心魔的身體（v261214.6 重做，參考拂塵試煉的塵靈）：不透明的絨毛麻糬身形，下襬微微波浪；
+   材質是有絨毛貼圖、凹凸、絨光（sheen）和輪廓光的實心布偶，不再是暗色發光的半透明史萊姆 */
 const GHOST = (() => {
-  const pts = [[0, 0.2], [0.6, 0.1], [0.97, 0.02], [0.88, 0.2], [0.84, 0.42], [0.82, 0.64], [0.74, 0.86], [0.57, 1.03], [0.32, 1.14], [0, 1.18]].map(([r, y]) => new THREE.Vector2(r, y));
-  const g = new THREE.LatheGeometry(pts, 24), pos = g.attributes.position;
-  for (let i = 0; i < pos.count; i++) { const y = pos.getY(i); if (y < 0.12) { const a = Math.atan2(pos.getZ(i), pos.getX(i)); pos.setY(i, y + Math.sin(a * 6) * 0.07); } }
+  const P = [[0.001, 0.06], [0.4, 0.03], [0.76, 0.08], [0.88, 0.2], [0.9, 0.4], [0.87, 0.62], [0.77, 0.84], [0.6, 1.02], [0.34, 1.15], [0.001, 1.2]];
+  const pts = new THREE.SplineCurve(P.map(([r, y]) => new THREE.Vector2(r, y))).getPoints(36).map(v => new THREE.Vector2(Math.max(0.001, v.x), v.y));
+  const g = new THREE.LatheGeometry(pts, 44), pos = g.attributes.position;
+  for (let i = 0; i < pos.count; i++) { const y = pos.getY(i), x = pos.getX(i), z = pos.getZ(i), a = Math.atan2(z, x);
+    if (y < 0.2) pos.setY(i, y + Math.sin(a * 7) * 0.035 * (1 - y / 0.2));   // 下襬的波浪
+    const k = 1 + 0.018 * Math.sin(5 * x + 3 * y) * Math.sin(4 * z + 1); pos.setX(i, x * k); pos.setZ(i, z * k * 0.94); }   // 一點點不規則，像手縫的布偶
   g.computeVertexNormals(); return g;
 })();
+const FOE_SPECK = (() => { const c = mk(256, 256), g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 256);   // 絨毛＋塵點（乘上心魔的顏色）
+  for (let i = 0; i < 2200; i++) { g.strokeStyle = `rgba(${170 + rnd() * 60 | 0},${160 + rnd() * 60 | 0},${150 + rnd() * 60 | 0},${0.06 + rnd() * 0.12})`; g.lineWidth = 0.6 + rnd() * 0.8; const x = rnd() * 256, y = rnd() * 256, a = rnd() * TAU, l = 2 + rnd() * 5; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+  for (let i = 0; i < 120; i++) { g.fillStyle = `rgba(90,78,66,${0.1 + rnd() * 0.22})`; g.beginPath(); g.arc(rnd() * 256, rnd() * 256, 0.6 + rnd() * 1.8, 0, TAU); g.fill(); }
+  const t = texOf(c, 1); t.repeat.set(3, 2); return t; })();
+const FOE_BUMP = (() => { const c = mk(256, 256), g = c.getContext('2d'); g.fillStyle = '#808080'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 4000; i++) { const v = 90 + rnd() * 80 | 0; g.strokeStyle = `rgba(${v},${v},${v},0.35)`; g.lineWidth = 0.7 + rnd() * 0.8; const x = rnd() * 256, y = rnd() * 256, a = rnd() * TAU, l = 2 + rnd() * 4; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 2); return t; })();
+// 每一種心魔的布偶底色（比招牌色柔一點，才看得出明暗）
+const FOE_BODY = { qi: '#e0463c', jiu: '#9a6ad8', lan: '#86bf9c', se: '#ef78b4', cai: '#eeb23e', yi: '#6c9be2', ao: '#e2853c' };
+function foeMat(type) {
+  const col = new THREE.Color(FOE_BODY[type] || ET[type].col), W = new THREE.Color('#ffffff');
+  const m = new THREE.MeshPhysicalMaterial({ color: col, map: FOE_SPECK, bumpMap: FOE_BUMP, bumpScale: 1.6, roughness: 0.66, metalness: 0,
+    sheen: 1, sheenRoughness: 0.42, sheenColor: col.clone().lerp(W, 0.65), clearcoat: 0.12, clearcoatRoughness: 0.55, emissive: new THREE.Color(ET[type].col).multiplyScalar(0.08) });
+  m.userData.u = { rimColor: { value: col.clone().lerp(new THREE.Color('#fff0d8'), 0.55) }, rimStr: { value: 0.45 } };
+  m.onBeforeCompile = sh => { Object.assign(sh.uniforms, m.userData.u);   // 輪廓光：邊緣亮一圈，暗處也看得出形狀
+    sh.fragmentShader = 'uniform vec3 rimColor; uniform float rimStr;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\n float fr = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.3);\n totalEmissiveRadiance += rimColor * fr * rimStr;'); };
+  m.customProgramCacheKey = () => 'foeRim'; m.userData.base = col.clone(); m.userData.emi = m.emissive.clone();
+  return m;
+}
+// 臉貼在身體正面：和身體同一個形狀、往外一點點，從正面投影貼圖，所以臉會跟著身體轉、跟著弧面彎，不再是一張永遠對著鏡頭的貼紙
+const FACE_GEO = (() => { const g = GHOST.clone(), pos = g.attributes.position, uv = g.attributes.uv, CY = 0.66, HS = 0.56;
+  for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    if (z > 0.05) uv.setXY(i, x / HS * 0.5 + 0.5, (y - CY) / HS * 0.5 + 0.5); else uv.setXY(i, -1, -1); }
+  return g; })();
+const FOE_EYE = new THREE.MeshPhysicalMaterial({ color: '#1d1512', roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.05 });
 /* 心魔的臉：一看就知道是哪一種毛病（酒＝醉眼紅鼻、色＝色瞇瞇、財＝員外笑、氣＝怒眉、懶＝睡眼、疑＝大小眼、傲＝鼻孔朝天） */
 function drawFoeFace(k, g) {
   const INK = '#1a0c28', W = '#fffdf4', L = 64, Y = 50;
@@ -1877,7 +1908,7 @@ const FACE = {}, NAMETX = {};
 for (const k in ET) {
   const d = ET[k];
   // 臉：每隻心魔一種神情（酒醉眼、色瞇瞇、員外笑⋯），畫法見 drawFoeFace
-  { const c = mk(128, 128); drawFoeFace(k, c.getContext('2d')); FACE[k] = texOf(c); }
+  { const c = mk(256, 256), g = c.getContext('2d'); g.scale(2, 2); drawFoeFace(k, g); FACE[k] = texOf(c); }
   // 頭頂的漂浮名牌：一個大字，描邊＋發光
   { const c = mk(128, 128), g = c.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `900 84px ${SERIF}`; g.lineJoin = 'round';
     for (const [w, al] of [[22, 0.1], [15, 0.18], [9, 0.3]]) { g.lineWidth = w; g.strokeStyle = d.col + Math.round(al * 255).toString(16).padStart(2, '0'); g.strokeText(d.ch, 64, 70); }
@@ -1886,7 +1917,7 @@ for (const k in ET) {
 const CONE = new THREE.ConeGeometry(0.16, 0.5, 6);
 /* 心魔的道具：酒→古代執壺、色→摺扇、財→員外帽與金元寶、氣→握拳、懶→睡帽與枕頭、疑→放大鏡、傲→金冠與披風 */
 const FOE_GEO = { hand: new THREE.SphereGeometry(0.2, 10, 8), ball: new THREE.SphereGeometry(1, 14, 10), cyl: new THREE.CylinderGeometry(1, 1, 1, 14), cone: new THREE.ConeGeometry(1, 1, 14), ring: new THREE.TorusGeometry(1, 0.16, 8, 22), fan: new THREE.CircleGeometry(1, 16, Math.PI * 0.18, Math.PI * 0.64), box: new THREE.BoxGeometry(1, 1, 1), cape: new THREE.PlaneGeometry(1, 1, 1, 4) };
-const FOE_M = { pot: std('#5aa89a', { roughness: 0.35, emissive: '#0e2a24' }), potRim: std('#c8a46a', { metalness: 0.6, roughness: 0.35 }), red: lam('#d8343a', { emissive: '#3a0808' }), fan: lam('#ffd0e4', { side: THREE.DoubleSide, emissive: '#3a1028' }), rib: lam('#7a3a1a'), hat: lam('#22202a', { emissive: '#0a0a10' }), cap: lam('#c8e8ff', { emissive: '#1a2a3a' }), pom: lam('#ffffff', { emissive: '#333' }), pillow: lam('#f4ead0', { emissive: '#2a2418' }), wood: lam('#8a5a2a'), lens: new THREE.MeshBasicMaterial({ color: '#cfe8ff', transparent: true, opacity: 0.35, depthWrite: false }), cape: lam('#b0242a', { side: THREE.DoubleSide, emissive: '#2a0606' }) };
+const FOE_M = { horn: new THREE.MeshPhysicalMaterial({ color: '#efe2c6', roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.3 }), pot: std('#5aa89a', { roughness: 0.35, emissive: '#0e2a24' }), potRim: std('#c8a46a', { metalness: 0.6, roughness: 0.35 }), red: lam('#d8343a', { emissive: '#3a0808' }), fan: lam('#ffd0e4', { side: THREE.DoubleSide, emissive: '#3a1028' }), rib: lam('#7a3a1a'), hat: lam('#22202a', { emissive: '#0a0a10' }), cap: lam('#c8e8ff', { emissive: '#1a2a3a' }), pom: lam('#ffffff', { emissive: '#333' }), pillow: lam('#f4ead0', { emissive: '#2a2418' }), wood: lam('#8a5a2a'), lens: new THREE.MeshBasicMaterial({ color: '#cfe8ff', transparent: true, opacity: 0.35, depthWrite: false }), cape: lam('#b0242a', { side: THREE.DoubleSide, emissive: '#2a0606' }) };
 const LABEL_JIU = (() => { const c = mk(64, 64), g = c.getContext('2d'); g.fillStyle = '#d8343a'; g.fillRect(6, 6, 52, 52); g.fillStyle = '#fff2c8'; g.font = `900 40px ${SERIF}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('酒', 32, 34); return texOf(c); })();
 function makeIngot(s) {   // 金元寶：中間鼓、兩頭翹
   const g = new THREE.Group(); g.scale.setScalar(s);
@@ -1897,14 +1928,16 @@ function makeIngot(s) {   // 金元寶：中間鼓、兩頭翹
 function spawnEnemy(type, x, z, small) {
   const d = ET[type], g = new THREE.Group(); g.position.set(x, 0, z); const R = d.r * (small ? 0.62 : 1);
   const pv = new THREE.Group(); g.add(pv);   // 身體、臉、道具都掛在 pv 上，搖搖晃晃時影子與名牌不跟著歪
-  const mat = new THREE.MeshLambertMaterial({ color: '#2a1630', emissive: new THREE.Color(d.col).multiplyScalar(0.35), side: THREE.DoubleSide });
-  const body = new THREE.Mesh(GHOST, mat); body.scale.setScalar(R * 1.25); pv.add(body);
-  const face = new THREE.Sprite(new THREE.SpriteMaterial({ map: FACE[type], transparent: true, depthWrite: false, fog: false })); face.scale.setScalar(R * 1.5); face.position.set(0, R * 0.85, R * 0.95); pv.add(face);
-  const acc = new THREE.MeshLambertMaterial({ color: d.col, emissive: new THREE.Color(d.col).multiplyScalar(0.5) });
   const P2 = {};   // 會動的零件
-  const hand = (sx, y, zz) => { const a = new THREE.Group(); a.position.set(sx * R * 0.95, y, zz); pv.add(a); const h = add(a, FOE_GEO.hand, acc); h.scale.setScalar(R * 1.1); return a; };
+  const mat = foeMat(type);
+  const body = new THREE.Mesh(GHOST, mat); body.scale.setScalar(R * 1.25); pv.add(body);
+  const face = new THREE.Mesh(FACE_GEO, new THREE.MeshStandardMaterial({ map: FACE[type], transparent: true, depthWrite: false, roughness: 0.5, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  face.scale.setScalar(1.012); face.renderOrder = 2; body.add(face);
+  const acc = mat;   // 手和腳跟身體同一塊布
+  P2.feet = [-1, 1].map(s => { const f = add(pv, FOE_GEO.ball, mat, s * R * 0.42, -0.3, R * 0.12); f.scale.set(R * 0.27, R * 0.17, R * 0.34); return f; });
+  const hand = (sx, y, zz) => { const a = new THREE.Group(); a.position.set(sx * R * 0.95, y, zz); pv.add(a); const h = add(a, FOE_GEO.hand, acc); h.scale.set(R * 1.25, R * 1.1, R * 1.15); return a; };
   if (type === 'qi') {
-    for (const s of [-1, 1]) { const h = add(pv, CONE, acc, s * R * 0.5, R * 1.35, 0); h.rotation.z = -s * 0.4; h.scale.setScalar(R * 1.2); }
+    for (const s of [-1, 1]) { const h = add(pv, CONE, FOE_M.horn, s * R * 0.5, R * 1.35, 0); h.rotation.z = -s * 0.4; h.scale.setScalar(R * 1.2); }
     P2.fist = hand(1, R * 0.95, R * 0.45); P2.fist2 = hand(-1, R * 0.7, R * 0.3);
   }
   if (type === 'jiu') {   // 古代執壺：圓肚、細頸、壺嘴、提把、紅紙「酒」
@@ -1951,7 +1984,7 @@ function spawnEnemy(type, x, z, small) {
     for (const s of [-1, 1]) hand(s, R * 0.55, -R * 0.1).position.x = s * R * 1.05;
   }
   const nm = new THREE.Sprite(new THREE.SpriteMaterial({ map: NAMETX[type], transparent: true, depthWrite: false, fog: false })); nm.scale.setScalar(R * 1.35 + 0.35); nm.position.set(0, R * 2.55, 0); nm.renderOrder = 6; g.add(nm);
-  glow(d.col, R * 4.2, 0, R * 0.7, 0, g, 0.35); g.add(shadowBlob(R * 2.6)); scene.add(g);
+  glow(d.col, R * 2.6, 0, -0.25, 0, g, 0.16); g.add(shadowBlob(R * 2.6)); scene.add(g);   // 腳下淡淡一圈本色光，不再整隻罩在光暈裡
   const hp = d.hp * (small ? 0.35 : 1);
   const e = { type, d, g, pv, P2, body, mat, face, nm, nmY: R * 2.55, x, z, hp, maxHp: hp, vx: 0, vz: 0, st: 'chase', stT: 0, cd: rand(0.4, 1.2), dead: false, hitT: 0, ph: rnd() * 9, dash: [0, 0], stolen: 0, flee: false, r: R, kb: [0, 0], life: 0, small: !!small, split: !small, blinkT: rand(2.5, 4), puddleT: 0, heal: 0, fade: 0, face2: 0, quipT: rand(1.5, 4) };
   enemies.push(e); spark(x, 0.5, z, 0, 3, 0, 0.5, 0.8, d.col, 0); return e;
@@ -1988,6 +2021,7 @@ function foeAnim(e, t, dt, near, wind) {
     pv.rotation.x = -0.16; pv.rotation.z = Math.sin(t * 1.6 + ph) * 0.05;   // 下巴抬高、挺胸
     if (P2.cape) P2.cape.rotation.x = 0.25 + Math.sin(t * 3 + ph) * 0.12 + (e.st === 'chase' ? 0.2 : 0);
   }
+  if (P2.feet) { const w = t * (ty === 'lan' ? 4 : ty === 'se' || ty === 'qi' ? 10 : 7) + ph; P2.feet.forEach((f, i) => { const s = Math.sin(w + i * Math.PI); f.position.z = R * (0.12 + s * 0.16); f.position.y = -0.3 + Math.max(0, s) * 0.08; }); }   // 小腳一步一步走
   if (near) { e.quipT -= dt; if (e.quipT <= 0) { e.quipT = rand(3, 6); const q = FOE_QUIP[ty]; popText(q[(Math.random() * q.length) | 0], e.x, 2.7 * R + 0.8, e.z, e.d.col, 0.7); } }
 }
 function killEnemy(e) {
@@ -2732,7 +2766,8 @@ function updateEnemies(dt, t) {
     pushRects(e, e.r * 0.7, 'foe');
     const bob = Math.sin(t * 4 + e.ph) * 0.12, wind = e.st === 'wind' ? 1 : 0, sq = wind ? 0.78 + Math.sin(e.stT * 40) * 0.04 : 1 + Math.sin(t * 4 + e.ph) * 0.05, R = e.r * 1.25, ysc = e.type === 'lan' ? 0.84 : e.type === 'cai' ? 0.9 : 1, xsc = e.type === 'cai' ? 1.12 : 1;
     e.g.position.set(e.x, 0.45 + bob + (e.st === 'dash' ? 0.1 : 0), e.z); e.nm.position.y = e.nmY + Math.sin(t * 3 + e.ph) * 0.12; e.g.rotation.y = Math.atan2(ux, uz); e.body.scale.set(R / sq * xsc, R * sq * ysc, R / sq * xsc); foeAnim(e, t, dt, d < 16, wind);
-    e.mat.emissive.set(e.d.col).multiplyScalar(e.hitT > 0 ? 3.2 : wind ? 1.1 : 0.35); if (e.hitT > 0) e.mat.color.set('#ffe8e8'); else e.mat.color.set(e.d.armor && !wind ? '#4a3626' : '#2a1630');
+    const mu = e.mat.userData; if (!(e.boss && DG.boss && DG.boss.stun > 0)) e.mat.emissive.copy(mu.emi).multiplyScalar(e.hitT > 0 ? 26 : wind ? 7 : 1);   // 受擊閃白、蓄力發紅光
+    if (e.hitT > 0) e.mat.color.set('#ffe8e8'); else e.mat.color.copy(mu.base).multiplyScalar(e.d.armor && !wind ? 0.62 : 1);   // 傲的硬殼：顏色沉一點
     if (wind && gate('r' + e.ph, 90)) ringFx(e.x, e.z, 0.4, e.lunge ? 2.2 : e.d.armor ? 3.4 : 1.6, '#ff5a4a', 0.25, 0.1, 0.8);
   }
 }
