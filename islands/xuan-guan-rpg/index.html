@@ -465,7 +465,7 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
   </div>
 </div>
 <div id="cvLoad">玄關開啟中…</div>
-<div class="ver">v261214.6</div>
+<div class="ver">v261214.7</div>
 <script type="module">
 /* ═══════════════════════════════════════════════════════════════
    全真群島：玄關錄《聖凡兼修傳》（Demo 打樣）
@@ -1587,6 +1587,7 @@ const templeKitMod = await _pt;   // 全真道院共用模型（islands/temple-k
 function audio() {
   if (A.ac) { if (A.ac.state !== 'running') A.ac.resume().catch(() => {}); return A.ac; }
   const C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}   // iPhone 靜音鍵也聽得到
   const ac = (A.ac = new C()); A.out = ac.createGain(); A.out.gain.value = SAVE.muted ? 0 : 0.85;
   const comp = ac.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 5; A.out.connect(comp); comp.connect(ac.destination);
   A.music = ac.createGain(); A.music.gain.value = 0.5; A.music.connect(A.out); A.mus = createMusic(ac, A.music);
@@ -3677,12 +3678,24 @@ function galInit() {
 #gal .num{font-size:12px;color:var(--muted);margin-left:6px;letter-spacing:0}
 #galTop{position:fixed;top:calc(10px + env(safe-area-inset-top));left:12px;z-index:20;font:400 20px var(--brush);color:var(--gold2);text-shadow:0 2px 8px #000;letter-spacing:4px;pointer-events:none}
 #galTop small{display:block;margin-top:4px;font:400 13px var(--sans);letter-spacing:1px;color:var(--ink);opacity:.85}
-#gal .nav:focus-visible,#gal .chip:focus-visible{outline:3px solid var(--sky);outline-offset:2px}`;
+#gal .nav:focus-visible,#gal .chip:focus-visible,#galSnd:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+#galSnd{position:fixed;top:calc(10px + env(safe-area-inset-top));right:12px;z-index:21;width:48px;height:48px;border-radius:50%;border:1px solid rgba(255,233,168,.45);background:rgba(12,6,24,.55);color:var(--gold2);font-size:22px;touch-action:manipulation;cursor:pointer}
+#galSnd:active{background:rgba(255,233,168,.3)}`;
   document.head.appendChild(st);
   const top = document.createElement('div'); top.id = 'galTop'; top.innerHTML = '玄關錄・島上圖鑑<small>拖曳畫面轉角度，兩指或滾輪拉遠拉近</small>'; document.body.appendChild(top);
   const box = document.createElement('div'); box.id = 'gal';
   box.innerHTML = `<div class="row"><button class="nav" id="galPrev" aria-label="上一個">‹</button><div class="info" aria-live="polite"><div class="k" id="galK"></div><h3 id="galN"></h3><p id="galD"></p></div><button class="nav" id="galNext" aria-label="下一個">›</button></div><div class="chips" id="galChips"></div>`;
   document.body.appendChild(box);
+  // 背景音樂：圖鑑跳過開始畫面，所以聲音要在第一次碰畫面（點、拖、按鍵）時才打開；iPhone 規定要碰一下才准出聲
+  const snd = document.createElement('button'); snd.id = 'galSnd'; document.body.appendChild(snd);
+  const hintEl = top.querySelector('small'), HINT0 = hintEl.textContent;
+  const paintSnd = () => { snd.textContent = SAVE.muted ? '🔇' : '🎵'; snd.setAttribute('aria-label', SAVE.muted ? '背景音樂：關，點一下打開' : '背景音樂：開，點一下關掉'); hintEl.textContent = !SAVE.muted && !(A.ac && A.ac.state === 'running') ? '點一下畫面就有音樂・' + HINT0 : HINT0; };
+  const wake = () => { if (SAVE.muted) return; audio(); if (A.ac && A.ac.state !== 'running') A.ac.resume().then(paintSnd, () => {}); paintSnd(); };
+  ['pointerdown', 'pointerup', 'touchend', 'keydown'].forEach((ev) => addEventListener(ev, wake, { passive: true }));
+  ['pointerdown', 'pointerup', 'touchend'].forEach((ev) => snd.addEventListener(ev, (e) => e.stopPropagation(), { passive: true }));   // 按這顆鈕只算開關，不要同時被當成「碰畫面開音樂」
+  snd.onclick = () => { if (!SAVE.muted && !(A.ac && A.ac.state === 'running')) { wake(); return; }   // 音樂還沒響：第一下是打開
+    SAVE.muted = !SAVE.muted; saveNow(); audio(); syncSnd(); paintSnd(); };
+  paintSnd();
   const chips = $('galChips');
   GAL_ITEMS.forEach((it, i) => { const b = document.createElement('button'); b.className = 'chip'; b.textContent = it.n; b.onclick = () => galGo(i); chips.appendChild(b); });
   $('galPrev').onclick = () => galGo(GAL.i - 1); $('galNext').onclick = () => galGo(GAL.i + 1);
@@ -3704,6 +3717,7 @@ function galGo(i, snap) {
   const n = GAL_ITEMS.length; i = ((i % n) + n) % n; GAL.i = i; const it = GAL_ITEMS[i];
   $('galK').innerHTML = `${it.k}<span class="num">${i + 1} / ${n}</span>`; $('galN').textContent = it.n; $('galD').textContent = it.d;
   $('galChips').querySelectorAll('.chip').forEach((c, j) => { c.classList.toggle('on', j === i); if (j === i) c.scrollIntoView({ block: 'nearest', inline: 'center', behavior: snap || RMOTION ? 'auto' : 'smooth' }); });
+  musMode = it.x > 400 ? 'calm' : 'play0';   // 背景音樂：島上用平常那段，地底用靜心
   GAL.up = 0; GAL.zm = 1; GAL.hold = 0; GAL.sw = 0; if (it.sweep) GAL.a = Math.PI / 2;   // 換一項就回到預設角度；心魔排排站從正前方看
   if (snap || Math.abs(it.x - GAL.fx) > 400) Object.assign(GAL, { fx: it.x, fz: it.z, fy: it.y, fr: it.r, fh: it.h });   // 地底在很遠的地方，直接切過去
   if (!snap && A.ac && !SAVE.muted) SFX.ok();
