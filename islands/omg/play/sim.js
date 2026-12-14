@@ -99,7 +99,8 @@ export function createSim(G, o) {
     for (const c of G.chars) {
       const d = c.def, a = ZANG[d.zone] * Math.PI / 180;
       c.x = d.zone === 0 ? 0 : Math.cos(a) * 9.5 * S; c.z = d.zone === 0 ? 1.5 : -Math.sin(a) * 9.5 * S;
-      c.vx = c.vz = c.kx = c.kz = 0; c.y = 0; c.vy = 0; c.fall = false; c.hitBy = null; c.alive = true; c.face = G.maxf || MAXF; if (!(o.online && P.keepUlt)) c.energy = 0;   // G.maxf：開場選的 3 或 5 點面子；連線比賽且角色包有 keepUlt 時，大招能量跨回合保留（新的一場 newMatch 才歸零）
+      const keep = P.keepUlt && (o.online || (c.alive && !G.demo)); if (!keep) c.energy = 0;   // 角色包有 keepUlt 時大招能量跨回合保留（新的一場 newMatch 才歸零）：連線比賽一律保留；單機只有上一回合沒死（社死、掉海）的人保留，死了歸零（v261214.95）；示範畫面照舊歸零
+      c.vx = c.vz = c.kx = c.kz = 0; c.y = 0; c.vy = 0; c.fall = false; c.hitBy = null; c.alive = true; c.face = G.maxf || MAXF;   // G.maxf：開場選的 3 或 5 點面子
       if (G.teams) { const mates = G.chars.filter(e => e.team === c.team), k = mates.indexOf(c), a2 = ((c.team ? -90 : 90) + (k - (mates.length - 1) / 2) * 34) * Math.PI / 180; c.x = Math.cos(a2) * 9.5 * S; c.z = -Math.sin(a2) * 9.5 * S; }   // 團隊：同隊站同一邊，兩隊面對面
       solid(c); solid(c); solid(c);
       c.fx = -c.x * .1; c.fz = -c.z * .1; const l = Math.hypot(c.fx, c.fz) || 1; c.fx /= l; c.fz /= l;
