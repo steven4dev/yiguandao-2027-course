@@ -31,7 +31,7 @@ const inFront = (c, es, L, w) => es.filter(e => { const dx = e.x - c.x, dz = e.z
 
 export default {
   id: 'base',
-  keepUlt: true,   // 多人連線時大招能量跨回合保留，不會因為進下一回合就歸零
+  keepUlt: true,   // 大招能量跨回合保留，不會因為進下一回合就歸零：多人連線一律保留；單機只有那回合沒倒下才保留（v261214.95）
   roster: ROSTER,
   zoneName: ZONE_NAME,
   finalText: '擂台決戰！<small>地面越來越小</small>',
