@@ -64,7 +64,9 @@ export const LEVELS = {
       '#######################',
     ],
     staff: [[3, 9], [19, 7], [17, 9]],   // v19：公關不站講臺正前方，改站左邊牆旁
-    spots: { start: [11, 7], entrance: [13, 9], greet: [7, 9], comfort: [20, 9], hiddens: [[4, 10], [17, 6]] },
+    spots: { start: [11, 7], entrance: [13, 9], greet: [7, 9], comfort: [20, 9], hiddens: [[4, 10], [17, 6]],
+      /* 多人版：人多時多出來的新朋友站在這幾處附近（休閒角前排、右邊空地），單人版用不到 */
+      stand: [[2, 5], [2, 8], [16, 5], [18, 5], [16, 8], [18, 8]] },
     /* 只有 3D 用：大門三格、東邊冰箱和休息區中間的兩格側門（規則上是牆，畫面上開門）。
        v18：大講堂和右邊中間的屏風拿掉、整個打通；男廁和備品往後退一格（貼北牆），右邊多出一排空間。
        v19：女廁往內退一格（兩邊有牆，跟男廁一樣）、左牆往後退一格（去女廁的通道兩格寬）、飲水機往上一格到右上角（跟冰箱隔一格）、文具櫃搬到女廁旁、面向走廊；走廊盡頭留一扇門通往音控室（之後連線版的音控工作）；公關改站左邊 */
@@ -311,6 +313,8 @@ export function tools(rng) {
 
 /* ───────── 地圖 ───────── */
 export const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+export const CLAIM_SEC = 25;   // 多人版：掛名「正在幫忙」幾秒沒進展就拿掉
+export const SHOUTS = { key: '我去拿鑰匙！', mine: '這位交給我', help: '需要幫忙', thanks: '謝謝夥伴 🙏' };   // 多人版快捷喊話（Q28）
 export const SPEED = 7;   // 每秒走幾格（2.5D 的速度，3D 換算成同樣的節奏）
 export function parseLevel(name) {
   const LV = LEVELS[name], MAP = LV.map, seats = [], stations = [];
@@ -319,7 +323,7 @@ export function parseLevel(name) {
 }
 
 /* ───────── 出題：和 2.5D 的 buildWaves 一模一樣（同一個亂數序列出同一組題目） ───────── */
-export function buildWaves(level, mode, rng = Math.random) {
+export function buildWaves(level, mode, rng = Math.random, players = 1) {
   const { rnd, pick, shuffle } = tools(rng);
   const SPOTS = LEVELS[level].spots;
   const desk = level === 'desktop', ch = mode === 'challenge';
@@ -345,11 +349,27 @@ export function buildWaves(level, mode, rng = Math.random) {
   w3.push({ need: take(['tea', 'latte', 'coffee', 'water', 'hotwater', 'toilet']), renew: true });
   w3.push({ need: 'bento', at: pick(SPOTS.hiddens), hidden: true, ask: '（小聲）我…還沒拿到便當，不好意思開口…' });
   w3.push(...extras(['latte', 'water', 'tea', 'coffee', 'toilet', 'hotwater'], desk ? 3 : 2, 8, 28));
+  if (players > 1 && SPOTS.stand) addCrowd([w1, w2, w3], players, ch, rng);
   return [
     { name: '報到時間', intro: '新朋友陸續報到了！剛到的朋友記得先打聲招呼。備品區鎖著，要用先找總務組拿鑰匙。', lock: true, npcs: w1 },
     { name: '課間休息', intro: '下課了！飲料吧可以泡咖啡、調拿鐵。備品區又鎖上了，記得找總務組。', lock: true, npcs: w2 },
     { name: '用餐時間', intro: '開飯囉！早上認識的朋友又有新需要了，也看看角落。備品區再次上鎖。', lock: true, npcs: w3 },
   ];
+}
+/* 多人版：依人數加新朋友（單人不呼叫，亂數順序不變，跟 2.5D 一樣）
+   每波多 round(原本人數 × 倍數)：2 人 ×0.6、3 人 ×1.2、4 人 ×1.8，之後每多一人 +0.35（7 人 ×2.85），每波最多 12 位。
+   多出來的人站在 stand 附近；挑戰模式陸續走進來（delay），輕鬆模式一開始就在。 */
+export const crowdFactor = n => .6 * Math.min(n - 1, 3) + .35 * Math.max(0, n - 4);
+const CROWD = [['note', 'water', 'tea', 'coffee', 'hotwater', 'bao'],
+  ['coat', 'latte', 'sleepy', 'tea', 'coffee', 'note', 'water', 'hotwater', 'toilet'],
+  ['bento', 'bento', 'tea', 'latte', 'coffee', 'water', 'hotwater', 'toilet']];
+function addCrowd(ws, players, ch, rng) {
+  const { pick, rnd } = tools(rng);
+  ws.forEach((w, i) => {
+    const k = Math.min(12, Math.round(w.length * crowdFactor(players)));
+    const extra = Array.from({ length: k }, (_, j) => ({ need: pick(CROWD[i]), at: 'stand', crowd: true, ...(ch ? { delay: rnd(2, 8) + j * rnd(2.5, 4.5) } : {}) }));
+    w.push(...extra);
+  });
 }
 export const totalFor = waves => waves.reduce((s, w) => s + w.npcs.length, 0);
 
@@ -398,6 +418,8 @@ export const timeText = sec => { const m = Math.floor(sec / 60), s = sec % 60; r
      done(npcId, pid)     完成           missed(npcId)    錯過、學長接手
      seat(npcId, x, y)    帶位入座       boost(pid)       喝了運動飲料
      finish(result)       結算
+   多人版另有：gone(id) 加的新朋友離開（畫面要藏起來）　unlocked(pid) 誰打開了備品區　shout(pid, k, npcId?) 快捷喊話（SHOUTS）
+     新朋友 n.helper＝正在幫忙的小天使（pid 或 null），n.crowd＝人多時多出來、站著的新朋友
    位置：格子座標（整數是格子中央，3D 可以給小數）。玩家位置由畫面每幀回報 sim.move(pid, x, y)。
    reach：離目標幾格內才能互動（預設 1.5；3D 可以斜著站，給大一點）
    tune：覆蓋關卡的 patience（等待倍率）、timeScale（稱號時間倍率）、stepBase；3D 走得比 2.5D 慢，用它調難度 */
@@ -411,11 +433,11 @@ export function createSim(o = {}) {
 
   const S = {
     level, mode, running: false, finished: false, time: 0, wave: -1, waveT: 0, nextWaveAt: null,
-    waves: buildWaves(level, mode, rng), queue: [], npcs: [], locked: false,
+    waves: buildWaves(level, mode, rng, nP), queue: [], npcs: [], locked: false,
     hearts: 0, total: 0, missed: 0, thanks: [], faceIdx: 0, hiddenHinted: false, careHint: false, hiddenEarly: false, boostWave: -1,
     staff: STAFF.map((st, i) => ({ ...st, x: LV.staff[i][0], y: LV.staff[i][1], hx: LV.staff[i][0], hy: LV.staff[i][1], next: 1 + rng() * 2 })),
-    players: Array.from({ length: nP }, (_, i) => ({ id: i, x: start[0], y: start[1], tx: start[0], ty: start[1], idle: true,
-      hand: null, qty: 0, follower: null, steps: 0, hints: 0, wrong: 0, items: 0, hearts: 0, distract: 0 })),
+    nP, players: Array.from({ length: nP }, (_, i) => ({ id: i, x: start[0], y: start[1], tx: start[0], ty: start[1], idle: true,
+      hand: null, qty: 0, follower: null, steps: 0, hints: 0, wrong: 0, items: 0, hearts: 0, distract: 0, shouts: 0 })),
     timers: [],
   };
   S.total = totalFor(S.waves);
@@ -433,12 +455,46 @@ export function createSim(o = {}) {
   const freeSeats = () => L.seats.filter(([x, y]) => !npcAt(x, y) && !S.npcs.some(n => n.home && n.home[0] === x && n.home[1] === y));
   function freeNear(x, y) {
     const occupied = (a, b) => S.players.some(p => { const [px, py] = tileOf(p); return px === a && py === b; });
-    if (!occupied(x, y) && walkable(x, y)) return [x, y];
+    const ok = (a, b) => walkable(a, b) && !occupied(a, b) && (S.nP < 2 || keepsOpen(a, b));
+    if (ok(x, y)) return [x, y];
     for (let r = 1; r < 4; r++) for (const [dx, dy] of DIRS) {
       const nx = x + dx * r, ny = y + dy * r;
-      if (walkable(nx, ny) && !occupied(nx, ny)) return [nx, ny];
+      if (ok(nx, ny)) return [nx, ny];
     }
+    if (S.nP > 1) { if (!occupied(x, y) && walkable(x, y)) return [x, y]; for (let r = 1; r < 4; r++) for (const [dx, dy] of DIRS) if (walkable(x + dx * r, y + dy * r) && !occupied(x + dx * r, y + dy * r)) return [x + dx * r, y + dy * r]; }
     return [x, y];
+  }
+  /* 多人版：多出來的新朋友找一格站（stand 附近、九宮格內），不擋站點、不貼著別人；都滿了回 null（等一下再來） */
+  function freeStand() {
+    const stationNear = (x, y) => L.stations.some(st => Math.abs(st.x - x) <= 1 && Math.abs(st.y - y) <= 1);
+    const taken = (x, y) => S.players.some(p => { const [px, py] = tileOf(p); return px === x && py === y; }) || S.npcs.some(n => n.state !== 'following' && Math.abs(n.x - x) + Math.abs(n.y - y) < 2);
+    const opts = [];
+    for (const [sx, sy] of SPOTS.stand || []) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const x = sx + dx, y = sy + dy;
+      if (tileAt(x, y) === '.' && walkable(x, y) && !reserved(x, y) && !stationNear(x, y) && !taken(x, y) && !opts.some(o => o[0] === x && o[1] === y)) opts.push([x, y]);
+    }
+    const ok = opts.filter(([x, y]) => keepsOpen(x, y));
+    return ok.length ? ok[Math.floor(rng() * ok.length)] : null;
+  }
+  /* 多人版：(x, y) 被站住之後，其他能走的格子還連在一起嗎？（不讓新朋友＋執事把小天使圍在角落出不來） */
+  function keepsOpen(bx, by, ux, uy) {
+    const free = (x, y) => !(x === bx && y === by) && (walkable(x, y) || (x === ux && y === uy && !solidTile(x, y) && !npcAt(x, y)));
+    let all = 0, first = null;
+    for (let y = 0; y < MAP.length; y++) for (let x = 0; x < MAP[y].length; x++) if (free(x, y)) { all++; first = first || [x, y]; }
+    if (!first) return false;
+    const seen = new Set([first.join(',')]), q = [first];
+    while (q.length) { const [x, y] = q.pop(); for (const [dx, dy] of DIRS) { const nx = x + dx, ny = y + dy, k = nx + ',' + ny; if (!seen.has(k) && free(nx, ny)) { seen.add(k); q.push([nx, ny]); } } }
+    return seen.size === all;
+  }
+  /* 多人版：小天使從起點附近錯開出發 */
+  if (nP > 1) {
+    const offs = [[0, 0], [1, 0], [-1, 0], [0, -1], [2, 0], [-2, 0], [1, -1], [-1, -1], [3, 0], [-3, 0]];
+    let k = 0;
+    for (const p of S.players) {
+      while (k < offs.length && !walkable(start[0] + offs[k][0], start[1] + offs[k][1])) k++;
+      const o = offs[k++] || [0, 0];
+      p.x = p.tx = start[0] + o[0]; p.y = p.ty = start[1] + o[1];
+    }
   }
   const openCount = (x, y) => DIRS.filter(([dx, dy]) => !solidTile(x + dx, y + dy)).length;
   const reserved = (x, y) => [SPOTS.entrance, SPOTS.greet, SPOTS.greet2, SPOTS.comfort, ...SPOTS.hiddens].filter(Boolean).some(([a, b]) => a === x && b === y);
@@ -473,11 +529,12 @@ export function createSim(o = {}) {
     }
     let pos;
     if (d.seat || d.renew) { const fs = freeSeats(); if (!fs.length) return false; pos = fs[Math.floor(rng() * fs.length)]; }
+    else if (d.at === 'stand') { pos = freeStand(); if (!pos) return false; }
     else { const sp = Array.isArray(d.at) ? d.at : SPOTS[d.at]; if (!sp) return false; pos = freeNear(...sp); }
     const limit = limitFor(d.need, d.hidden);
     const f = FACES[S.faceIdx++ % FACES.length];
     const n = { id: ++npcSeq, x: pos[0], y: pos[1], need: d.need, face: f[0], gender: f[1], state: 'wait', wave: i,
-      hidden: !!d.hidden, revealed: !d.hidden, ask: d.ask || askFor(d.need), born: S.time, spawn: S.time, prog: 0, limit, left: limit, helper: null };
+      hidden: !!d.hidden, revealed: !d.hidden, ask: d.ask || askFor(d.need), born: S.time, spawn: S.time, prog: 0, limit, left: limit, helper: null, crowd: !!d.crowd };
     S.npcs.push(n);
     emit('spawn', n.id);
     return true;
@@ -496,11 +553,11 @@ export function createSim(o = {}) {
   }
   function checkWaveEnd() {
     const settled = waveNpcs().every(m => m.state === 'done' || m.state === 'missed');
-    if (settled && !S.queue.some(q => q.wave === S.wave)) { S.nextWaveAt = S.time + 1.3; return true; }
+    if (settled && !S.queue.some(q => q.wave === S.wave && !q.done)) { S.nextWaveAt = S.time + 1.3; return true; }
     return false;
   }
   function miss(n) {
-    n.state = 'missed'; S.missed++;
+    n.state = 'missed'; S.missed++; n.helper = null; leaveLater(n);
     for (const p of S.players) if (p.follower === n) p.follower = null;
     sfx('no');
     emit('missed', n.id);
@@ -509,6 +566,7 @@ export function createSim(o = {}) {
     checkWaveEnd();
   }
   function complete(n, p, used) {
+    if (S.nP > 1) n.helper = null;
     n.state = 'done'; n.doneAt = S.time; n.helped = true; n.helpedBy = p.id;
     S.hearts++; p.hearts++; emit('hearts'); sfx('yay');
     const line = thankLine(n.hidden ? 'hidden' : n.need === 'sleepy' ? used : n.need);
@@ -516,11 +574,14 @@ export function createSim(o = {}) {
     if (used) p.items++;
     emit('done', n.id, p.id);
     emit('say', npcWho(n), line);
+    leaveLater(n);
     if (!checkWaveEnd()) {
       const left = waveNpcs().filter(m => m.state === 'wait' && m.revealed);
       hint(left.length ? '還有人需要幫忙，看看誰頭上有泡泡。' : '泡泡都處理完了…真的每個人都照顧到了嗎？');
     }
   }
+  /* 多人版加的新朋友照顧好（或錯過）之後走去大殿，讓出站的位置給下一位 */
+  function leaveLater(n) { if (n.crowd) after(3, () => { n.gone = true; n.x = n.y = -9; emit('gone', n.id); }); }
   const noteReveal = () => { if (!S.hiddenHinted && !S.careHint) S.hiddenEarly = true; };
 
   /* 手上的東西 */
@@ -554,7 +615,7 @@ export function createSim(o = {}) {
         return openChoice(p, 'T', '🚰 飲水機：要裝什麼？', TAP);
       case 'B':
         if (S.locked) {
-          if (p.hand === 'key') { S.locked = false; p.hand = null; emit('hand', p.id); sfx('unlock', p); meSay(p, '🔓 備品區打開了！'); return openChoice(p, 'B', '🧺 備品區：要拿哪一樣？', SUPPLIES); }
+          if (p.hand === 'key') { S.locked = false; p.hand = null; emit('hand', p.id); sfx('unlock', p); meSay(p, '🔓 備品區打開了！'); emit('unlocked', p.id); return openChoice(p, 'B', '🧺 備品區：要拿哪一樣？', SUPPLIES); }
           sfx('no', p); return meSay(p, '🔒 備品區鎖住了，去找總務組拿鑰匙。');
         }
         return openChoice(p, 'B', '🧺 備品區：要拿哪一樣？', SUPPLIES);
@@ -625,12 +686,22 @@ export function createSim(o = {}) {
     for (const st of S.staff) {
       if (S.time < st.next) continue;
       st.next = S.time + rnd(1.5, 4);
-      if (S.players.some(p => near(p, st.x, st.y, 1.5))) continue;
+      // 多人版：執事站的位置把別人圍住了，就算有小天使在旁邊也要讓開
+      const stuck = S.nP > 1 && !keepsOpen(-1, -1);
+      if (!stuck && S.players.some(p => near(p, st.x, st.y, 1.5))) continue;
       const opts = DIRS.map(([dx, dy]) => [st.x + dx, st.y + dy]).filter(([x, y]) =>
         walkable(x, y) && Math.abs(x - st.hx) + Math.abs(y - st.hy) <= 2 && openCount(x, y) >= 3 && !reserved(x, y) &&
-        !S.players.some(p => { const [px, py] = tileOf(p); return (px === x && py === y) || (p.tx === x && p.ty === y); }));
+        !S.players.some(p => { const [px, py] = tileOf(p); return (px === x && py === y) || (p.tx === x && p.ty === y); }) &&
+        (S.nP < 2 || keepsOpen(x, y, st.x, st.y)));
       if (opts.length) { const [x, y] = opts[Math.floor(rng() * opts.length)]; st.x = x; st.y = y; }
     }
+  }
+
+  /* 多人版「某某正在幫忙」：找過他、問過需要、送錯東西的那位就掛名；完成、錯過或 CLAIM_SEC 秒沒進展就拿掉。
+     掛名只是提醒：別人先送到一樣算完成（先送到的人完成，後到的人東西留在手上） */
+  function claim(n, p) {
+    if (S.nP < 2 || n.state !== 'wait') return;
+    if (n.helper == null || n.helper === p.id || S.time - (n.helpAt || 0) > CLAIM_SEC) { n.helper = p.id; n.helpAt = S.time; }
   }
 
   /* 新朋友 */
@@ -646,7 +717,7 @@ export function createSim(o = {}) {
       emit('say', npcWho(n), '謝謝！我跟著你走～');
       return hint('點一張發金光的空椅子，帶他入座。', p);
     }
-    if (n.need === 'comfort') { emit('say', npcWho(n), n.ask); return hint('站在他身邊別走開，陪他一下下。', p); }
+    if (n.need === 'comfort') { claim(n, p); emit('say', npcWho(n), n.ask); return hint('站在他身邊別走開，陪他一下下。', p); }
     if (n.need === 'toilet') {
       if (p.follower) return emit('say', npcWho(n), '你正在帶另一位朋友，等等再麻煩你～');
       n.home = [n.x, n.y]; n.state = 'following'; p.follower = n; n.helper = p.id;
@@ -655,6 +726,7 @@ export function createSim(o = {}) {
     }
     if (n.need === 'greet') {
       if (n.talking) return;
+      claim(n, p);
       meSay(p, '你：早安，歡迎你來！吃過早餐了嗎？');
       const r = rng();
       const [need, ask] = r < .6 ? ['bao', pick(['還沒耶…早上趕著出門。', '還沒，肚子正在叫…'])]
@@ -665,10 +737,11 @@ export function createSim(o = {}) {
     }
     const ok = nd.items || [nd.item];
     if (ok.includes(p.hand)) {
-      if (nd.qty && p.qty < nd.qty) return emit('say', npcWho(n), '謝謝！不過一顆好像不太夠…可以再一顆嗎？');
+      if (nd.qty && p.qty < nd.qty) { claim(n, p); return emit('say', npcWho(n), '謝謝！不過一顆好像不太夠…可以再一顆嗎？'); }
       const used = p.hand;
       p.hand = null; p.qty = 0; emit('hand', p.id); return complete(n, p, used);
     }
+    claim(n, p);
     const want = ok.map(k => ITEMS[k].e + ITEMS[k].n).join('或');
     if (p.hand && nd.wrong && nd.wrong[p.hand]) { sfx('no', p); p.wrong++; return emit('say', npcWho(n), nd.wrong[p.hand]); }
     if (p.hand) { sfx('no', p); p.wrong++; return emit('say', npcWho(n), `這是${ITEMS[p.hand].n}…我需要的是${want}。`); }
@@ -710,6 +783,8 @@ export function createSim(o = {}) {
       if (!live() || !p || !STATIONS[c] || !near(p, x, y)) return false;
       useStation(p, c); return true;
     },
+    /* 多人版：電腦代打要去幫某位新朋友時先掛名（不喊話） */
+    mark(pid, npcId) { const p = P(pid), n = S.npcs.find(m => m.id === npcId); if (live() && p && n) claim(n, p); },
     choose(pid, item) { const p = P(pid); return !!(live() && p && choose(p, item)); },
     talkStaff(pid, id) {
       const p = P(pid), st = S.staff.find(s => s.id === id);
@@ -729,6 +804,14 @@ export function createSim(o = {}) {
       meSay(p, `${ITEMS[p.hand].e}${ITEMS[p.hand].n}放回去了。`);
       p.hand = null; p.qty = 0; emit('hand', p.id); sfx('drop', p); return true;
     },
+    /* 多人版快捷喊話：k＝SHOUTS 的代號；mine（這位交給我）可以帶新朋友 id 掛名。每人 1.5 秒一次 */
+    shout(pid, k, npcId) {
+      const p = P(pid); if (!live() || !p || !SHOUTS[k]) return false;
+      if (S.time - (p.shoutAt ?? -9) < 1.5) return false;
+      p.shoutAt = S.time; p.shouts++;
+      if (k === 'mine' && npcId != null) { const n = S.npcs.find(m => m.id === npcId); if (n) { n.helper = null; claim(n, p); } }
+      emit('shout', p.id, k, npcId ?? null); return true;
+    },
     /* 屋外裝飾：分心次數；vend＝隱藏運動飲料（每波一罐，2 倍速） */
     deco(pid, id) {
       const p = P(pid); if (!live() || !p) return false;
@@ -745,6 +828,7 @@ export function createSim(o = {}) {
       wanderStaff();
       for (const n of S.npcs) {
         if (n.state !== 'wait') continue;
+        if (S.nP > 1 && n.helper != null && S.time - (n.helpAt || 0) > CLAIM_SEC) n.helper = null;
         if (!n.revealed && S.players.some(p => { const [px, py] = tileOf(p); return Math.abs(n.x - px) + Math.abs(n.y - py) <= 2; })) {
           n.revealed = true; n.born = S.time; noteReveal(); sfx('pop'); emit('say', npcWho(n), n.ask);
         }
@@ -791,7 +875,7 @@ export function createSim(o = {}) {
     const per = S.players.map(p => {
       const r = { stars, hiddenEarly: S.hiddenEarly, hearts: solo ? S.hearts : p.hearts, total: S.total, steps: p.steps, hints: p.hints, sec };
       const k = stepWordKey(r.steps, r.hearts, LV.stepBase);
-      return { pid: p.id, title: angelTitle(r, LV), hearts: r.hearts, steps: p.steps, items: p.items, hints: p.hints, wrong: p.wrong, distract: p.distract,
+      return { pid: p.id, title: angelTitle(r, LV), hearts: r.hearts, steps: p.steps, items: p.items, hints: p.hints, wrong: p.wrong, distract: p.distract, shouts: p.shouts,
         stepWord: k ? pick(STEP_WORDS[k]) : '下次一起走進會場，看看誰需要幫忙吧！', distance: distanceText(p.steps), meters: Math.round(p.steps * .6) };
     });
     const seen = new Set();
