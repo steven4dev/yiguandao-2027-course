@@ -50,6 +50,8 @@
 
 新增心魔時先填這一列再寫程式；招式數值在 `ET`，造型在 `spawnEnemy`，動作在 `foeAnim`。
 
+材質（v261214.6，比照拂塵試煉 3D 塵靈）：身體用 `foeMat(type)`，MeshPhysical＋絨毛貼圖 `FOE_SPECK`、凹凸 `FOE_BUMP`、sheen、輪廓光（onBeforeCompile），底色在 `FOE_BODY`；手腳和身體同一個材質。臉 `FACE_GEO` 是身體形狀的複本、從正面投影臉貼圖，掛在 body 底下。不要再用暗色底＋大量 emissive，會變回半透明史萊姆。
+
 ## 島上圖鑑（?gallery，v261213.3）
 - 網址加 `?gallery`（或 `?gallery=編號`，從 0 數起）進圖鑑模式：G.state = 'gallery'，不跑遊戲更新，只跑世界動畫和鏡頭。
 - 清單在 `GAL_ITEMS`（名字、類別、一句說明、中心座標、看的高度、繞圈半徑、鏡頭高度）。島上加了新房子或改了位置，記得同步改這張表。
