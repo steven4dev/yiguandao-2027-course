@@ -458,7 +458,7 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
   </div>
 </div>
 <div id="cvLoad">玄關開啟中…</div>
-<div class="ver">v261213.5</div>
+<div class="ver">v261214.1</div>
 <script type="module">
 /* ═══════════════════════════════════════════════════════════════
    全真群島：玄關錄《聖凡兼修傳》（Demo 打樣）
@@ -845,8 +845,59 @@ function buildPlants() {
 /* ═════════════ 建築 ═════════════ */
 const M_RED = lam('#c8352b'), M_REDD = lam('#8a2018'), M_WOOD = lam('#7a4a2e'), M_STONE = lam('#a89e94', { flatShading: true }), M_STONED = lam('#7a7068', { flatShading: true }), M_CREAM = lam('#f2e6c8');
 const M_GOLD = std('#ffcf5a', { metalness: 0.8, roughness: 0.3, emissive: '#3a2500' }), M_ROOF = lam('#d9822a', { flatShading: true }), M_ROOFJ = lam('#2f9a82', { flatShading: true });
-const ROOFG = new THREE.ConeGeometry(1, 1, 4); ROOFG.rotateY(Math.PI / 4);
-function roof(p, w, d, h, mat, x, y, z) { const m = add(p, ROOFG, mat, x, y + h / 2, z); m.scale.set(w / 1.4142, h, d / 1.4142); return m; }
+/* 古建築屋頂：凹弧屋面、四角翹起、一列列筒瓦、正脊與垂脊、兩端鴟吻（幾何依尺寸快取，材質依原色快取） */
+let TILE_TX = null;
+function tileTex() {   // 灰白筒瓦貼圖，乘上屋頂原色：一條條瓦壟＋一道道瓦列
+  if (TILE_TX) return TILE_TX; const c = mk(128, 128), g = c.getContext('2d');
+  g.fillStyle = '#8c8c8c'; g.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 4; i++) { const x = i * 32; const gr = g.createLinearGradient(x, 0, x + 32, 0); gr.addColorStop(0, '#6a6a6a'); gr.addColorStop(0.25, '#f4f4f4'); gr.addColorStop(0.55, '#d8d8d8'); gr.addColorStop(0.85, '#7a7a7a'); gr.addColorStop(1, '#5a5a5a'); g.fillStyle = gr; g.fillRect(x + 4, 0, 18, 128); }
+  for (let j = 0; j < 4; j++) { const y = j * 32 + 30; g.fillStyle = 'rgba(40,30,25,.55)'; g.fillRect(0, y, 128, 3); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(0, y - 2, 128, 2); }
+  TILE_TX = texOf(c, true); return TILE_TX;
+}
+const ROOF_MATS = new Map();
+function roofMats(mat) {   // 每種屋頂色各做一套：瓦面、簷口底、屋脊
+  let m = ROOF_MATS.get(mat); if (m) return m;
+  const base = mat.color.clone();
+  m = { tile: lam(base, { map: tileTex() }), under: lam(base.clone().multiplyScalar(0.42)), ridge: lam(base.clone().multiplyScalar(0.62)) };
+  ROOF_MATS.set(mat, m); return m;
+}
+const ROOF_GEO = new Map();
+function roofGeo(w, d, h) {
+  const key = w.toFixed(2) + ',' + d.toFixed(2) + ',' + h.toFixed(2); let G = ROOF_GEO.get(key); if (G) return G;
+  const A = w / 2, B = d / 2, R = Math.min(A, B), thk = clamp(h * 0.09, 0.07, 0.26), pitch = clamp(R * 0.13, 0.14, 0.42);
+  const NE = 7, NQ = clamp(Math.round(Math.max(A, B) / pitch / 2.2), 6, 18);
+  const Y = (e, q) => { const t = e / R; return h * (0.3 * t + 0.7 * t * t) + h * 0.26 * (1 - t) * (1 - t) * Math.pow(Math.abs(q), 4); };
+  // 四片屋面：前後兩片沿 x、左右兩片沿 z；e 是離簷口的距離，q 是沿簷口 -1..1
+  const faces = [[0, 1], [0, -1], [1, 1], [1, -1]];
+  const P = (ax, s, e, q) => ax === 0 ? [q * (A - e), s * (B - e)] : [s * (A - e), q * (B - e)];
+  const top = [], topUV = [], topI = [], und = [], undI = [], fas = [], fasI = [];
+  for (const [ax, s] of faces) {
+    const flip = (ax === 0) === (s > 0); const b0 = top.length / 3;
+    for (let i = 0; i <= NE; i++) { const e = R * i / NE; for (let j = 0; j <= NQ; j++) { const q = -1 + 2 * j / NQ; const [x, z] = P(ax, s, e, q); const y = Y(e, q); top.push(x, y, z); und.push(x, y - thk, z); topUV.push((ax === 0 ? x : z) / pitch, e / pitch * 0.62); } }
+    for (let i = 0; i < NE; i++) for (let j = 0; j < NQ; j++) { const a = b0 + i * (NQ + 1) + j, b = a + 1, c = a + NQ + 1, dd = c + 1; if (flip) { topI.push(a, b, c, b, dd, c); undI.push(a, c, b, b, c, dd); } else { topI.push(a, c, b, b, c, dd); undI.push(a, b, c, b, dd, c); } }
+    // 簷口立面一圈
+    const f0 = fas.length / 3; for (let j = 0; j <= NQ; j++) { const q = -1 + 2 * j / NQ; const [x, z] = P(ax, s, 0, q); const y = Y(0, q); fas.push(x, y, z, x, y - thk, z); }
+    for (let j = 0; j < NQ; j++) { const a = f0 + j * 2, b = a + 1, c = a + 2, dd = a + 3; if (flip) fasI.push(a, b, c, b, dd, c); else fasI.push(a, c, b, b, c, dd); }
+  }
+  const mkG = (pos, idx, uv) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g; };
+  G = { top: mkG(top, topI, topUV), under: mkG(und.concat(fas), undI.concat(fasI.map((v) => v + und.length / 3))), A, B, R, h, Y, ridges: [] };
+  // 垂脊：屋脊端點順著四條斜脊下到翹角
+  const rr = clamp(R * 0.035, 0.035, 0.16);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const pts = []; for (let i = 0; i <= 10; i++) { const e = R * (1 - i / 10); pts.push(new THREE.Vector3(sx * (A - e), Y(e, 1) + rr * 0.6, sz * (B - e))); } G.ridges.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, rr, 6, false)); }
+  G.rr = rr; ROOF_GEO.set(key, G); return G;
+}
+function roof(p, w, d, h, mat, x, y, z) {
+  const g = new THREE.Group(); g.position.set(x, y, z); p.add(g);
+  const G = roofGeo(w, d, h), M = roofMats(mat), rr = G.rr;
+  add(g, G.top, M.tile); add(g, G.under, M.under); for (const t of G.ridges) add(g, t, M.ridge);
+  const L = Math.abs(G.A - G.B), k = clamp(G.R * 0.3, 0.16, 1.1);
+  if (L > 0.05) {   // 正脊＋兩端鴟吻
+    const alongX = G.A > G.B; const rb = box(g, alongX ? L * 2 + rr * 2 : rr * 3, rr * 3.2, alongX ? rr * 3 : L * 2 + rr * 2, M.ridge, 0, h + rr * 1.2, 0);
+    for (const s of [-1, 1]) { const ex = alongX ? s * L : 0, ez = alongX ? 0 : s * L; const cw = box(g, alongX ? k * 0.32 : k * 0.22, k * 0.7, alongX ? k * 0.22 : k * 0.32, M.ridge, ex, h + k * 0.42, ez); if (alongX) cw.rotation.z = -s * 0.25; else cw.rotation.x = s * 0.25; const tl = add(g, SPH, M.ridge, ex - (alongX ? s * k * 0.14 : 0), h + k * 0.8, ez - (alongX ? 0 : s * k * 0.14)); tl.scale.setScalar(k * 0.16); }
+  } else { cyl(g, k * 0.18, k * 0.3, M.ridge, 0, h + k * 0.1, 0, 8); add(g, SPH, M.ridge, 0, h + k * 0.38, 0).scale.setScalar(k * 0.17); }
+  if (G.R > 2) for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (let i = 1; i <= 3; i++) { const e = G.R * (0.06 + i * 0.07); add(g, SPH, M.ridge, sx * (G.A - e), G.Y(e, 1) + rr * 2.2, sz * (G.B - e)).scale.set(rr * 1.4, rr * 2.4, rr * 1.4); }   // 垂脊上一排小走獸
+  return g;
+}
 function lantern(p, x, y, z, s = 0.5, c = '#ff5a3a', gc = '#ff9a5a') {
   const g = new THREE.Group(); g.position.set(x, y, z); p.add(g);
   add(g, SPH, new THREE.MeshBasicMaterial({ color: c }), 0, 0, 0).scale.set(s * 0.8, s, s * 0.8);
@@ -866,8 +917,8 @@ function stoneLamp(x, z) {
 }
 function signboard(parent, text, x, y, z, size = 0.7) { const s = label(text, { size }); s.position.set(x, y, z); parent.add(s); return s; }
 /* 建物細節共用：翹起的簷角、窗格貼圖、香爐 */
-const EAVEG = new THREE.ConeGeometry(0.16, 0.9, 6);
-function eaves(p, w, d, y, mat = M_GOLD) { for (const [cx, cz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const h = add(p, EAVEG, mat, cx * w / 2, y + 0.25, cz * d / 2); h.rotation.set(cz * 0.7, 0, -cx * 0.7); const b = add(p, SPH, M_GOLD, cx * (w / 2 + 0.05), y - 0.25, cz * (d / 2 + 0.05)); b.scale.set(0.08, 0.14, 0.08); } }
+function eaves(p, w, d, y, h) {   // 翹角尖端一顆金套獸，底下掛一只風鈴（翹起高度與 roof() 一致）
+  const ty = y + h * 0.26; for (const [cx, cz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { add(p, SPH, M_GOLD, cx * w / 2, ty - 0.04, cz * d / 2).scale.set(0.13, 0.1, 0.13); cyl(p, 0.015, 0.3, M_GOLD, cx * w / 2, ty - 0.3, cz * d / 2, 4); add(p, SPH, M_GOLD, cx * w / 2, ty - 0.5, cz * d / 2).scale.set(0.08, 0.13, 0.08); } }
 let LATTICE_TX = null;
 function latticeTex() { if (LATTICE_TX) return LATTICE_TX; const c = mk(128, 320), g = c.getContext('2d'); g.strokeStyle = '#5a2a14'; g.lineWidth = 7; g.strokeRect(4, 4, 120, 312); g.lineWidth = 4; for (let i = 1; i < 4; i++) { g.beginPath(); g.moveTo(i * 32, 0); g.lineTo(i * 32, 320); g.stroke(); } for (let j = 1; j < 10; j++) { g.beginPath(); g.moveTo(0, j * 32); g.lineTo(128, j * 32); g.stroke(); } g.lineWidth = 3; for (let j = 0; j < 5; j++) { g.beginPath(); g.arc(64, 32 + j * 64, 14, 0, TAU); g.stroke(); } LATTICE_TX = texOf(c); return LATTICE_TX; }
 function lattice(p, w, h, x, y, z) { return add(p, new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: latticeTex(), transparent: true }), x, y, z); }
@@ -881,21 +932,28 @@ function censer(p, x, z, wx, wz) {   // 三足香爐，冒細細的煙
 }
 function stripeTex(a, b) { const c = mk(64, 64), g = c.getContext('2d'); for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? b : a; g.fillRect(i * 8, 0, 8, 64); } return texOf(c, true); }
 
+// 布棚：後高前低、前緣靠木桿拉直，兩柱之間的布面微微下垂（所有攤位共用一份幾何）
+const AWN_Y = (x, z) => { const k = Math.sin(Math.PI * (z + 1.2) / 2.4); return 2.8 - 0.42 * (z + 1.2) / 2.4 - 0.08 * (1 - (x / 1.75) ** 2) * k + 0.05 * k; };
+const AWN_FRONT = (x) => AWN_Y(x, 1.2);
+let AWN_G = null;
+function awningGeo() { if (AWN_G) return AWN_G; const g = new THREE.PlaneGeometry(3.5, 2.4, 14, 6); g.rotateX(-Math.PI / 2); const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, AWN_Y(p.getX(i), p.getZ(i))); g.computeVertexNormals(); AWN_G = g; return g; }
 function makeStall(x, z, ry, a = '#c8352b', b = '#f2e6c8', goods = '#ffb23a', name = '') {
   const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) cyl(g, 0.1, 2.5, M_WOOD, sx * 1.5, 1.25, sz * 0.9, 6);
-  const aw = box(g, 3.5, 0.12, 2.4, new THREE.MeshLambertMaterial({ map: stripeTex(a, b) }), 0, 2.55, 0); aw.rotation.x = 0.2; aw.material.map.repeat.set(2, 1);
+  for (const sx of [-1, 1]) { cyl(g, 0.1, 2.45, M_WOOD, sx * 1.5, 1.225, 0.9, 6); cyl(g, 0.1, 2.85, M_WOOD, sx * 1.5, 1.425, -0.9, 6); add(g, SPH, M_GOLD, sx * 1.5, 2.92, -0.9).scale.setScalar(0.11); }
+  const awT = stripeTex(a, b); awT.repeat.set(2.5, 1); add(g, awningGeo(), new THREE.MeshLambertMaterial({ map: awT, side: THREE.DoubleSide }));
+  const rod = cyl(g, 0.045, 3.6, M_WOOD, 0, AWN_FRONT(0) - 0.05, 1.22, 6); rod.rotation.z = Math.PI / 2; for (const sx of [-1, 1]) add(g, SPH, M_GOLD, sx * 1.82, AWN_FRONT(sx * 1.75) - 0.05, 1.22).scale.setScalar(0.07);
+  box(g, 3.2, 0.12, 1.0, lam('#4a2c1c'), 0, 0.06, 0.2); for (let i = -2; i <= 2; i++) box(g, 0.06, 0.62, 0.03, lam('#4a2c1c'), i * 0.72, 0.35, 0.66);
   box(g, 3.1, 0.9, 0.9, M_WOOD, 0, 0.45, 0.2); box(g, 3.2, 0.08, 1.1, M_REDD, 0, 0.92, 0.2);
   for (let i = 0; i < 6; i++) add(g, SPH, lam(goods), -1.2 + i * 0.5, 1.12, 0.2).scale.setScalar(0.17);
-  lantern(g, -1.5, 2.25, 1.05, 0.28); lantern(g, 1.5, 2.25, 1.05, 0.28);
+  lantern(g, -1.5, 2.02, 1.05, 0.28); lantern(g, 1.5, 2.02, 1.05, 0.28);
   // 細節：遮陽棚前緣一排波浪垂邊、櫃台鋪布、兩個竹籃、棚下暖光
   const val = lam(a, { side: THREE.DoubleSide }), valG = new THREE.CircleGeometry(0.2, 10, Math.PI, Math.PI);
-  for (let i = 0; i < 9; i++) add(g, valG, val, -1.6 + i * 0.4, 2.3, 1.21);
+  for (let i = 0; i < 9; i++) add(g, valG, val, -1.6 + i * 0.4, AWN_FRONT(-1.6 + i * 0.4) - 0.04, 1.21);
   box(g, 3.24, 0.03, 1.14, lam(b), 0, 0.97, 0.2); box(g, 3.24, 0.32, 0.03, lam(b), 0, 0.82, 0.78);
   for (const [bx, bz] of [[-2.1, 0.9], [2.1, 1.0]]) { cyl(g, 0.38, 0.42, lam('#c89a5a'), bx, 0.21, bz, 10); for (let k = 0; k < 4; k++) add(g, SPH, lam(goods), bx + Math.cos(k * 1.7) * 0.18, 0.5, bz + Math.sin(k * 1.7) * 0.18).scale.setScalar(0.14); }
   glow('#ffb870', 4.2, 0, 1.6, 0.6, g, 0.28);
   // 細節：棚架橫樑、後面一片布簾、價目木牌、兩張小板凳、旁邊一根掛布招的竹竿
-  for (const sz of [-1, 1]) box(g, 3.1, 0.1, 0.1, M_WOOD, 0, 2.42, sz * 0.9); for (const sx of [-1, 1]) box(g, 0.1, 0.1, 1.9, M_WOOD, sx * 1.5, 2.42, 0);
+  box(g, 3.1, 0.1, 0.1, M_WOOD, 0, 2.37, 0.9); box(g, 3.1, 0.1, 0.1, M_WOOD, 0, 2.63, -0.9); for (const sx of [-1, 1]) box(g, 0.1, 0.1, 1.9, M_WOOD, sx * 1.5, 2.53, 0).rotation.x = 0.17;
   box(g, 2.9, 1.25, 0.04, lam(a), 0, 1.75, -0.92); box(g, 2.9, 0.12, 0.06, lam(b), 0, 2.32, -0.9);
   for (let i = -1; i <= 1; i++) box(g, 0.34, 0.5, 0.03, lam('#e8d6a8'), i * 0.7, 1.95, 1.0);
   for (const sx of [-1, 1]) { cyl(g, 0.22, 0.06, M_WOOD, sx * 0.9, 0.5, 1.65, 10); cyl(g, 0.12, 0.48, M_WOOD, sx * 0.9, 0.24, 1.65, 6); }
@@ -941,7 +999,7 @@ function makeGate() {   // 凡聖界門（牌樓）
   const g = new THREE.Group(); scene.add(g);
   for (const sz of [-1, 1]) { cyl(g, 0.5, 6.4, M_RED, 0, 3.2, sz * 5.2, 12); cyl(g, 0.75, 0.5, M_STONE, 0, 0.25, sz * 5.2, 10); box(g, 1.4, 1.2, 1.4, M_STONE, 0, 0.6, sz * 5.2); cyl(g, 0.56, 0.18, M_GOLD, 0, 5.5, sz * 5.2, 12); lantern(g, 0, 2.6, sz * 5.2 + sz * 0.9, 0.34, '#ff4a2a', '#ff9a5a'); lantern(g, 0, 2.6, sz * 5.2 - sz * 0.9, 0.3, '#3ad0b0', '#7fffd8'); col(0, sz * 5.2, 0.9); }
   box(g, 1.0, 0.7, 12.6, M_REDD, 0, 6.2, 0); box(g, 0.6, 0.4, 12.2, M_GOLD, 0, 5.75, 0);
-  roof(g, 3.2, 14.4, 1.7, M_ROOF, 0, 6.5, 0); roof(g, 2.2, 10, 1.3, M_ROOFJ, 0, 8.0, 0); add(g, SPH, M_GOLD, 0, 9.5, 0).scale.setScalar(0.35);
+  roof(g, 3.2, 14.4, 1.7, M_ROOF, 0, 6.5, 0); box(g, 1.7, 1.2, 9.4, M_REDD, 0, 7.5, 0); box(g, 1.76, 0.12, 9.5, M_GOLD, 0, 8.02, 0); roof(g, 2.2, 10, 1.3, M_ROOFJ, 0, 8.0, 0); add(g, SPH, M_GOLD, 0, 9.65, 0).scale.setScalar(0.32);
   for (const sx of [-1, 1]) plaque(g, '凡聖界門', 4.4, 1.15, sx * 0.62, 6.05, 0, sx * Math.PI / 2);
   // 細節：簷下一排斗拱、柱頂雀替、柱腳抱鼓石、柱上對聯、四角翹簷和風鈴
   for (let i = -6; i <= 6; i++) { if (Math.abs(i) < 3) continue; box(g, 1.3, 0.2, 0.34, i % 2 ? M_GOLD : M_REDD, 0, 6.45, i * 1.0); }
@@ -950,7 +1008,7 @@ function makeGate() {   // 凡聖界門（牌樓）
     for (const sx of [-1, 1]) { box(g, 0.7, 1.0, 0.56, M_STONE, sx * 1.15, 0.5, sz * 5.2); const dr = cyl(g, 0.56, 0.36, M_STONE, sx * 1.15, 1.5, sz * 5.2, 16); dr.rotation.x = Math.PI / 2; cyl(g, 0.3, 0.38, M_STONED, sx * 1.15, 1.5, sz * 5.2, 12).rotation.x = Math.PI / 2;
       plaque(g, sz < 0 ? '聖凡兼修' : '返本還原', 0.62, 3.0, sx * 0.56, 3.3, sz * 5.2, sx * Math.PI / 2, { vert: true }); }
   }
-  eaves(g, 3.2, 14.4, 6.5); eaves(g, 2.2, 10, 8.0);
+  eaves(g, 3.2, 14.4, 6.5, 1.7); eaves(g, 2.2, 10, 8.0, 1.3);
   glow('#ff9a5a', 10, -2, 3, 0, g, 0.22); glow('#7fffd8', 10, 2, 3, 0, g, 0.22);
   // 盤纏結界（備齊開荒行囊才會開）
   const c = mk(256, 256), cg = c.getContext('2d'); cg.strokeStyle = 'rgba(255,230,150,.9)'; cg.lineWidth = 3;
@@ -978,8 +1036,7 @@ function makeHall(x, z) {   // 同修道場（聖業界的主建築）
   for (let i = -3; i <= 3; i++) cyl(g, 0.34, 5.4, M_RED, i * 2.1, 4.2, 3.9, 10);
   for (let i = -2; i <= 2; i++) { if (i === 0) continue; box(g, 1.6, 3.6, 0.18, lam('#3a2a20'), i * 2.1 + (i > 0 ? -0.0 : 0), 3.5, 3.7); box(g, 1.2, 3.0, 0.12, new THREE.MeshBasicMaterial({ color: '#ffd89a' }), i * 2.1, 3.5, 3.76); }
   box(g, 3.4, 4, 0.2, new THREE.MeshBasicMaterial({ color: '#ffe3a0' }), 0, 3.4, 3.74); flick(glow('#ffd890', 14, 0, 3.4, 4.4, g, 0.55), 0.1);
-  roof(g, 17.5, 12.4, 3.2, M_ROOF, 0, 7.2, -0.4); roof(g, 12, 8.4, 2.7, M_ROOF, 0, 9.9, -0.4);
-  for (const [cx, cz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const h = add(g, new THREE.ConeGeometry(0.18, 1.0, 6), M_GOLD, cx * 8.6, 7.6, cz * 6.0 - 0.4); h.rotation.set(cz * 0.6, 0, -cx * 0.6); }
+  roof(g, 17.5, 12.4, 3.2, M_ROOF, 0, 7.2, -0.4); box(g, 11.2, 2.6, 7.6, M_REDD, 0, 8.75, -0.4); box(g, 11.3, 0.16, 7.7, M_GOLD, 0, 9.9, -0.4); for (let i = -2; i <= 2; i++) box(g, 1.1, 0.8, 0.05, lam('#ffd89a'), i * 2.2, 8.9, 3.42); roof(g, 12, 8.4, 2.7, M_ROOF, 0, 9.9, -0.4);
   add(g, SPH, M_GOLD, 0, 13.0, -0.4).scale.set(0.45, 0.6, 0.45); cyl(g, 0.12, 0.8, M_GOLD, 0, 12.5, -0.4);
   plaque(g, '同修道場', 4.8, 1.3, 0, 6.35, 4.45);
   // 細節：門前石階、白石欄杆、簷下斗拱、門窗格子、對聯、翹簷、香爐
@@ -990,7 +1047,7 @@ function makeHall(x, z) {   // 同修道場（聖業界的主建築）
   for (let i = -2; i <= 2; i++) { if (i === 0) continue; lattice(g, 1.2, 3.0, i * 2.1, 3.5, 3.845); }
   lattice(g, 1.6, 4.0, -0.82, 3.4, 3.86); lattice(g, 1.6, 4.0, 0.82, 3.4, 3.86);
   for (const sx of [-1, 1]) plaque(g, sx < 0 ? '聖凡兼修' : '同修共進', 0.56, 3.2, sx * 2.1, 3.9, 4.27, 0, { vert: true });
-  eaves(g, 17.5, 12.4, 7.2); eaves(g, 12, 8.4, 9.9);
+  eaves(g, 17.5, 12.4, 7.2, 3.2); eaves(g, 12, 8.4, 9.9, 2.7);
   censer(g, 0, 8.2, x - 8.2, z); col(x - 8.2, z, 0.9);
   for (const sx of [-1, 1]) { lantern(g, sx * 5.4, 6.2, 4.4, 0.45); stoneLamp(x + 0, z + sx * 7.5); }
   col(x, z, 7.2); col(x, z - 6, 4.5); col(x, z + 6, 4.5);
@@ -2763,13 +2820,13 @@ window.__ready = 1; $('cvLoad').style.opacity = 0; setTimeout(() => ($('cvLoad')
 /* ═════════════ 島上圖鑑（?gallery）：房子、物件、人物、心魔一張張看。鏡頭飛過去慢慢繞一圈，上一個／下一個或點名字切換；?gallery=3 直接看第 4 個 ═════════════ */
 const GAL_ITEMS = [
   { n: '全真道院', k: '建築', d: '跟群島中央全真島同一份模型，群島那邊改，這裡下次打開就跟著變。點傳師在門口等著。', x: 0, z: -52, y: 9, r: 58, h: 30 },
-  { n: '凡聖界門', k: '建築', d: '凡塵界和聖業界的分界牌樓：兩面匾額、柱上對聯、柱腳抱鼓石、簷下斗拱。備齊開荒行囊，金色結界才會打開。', x: 0, z: 0, y: 4, r: 22, h: 9 },
-  { n: '同修道場', k: '建築', d: '聖業界的主建築：三層石台、白石欄杆、門前石階和香爐，兩重屋頂、簷下斗拱，格子門窗整夜亮著。', x: 46, z: 0, y: 5, r: 28, h: 11 },
+  { n: '凡聖界門', k: '建築', d: '凡塵界和聖業界的分界牌樓：兩重琉璃瓦頂、四角翹起掛風鈴、兩面匾額、柱上對聯、柱腳抱鼓石、簷下斗拱。備齊開荒行囊，金色結界才會打開。', x: 0, z: 0, y: 4, r: 22, h: 9 },
+  { n: '同修道場', k: '建築', d: '聖業界的主建築：三層石台、白石欄杆、門前石階和香爐，重簷筒瓦屋頂、正脊鴟吻、垂脊走獸、簷下斗拱，格子門窗整夜亮著。', x: 46, z: 0, y: 5, r: 28, h: 11 },
   { n: '渡劫台', k: '建築', d: '八角石台，台面刻著八卦。毛病脾氣降下來、天幣存夠，就能上台渡劫。', x: 16, z: 0, y: 1.5, r: 16, h: 10 },
   { n: '鐵匠鋪', k: '店鋪', d: '鐵匠老周的鋪子，打造拂塵和忠心箭。走近聽得到打鐵聲，火星跟著每一錘噴出來。', x: -24, z: 14, y: 2, r: 14, h: 6 },
   { n: '打工攤', k: '店鋪', d: '掌櫃阿發的攤子，貨箱、麻袋、一盞油燈。打工賺踏實的盤纏。', x: -22, z: -14, y: 1.5, r: 11, h: 5 },
   { n: '素食攤', k: '店鋪', d: '蓮姨顧的攤子，一碗素食 5 盤纏，吃了體力回滿。', x: -12, z: -12, y: 1.5, r: 11, h: 5 },
-  { n: '市集攤位', k: '店鋪', d: '凡塵界西邊的一排攤位：糕餅、布莊、蔬果、雜貨，條紋布棚、布招、價目木牌、小板凳。', x: -38, z: -6, y: 1.5, r: 12, h: 5 },
+  { n: '市集攤位', k: '店鋪', d: '凡塵界西邊的一排攤位：糕餅、布莊、蔬果、雜貨，後高前低的條紋布棚、竹竿布招、價目木牌、小板凳。', x: -38, z: -6, y: 1.5, r: 12, h: 5 },
   { n: '奉茶席', k: '物件', d: '茶壺、茶杯、兩盞燈籠。端茶給口渴的同修，得天幣和法喜。', x: 23, z: 20, y: 1.2, r: 9, h: 4 },
   { n: '定靜洞天', k: '景點', d: '一圈岩壁圍起來的庭院，只留一個入口。點亮三盞石燈，中央就會出現寶箱。', x: 36, z: -30, y: 1.5, r: 26, h: 14 },
   { n: '玄關石碑', k: '物件', d: '走到碑前就會同步進度，也是傳送點，島上一共七座。', x: -10, z: -22, y: 2, r: 10, h: 4.5 },
