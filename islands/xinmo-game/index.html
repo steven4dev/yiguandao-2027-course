@@ -505,7 +505,7 @@ body:has(#castUI:not([hidden])) #banner h2{font-size:clamp(44px,6vw,96px)}body:h
 <script src="../../game/qrcode.js"></script>
 <script type="module">
 'use strict';
-const VER = 'v261213.14';
+const VER = 'v261214.01';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = VER;
 const Q = new URLSearchParams(location.search);
@@ -735,8 +735,8 @@ const P_GEM = new Pool(new THREE.OctahedronGeometry(1), new THREE.MeshBasicMater
 const P_MIR = new Pool(new THREE.OctahedronGeometry(1), new THREE.MeshBasicMaterial({ color: '#ffffff' }), 40, 4);
 const P_DRAG = new Pool(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#7a3a00' }), 160, 4);
 const P_FIN = new Pool(new THREE.ConeGeometry(1, 1, 5), new THREE.MeshLambertMaterial({ color: '#ff6a3a', emissive: '#7a1a00' }), 40, 4);
-const P_ROCK = new Pool(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true }), 220, 0);
-const P_LANT = new Pool(new THREE.CylinderGeometry(0.42, 0.6, 1, 6), new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true }), 120, 0);
+const P_ROCK = new Pool(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true }), 320, 0);   // 視野最大時最多約 264 顆：岩石會擋路，一顆都不能漏畫（漏畫就變成看不見的牆）
+const P_LANT = new Pool(new THREE.CylinderGeometry(0.42, 0.6, 1, 6), new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true }), 160, 0);   // 石燈最多約 32 座 × 4 段
 const P_LAMP = new Pool(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: '#ffffff' }), 40, 0);
 function emojiTex(e) { const c = mk(128, 128), g = c.getContext('2d'); g.font = `96px ${SANS}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(e, 64, 70); return texOf(c); }
 const P_PICK = {};
@@ -1175,21 +1175,69 @@ function drawPreview(t) { if (!PV || !PV.F) return; PV.F.root.rotation.y = Math.
 // 地上的石燈、岩石：用格子雜湊決定位置，走到哪裡都有，而且固定不變
 const hsh = (a, b, k) => { let h = (a * 374761393 + b * 668265263 + k * 2246822519) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const ROCK_C = [RGB('#4a3660'), RGB('#3a2a4c'), RGB('#5a4470')], LANT_C = RGB('#5a4a66'), LAMP_C = RGB('#ffd36b');
+const DEC_C = 360;   // 擺設的格子大小
+// 每格 0～2 顆岩石：f(x, z, 大小, 轉角, 第幾顆)。decor() 畫、pushOut() 擋，兩邊用同一份，畫在哪就擋在哪
+function eachRock(ix, iz, f) { const n = Math.floor(hsh(ix, iz, 1) * 3); for (let k = 0; k < n; k++) f((ix + hsh(ix, iz, 10 + k)) * DEC_C, (iz + hsh(ix, iz, 20 + k)) * DEC_C, 8 + hsh(ix, iz, 30 + k) * 22, hsh(ix, iz, 40 + k) * 6, k); }
+const hasLamp = (ix, iz) => hsh(ix, iz, 2) < 0.09;   // 石燈立在格子正中間
 function decor(now) {
   if (CUT) return;
-  const C = 360, R = curVR + 200, x0 = Math.floor((CAM.x - R) / C), x1 = Math.floor((CAM.x + R) / C), z0 = Math.floor((CAM.z - R) / C), z1 = Math.floor((CAM.z + R) / C);
+  const C = DEC_C, R = curVR + 200, x0 = Math.floor((CAM.x - R) / C), x1 = Math.floor((CAM.x + R) / C), z0 = Math.floor((CAM.z - R) / C), z1 = Math.floor((CAM.z + R) / C);
   for (let ix = x0; ix <= x1; ix++) for (let iz = z0; iz <= z1; iz++) {
-    const n = Math.floor(hsh(ix, iz, 1) * 3);
-    for (let k = 0; k < n; k++) {
-      const x = (ix + hsh(ix, iz, 10 + k)) * C, z = (iz + hsh(ix, iz, 20 + k)) * C, s = 8 + hsh(ix, iz, 30 + k) * 22;
-      _q.setFromAxisAngle(Y_AXIS, hsh(ix, iz, 40 + k) * 6); P_ROCK.put(x, s * 0.35, z, _q, s * 1.3, s * 0.8, s, ROCK_C[k % 3]);
-    }
-    if (hsh(ix, iz, 2) < 0.09) {   // 石燈
+    eachRock(ix, iz, (x, z, s, a, k) => { _q.setFromAxisAngle(Y_AXIS, a); P_ROCK.put(x, s * 0.35, z, _q, s * 1.3, s * 0.8, s, ROCK_C[k % 3]); });
+    if (hasLamp(ix, iz)) {   // 石燈
       const x = (ix + 0.5) * C, z = (iz + 0.5) * C;
       P_LANT.put(x, 22, z, qI, 26, 44, 26, LANT_C); P_LANT.put(x, 56, z, qI, 34, 8, 34, LANT_C); P_LANT.put(x, 74, z, qI, 22, 26, 22, LANT_C); P_LANT.put(x, 94, z, qI, 30, 12, 30, LANT_C);
       P_LAMP.put(x, 74, z, qI, 14, 18, 14, LAMP_C); P_GLOW.bb(x, 76, z, 120 + Math.sin(now * 3 + ix) * 10, LAMP_C, 0.55); P_GLOWF.flat(x, z, 1, 180, 180, 0, LAMP_C, 0.35);
     }
   }
+}
+/* 岩石、石燈是實心的：玩家走不過去，碰到就沿著邊滑開（12/14 Steven：哪個版本都不能穿過石頭和立燈）。
+   基本款、守信篇、練功坊連線都走同一段移動，所以三種都擋。心魔、光點、寶物不擋（心魔是魔，飄得過去；東西才撿得到）。
+   岩石＝橢圓（模型在玩家身體那個高度的寬度），石燈＝圓。玩家身體比被打中的判定圈（P.r＝14）胖：腰身約 22、頭最寬約 31，
+   石燈的燈台剛好在頭的高度，所以石燈多留一點（28＋22），頭才不會塞進燈台。 */
+const ROCK_K = 0.9, LAMP_R = 28, BODY_R = 22;
+function solidsNear(x, y, pad, f) {   // f(中心x, 中心y, 半軸a, 半軸b, 轉角)；石燈 a＝b
+  const x0 = Math.floor((x - pad - 40) / DEC_C), x1 = Math.floor((x + pad + 40) / DEC_C), z0 = Math.floor((y - pad - 40) / DEC_C), z1 = Math.floor((y + pad + 40) / DEC_C);
+  for (let ix = x0; ix <= x1; ix++) for (let iz = z0; iz <= z1; iz++) {
+    eachRock(ix, iz, (cx, cz, s, a) => f(cx, cz, s * 1.3 * ROCK_K, s * ROCK_K, a));
+    if (hasLamp(ix, iz)) f((ix + 0.5) * DEC_C, (iz + 0.5) * DEC_C, LAMP_R, LAMP_R, 0);
+  }
+}
+function pushOut(o, r) {   // 把 o（有 x、y）推到所有擋路物外面；回傳有沒有碰到
+  let hit = false;
+  for (let it = 0; it < 4; it++) {
+    let moved = false;
+    solidsNear(o.x, o.y, r, (cx, cy, ea, eb, an) => {
+      const A = ea + r, B = eb + r, dx = o.x - cx, dy = o.y - cy;
+      if (dx > A || dx < -A || dy > A || dy < -A) return;
+      const c = Math.cos(an), s = Math.sin(an), lx = c * dx - s * dy, ly = s * dx + c * dy, u = lx / A, v = ly / B, q = u * u + v * v;
+      if (q >= 1) return;
+      const k = q > 1e-9 ? 1 / Math.sqrt(q) : 0, nx = (k ? u * k : 1) * A, ny = (k ? v * k : 0) * B;
+      o.x = cx + c * nx + s * ny; o.y = cy - s * nx + c * ny; moved = true;
+    });
+    if (!moved) break; hit = true;
+  }
+  return hit;
+}
+function inSolid(x, y, r) { let hit = false; solidsNear(x, y, r, (cx, cy, ea, eb, an) => { if (hit) return; const A = ea + r, B = eb + r, dx = x - cx, dy = y - cy, c = Math.cos(an), s = Math.sin(an), u = (c * dx - s * dy) / A, v = (s * dx + c * dy) / B; if (u * u + v * v < 0.998) hit = true; }); return hit; }
+// 玩家這一步：先推出去；兩塊擺設夾成的角落推不乾淨、或被推得比這一步還遠（會跳到另一邊），就留在原地
+function moveP(ox, oy) {
+  if (!pushOut(P, BODY_R)) return;
+  if ((inSolid(P.x, P.y, BODY_R) || Math.hypot(P.x - ox, P.y - oy) > Math.hypot(P.mx, P.my) * 175 * S.spd * 0.05 + 3) && !inSolid(ox, oy, BODY_R)) { P.x = ox; P.y = oy; }
+}
+// 自動打怪、示範、測試機器人：快撞上擋路物時改成沿邊繞過去，不會頂著石頭原地踏步
+function steerAround(mx, my) {
+  const m = Math.hypot(mx, my); if (m < 0.08) return [mx, my];
+  let ux = mx / m, uy = my / m;
+  solidsNear(P.x, P.y, BODY_R + 70, (cx, cy, ea) => {
+    const dx = cx - P.x, dy = cy - P.y, d = Math.hypot(dx, dy) || 1, gap = d - ea - BODY_R; if (gap > 70) return;
+    const nx = dx / d, ny = dy / d, dot = ux * nx + uy * ny; if (dot <= 0) return;   // 背對它就不用管
+    const w = Math.min(1, (70 - Math.max(0, gap)) / 60);
+    let tx = -ny, ty = nx; if (tx * ux + ty * uy < 0) { tx = -tx; ty = -ty; }
+    ux += (tx * dot - nx * dot) * w; uy += (ty * dot - ny * dot) * w;
+    const k = Math.hypot(ux, uy) || 1; ux /= k; uy /= k;
+  });
+  return [ux * m, uy * m];
 }
 
 /* ═════════════ 八德（武器）與修持（被動） ═════════════ */
@@ -1732,13 +1780,17 @@ function update(rdt) {
   let mx = 0, my = 0;
   if (keys.ArrowLeft || keys.KeyA) mx--; if (keys.ArrowRight || keys.KeyD) mx++; if (keys.ArrowUp || keys.KeyW) my--; if (keys.ArrowDown || keys.KeyS) my++;
   if (joy && joy.on) { mx += joy.dx; my += joy.dy; }
-  if (BOT || G.demo) [mx, my] = botMove();
-  else if (G.auto && !mx && !my) [mx, my] = autoMove();   // 🤖 自動打怪：手一碰到搖桿／方向鍵就由玩家接手，放開後繼續自動
+  let autoMv = false;
+  if (BOT || G.demo) { [mx, my] = steerAround(...botMove()); autoMv = true; }
+  else if (G.auto && !mx && !my) { [mx, my] = steerAround(...autoMove()); autoMv = true; }   // 🤖 自動打怪：手一碰到搖桿／方向鍵就由玩家接手，放開後繼續自動
+  if (autoMv && P.esc > 0) { P.esc -= dt; const c = Math.cos(P.escA), s = Math.sin(P.escA); [mx, my] = [mx * c - my * s, mx * s + my * c]; }   // 卡在兩顆石頭的夾縫：先往旁邊走一下再回來
   const m = Math.hypot(mx, my);
   if (m > 0.08 && !G.dieT) { if (m > 1) { mx /= m; my /= m; } P.mx = mx; P.my = my; P.fx = mx / Math.hypot(mx, my); P.fy = my / Math.hypot(mx, my); P.moving = true; }
   else { P.mx = P.my = 0; P.moving = false; }
   const spd = 175 * S.spd;
-  P.x += P.mx * spd * dt; P.y += P.my * spd * dt; P.anim += dt * (P.moving ? 1 : 0.5);
+  const ox = P.x, oy = P.y; P.x += P.mx * spd * dt; P.y += P.my * spd * dt; moveP(ox, oy);
+  if (autoMv && P.moving && Math.hypot(P.x - ox, P.y - oy) < spd * dt * 0.2) { P.stk = (P.stk || 0) + dt; if (P.stk > 0.3) { P.stk = 0; P.esc = 0.6; P.escA = (Math.random() < 0.5 ? -1 : 1) * 1.9; } } else P.stk = 0;
+  P.anim += dt * (P.moving ? 1 : 0.5);
   P.inv -= dt; if (S.regen) heal(S.regen * dt);
   spawning(dt);
   // 心魔移動
