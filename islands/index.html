@@ -880,7 +880,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine" hidden></p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v261213.14</span>
+  <span class="ver">v261214.1</span>
   </div></div>
 </div>
 
@@ -1313,7 +1313,7 @@ const canvasTex = (w, h, draw, repeat) => canvasTexK(w, h, (c, ...a) => draw(ghi
 function ghibliScene() {
   if (!GHIBLI) return;
   const walk = (o) => {
-    if (o === omIsl.world) return;
+    if (o === omIsl.world || o.userData.noGhibli) return;   // 遊戲的模型（荒誕派對島、玄關錄島）保留遊戲原本的顏色
     if (o.isMesh) for (const m of Array.isArray(o.material) ? o.material : [o.material]) ghibliMat(m);
     for (const ch of o.children) walk(ch);
   };
@@ -7247,94 +7247,54 @@ const xmIsl = makeIsland('xinmo', XM_R, Math.sin(XM_ANG) * 118, Math.cos(XM_ANG)
 
 /* ---------- 玄關錄島（全真群島：玄關錄《聖凡兼修傳》）：外海（方位 45°、離中心 120，投壺島和清淨菩提島中間，遊戲島排在一起）----------
    位置：2026/12/06 新增。離最近的島（投壺島）空隙約 28，離高鐵橋中線 140 以外，預設鏡頭看過去不會被橋擋到。
-   島上：後方一座紅柱橘瓦的玄關牌樓（門內暖光呼吸）、前面小原靈（群島的人偶）站在石階上迎客、頭頂一朵小劫雲，不時落一道雷（雷劫）；
-        兩側路燈、松樹和銀杏，右前一塊「玄關錄」立牌，幾點金光繞著島飄。
+   島上（2026/12/14 起）：直接用遊戲的模型檔 islands/xuan-guan-rpg/kit.js 搭一座縮小的玄關，跟遊戲裡是同一份模型（跟全真道院共用 temple-kit.js 同一個做法），
+        遊戲那邊改了模型，這座島下次載入就跟著變：
+        後方凡聖界門、門前兩座石燈籠、中間渡劫台，主角（孝光拂塵）站在台上，氣、酒、財三隻心魔在兩側晃，左邊一座攤位、右邊一塊玄關石碑，四周松樹和銀杏。
+        不另外加遊戲裡沒有的造景（跟荒誕派對島一樣）；人偶和心魔放大一點才看得清楚，造型不變。
    互動：資訊卡 →「進入玄關錄」→ islands/xuan-guan-rpg/（3D 俯視動作 RPG：凡塵打工打怪、聖業奉茶解洞天、渡劫修行）。 */
 const XG_ANG = (45 * Math.PI) / 180, XG_R = 13;
+const XG_KIT = '261214.10';   // kit.js 的版本（跟遊戲 index.html 載入的 ?v= 一致）
 const xgIsl = makeIsland('xuanguan', XG_R, Math.sin(XG_ANG) * 120, Math.cos(XG_ANG) * 120, 'xuanguan');
 {
   const g = xgIsl.group;
   const mark = new THREE.Group(); mark.rotation.y = faceCam(xgIsl.x, xgIsl.z); g.add(mark);   // 本地 +z 朝向預設鏡頭
-  const AN = new THREE.Group(); AN.userData.noMerge = true; mark.add(AN);   // 會動的東西放這組，不被合併
-  const red = lam('#c2302a'), redD = lam('#8e2420'), tile = lam('#ee8a3e'), tileD = lam('#d4702c'), slab = lam('#e9dfca'), slabD = lam('#cdbf9f'), wood = lam('#6d3f22');
-  const goldM = new THREE.MeshStandardMaterial({ color: '#f2c14e', roughness: 0.4, metalness: 0.35, emissive: '#7a5410', emissiveIntensity: 0.4 });
-  // —— 地面：米色石板廣場＋通往牌樓的石板路 ——
-  mesh(new THREE.CylinderGeometry(XG_R - 1.4, XG_R - 1.4, 0.06, 6), slab, 0, 0.03, 0, g, false).rotation.y = Math.PI / 6;
-  for (let i = -2; i <= 2; i++) mesh(new THREE.BoxGeometry(0.06, 0.07, 18), slabD, i * 2.2, 0.06, 0, mark, false);
-  mesh(new THREE.BoxGeometry(5.2, 0.09, 6.4), lam('#d9cdb2'), 0, 0.06, 6.4, mark, false);
-  // —— 玄關牌樓：兩根紅柱、橫樑、金牌匾、橘瓦兩坡屋頂 ——
-  const gate = new THREE.Group(); gate.position.set(0, 0, -3.2); mark.add(gate);
-  for (const sx of [-1, 1]) {
-    mesh(new THREE.BoxGeometry(0.8, 6.2, 0.8), red, sx * 4.0, 3.1, 0, gate);
-    mesh(new THREE.BoxGeometry(1.25, 0.4, 1.25), lam('#e9dfca'), sx * 4.0, 0.2, 0, gate);
-    mesh(new THREE.BoxGeometry(0.95, 0.3, 0.95), goldM, sx * 4.0, 6.3, 0, gate, false);
-  }
-  mesh(new THREE.BoxGeometry(9.4, 0.7, 0.8), redD, 0, 5.55, 0, gate);
-  mesh(new THREE.BoxGeometry(8.2, 0.34, 0.5), red, 0, 4.1, 0, gate);
-  const plaqueT = canvasTex(256, 112, (c) => { c.fillStyle = '#3a1a14'; c.fillRect(0, 0, 256, 112); c.strokeStyle = '#f2c14e'; c.lineWidth = 7; c.strokeRect(6, 6, 244, 100); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#ffd36b'; c.font = '900 70px "Noto Serif TC", "Songti TC", serif'; c.fillText('玄關', 128, 58); });
-  mesh(new THREE.BoxGeometry(2.8, 1.2, 0.12), [wood, wood, wood, wood, new THREE.MeshLambertMaterial({ map: plaqueT, emissive: '#2a1400' }), wood], 0, 4.75, 0.5, gate, false);
-  const roof = new THREE.Group(); roof.position.set(0, 6.0, 0); gate.add(roof);
-  for (const s of [-1, 1]) { mesh(new THREE.BoxGeometry(11.2, 0.28, 2.9), tile, 0, 0.7, s * 1.25, roof).rotation.x = s * 0.34; mesh(new THREE.BoxGeometry(11.24, 0.1, 2.94), tileD, 0, 0.52, s * 1.26, roof, false).rotation.x = s * 0.34; }
-  mesh(new THREE.BoxGeometry(11.6, 0.5, 0.8), goldM, 0, 1.5, 0, roof, false);
-  for (const s of [-1, 1]) { const t = mesh(new THREE.ConeGeometry(0.34, 1.3, 4), goldM, s * 5.9, 1.75, 0, roof, false); t.rotation.set(0, Math.PI / 4, s * -0.95); }
-  // 門內暖光（呼吸）
-  const portalM = new THREE.MeshBasicMaterial({ color: '#ffd98a', transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
-  mesh(new THREE.PlaneGeometry(7.2, 5.6), portalM, 0, 2.8, 0, gate, false);
-  // 兩盞紅燈籠（會輕輕擺）
-  const lanterns = [-1, 1].map((sx) => { const L = new THREE.Group(); L.position.set(sx * 2.3, 4.0, 0.7); AN.add(L); gate.updateMatrix(); L.position.add(gate.position);
-    mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.9, 5), lam('#333'), 0, 0.45, 0, L, false);
-    mesh(new THREE.SphereGeometry(0.6, 12, 10), new THREE.MeshStandardMaterial({ color: '#e04a2e', emissive: '#c02010', emissiveIntensity: 0.7, roughness: 0.6 }), 0, -0.3, 0, L, false).scale.y = 1.15;
-    mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.12, 8), goldM, 0, 0.12, 0, L, false); return L; });
-  // —— 小原靈：站在石階上迎客 ——
-  mesh(new THREE.CylinderGeometry(1.7, 1.95, 0.5, 10), lam('#cdbf9f'), 0, 0.25, 4.2, mark);
-  const hero = figure(lam('#fbf6ee'), '', false); hero.scale.setScalar(2.1); hero.position.set(0, 0.5, 4.2); AN.add(hero); hero.rotation.y = -0.45;
-  { // 跟遊戲標題畫面的主角一樣：金色腰帶＋右手一把拂塵
-    const hg = hero.children[0];
-    mesh(sashGeo, lam('#e8b53a', { emissive: '#3a2500' }), 0, 0.44, 0.02, hg).rotation.set(Math.PI / 2, 0.55, 0);
-    const arm = hero.userData.arms[1], fg = new THREE.Group(); fg.position.set(0, -0.3, 0.05); fg.rotation.x = -0.75; arm.add(fg);
-    const hm = mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.5, 8), lam('#8a5a36'), 0, 0, 0.2, fg); hm.rotation.x = Math.PI / 2;
-    mesh(new THREE.SphereGeometry(0.07, 10, 8), lam('#ffcf5a', { emissive: '#3a2500' }), 0, 0, 0.46, fg);
-    const tuft = new THREE.Group(); tuft.position.set(0, 0, 0.46); tuft.rotation.x = 0.75; fg.add(tuft);
-    const tg = new THREE.ConeGeometry(0.06, 0.85, 5); tg.rotateX(Math.PI); tg.translate(0, -0.42, 0);
-    for (let i = 0; i < 22; i++) { const c = new THREE.Mesh(tg, lam('#fffaf0', { emissive: '#6a6050' })), a = i / 22 * 6.283 * 2.3, sp = 0.1 + (i % 6) * 0.07; c.rotation.set(Math.sin(a) * sp, 0, Math.cos(a) * sp); c.scale.y = 0.75 + (i % 4) * 0.1; tuft.add(c); }
-  }
-  // —— 路燈 ——
-  for (const [x, z] of [[-5.6, 6.8], [5.6, 6.8], [-6.4, -0.5], [6.4, -0.5]]) {
-    mesh(new THREE.CylinderGeometry(0.1, 0.13, 2.6, 6), wood, x, 1.3, z, mark);
-    mesh(new THREE.SphereGeometry(0.38, 10, 8), new THREE.MeshStandardMaterial({ color: '#ffb347', emissive: '#ff9a20', emissiveIntensity: 0.9 }), x, 2.8, z, mark, false);
-  }
-  // —— 樹：松樹與銀杏 ——
-  for (const [x, z, h] of [[-8.0, -3.0, 3.6], [-8.6, 2.6, 3.2], [8.2, -3.4, 3.8], [-5.0, -6.6, 3.2]]) pine(x, z, h, mark);
-  for (const [x, z, c] of [[8.2, 3.2, '#f3c43c'], [6.6, -6.2, '#e9a93a'], [-8.4, 6.2, '#ffd24c']]) {
-    mesh(new THREE.CylinderGeometry(0.16, 0.22, 1.5, 6), wood, x, 0.75, z, mark);
-    mesh(new THREE.IcosahedronGeometry(1.25, 0), lam(c), x, 2.1, z, mark); mesh(new THREE.IcosahedronGeometry(0.85, 0), lam(c), x + 0.5, 3.0, z + 0.2, mark);
-  }
-  // —— 立牌（右前） ——
-  { const S = new THREE.Group(); S.position.set(8.6, 0, 5.4); S.rotation.y = -0.5; mark.add(S);
-    const tx = canvasTex(512, 200, (c) => { c.fillStyle = '#3a1a14'; c.fillRect(0, 0, 512, 200); c.strokeStyle = '#f2c14e'; c.lineWidth = 8; c.strokeRect(8, 8, 496, 184); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#ffd36b'; c.font = '900 76px "Noto Serif TC", "Songti TC", serif'; c.fillText('玄關錄', 256, 86); c.font = 'bold 34px "Noto Sans TC", "PingFang TC", sans-serif'; c.fillStyle = '#f3e3c1'; c.fillText('聖凡兼修傳', 256, 152); });
-    for (const x of [-1.5, 1.5]) mesh(new THREE.CylinderGeometry(0.08, 0.1, 2.2, 8), wood, x, 1.1, 0, S);
-    mesh(new THREE.BoxGeometry(3.6, 1.4, 0.1), [wood, wood, wood, wood, new THREE.MeshLambertMaterial({ map: tx, emissive: '#1a1000' }), wood], 0, 1.55, 0, S); }
-  // —— 劫雲＋天雷：頭頂一朵小雲，每隔幾秒落一道雷，落在廣場左前（雷劫） ——
-  const cloud = new THREE.Group(); cloud.position.set(-3.5, 12.5, 2.0); AN.add(cloud);
-  for (const [x, y, z, r] of [[0, 0, 0, 1.9], [1.8, -0.2, 0.3, 1.5], [-1.8, -0.2, -0.2, 1.4], [0.6, 0.5, -0.8, 1.3]]) mesh(new THREE.IcosahedronGeometry(r, 1), new THREE.MeshLambertMaterial({ color: '#59577a', emissive: '#1a1830' }), x, y, z, cloud, false).scale.y = 0.62;
-  const boltM = new THREE.MeshBasicMaterial({ color: '#dfe9ff', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
-  const bolt = mesh(new THREE.BoxGeometry(0.34, 12.2, 0.34), boltM, -3.5, 6.2, 2.0, AN, false);
-  const strikeM = new THREE.MeshBasicMaterial({ color: '#cfe0ff', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
-  const strike = mesh(new THREE.RingGeometry(0.6, 1.5, 28), strikeM, -3.5, 0.12, 2.0, AN, false); strike.rotation.x = -Math.PI / 2;
-  // —— 金光：繞著島飄 ——
-  const wispM = new THREE.MeshBasicMaterial({ color: '#fff0b0' });
-  const wisps = Array.from({ length: 7 }, (_, i) => ({ m: mesh(new THREE.OctahedronGeometry(0.2, 0), wispM, 0, 2, 0, AN, false), ph: (i / 7) * Math.PI * 2, r: 8.5 + (i % 3) * 0.7 }));
-  // —— 動起來 ——
-  animators.push((t) => {
-    if (!g.visible) return;
-    portalM.opacity = 0.3 + Math.sin(t * 1.8) * 0.1;
-    lanterns.forEach((L, i) => { L.rotation.z = Math.sin(t * 1.4 + i * 1.7) * 0.07; });
-    hero.position.y = 0.5 + Math.sin(t * 2) * 0.05; hero.rotation.y = Math.sin(t * 0.5) * 0.4;
-    cloud.position.x = -3.5 + Math.sin(t * 0.3) * 0.5;
-    const ph = (t % 7), hit = ph < 0.45 ? (Math.sin(ph * 38) > -0.3 ? 1 - ph / 0.45 : 0.25) : 0;
-    boltM.opacity = hit * 0.95; strikeM.opacity = hit * 0.9; strike.scale.setScalar(1 + (ph < 0.6 ? ph * 1.6 : 1));
-    for (const w of wisps) { const a = w.ph + t * 0.28; w.m.position.set(Math.sin(a) * w.r, 2.4 + Math.sin(t * 1.6 + w.ph * 3) * 0.8, Math.cos(a) * w.r); w.m.rotation.y = t * 2; }
-  });
+  mesh(new THREE.CylinderGeometry(XG_R - 1.4, XG_R - 1.4, 0.06, 6), lam('#e9dfca'), 0, 0.03, 0, g, false).rotation.y = Math.PI / 6;   // 地面：米色石板廣場
+  const XG_K = 0.7, XG_BIG = 1.35;   // 遊戲的尺寸縮到 0.7 倍放上島；主角和心魔再放大 1.35 倍
+  const world = new THREE.Group(); world.scale.setScalar(XG_K); world.position.y = 0.06; world.userData.noGhibli = true; mark.add(world); xgIsl.world = world;   // 遊戲的顏色原樣保留，不換宮崎駿配色
+  import(`./xuan-guan-rpg/kit.js?v=${XG_KIT}`).then(({ xgKit }) => {
+    const ANIM = [], K = xgKit(THREE, { root: world, ANIM, noLabels: true });
+    // 凡聖界門（遊戲裡門面朝 ±x，這裡轉 90° 讓匾額朝鏡頭；結界打開）
+    const gate = K.makeGate(); gate.setOpen(true);
+    const gateG = gate.film.parent; gateG.rotation.y = Math.PI / 2; gateG.position.set(0, 0, -7.6); K.bake(gateG, [gate.film]);
+    for (const sx of [-1, 1]) { const L = K.stoneLamp(sx * 4.4, -4.4); L.set(true); K.bake(L.g, [L.gl, L.gl2]); }
+    // 渡劫台、攤位、玄關石碑
+    { const P = K.makePlatform(0, 2.6); K.bake(P.g, P.g.children.filter((o) => o.geometry && o.geometry.type === 'OctahedronGeometry')); }   // 台邊會轉的小金星不併
+    K.bake(K.makeStall(-10.4, -3.0, 0.6, '#c8352b', '#f2e6c8', '#ffb23a'));
+    K.makeRelay(10.4, -3.2, '');
+    // 樹：松樹和銀杏
+    const L = { trunk: [], top: [], cone: [], rock: [] };
+    K.pineTree(L, -11, -8.4, 1.05); K.pineTree(L, 11.4, -8, 1.1); K.pineTree(L, -5.6, -12.2, 0.9); K.pineTree(L, 13.4, 3.6, 0.95);
+    K.ginTree(L, 6.2, -12, 0.85, true); K.ginTree(L, -13.4, 3.4, 0.9, true); K.ginTree(L, -12, 9.6, 0.75, true); K.ginTree(L, 12.2, 9.8, 0.75, false);
+    K.plantMeshes(L, world);
+    // 主角：站在渡劫台上，手持孝光拂塵（再放大 1.25 倍，台子很大、人才不會太小）
+    const D = K.heroDoll('n'); D.root.scale.setScalar(XG_BIG * 1.25); D.root.position.set(0, 0.62, 3.4); D.root.add(K.shadowBlob(2.6)); D.root.userData.noMerge = true; world.add(D.root);
+    // 心魔：氣、酒、財在兩側晃，臉朝鏡頭、微微轉向主角（身體上下彈、一縮一放，跟遊戲一樣）
+    const foes = [['qi', -8.6, 6.2], ['jiu', 8.8, 5.6], ['cai', -5.6, 11.2]].map(([type, x, z], i) => {
+      const M = K.foeModel(type, false); M.g.scale.setScalar(XG_BIG); M.g.position.set(x, 0.45, z); M.g.rotation.y = Math.atan2(-x * 0.45, 10); M.nm.visible = false; M.g.userData.noMerge = true; world.add(M.g);
+      return { type, g: M.g, pv: M.pv, P2: M.P2, body: M.body, r: M.R, ph: i * 2.3, st: 'chase', x, z };
+    });
+    xgIsl.foes = foes; xgIsl.hero = D;
+    animators.push((t) => {
+      if (!g.visible) return;
+      for (const f of ANIM) f(t, 0.016);
+      K.poseFigure(D.F, false, 0, t); D.root.rotation.y = Math.sin(t * 0.5) * 0.35;
+      for (const e of foes) {
+        const R = e.r * 1.25, ysc = e.type === 'cai' ? 0.9 : 1, xsc = e.type === 'cai' ? 1.12 : 1, sq = 1 + Math.sin(t * 4 + e.ph) * 0.05;
+        e.g.position.y = 0.45 + Math.sin(t * 4 + e.ph) * 0.12; e.body.scale.set((R / sq) * xsc, R * sq * ysc, (R / sq) * xsc);
+        K.foePose(e, t, false, false);
+      }
+    });
+  }).catch((e) => console.warn('玄關錄島：載入遊戲模型失敗', e));
 }
 
 /* ---------- 荒誕派對島（全真群島：荒誕派對・基本款）：左側外海（方位 -83°、離中心 140；中一島左下、影音島左邊、濟世靈山上方）----------
@@ -8867,7 +8827,7 @@ function renderPanel() {
     title = '玄關錄'; info = rec || '聖凡兼修・借假修真';
     html = `<header><span class="eyebrow">外海・遊戲</span><h2>⛩️ 玄關錄</h2><p class="sub">聖凡兼修傳——凡塵打工打怪、改毛病去脾氣，聖業奉茶解洞天、服務同修</p></header>
       <div class="cta"><p>${rec ? '上次的修行：' + rec + '。<br>' : ''}手機直放橫放都能玩（橫放視野更寬），左邊拖曳移動、右邊出招；電腦用 WASD 加空白鍵。賺盤纏、降脾氣，點亮玄關石碑就會自動存檔；脾氣降到 50 以下可以叩渡劫台，過三道天雷突破境界。綁定 LINE 後，進度換手機也在。</p><a href="xuan-guan-rpg/" id="xgGo">🎮 進入玄關錄</a></div>
-      <p class="note">島後方是紅柱橘瓦的玄關牌樓，小原靈站在石階上迎客；頭頂一朵小劫雲，不時落下一道雷。無凡不養聖，無聖凡不順。</p>
+      <p class="note">島上的模型跟遊戲裡是同一份：後方是凡聖界門，主角拿著孝光拂塵站在渡劫台上，氣、酒、財三隻心魔在兩側晃，左邊一座攤位、右邊一塊玄關石碑。無凡不養聖，無聖凡不順。</p>
       <button class="back" data-go="temple">← 回到全真島</button>`;
   } else if (isl && isl.kind === 'omg' && !omOpen) {
     title = '荒誕派對'; info = '施工中・敬請期待';
