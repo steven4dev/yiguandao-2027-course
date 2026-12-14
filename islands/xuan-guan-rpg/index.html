@@ -458,7 +458,7 @@ button,a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text
   </div>
 </div>
 <div id="cvLoad">玄關開啟中…</div>
-<div class="ver">v261214.1</div>
+<div class="ver">v261214.2</div>
 <script type="module">
 /* ═══════════════════════════════════════════════════════════════
    全真群島：玄關錄《聖凡兼修傳》（Demo 打樣）
@@ -554,6 +554,43 @@ const box = (p, sx, sy, sz, mat, x, y, z) => { const m = add(p, BOX, mat, x, y, 
 const cyl = (p, r, h, mat, x, y, z, seg) => { const m = add(p, seg ? new THREE.CylinderGeometry(1, 1, 1, seg) : CYL, mat, x, y, z); m.scale.set(r, h, r); return m; };
 const COLS = [];   // 碰撞圓
 const col = (x, z, r) => { const c = { x, z, r, on: true }; COLS.push(c); return c; };
+// 牆：可以轉向的長方形碰撞（走得進去的屋子用）。only 寫 'foe' 表示只擋心魔，不擋人
+const RECTS = [];
+const rectCol = (cx, cz, hw, hd, rot = 0, only) => { const r = { cx, cz, hw, hd, c: Math.cos(rot), s: Math.sin(rot), on: true, only }; RECTS.push(r); return r; };
+function pushRects(o, rad, who) {
+  for (const r of RECTS) {
+    if (!r.on || (r.only && r.only !== who)) continue;
+    const dx = o.x - r.cx, dz = o.z - r.cz, far = r.hw + r.hd + rad; if (Math.abs(dx) > far || Math.abs(dz) > far) continue;
+    let lx = dx * r.c - dz * r.s, lz = dx * r.s + dz * r.c;
+    const qx = clamp(lx, -r.hw, r.hw), qz = clamp(lz, -r.hd, r.hd), ex = lx - qx, ez = lz - qz, d = Math.hypot(ex, ez);
+    if (d >= rad) continue;
+    if (d > 1e-4) { lx = qx + (ex / d) * rad; lz = qz + (ez / d) * rad; }
+    else if (r.hw - Math.abs(lx) < r.hd - Math.abs(lz)) lx = (lx < 0 ? -1 : 1) * (r.hw + rad); else lz = (lz < 0 ? -1 : 1) * (r.hd + rad);
+    o.x = r.cx + lx * r.c + lz * r.s; o.z = r.cz - lx * r.s + lz * r.c;
+  }
+}
+const inRects = (x, z, rad, who) => RECTS.some((r) => { if (!r.on || (r.only && r.only !== who)) return false; const dx = x - r.cx, dz = z - r.cz, lx = dx * r.c - dz * r.s, lz = dx * r.s + dz * r.c; return Math.abs(lx) < r.hw + rad && Math.abs(lz) < r.hd + rad; });
+// 有高度的地面（道場的石台、台階）：人站上去會跟著墊高
+const FLOORS = [];
+const floorY = (x, z) => { let y = 0; for (const f of FLOORS) { const v = f(x, z); if (v > y) y = v; } return y; };
+// 建物自己的座標（群組有 rotation.y）跟世界座標互換；牆、柱子的碰撞直接用建物座標來寫
+const toLocal = (g, wx, wz) => { const c = Math.cos(g.rotation.y), s = Math.sin(g.rotation.y), dx = wx - g.position.x, dz = wz - g.position.z; return [dx * c - dz * s, dx * s + dz * c]; };
+const toWorld = (g, lx, lz) => { const c = Math.cos(g.rotation.y), s = Math.sin(g.rotation.y); return [g.position.x + lx * c + lz * s, g.position.z - lx * s + lz * c]; };
+const wallCol = (g, lx, lz, hw, hd, only) => { const [wx, wz] = toWorld(g, lx, lz); return rectCol(wx, wz, hw, hd, g.rotation.y, only); };
+const postCol = (g, lx, lz, r) => { const [wx, wz] = toWorld(g, lx, lz); return col(wx, wz, r); };
+// 走進屋裡時把屋頂、牆淡掉。回傳 (目標不透明度, dt)，每格呼叫；材質各自複製一份，不影響別棟
+function fader(objs) {
+  const mm = new Map(), meshes = [];
+  const swap = (m) => { let c = mm.get(m); if (!c) { c = m.clone(); c.userData.f0 = [m.opacity, m.transparent, m.depthWrite]; mm.set(m, c); } return c; };
+  for (const o of objs) o.traverse((m) => { if (!m.isMesh) return; m.material = Array.isArray(m.material) ? m.material.map(swap) : swap(m.material); meshes.push(m); });
+  const mats = [...mm.values()]; let k = 1;
+  return (target, dt) => {
+    if (k === target) return;
+    const was = k < 1; k = Math.abs(target - k) < 0.01 ? target : lerp(k, target, 1 - Math.exp(-dt * 8)); const now = k < 1;
+    for (const m of mats) { const [o0, t0, d0] = m.userData.f0; m.opacity = o0 * k; if (was !== now) { m.transparent = t0 || now; m.depthWrite = now ? false : d0; m.needsUpdate = true; } }
+    const vis = k > 0.02; for (const m of meshes) m.visible = vis;
+  };
+}
 const ANIM = [];   // 每格要動的東西 (t,dt)
 
 /* ───────── 天空（兩界的色調會隨玩家所在位置漸變） ───────── */
@@ -904,8 +941,8 @@ function lantern(p, x, y, z, s = 0.5, c = '#ff5a3a', gc = '#ff9a5a') {
   cyl(g, s * 0.5, 0.06, M_GOLD, 0, s * 1.05, 0); cyl(g, s * 0.5, 0.06, M_GOLD, 0, -s * 1.05, 0);
   flick(glow(gc, s * 5, 0, 0, 0, g, 0.5), 0.16); return g;
 }
-function stoneLamp(x, z) {
-  const g = new THREE.Group(); g.position.set(x, 0, z);
+function stoneLamp(x, z, y = 0) {
+  const g = new THREE.Group(); g.position.set(x, y, z);
   cyl(g, 0.5, 0.2, M_STONED, 0, 0.1, 0, 8); cyl(g, 0.22, 1.0, M_STONE, 0, 0.7, 0, 8); box(g, 0.9, 0.7, 0.9, M_STONE, 0, 1.55, 0);
   const win = box(g, 0.5, 0.42, 0.95, new THREE.MeshBasicMaterial({ color: '#1a1a2a' }), 0, 1.55, 0); roof(g, 1.5, 1.5, 0.6, M_STONED, 0, 1.9, 0);
   const flame = add(g, new THREE.SphereGeometry(0.18, 10, 8), new THREE.MeshBasicMaterial({ color: '#fff0b0' }), 0, 1.55, 0); flame.visible = false;
@@ -966,32 +1003,55 @@ function makeWorkStall(x, z) {   // 打工攤：貨箱、麻袋、一盞油燈
   for (const [cx, cz] of [[-2.7, 0.9], [-3.3, 0.2]]) { const s = add(g, SPH, lam('#d8c090'), cx, 0.4, cz); s.scale.set(0.5, 0.45, 0.5); }
   signboard(g, '打工', 0, 3.6, 0.2, 0.62); return g;
 }
-function makeForge(x, z) {
+function makeForge(x, z) {   // 鐵匠鋪：門開在正面右邊，走進去看得到火爐、風箱、鐵砧、水槽和一整牆的工具
   const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = 0.2; scene.add(g);
-  box(g, 5, 2.6, 3, M_STONED, 0, 1.3, -0.4); box(g, 5.4, 0.3, 3.4, lam('#5a4a44'), 0, 2.7, -0.4);
-  roof(g, 6.2, 4.2, 1.8, lam('#7a3a2a', { flatShading: true }), 0, 2.8, -0.4);
-  box(g, 1.7, 1.4, 0.4, new THREE.MeshBasicMaterial({ color: '#ff7a2a' }), -1, 1.1, 1.15);
-  box(g, 1.9, 1.6, 0.3, M_STONED, -1, 1.15, 1.0);
-  const fl = glow('#ff8a3a', 9, -1, 1.2, 1.7, g, 0.9); flick(fl, 0.2);
-  cyl(g, 0.45, 2.2, M_STONED, 1.6, 3.8, -1.2, 8);
-  box(g, 1.1, 0.5, 0.7, lam('#2a2a32'), 2.3, 0.7, 1.4); box(g, 0.7, 0.3, 0.4, lam('#2a2a32'), 2.3, 1.1, 1.4); cyl(g, 0.38, 0.5, M_WOOD, 2.3, 0.25, 1.4, 8);
-  signboard(g, '鐵匠鋪', 0, 5.4, 0, 0.75);
-  // 細節：木樑框架、拱形爐口、煙囪冒煙、右邊兵器架上掛著這裡能打的東西（孝光拂塵、忠心箭的弓和箭）
-  for (const px of [-2.55, 2.55]) for (const pz of [1.12, -1.92]) cyl(g, 0.13, 2.7, M_WOOD, px, 1.35, pz, 6);
-  box(g, 5.3, 0.22, 0.22, M_WOOD, 0, 2.5, 1.16); box(g, 0.18, 0.18, 2.9, M_WOOD, -2.55, 2.5, -0.4); box(g, 0.18, 0.18, 2.9, M_WOOD, 2.55, 2.5, -0.4);
-  const arch = add(g, new THREE.TorusGeometry(0.95, 0.16, 6, 14, Math.PI), M_STONE, -1, 1.85, 1.18); arch.scale.set(1, 0.55, 1);
-  const rack = new THREE.Group(); rack.position.set(3.25, 0, 0.6); rack.rotation.y = -0.35; g.add(rack);
+  const STW = M_STONED, IRON = lam('#2a2a32'), DW = lam('#3a2a20');
+  box(g, 6.2, 0.1, 4.2, lam('#6a5a50'), 0, 0.05, -0.4);   // 屋內夯土地面
+  // ── 牆和正面（走進去會變半透明）：左邊一扇大窗看得到爐火，右邊是門
+  const W0 = g.children.length;
+  box(g, 6, 2.8, 0.3, STW, 0, 1.4, -2.25); for (const sx of [-1, 1]) box(g, 0.3, 2.8, 4, STW, sx * 2.85, 1.4, -0.4);
+  box(g, 3.1, 1.0, 0.3, STW, -1.45, 0.5, 1.45); box(g, 3.1, 0.8, 0.3, STW, -1.45, 2.4, 1.45); box(g, 0.4, 1.0, 0.3, STW, -2.8, 1.5, 1.45); box(g, 0.5, 1.0, 0.3, STW, -0.15, 1.5, 1.45);
+  for (let k = 1; k <= 4; k++) cyl(g, 0.04, 1.0, M_WOOD, -2.6 + k * 0.44, 1.5, 1.45, 6);
+  box(g, 2.0, 0.6, 0.3, STW, 1.1, 2.5, 1.45); box(g, 0.9, 2.8, 0.3, STW, 2.55, 1.4, 1.45);
+  for (const dx of [0.1, 2.1]) box(g, 0.14, 2.2, 0.38, M_WOOD, dx, 1.1, 1.45); box(g, 2.2, 0.14, 0.38, M_WOOD, 1.1, 2.2, 1.45);
+  for (const px of [-2.95, 2.95]) for (const pz of [1.62, -2.42]) cyl(g, 0.13, 2.8, M_WOOD, px, 1.4, pz, 6);
+  box(g, 6.2, 0.22, 0.22, M_WOOD, 0, 2.7, 1.64); for (const sx of [-1, 1]) box(g, 0.18, 0.18, 4.1, M_WOOD, sx * 2.95, 2.7, -0.4);
+  const W1 = g.children.length;
+  // ── 屋頂（走進去會淡掉）
+  box(g, 6.6, 0.3, 4.6, lam('#5a4a44'), 0, 2.95, -0.4); roof(g, 7.4, 5.4, 2.0, lam('#7a3a2a', { flatShading: true }), 0, 3.1, -0.4);
+  const U1 = g.children.length;
+  signboard(g, '鐵匠鋪', 0, 5.7, -0.4, 0.75);
+  // ── 屋裡：左後角的火爐（煙囪穿出屋頂）、風箱、煤堆；中間鐵砧；右邊淬火水槽；後牆掛工具
+  box(g, 1.8, 1.5, 1.2, lam('#6a4a3a'), -1.8, 0.75, -1.55); box(g, 1.6, 0.5, 1.0, STW, -1.8, 1.75, -1.6); cyl(g, 0.4, 3.4, STW, -1.9, 3.4, -1.75, 8);
+  box(g, 0.9, 0.6, 0.06, new THREE.MeshBasicMaterial({ color: '#ff7a2a' }), -1.8, 0.7, -0.93);
+  const arch = add(g, new THREE.TorusGeometry(0.5, 0.1, 6, 14, Math.PI), M_STONE, -1.8, 1.0, -0.92); arch.scale.set(1, 0.6, 1);
+  const fl = glow('#ff8a3a', 7, -1.8, 0.9, -0.5, g, 0.9); flick(fl, 0.2);
+  box(g, 0.8, 0.45, 0.5, DW, -0.5, 0.33, -1.75); box(g, 0.06, 0.06, 0.9, M_WOOD, -0.5, 0.62, -1.4);
+  for (let k = 0; k < 5; k++) add(g, SPH, lam('#1e1c22'), -0.6 + (k % 3) * 0.22, 0.14, -0.75 + (k > 2 ? 0.2 : 0)).scale.setScalar(0.16);
+  box(g, 1.1, 0.5, 0.7, IRON, 0.6, 0.7, -0.5); box(g, 0.7, 0.3, 0.4, IRON, 0.6, 1.1, -0.5); cyl(g, 0.38, 0.5, M_WOOD, 0.6, 0.25, -0.5, 8);
+  const ham = new THREE.Group(); ham.position.set(0.85, 1.27, -0.45); ham.rotation.set(0, 0.6, 1.4); g.add(ham); cyl(ham, 0.04, 0.6, M_WOOD, 0, 0, 0, 6); box(ham, 0.26, 0.12, 0.12, IRON, 0, 0.3, 0);
+  box(g, 0.7, 0.6, 1.4, M_WOOD, 2.25, 0.3, -1.2); box(g, 0.56, 0.02, 1.26, lam('#3a6a8a'), 2.25, 0.59, -1.2);
+  box(g, 2.0, 0.1, 0.08, M_WOOD, 1.2, 2.0, -2.06);
+  for (let k = 0; k < 4; k++) { const tx = 0.45 + k * 0.5, tl = new THREE.Group(); tl.position.set(tx, 1.6, -2.03); g.add(tl); cyl(tl, 0.03, 0.75, M_WOOD, 0, 0, 0, 6); if (k % 2) { box(tl, 0.05, 0.5, 0.03, IRON, -0.05, -0.1, 0.02).rotation.z = 0.12; box(tl, 0.05, 0.5, 0.03, IRON, 0.05, -0.1, 0.02).rotation.z = -0.12; } else box(tl, 0.24, 0.12, 0.12, IRON, 0, 0.34, 0.02); }
+  // 門外右邊的兵器架，掛著這裡能打的東西（孝光拂塵、忠心箭的弓和箭）
+  const rack = new THREE.Group(); rack.position.set(3.8, 0, 0.6); rack.rotation.y = -0.35; g.add(rack);
   for (const sx of [-0.65, 0.65]) cyl(rack, 0.07, 1.9, M_WOOD, sx, 0.95, 0, 6); box(rack, 1.5, 0.1, 0.12, M_WOOD, 0, 1.75, 0); box(rack, 1.5, 0.1, 0.12, M_WOOD, 0, 1.0, 0);
   const wh = sword(); wh.position.set(-0.35, 1.68, 0.08); wh.rotation.set(-1.2, 0, 0); wh.scale.setScalar(0.75); rack.add(wh);
   const bw = add(rack, new THREE.TorusGeometry(0.42, 0.035, 6, 18, Math.PI * 0.95), std('#8a4a26', { roughness: 0.5 }), 0.35, 1.3, 0.1); bw.rotation.z = Math.PI / 2 - Math.PI * 0.475;
   const bin = cyl(rack, 0.22, 0.5, lam('#6a4a30'), 0.95, 0.25, 0.35, 10); for (let k = 0; k < 3; k++) { const ar = makeArrow(0.55); ar.rotation.x = -Math.PI / 2 + (k - 1) * 0.12; ar.position.set(0.95 + (k - 1) * 0.07, 0.75, 0.35); rack.add(ar); }
-  col(x, z, 3.2); col(x + 2, z + 1, 1.2); col(x + 3.3, z + 1.2, 0.9);
+  // 碰撞：四面牆（門口留 2 格寬）、火爐、風箱、鐵砧、水槽、兵器架
+  wallCol(g, 0, -2.25, 3.0, 0.15); for (const sx of [-1, 1]) wallCol(g, sx * 2.85, -0.4, 0.15, 2.0); wallCol(g, -1.45, 1.45, 1.55, 0.15); wallCol(g, 2.55, 1.45, 0.45, 0.15); wallCol(g, 1.1, 1.45, 1.0, 0.15, 'foe');   // 門口只擋心魔
+  wallCol(g, -1.8, -1.55, 0.9, 0.6); postCol(g, -0.5, -1.75, 0.35); postCol(g, 0.6, -0.5, 0.6); wallCol(g, 2.25, -1.2, 0.35, 0.7); postCol(g, 3.8, 0.6, 0.85);
+  const fU = fader(g.children.slice(W1, U1)), fW = fader(g.children.slice(W0, W1));
+  const [mx, mz] = toWorld(g, -1.8, -0.7), [cx, cz] = toWorld(g, -1.9, -1.75), [ax, az] = toWorld(g, 0.6, -0.5);
   let clangT = 0;
-  ANIM.push((t) => {
-    if (rnd() < 0.2) spark(x - 0.5, 1.4, z + 2, rand(-1, 1), rand(2, 4), rand(0.5, 1.5), 0.8, 0.22, '#ffa040', 4);
-    if (rnd() < 0.12) spark(x + 1.75, 5.0, z - 1.5, rand(-0.3, 0.3), rand(1.2, 2), rand(-0.3, 0.3), 2.2, 0.9, '#6a625c', -0.4, 0.3);   // 煙囪的煙
-    const near = typeof P !== 'undefined' && G.state === 'play' && Math.hypot(P.x - x, P.z - z) < 12;   // 走近才聽得到打鐵聲，火星跟著每一錘噴出來
-    if (near && t > clangT) { clangT = t + 1.5; SFX.clang(); burst(x + 2.3, 1.2, z + 1.4, 10, '#ffb060', 4, 0.45, 0.2, 2, 8); }
+  ANIM.push((t, dt) => {
+    if (rnd() < 0.2) spark(mx, 0.9, mz, rand(-0.6, 0.6), rand(1.5, 3), rand(0.2, 1), 0.7, 0.2, '#ffa040', 4);
+    if (rnd() < 0.12) spark(cx, 5.2, cz, rand(-0.3, 0.3), rand(1.2, 2), rand(-0.3, 0.3), 2.2, 0.9, '#6a625c', -0.4, 0.3);   // 煙囪的煙
+    if (G.state === 'title') return;
+    const [lx, lz] = toLocal(g, P.x, P.z), inn = Math.abs(lx) < 3.0 && lz > -2.4 && lz < 1.75; fU(inn ? 0 : 1, dt); fW(inn ? 0.5 : 1, dt);   // 走進門：屋頂淡掉、牆半透明
+    const near = G.state === 'play' && Math.hypot(P.x - x, P.z - z) < 12;   // 走近才聽得到打鐵聲，火星跟著每一錘噴出來
+    if (near && t > clangT) { clangT = t + 1.5; SFX.clang(); burst(ax, 1.3, az, 10, '#ffb060', 4, 0.45, 0.2, 2, 8); }
   });
   return g;
 }
@@ -1029,28 +1089,76 @@ function makeWall() {   // 人生大河：雲霧之河把兩界隔開，只有�
   for (let z = -IR + 6; z <= IR - 6; z += 12) { if (Math.abs(z) < 9 || z < RIVER_Z0 + 6) continue; for (const sx of [-1, 1]) { const q = new THREE.Group(); q.position.set(sx * 4.4, 0, z); g.add(q); cyl(q, 0.2, 2.4, M_RED, 0, 1.2, 0, 8); box(q, 0.5, 0.15, 0.5, M_GOLD, 0, 2.45, 0); lantern(q, 0, 2.9, 0, 0.26, sx < 0 ? '#ff5a3a' : '#3ad0b0', sx < 0 ? '#ff9a5a' : '#7fffd8'); } }
   const mist = glow('#dff4ff', 26, 0, 1.2, 0, g, 0.18); ANIM.push((t) => { mist.material.opacity = 0.14 + Math.sin(t * 0.8) * 0.04; });
 }
-function makeHall(x, z) {   // 同修道場（聖業界的主建築）
+function makeHall(x, z) {   // 同修道場（聖業界的主建築）：走上台階、從正門進去，屋頂淡掉、牆半透明，看得到佛桌、拜墊和研究班書桌
   const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = -Math.PI / 2; scene.add(g);
-  for (let i = 0; i < 3; i++) box(g, 17 - i * 1.2, 0.5, 11.5 - i * 1, M_STONE, 0, 0.25 + i * 0.5, 0).material = M_STONE;
-  box(g, 13, 5.4, 8, lam('#e8d6b0'), 0, 4.2, -0.4); box(g, 13.2, 0.5, 8.2, M_REDD, 0, 6.9, -0.4);
-  for (let i = -3; i <= 3; i++) cyl(g, 0.34, 5.4, M_RED, i * 2.1, 4.2, 3.9, 10);
-  for (let i = -2; i <= 2; i++) { if (i === 0) continue; box(g, 1.6, 3.6, 0.18, lam('#3a2a20'), i * 2.1 + (i > 0 ? -0.0 : 0), 3.5, 3.7); box(g, 1.2, 3.0, 0.12, new THREE.MeshBasicMaterial({ color: '#ffd89a' }), i * 2.1, 3.5, 3.76); }
-  box(g, 3.4, 4, 0.2, new THREE.MeshBasicMaterial({ color: '#ffe3a0' }), 0, 3.4, 3.74); flick(glow('#ffd890', 14, 0, 3.4, 4.4, g, 0.55), 0.1);
+  for (let i = 0; i < 3; i++) box(g, 17 - i * 1.2, 0.5, 11.5 - i * 1, M_STONE, 0, 0.25 + i * 0.5, 0);
+  FLOORS.push((wx, wz) => {   // 三層石台和門前石階有高度，人走上去會墊高
+    if (Math.abs(wx - x) > 9 || Math.abs(wz - z) > 9) return 0;
+    const [lx, lz] = toLocal(g, wx, wz); let y = 0;
+    for (let i = 0; i < 3; i++) if (Math.abs(lx) < (17 - i * 1.2) / 2 && Math.abs(lz) < (11.5 - i) / 2) y = (i + 1) * 0.5;
+    if (Math.abs(lx) < 1.8 && lz > 4.7 && lz < 6.6) y = Math.max(y, Math.min(1.5, Math.ceil((6.6 - lz) / 0.3) * 0.25));
+    return y;
+  });
+  const MARB = lam('#efe6d6'), WALL = lam('#e8d6b0'), LAC = lam('#6a1e14');
+  box(g, 12.4, 0.05, 7.8, lam('#a8784a'), 0, 1.525, -0.4); box(g, 1.6, 0.03, 6.8, lam('#a8322a'), 0, 1.56, 0.1);   // 木地板、紅地毯
+  // ── 牆和正面（走進去會變半透明）
+  const W0 = g.children.length;
+  box(g, 13, 5.4, 0.3, WALL, 0, 4.2, -4.25); for (const sx of [-1, 1]) box(g, 0.3, 5.4, 8, WALL, sx * 6.35, 4.2, -0.4);
+  for (const sx of [-1, 1]) box(g, 4.8, 5.4, 0.3, WALL, sx * 4.1, 4.2, 3.6); box(g, 3.4, 1.4, 0.3, WALL, 0, 6.2, 3.6);
+  box(g, 12.4, 1.0, 0.04, LAC, 0, 2.0, -4.08); for (const sx of [-1, 1]) { box(g, 0.04, 1.0, 7.4, LAC, sx * 6.18, 2.0, -0.4); box(g, 4.4, 1.0, 0.04, LAC, sx * 4.1, 2.0, 3.43); }   // 屋裡的紅護牆板
+  for (let i = -3; i <= 3; i++) if (i) cyl(g, 0.34, 5.4, M_RED, i * 2.1, 4.2, 3.9, 10);
+  for (const wx_ of [-5.25, -3.15, 3.15, 5.25]) { box(g, 1.6, 3.6, 0.18, lam('#3a2a20'), wx_, 3.5, 3.7); box(g, 1.2, 3.0, 0.12, new THREE.MeshBasicMaterial({ color: '#ffd89a' }), wx_, 3.5, 3.76); lattice(g, 1.2, 3.0, wx_, 3.5, 3.845); }
+  for (const sx of [-1, 1]) { box(g, 0.14, 4.0, 0.38, LAC, sx * 1.7, 3.5, 3.6); plaque(g, sx < 0 ? '聖凡兼修' : '同修共進', 0.56, 3.2, sx * 2.1, 3.9, 4.27, 0, { vert: true }); }
+  box(g, 3.5, 0.16, 0.38, LAC, 0, 5.5, 3.6);
+  for (const sx of [-1, 1]) {   // 兩扇格子門往裡推開
+    const pv = new THREE.Group(); pv.position.set(sx * 1.62, 0, 3.45); pv.rotation.y = sx * -1.4; g.add(pv);
+    box(pv, 1.6, 4.0, 0.08, lam('#3a2a20'), -sx * 0.8, 3.5, 0); lattice(pv, 1.4, 3.6, -sx * 0.8, 3.5, 0.05); lattice(pv, 1.4, 3.6, -sx * 0.8, 3.5, -0.05).rotation.y = Math.PI;
+  }
+  plaque(g, '同修道場', 4.8, 1.3, 0, 6.35, 4.45);
+  const W1 = g.children.length;
+  // ── 屋頂（走進去會淡掉）：天花、簷下斗拱、重簷筒瓦屋頂、寶頂、翹簷風鈴
+  box(g, 13.2, 0.5, 8.2, M_REDD, 0, 6.9, -0.4);
+  for (let i = -6; i <= 6; i++) box(g, 0.46, 0.26, 0.36, i % 2 ? M_GOLD : M_ROOFJ, i * 1.0, 7.05, 3.86);
   roof(g, 17.5, 12.4, 3.2, M_ROOF, 0, 7.2, -0.4); box(g, 11.2, 2.6, 7.6, M_REDD, 0, 8.75, -0.4); box(g, 11.3, 0.16, 7.7, M_GOLD, 0, 9.9, -0.4); for (let i = -2; i <= 2; i++) box(g, 1.1, 0.8, 0.05, lam('#ffd89a'), i * 2.2, 8.9, 3.42); roof(g, 12, 8.4, 2.7, M_ROOF, 0, 9.9, -0.4);
   add(g, SPH, M_GOLD, 0, 13.0, -0.4).scale.set(0.45, 0.6, 0.45); cyl(g, 0.12, 0.8, M_GOLD, 0, 12.5, -0.4);
-  plaque(g, '同修道場', 4.8, 1.3, 0, 6.35, 4.45);
-  // 細節：門前石階、白石欄杆、簷下斗拱、門窗格子、對聯、翹簷、香爐
-  const MARB = lam('#efe6d6');
+  eaves(g, 17.5, 12.4, 7.2, 3.2); eaves(g, 12, 8.4, 9.9, 2.7);
+  const U1 = g.children.length;
+  // ── 屋裡：後面的佛桌（中間母燈、兩旁佛燈、香爐、果盤、花瓶），前面兩排拜墊，兩側研究班書桌，落地宮燈，四根內柱
+  box(g, 5.0, 3.0, 0.06, lam('#9a2418'), 0, 4.4, -4.07); box(g, 5.2, 0.12, 0.08, M_GOLD, 0, 5.92, -4.06); box(g, 5.2, 0.12, 0.08, M_GOLD, 0, 2.88, -4.06);
+  for (const sx of [-1, 1]) box(g, 0.12, 3.1, 0.08, M_GOLD, sx * 2.55, 4.4, -4.06);
+  const disc = cyl(g, 0.8, 0.04, M_GOLD, 0, 4.3, -4.02, 28); disc.rotation.x = Math.PI / 2; glow('#ffe3a0', 4, 0, 4.3, -3.8, g, 0.35);
+  box(g, 4.6, 1.0, 1.2, LAC, 0, 2.0, -3.45); box(g, 4.8, 0.08, 1.3, lam('#8a2a1a'), 0, 2.54, -3.45); box(g, 4.62, 0.08, 0.03, M_GOLD, 0, 2.4, -2.84); box(g, 3.6, 0.7, 0.03, lam('#c8352b'), 0, 1.95, -2.83);
+  const lamp = (lx, sc) => { cyl(g, 0.09 * sc, 0.4 * sc, M_GOLD, lx, 2.58 + 0.2 * sc, -3.6, 8); add(g, SPH, new THREE.MeshBasicMaterial({ color: '#fff3c8' }), lx, 2.58 + 0.56 * sc, -3.6).scale.setScalar(0.16 * sc); flick(glow('#ffd890', 2.4 * sc, lx, 2.58 + 0.56 * sc, -3.6, g, 0.75), 0.12); };
+  lamp(0, 1.5); lamp(-1.3, 1); lamp(1.3, 1);
+  cyl(g, 0.24, 0.26, M_GOLD, 0, 2.71, -3.05, 14); for (let i = -1; i <= 1; i++) cyl(g, 0.015, 0.34, lam('#c84a2a'), i * 0.08, 2.98, -3.05, 4);
+  for (const sx of [-1, 1]) {
+    cyl(g, 0.28, 0.03, M_GOLD, sx * 0.7, 2.6, -3.15, 14); for (let k = 0; k < 3; k++) add(g, SPH, lam(k ? '#f0a030' : '#e8642a'), sx * 0.7 + (k - 1) * 0.12, 2.7 + (k === 1 ? 0.08 : 0), -3.15).scale.setScalar(0.1);
+    cyl(g, 0.11, 0.42, lam('#e8f0f0'), sx * 2.0, 2.79, -3.6, 10); for (let k = 0; k < 3; k++) add(g, SPH, lam(k === 1 ? '#ffffff' : '#f08aa8'), sx * 2.0 + (k - 1) * 0.1, 3.08 + (k === 1 ? 0.08 : 0), -3.6).scale.setScalar(0.1);
+    cyl(g, 0.05, 2.4, M_GOLD, sx * 2.9, 2.7, -3.4, 6); box(g, 0.5, 0.06, 0.5, M_GOLD, sx * 2.9, 1.53, -3.4); lantern(g, sx * 2.9, 4.2, -3.4, 0.36, '#ff5a3a', '#ffb070');
+    for (const lz of [-1.9, -0.7]) for (const lx of [1.3, 2.5]) { cyl(g, 0.38, 0.1, lam('#e8b04a'), sx * lx, 1.6, lz, 14); cyl(g, 0.26, 0.02, lam('#c8352b'), sx * lx, 1.66, lz, 14); }
+    box(g, 1.0, 0.08, 3.4, lam('#8a5a36'), sx * 5.0, 2.25, 0.6); for (const tz of [-0.9, 2.1]) for (const tx of [-0.38, 0.38]) box(g, 0.08, 0.7, 0.08, M_WOOD, sx * 5.0 + tx, 1.85, tz);
+    for (const tz of [-0.4, 0.6, 1.6]) { cyl(g, 0.22, 0.42, M_WOOD, sx * 4.15, 1.71, tz, 10); box(g, 0.3, 0.05, 0.4, lam('#f4ecd8'), sx * 4.95, 2.32, tz); box(g, 0.32, 0.02, 0.42, lam('#7a2a1e'), sx * 4.95, 2.295, tz); }
+    for (const lz of [-2.0, 1.4]) cyl(g, 0.28, 5.4, M_RED, sx * 3.6, 4.2, lz, 10);
+  }
+  glow('#ffd890', 10, 0, 3.4, 0.6, g, 0.3);
+  // ── 門外：石階、白石欄杆、香爐、石燈、宮燈
   for (let k = 0; k < 6; k++) { const h = (k + 1) * 0.25, fz = 6.6 - k * 0.3; box(g, 3.6, h, 0.3, M_STONE, 0, h / 2, fz - 0.15); }
   for (const sx of [-1, 1]) { box(g, 0.3, 1.6, 1.9, MARB, sx * 1.95, 0.8, 5.65); for (let px = 2.3; px <= 7.1; px += 0.8) cyl(g, 0.08, 0.7, MARB, sx * px, 1.85, 4.6, 6); box(g, 5.0, 0.1, 0.14, MARB, sx * 4.7, 2.2, 4.6); box(g, 5.0, 0.08, 0.1, MARB, sx * 4.7, 1.75, 4.6); }
-  for (let i = -6; i <= 6; i++) box(g, 0.46, 0.26, 0.36, i % 2 ? M_GOLD : M_ROOFJ, i * 1.0, 7.05, 3.86);
-  for (let i = -2; i <= 2; i++) { if (i === 0) continue; lattice(g, 1.2, 3.0, i * 2.1, 3.5, 3.845); }
-  lattice(g, 1.6, 4.0, -0.82, 3.4, 3.86); lattice(g, 1.6, 4.0, 0.82, 3.4, 3.86);
-  for (const sx of [-1, 1]) plaque(g, sx < 0 ? '聖凡兼修' : '同修共進', 0.56, 3.2, sx * 2.1, 3.9, 4.27, 0, { vert: true });
-  eaves(g, 17.5, 12.4, 7.2, 3.2); eaves(g, 12, 8.4, 9.9, 2.7);
   censer(g, 0, 8.2, x - 8.2, z); col(x - 8.2, z, 0.9);
-  for (const sx of [-1, 1]) { lantern(g, sx * 5.4, 6.2, 4.4, 0.45); stoneLamp(x + 0, z + sx * 7.5); }
-  col(x, z, 7.2); col(x, z - 6, 4.5); col(x, z + 6, 4.5);
+  for (const sx of [-1, 1]) { lantern(g, sx * 5.4, 6.2, 4.4, 0.45); stoneLamp(x + 0, z + sx * 7.5, 1.0); }
+  // 碰撞：牆（正門留 3.4 格寬）、門柱、石階兩旁、欄杆、推開的門扇、佛桌、宮燈、書桌、內柱
+  wallCol(g, 0, -4.25, 6.5, 0.15); for (const sx of [-1, 1]) {
+    wallCol(g, sx * 6.35, -0.4, 0.15, 4.0); wallCol(g, sx * 4.1, 3.6, 2.4, 0.15); wallCol(g, sx * 1.95, 5.65, 0.15, 0.95); wallCol(g, sx * 4.7, 4.6, 2.4, 0.08);
+    wallCol(g, sx * 1.48, 2.66, 0.08, 0.8); postCol(g, sx * 2.9, -3.4, 0.22); wallCol(g, sx * 5.0, 0.6, 0.55, 1.75); for (const lz of [-2.0, 1.4]) postCol(g, sx * 3.6, lz, 0.3);
+    for (const i of [1, 2, 3]) postCol(g, sx * i * 2.1, 3.9, 0.34);
+  }
+  wallCol(g, 0, -3.45, 2.4, 0.62);
+  const fU = fader(g.children.slice(W1, U1)), fW = fader(g.children.slice(W0, W1)), [bx, bz] = toWorld(g, 0, -3.05);
+  ANIM.push((t, dt) => {
+    if (rnd() < 0.15) spark(bx + rand(-0.05, 0.05), 3.15, bz + rand(-0.05, 0.05), rand(-0.05, 0.05), rand(0.3, 0.6), rand(-0.05, 0.05), 2.0, 0.25, '#efe6dc', -0.25, 0.15);   // 佛桌上的香煙
+    if (G.state === 'title') return;
+    const [lx, lz] = toLocal(g, P.x, P.z), inn = Math.abs(lx) < 6.6 && lz > -4.6 && lz < 3.95; fU(inn ? 0 : 1, dt); fW(inn ? 0.32 : 1, dt);   // 走進門：屋頂淡掉、牆半透明
+  });
   return g;
 }
 function makeTeaTable(x, z) {
@@ -2216,6 +2324,7 @@ function update(dt, t) {
     if (dash) { P.vx = P.dashDir[0] * 23; P.vz = P.dashDir[1] * 23; } else { const k = 1 - Math.exp(-dt * 14); P.vx += (mx * sp - P.vx) * k; P.vz += (mz * sp - P.vz) * k; }
     P.x += P.vx * dt; P.z += P.vz * dt;
     for (const c of COLS) { if (!c.on) continue; const dx = P.x - c.x, dz = P.z - c.z, rr = c.r + 0.5, d2 = dx * dx + dz * dz; if (d2 < rr * rr) { const d = Math.sqrt(d2) || 0.01; P.x = c.x + (dx / d) * rr; P.z = c.z + (dz / d) * rr; } }
+    pushRects(P, 0.5, 'hero');   // 屋子的牆
     if (Math.abs(P.x) < 4 && Math.abs(P.z) > 5.6 && P.z > RIVER_Z0) P.x = P.x < 0 ? -4 : 4;   // 人生大河：只能走界門大橋
     const rd = Math.hypot(P.x, P.z); if (rd > IR - 1.6) { P.x *= (IR - 1.6) / rd; P.z *= (IR - 1.6) / rd; }
     P.spd = Math.hypot(P.vx, P.vz); if (dash) P.spd *= 1.3;
@@ -2272,7 +2381,7 @@ function updateCue(act, t) {   // 互動提示：氣泡直接浮在 NPC／物件
   const pad = 70, sx = Math.min(W - pad, Math.max(pad, (_cv.x * 0.5 + 0.5) * W)), sy = Math.min(H - 150, Math.max(90, (-_cv.y * 0.5 + 0.5) * H));
   cue.style.transform = `translate(${sx}px,${sy}px) translate(-50%,-100%)`; cue.classList.add('on');
 }
-function blocked2(x, z) { for (const c of COLS) { if (Math.hypot(x - c.x, z - c.z) < c.r + 1) return true; } return false; }
+function blocked2(x, z) { for (const c of COLS) { if (Math.hypot(x - c.x, z - c.z) < c.r + 1) return true; } return inRects(x, z, 1, 'foe'); }
 function explore(dt) {
   G.saveT += dt; if (G.saveT > 10) { G.saveT = 0; saveGame(); }
   G.poiT = (G.poiT || 0) - dt; if (G.poiT <= 0 && !G.cine) { G.poiT = 0.4; WORLD.poi.forEach((p, i) => { const id = 'p' + i; if (!G.poi.includes(id) && Math.hypot(P.x - p.x, P.z - p.z) < 17) { G.poi.push(id); SFX.relay(); toast(`${p.ic} 發現：${p.n}`, 2.2); } }); }
@@ -2349,6 +2458,7 @@ function updateEnemies(dt, t) {
     const ml = Math.hypot(mvx, mvz) || 1; e.x += (mvx / ml) * sp * dt * (mvx || mvz ? 1 : 0) + e.kb[0] * dt; e.z += (mvz / ml) * sp * dt * (mvx || mvz ? 1 : 0) + e.kb[1] * dt; e.kb[0] *= Math.exp(-dt * 7); e.kb[1] *= Math.exp(-dt * 7);
     e.x = Math.min(e.x, -6.6); const rd = Math.hypot(e.x, e.z); if (rd > IR - 2) { e.x *= (IR - 2) / rd; e.z *= (IR - 2) / rd; }
     for (const c of COLS) { if (!c.on) continue; const cx = e.x - c.x, cz = e.z - c.z, rr = c.r + e.r * 0.7, d2 = cx * cx + cz * cz; if (d2 < rr * rr) { const dd = Math.sqrt(d2) || 0.01; e.x = c.x + (cx / dd) * rr; e.z = c.z + (cz / dd) * rr; } }
+    pushRects(e, e.r * 0.7, 'foe');
     const bob = Math.sin(t * 4 + e.ph) * 0.12, wind = e.st === 'wind' ? 1 : 0, sq = wind ? 0.78 + Math.sin(e.stT * 40) * 0.04 : 1 + Math.sin(t * 4 + e.ph) * 0.05, R = e.r * 1.25, ysc = e.type === 'lan' ? 0.84 : e.type === 'cai' ? 0.9 : 1, xsc = e.type === 'cai' ? 1.12 : 1;
     e.g.position.set(e.x, 0.45 + bob + (e.st === 'dash' ? 0.1 : 0), e.z); e.nm.position.y = e.nmY + Math.sin(t * 3 + e.ph) * 0.12; e.g.rotation.y = Math.atan2(ux, uz); e.body.scale.set(R / sq * xsc, R * sq * ysc, R / sq * xsc); foeAnim(e, t, dt, d < 16, wind);
     e.mat.emissive.set(e.d.col).multiplyScalar(e.hitT > 0 ? 3.2 : wind ? 1.1 : 0.35); if (e.hitT > 0) e.mat.color.set('#ffe8e8'); else e.mat.color.set(e.d.armor && !wind ? '#4a3626' : '#2a1630');
@@ -2552,7 +2662,7 @@ function updateGhosts(dt, t) {
     const want = (live || !PEER.show) ? 0 : target * Math.max(0, Math.min(1, edge));
     o.sc += (want - o.sc) * (1 - Math.exp(-dt * 5));
     o.g.visible = o.sc > 0.02; if (!o.g.visible) continue;
-    o.g.position.set(o.x + (o.ox || 0), 0, o.z + (o.oz || 0)); o.g.rotation.y = o.r; poseFigure(o.F, o.walk, o.ph, t);
+    o.g.position.set(o.x + (o.ox || 0), floorY(o.x, o.z), o.z + (o.oz || 0)); o.g.rotation.y = o.r; poseFigure(o.F, o.walk, o.ph, t);
     o.mats.forEach((m) => { m.opacity = 0.45 * o.sc; }); o.tag.material.opacity = 0.75 * o.sc;
   }
 }
@@ -2649,7 +2759,7 @@ function updatePeers(dt, t) {
     let dr = o.tr - o.r; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); o.r += dr * (1 - Math.exp(-dt * 8));
     const sp = dt > 0 ? Math.hypot(o.x - px, o.z - pz) / dt : 0, walking = sp > 0.6 || (o.tm && sp > 0.2);
     o.ph += dt * Math.min(14, 5 + sp * 0.6) * (walking ? 1 : 0);
-    o.g.position.set(o.x, 0, o.z); o.g.rotation.y = o.r; poseFigure(o.F, walking, o.ph, t);
+    o.g.position.set(o.x, floorY(o.x, o.z), o.z); o.g.rotation.y = o.r; poseFigure(o.F, walking, o.ph, t);
     o.sc += (((o.gone || !PEER.show) ? 0 : 1) - o.sc) * (1 - Math.exp(-dt * 6)); o.g.scale.setScalar(Math.max(0.001, o.sc)); o.g.visible = o.sc > 0.02;
     if ((o.gone || !PEER.show) && o.sc < 0.03) { scene.remove(o.g); PEER.map.delete(id); }
   }
@@ -2725,7 +2835,7 @@ function titleBub() { const b = $('tbub'); if (!b.classList.contains('on')) retu
 $('title').addEventListener('pointerdown', (e) => { if (G.state === 'title' && !e.target.closest('button,a,#gen')) titleAct('poke'); });
 function heroVisual(dt, t) {
   const F = HERO.F, R = HERO.root; if (!F) return;
-  R.position.set(P.x, 0, P.z); R.rotation.y = P.face;
+  HERO.y = lerp(HERO.y || 0, floorY(P.x, P.z), 1 - Math.exp(-dt * 16)); R.position.set(P.x, HERO.y, P.z); R.rotation.y = P.face;   // 走上道場石台、台階會墊高
   const walking = P.spd > 0.8 && G.state === 'play';
   poseFigure(F, walking, P.walk, t);
   // 攻擊動作：揮拂塵時右手往下拂，身體扭動
@@ -2743,7 +2853,7 @@ function heroVisual(dt, t) {
   // 護盾
   shieldMat.uniforms.uOp.value = lerp(shieldMat.uniforms.uOp.value, G.shield ? 0.8 + Math.sin(t * 2) * 0.1 : 0, 0.08); shieldMat.uniforms.uT.value = t; HERO.shield.visible = shieldMat.uniforms.uOp.value > 0.02;
   HERO.halo.rotation.y = t * 0.8; HERO.halo.position.y = 2.15 + Math.sin(t * 2) * 0.05;
-  heroLight.position.set(P.x, 3, P.z + 2); heroLight.color.set(G.shield ? '#ffe48a' : '#ffd8a0');
+  heroLight.position.set(P.x, 3 + (HERO.y || 0), P.z + 2); heroLight.color.set(G.shield ? '#ffe48a' : '#ffd8a0');
   // 蓄力光圈
   if (P.charging && P.hold > 0.5) { const k = clamp((P.hold - 0.5) / 0.9, 0, 1); if (gate('chg', 60)) { const a = rnd() * TAU, r = 3.2; spark(P.x + Math.cos(a) * r, 1, P.z + Math.sin(a) * r, -Math.cos(a) * 9, 0.5, -Math.sin(a) * 9, 0.3, 0.45, k > 0.99 ? '#ffffff' : '#ffd36b', 0, 0); } }
 }
@@ -2755,7 +2865,7 @@ function camUpdate(dt, t) {
   const d = CAM.dist * CAM.zoom * CAM.uz, p = clamp(CAM.pitch + CAM.tilt + (G.bt ? 0.12 : 0), 0.5, 1.32), sy_ = Math.sin(CAM.yaw), cy_ = Math.cos(CAM.yaw), hz = Math.cos(p) * d;
   CAM.shake = Math.max(0, CAM.shake - dt * 2.2); const sx = (Math.random() - 0.5) * CAM.shake * 0.9, sy = (Math.random() - 0.5) * CAM.shake * 0.9;
   if (G.state === 'title') { const a = Math.PI * 0.97 + Math.sin(t * 0.25) * 0.2; P.face = a; const wide = cam.aspect > 1.2, bz = Math.sin(t * 0.4) * 0.5; cam.position.set(P.x + Math.sin(a) * (wide ? 9.5 : 11 + bz), wide ? 2.6 : 2.4, P.z + Math.cos(a) * (wide ? 9.5 : 11)); cam.lookAt(P.x, wide ? 1.0 : 0.55, P.z); return; }
-  cam.position.set(CAM.x + sx + sy_ * hz, Math.sin(p) * d + sy, CAM.z + cy_ * hz); cam.lookAt(CAM.x + sx - sy_ * 0.8, 0.8, CAM.z - cy_ * 0.8);
+  CAM.ty = lerp(CAM.ty, HERO.y || 0, fol); cam.position.set(CAM.x + sx + sy_ * hz, Math.sin(p) * d + sy + CAM.ty, CAM.z + cy_ * hz); cam.lookAt(CAM.x + sx - sy_ * 0.8, 0.8 + CAM.ty, CAM.z - cy_ * 0.8);
 }
 function worldAnim(t, dt) {
   for (const f of ANIM) f(t, dt);
@@ -2821,9 +2931,9 @@ window.__ready = 1; $('cvLoad').style.opacity = 0; setTimeout(() => ($('cvLoad')
 const GAL_ITEMS = [
   { n: '全真道院', k: '建築', d: '跟群島中央全真島同一份模型，群島那邊改，這裡下次打開就跟著變。點傳師在門口等著。', x: 0, z: -52, y: 9, r: 58, h: 30 },
   { n: '凡聖界門', k: '建築', d: '凡塵界和聖業界的分界牌樓：兩重琉璃瓦頂、四角翹起掛風鈴、兩面匾額、柱上對聯、柱腳抱鼓石、簷下斗拱。備齊開荒行囊，金色結界才會打開。', x: 0, z: 0, y: 4, r: 22, h: 9 },
-  { n: '同修道場', k: '建築', d: '聖業界的主建築：三層石台、白石欄杆、門前石階和香爐，重簷筒瓦屋頂、正脊鴟吻、垂脊走獸、簷下斗拱，格子門窗整夜亮著。', x: 46, z: 0, y: 5, r: 28, h: 11 },
+  { n: '同修道場', k: '建築', d: '聖業界的主建築：三層石台、白石欄杆、門前石階和香爐，重簷筒瓦屋頂、正脊鴟吻、垂脊走獸、簷下斗拱。走上石階就能進門：裡面有佛桌、母燈、兩排拜墊和研究班書桌。', x: 46, z: 0, y: 5, r: 28, h: 11 },
   { n: '渡劫台', k: '建築', d: '八角石台，台面刻著八卦。毛病脾氣降下來、天幣存夠，就能上台渡劫。', x: 16, z: 0, y: 1.5, r: 16, h: 10 },
-  { n: '鐵匠鋪', k: '店鋪', d: '鐵匠老周的鋪子，打造拂塵和忠心箭。走近聽得到打鐵聲，火星跟著每一錘噴出來。', x: -24, z: 14, y: 2, r: 14, h: 6 },
+  { n: '鐵匠鋪', k: '店鋪', d: '鐵匠老周的鋪子，打造拂塵和忠心箭。門開在右邊，走進去看得到火爐、風箱、鐵砧、淬火水槽和一整牆工具；走近聽得到打鐵聲。', x: -24, z: 14, y: 2, r: 14, h: 6 },
   { n: '打工攤', k: '店鋪', d: '掌櫃阿發的攤子，貨箱、麻袋、一盞油燈。打工賺踏實的盤纏。', x: -22, z: -14, y: 1.5, r: 11, h: 5 },
   { n: '素食攤', k: '店鋪', d: '蓮姨顧的攤子，一碗素食 5 盤纏，吃了體力回滿。', x: -12, z: -12, y: 1.5, r: 11, h: 5 },
   { n: '市集攤位', k: '店鋪', d: '凡塵界西邊的一排攤位：糕餅、布莊、蔬果、雜貨，後高前低的條紋布棚、竹竿布招、價目木牌、小板凳。', x: -38, z: -6, y: 1.5, r: 12, h: 5 },
