@@ -1310,7 +1310,7 @@
 </div>
 
 <div id="taskCard" role="status"></div>
-<div id="versionTag">v.261218.10</div>
+<div id="versionTag">v.261218.11</div>
 <div id="errBox"></div>
 <script>
 /* 載入流程：先畫輕量載入畫面，Three.js 以 defer 載入，
@@ -1365,6 +1365,16 @@ const CONFIG = {
    [略過] Blender 高模烘焙 Normal Map、骨架綁定動畫、真 HDR 環境貼圖檔、
           SSAO/DOF/Bloom 重後製管線、換引擎（Babylon/PlayCanvas/Godot/Unity）：
           現階段需付費資產、外部製作或手機效能不划算，先不做。
+   ================================================================
+   v.261218.11 修攻擊沉入柏油路 + 敵人化解演出改版
+   - 攻擊沉地根因：v.10 動作平滑化後 animateRig 改用 lerp 過渡，
+     applyAtkPose 的 rotation -= 每幀累加不歸零，前傾越轉越大
+     整個人塞進路面。改絕對值寫入姿勢，並以腳尖為支點補高度，
+     鬼臉/打嗝/放屁前傾時腳底貼地不入地（K/L/跳躍同查）。
+   - 化解演出：不再坐下縮小洩氣。被打到先擊退踉蹌往後退，
+     再慢慢騰空、半透明像幽靈般左右飄搖上升淡出（節奏參考
+     荒誕派對升天演出：停頓→站直→加速上升+越飄越淡），
+     愛心星星跟著升；Boss 同原則放大版、更慢更高。
    ================================================================ */
 const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = id => document.getElementById(id);
@@ -3070,7 +3080,7 @@ function createMantou(bodyColor, bandColor, scale, opts) {
   const doll = new THREE.Group();
   doll.rotation.y = Math.PI / 2;                  /* +Z 面朝轉成 +X */
   doll.scale.setScalar(DOLL_S);
-  doll.position.y = 0.045;                        /* 膠囊腳底剛好落地 */
+  doll.position.y = 0.058;                        /* 藍白拖鞋底剛好貼地（膠囊腳底微浮 1cm，影子蓋得住） */
   inner.add(doll);
   const mesh = (geo, mat, x, y, z, parent) => {
     const m = new THREE.Mesh(geo, mat);
@@ -3684,7 +3694,7 @@ let strawKick = 0; /* 每噴一顆珍珠，吸管槍管往後頓一下 */
 
 let enemies = [], destructibles = [], pickups = [], projectiles = [], enemyProjectiles = [];
 let slashArcs = [], fxList = [], ultRings = [], particles = [], puffs = [], debris = [], cones = [];
-let calmed = []; /* 已化解的壓力人偶：坐下喘氣、冒愛心，溫柔淡出 */
+let calmed = []; /* 已化解的壓力人偶：擊退踉蹌→騰空半透明升天淡出，愛心星星跟著升 */
 let buses = [];
 let pendingShots = []; /* 珍珠連噴排程 */
 let pendingEnemies = [], pendingCrates = []; /* 分段生成佇列 */
@@ -7150,7 +7160,7 @@ const J_MOVES = [
 ];
 /* --- J 三招身體表演：動作先行、特效稍晚噴出（pendingAtkFx 排程，
    applyAtkPose 每幀推進；開場 demo 共用同一套） --- */
-const atkPose = { kind: null, t: 0, dur: 0 };
+const atkPose = { kind: null, t: 0, dur: 0, lastLift: 0 };
 const pendingAtkFx = [];
 function startAtkPose(kind, dur) { atkPose.kind = kind; atkPose.t = 0; atkPose.dur = dur; }
 function restoreFaceParts() {
@@ -7165,9 +7175,11 @@ function restoreFaceParts() {
 }
 function clearAtkPose() {
   atkPose.kind = null;
+  atkPose.lastLift = 0;
   pendingAtkFx.length = 0;
   restoreFaceParts();
   player.rig.inner.position.x = 0;
+  player.rig.inner.rotation.set(0, 0, 0);
 }
 function applyAtkPose(rawDt) {
   for (let i = pendingAtkFx.length - 1; i >= 0; i--) {
@@ -7179,16 +7191,23 @@ function applyAtkPose(rawDt) {
     }
   }
   const rig = player.rig, inner = rig.inner;
-  if (!atkPose.kind) { inner.position.x = 0; return; }
+  if (!atkPose.kind) { inner.position.x = 0; atkPose.lastLift = 0; return; }
   atkPose.t += rawDt;
   const t = atkPose.t, dur = atkPose.dur;
-  if (t >= dur) { atkPose.kind = null; restoreFaceParts(); inner.position.x = 0; return; }
+  if (t >= dur) {
+    atkPose.kind = null; atkPose.lastLift = 0;
+    restoreFaceParts(); inner.position.x = 0; return;
+  }
   /* 蓄力→停留→收尾包絡 */
   const u = smooth(clamp(t / 0.16, 0, 1)) * smooth(clamp((dur - t) / 0.16, 0, 1));
+  /* 姿勢一律絕對值寫入（lean=前傾、roll=側傾），不可用 +=/-=：
+     animateRig 是 lerp 平滑過渡、不會把姿勢歸零，累加會讓前傾
+     每幀越轉越大，整個人塞進柏油路（v.261218.10 的 bug）。 */
+  let lean = 0, roll = 0, liftExtra = 0;
   if (atkPose.kind === 'ghost') {
     /* 前傾湊近、空手拉下眼瞼、吐舌；拿珍奶杯那隻手不動 */
-    inner.rotation.z -= 0.4 * u;
-    inner.rotation.x += 0.16 * u + (REDUCED_MOTION ? 0 : Math.sin(t * 30) * 0.03 * u);
+    lean = 0.4 * u;
+    roll = 0.16 * u + (REDUCED_MOTION ? 0 : Math.sin(t * 30) * 0.03 * u);
     inner.position.x = 0.14 * u;
     rig.arms[1].rotation.x = lerp(rig.arms[1].rotation.x, -2.45, u);
     rig.arms[1].rotation.z = lerp(rig.arms[1].rotation.z, 0.3, u);
@@ -7201,7 +7220,7 @@ function applyAtkPose(rawDt) {
   } else if (atkPose.kind === 'burp') {
     /* 身體前傾、頭往前伸、嘴巴張大，嗝的節奏全身抖 */
     const pulse = Math.max(0, Math.sin(t * 22)) * 0.07 * u;
-    inner.rotation.z -= 0.42 * u + pulse;
+    lean = 0.42 * u + pulse;
     inner.position.x = 0.18 * u;
     rig.arms[0].rotation.x = lerp(rig.arms[0].rotation.x, 0.45, u);
     rig.arms[1].rotation.x = lerp(rig.arms[1].rotation.x, 0.65, u);
@@ -7215,11 +7234,11 @@ function applyAtkPose(rawDt) {
     /* 轉身背對敵人、翹屁股朝向敵人、手扶膝蓋，屁股抖兩下 */
     const turn = smooth(clamp(t / 0.16, 0, 1)) * smooth(clamp((dur - t) / 0.18, 0, 1));
     player.mesh.rotation.y = (player.facing > 0 ? 0 : Math.PI) - turn * Math.PI;
-    inner.rotation.z -= 0.58 * u;
+    lean = 0.58 * u;
     inner.position.x = -0.16 * u;
-    inner.position.y += 0.05 * u;
+    liftExtra = 0.05 * u; /* 翹屁股時臀部再抬一點，腳仍踩地 */
     const emit = (t > 0.16 && t < dur - 0.18) ? 1 : 0.3;
-    inner.rotation.x += REDUCED_MOTION ? 0 : Math.sin(t * 38) * 0.07 * u * emit;
+    roll = REDUCED_MOTION ? 0 : Math.sin(t * 38) * 0.07 * u * emit;
     rig.arms[0].rotation.x = lerp(rig.arms[0].rotation.x, -0.95, u);
     rig.arms[1].rotation.x = lerp(rig.arms[1].rotation.x, -0.95, u);
     rig.arms[0].rotation.z = lerp(rig.arms[0].rotation.z, -0.35, u);
@@ -7230,6 +7249,17 @@ function applyAtkPose(rawDt) {
     const bs = 0.7 + 0.45 * u + (REDUCED_MOTION ? 0 : Math.sin(t * 38) * 0.05 * u * emit);
     rig.butt.scale.setScalar(bs);
   }
+  inner.rotation.z = -lean;
+  inner.rotation.x = roll;
+  /* 腳底不入地：inner 支點在兩腳之間，前傾/側傾會把腳尖/腳側
+     轉進路面。把支點補高到「腳尖（x≈0.28）/腳側（z≈0.33）剛好
+     貼地」——像踮腳前撲，腳跟自然離地、腳尖踩實，不塞柏油路。
+     先扣掉上一幀補的高度再加本幀的，避免和 animateRig 的
+     bob 平滑互相累加。空中攻擊同理，落地瞬間腳尖先著地。 */
+  const lift = 0.28 * inner.scale.x * Math.sin(lean) +
+    0.33 * inner.scale.z * Math.abs(Math.sin(roll)) + liftExtra;
+  inner.position.y = inner.position.y - atkPose.lastLift + lift;
+  atkPose.lastLift = lift;
 }
 /* 三招特效本體（動作到位才噴）：遊戲與 demo 共用 */
 function fireGhost(demo) {
@@ -7797,8 +7827,10 @@ function breakShield(e, dir, sourceName) {
 
 /* ================================================================
    化解演出（素食友善原則）：怪本來就是生活中的人事物，
-   不打死、不爆裂——壓力被化解後坐下來喘口氣、閉眼微笑、
-   頭上冒愛心與星星，呼吸起伏後溫柔淡出。
+   不打死、不爆裂、不縮小洩氣——被打到先擊退踉蹌往後退，
+   再閉眼微笑慢慢騰空，半透明像幽靈般左右飄搖上升淡出，
+   愛心與星星跟著升。節奏參考荒誕派對升天演出（停頓→站直
+   →加速上升+越飄越淡）；Boss 同原則放大版、更慢更高。
    ================================================================ */
 const HEART_GEO = (() => {
   const sh = new THREE.Shape();
@@ -7807,11 +7839,12 @@ const HEART_GEO = (() => {
   sh.bezierCurveTo(0.2, 0.3, 0.3, 0.02, 0, -0.16);
   return new THREE.ShapeGeometry(sh, 10);
 })();
-function calmEnemy(e) {
+function calmEnemy(e, dirX) {
   const rig = e.rig;
+  const big = e.isBoss || e.scale > 1.25; /* Boss/小魔王：放大版演出 */
   e.mesh.position.set(e.x, 0, e.z);
   rig.blob.position.set(e.x, 0.02, e.z);
-  /* 材質複製一份，淡出時不影響其他人偶共用的材質 */
+  /* 材質複製一份，變半透明/淡出時不影響其他人偶共用的材質 */
   const mats = [];
   e.mesh.traverse(o => {
     if (o.isMesh && o.material) {
@@ -7821,8 +7854,9 @@ function calmEnemy(e) {
       o.castShadow = false;
     }
   });
-  /* 護盾牌放下來靠在旁邊，不再舉著擋人 */
+  /* 護盾牌掉在地上靠著，不跟著升天，稍後自己淡掉 */
   let shieldMesh = null;
+  const shieldMats = [];
   if (e.shieldMesh) {
     shieldMesh = e.shieldMesh;
     scene.attach(shieldMesh);
@@ -7832,7 +7866,7 @@ function calmEnemy(e) {
       if (o.isMesh && o.material) {
         o.material = o.material.clone();
         o.material.userData.baseOp = 1;
-        mats.push(o.material);
+        shieldMats.push(o.material);
         o.castShadow = false;
       }
     });
@@ -7846,9 +7880,14 @@ function calmEnemy(e) {
   });
   if (rig.mouth) rig.mouth.rotation.z = Math.PI;
   if (rig.tongue) rig.tongue.visible = false;
-  /* 愛心與星星：從頭邊緩緩升起 */
+  /* 擊退方向：被打飛的方向；沒方向就往遠離玩家那邊退 */
+  const kx = (dirX && Math.abs(dirX) > 0.01) ? Math.sign(dirX)
+    : (Math.sign(e.x - player.x) || 1);
+  const stagger = big ? 0.85 : 0.55;          /* 踉蹌往後退的時間 */
+  const riseDur = big ? 3.6 : 2.3;            /* 騰空上升淡出的時間 */
+  /* 愛心與星星：踉蹌後從身邊緩緩升起，陪著一起升天 */
   const hearts = [];
-  const nHearts = e.isBoss ? 9 : 5;
+  const nHearts = big ? 12 : 6;
   for (let i = 0; i < nHearts; i++) {
     const isHeart = i % 2 === 0;
     const m = new THREE.Mesh(isHeart ? HEART_GEO : GEO.particle,
@@ -7861,53 +7900,125 @@ function calmEnemy(e) {
     m.scale.setScalar((isHeart ? 1 : 0.85) * e.scale);
     m.renderOrder = 9;
     scene.add(m);
-    hearts.push({ mesh: m, delay: i * 0.16, life: 1.9 + Math.random() * 0.7,
+    hearts.push({ mesh: m, delay: stagger * 0.7 + i * (big ? 0.24 : 0.2),
+      life: 2.0 + Math.random() * 0.8,
       baseX: m.position.x, phase: Math.random() * 6 });
   }
   calmed.push({
-    rig, mesh: e.mesh, blob: rig.blob, shieldMesh, mats, hearts,
-    scale: e.scale, t: 0, life: e.isBoss ? 5.4 : 3.6,
-    phase: Math.random() * 6,
+    rig, mesh: e.mesh, blob: rig.blob, shieldMesh, mats, shieldMats, hearts,
+    scale: e.scale, big, t: 0, stagger, riseDur, life: stagger + riseDur,
+    riseH: big ? 3.8 : 2.7,
+    /* 踉蹌實體：借用碰撞函式，退的時候不穿公車/箱子 */
+    ent: { x: e.x, z: e.z, y: 0, height: e.height, radius: e.radius, vy: 0, onGround: true },
+    vx: kx * (big ? 3.1 : 5.4) * (REDUCED_MOTION ? 0.55 : 1),
+    vz: Math.sign(e.z - player.z) * (big ? 0.5 : 1.1),
+    phase: Math.random() * 6, ghosted: false, startX: e.x,
     startInnerY: rig.inner.position.y,
-    startArmZ: [rig.arms[0].rotation.z, rig.arms[1].rotation.z],
-    startLegX: [rig.legs[0].rotation.x, rig.legs[1].rotation.x]
+    startScale: rig.inner.scale.clone(),
+    startArmX: [rig.arms[0].rotation.x, rig.arms[1].rotation.x],
+    startArmZ: [rig.arms[0].rotation.z, rig.arms[1].rotation.z]
   });
 }
 function updateCalmed(rawDt) {
   for (let i = calmed.length - 1; i >= 0; i--) {
     const c = calmed[i];
     c.t += rawDt;
-    const sit = smooth(clamp(c.t / 0.5, 0, 1));       /* 慢慢坐下來 */
-    const breathe = REDUCED_MOTION ? 0 : Math.sin(c.t * 3.1 + c.phase) * 0.018;
-    c.rig.inner.position.y = lerp(c.startInnerY, -0.24, sit) + breathe * sit;
-    c.rig.inner.scale.set(1 + 0.07 * sit, 1 - 0.15 * sit + breathe * 0.7, 1 + 0.07 * sit);
-    c.rig.legs[0].rotation.x = lerp(c.startLegX[0], -1.3, sit);  /* 腿伸直坐好 */
-    c.rig.legs[1].rotation.x = lerp(c.startLegX[1], -1.3, sit);
-    c.rig.arms[0].rotation.z = lerp(c.startArmZ[0], -0.3, sit);  /* 手放下來休息 */
-    c.rig.arms[1].rotation.z = lerp(c.startArmZ[1], 0.3, sit);
+    const t = c.t;
+    /* 身形立刻彈回原狀：化解不縮小、不洩氣（拍扁的 squash 在這裡收掉） */
+    const unSquash = smooth(clamp(t / 0.18, 0, 1));
+    c.rig.inner.scale.set(
+      lerp(c.startScale.x, 1, unSquash),
+      lerp(c.startScale.y, 1, unSquash),
+      lerp(c.startScale.z, 1, unSquash));
+    c.rig.inner.position.y = lerp(c.startInnerY, 0, smooth(clamp(t / 0.3, 0, 1)));
+    let riseY = 0, riseVel = 0;
+    if (t < c.stagger) {
+      /* 第一階段：被打到往後退，踉蹌幾步、身體後仰、手臂亂揮找平衡 */
+      const u = t / c.stagger;
+      c.ent.x += c.vx * rawDt;
+      c.ent.z += c.vz * rawDt;
+      const decay = Math.pow(0.012, rawDt); /* 退勢快速衰減，像煞車 */
+      c.vx *= decay; c.vz *= decay;
+      resolveAxis(c.ent, 'x', Math.sign(c.vx) || 1, 0);
+      resolveAxis(c.ent, 'z', Math.sign(c.vz) || 1, 0);
+      depenetrate(c.ent);
+      clampToWorld(c.ent);
+      const leanBack = 0.34 * Math.sin(Math.PI * clamp(u * 1.15, 0, 1));
+      c.rig.inner.rotation.z = leanBack;      /* 後仰（local -X 是被擊退方向） */
+      c.rig.inner.rotation.x = REDUCED_MOTION ? 0 : Math.sin(t * 17 + c.phase) * 0.07 * (1 - u);
+      const step = REDUCED_MOTION ? 0 : Math.sin(t * 21 + c.phase) * 0.6 * (1 - u * 0.6);
+      c.rig.legs[0].rotation.x = step;        /* 踉蹌小碎步 */
+      c.rig.legs[1].rotation.x = -step;
+      const flail = smooth(clamp(t / 0.16, 0, 1)) * (1 - u * 0.35);
+      c.rig.arms[0].rotation.z = lerp(c.startArmZ[0], -2.25, flail); /* 雙手舉高找平衡 */
+      c.rig.arms[1].rotation.z = lerp(c.startArmZ[1], 2.25, flail);
+      c.rig.arms[0].rotation.x = lerp(c.startArmX[0], 0.5, flail);
+      c.rig.arms[1].rotation.x = lerp(c.startArmX[1], -0.5, flail);
+      c.mesh.position.set(c.ent.x, 0, c.ent.z);
+    } else {
+      /* 第二階段：站直、慢慢騰空，半透明像幽靈左右飄搖上升、越飄越淡
+         （節奏參考荒誕派對升天：停頓後站直，上升加速、淡出同步） */
+      const rt = t - c.stagger;
+      const u = clamp(rt / c.riseDur, 0, 1);
+      riseY = c.riseH * Math.pow(u, 1.5);     /* 先慢後快，慢慢騰空再飄走 */
+      riseVel = c.riseH * 1.5 * Math.sqrt(u) / c.riseDur;
+      const stand = smooth(clamp(rt / 0.3, 0, 1)); /* 後仰先站直才升 */
+      const swayAmp = (REDUCED_MOTION ? 0.05 : 0.24) * c.scale * Math.min(1, u * 3);
+      const swayX = Math.sin(rt * 5.2 + c.phase) * swayAmp;
+      const swayZ = Math.cos(rt * 4.3 + c.phase) * swayAmp * 0.55;
+      c.mesh.position.set(c.ent.x + swayX, riseY, c.ent.z + swayZ);
+      c.rig.inner.rotation.z = (1 - stand) * 0.1 +
+        (REDUCED_MOTION ? 0 : Math.sin(rt * 5.2 + c.phase + 1) * 0.13 * Math.min(1, u * 3));
+      c.rig.inner.rotation.x = REDUCED_MOTION ? 0
+        : Math.sin(rt * 4.3 + c.phase) * 0.06 * Math.min(1, u * 3);
+      /* 手臂緩緩張開上舉、腿輕輕垂盪，幽靈飄浮感 */
+      const floatPose = smooth(clamp(rt / 0.7, 0, 1));
+      const wave = REDUCED_MOTION ? 0 : Math.sin(rt * 3.4 + c.phase) * 0.16;
+      c.rig.arms[0].rotation.z = lerp(-2.25, -2.5 + wave, floatPose);
+      c.rig.arms[1].rotation.z = lerp(2.25, 2.5 - wave, floatPose);
+      c.rig.arms[0].rotation.x = lerp(0.5, 0.15, floatPose);
+      c.rig.arms[1].rotation.x = lerp(-0.5, -0.15, floatPose);
+      const dangle = REDUCED_MOTION ? 0 : Math.sin(rt * 3.1 + c.phase) * 0.22 * floatPose;
+      c.rig.legs[0].rotation.x = dangle;
+      c.rig.legs[1].rotation.x = -dangle;
+      /* 半透明幽靈：升空瞬間先變淡到六成，再一路淡到消失 */
+      if (!c.ghosted) {
+        c.ghosted = true;
+        for (const m of c.mats) { m.transparent = true; m.depthWrite = false; }
+      }
+      const op = u < 0.12
+        ? lerp(1, 0.62, smooth(u / 0.12))
+        : 0.62 * (1 - smooth(clamp((u - 0.12) / 0.88, 0, 1)));
+      for (const m of c.mats)
+        m.opacity = op * (m.userData.baseOp == null ? 1 : m.userData.baseOp);
+    }
+    /* 接地影子留在地面，升得越高影子越小 */
+    c.blob.position.set(c.ent.x, 0.02, c.ent.z);
+    const bs = c.scale * clamp(1.05 - riseY * 0.24, 0.12, 1.05);
+    c.blob.scale.set(bs, bs, 1);
+    /* 護盾牌留在地上，自己淡掉 */
+    if (c.shieldMesh && c.shieldMats.length) {
+      const sop = clamp(1 - (t - 0.35) / 1.1, 0, 1);
+      for (const m of c.shieldMats) {
+        if (sop < 1) { m.transparent = true; m.depthWrite = false; }
+        m.opacity = sop;
+      }
+      if (sop <= 0) { scene.remove(c.shieldMesh); c.shieldMesh = null; }
+    }
+    /* 愛心星星跟著升，邊升邊轉、呼吸閃爍 */
     for (const h of c.hearts) {
-      const age = c.t - h.delay;
+      const age = t - h.delay;
       if (age < 0) continue;
       const u = clamp(age / h.life, 0, 1);
-      h.mesh.position.y += rawDt * 0.5;
-      h.mesh.position.x = h.baseX +
-        (REDUCED_MOTION ? 0 : Math.sin(c.t * 2.4 + h.phase) * 0.09);
+      h.mesh.position.y += rawDt * (0.5 + riseVel * 0.65);
+      h.mesh.position.x = h.baseX + (c.mesh.position.x - c.startX) +
+        (REDUCED_MOTION ? 0 : Math.sin(t * 2.4 + h.phase) * 0.09);
       h.mesh.rotation.y += rawDt * 1.8;
       h.mesh.material.opacity = Math.sin(Math.PI * u) * 0.95;
-      const pulse = 1 + Math.sin(c.t * 5 + h.phase) * 0.12;
+      const pulse = 1 + Math.sin(t * 5 + h.phase) * 0.12;
       h.mesh.scale.setScalar(c.scale * pulse);
     }
-    /* 最後 0.9 秒溫柔淡出（影子跟著縮小，不突然消失） */
-    if (c.t > c.life - 0.9) {
-      const op = clamp((c.life - c.t) / 0.9, 0, 1);
-      for (const m of c.mats) {
-        m.transparent = true;
-        m.opacity = op * (m.userData.baseOp == null ? 1 : m.userData.baseOp);
-      }
-      const bs = c.scale * (0.35 + 0.65 * op);
-      c.blob.scale.set(bs, bs, 1);
-    }
-    if (c.t >= c.life) {
+    if (t >= c.life) {
       scene.remove(c.mesh);
       scene.remove(c.blob);
       if (c.shieldMesh) scene.remove(c.shieldMesh);
@@ -7940,12 +8051,12 @@ function damageEnemy(e, dmg, dirX, opts) {
     music.setTrack('boss');
   }
   if (e.hp <= 0) {
-    /* 化解，不打死：人偶坐下來喘口氣、冒愛心，溫柔淡出（calmEnemy） */
+    /* 化解，不打死：擊退踉蹌→騰空半透明升天淡出（calmEnemy） */
     scene.remove(e.hpBar.group); scene.remove(e.nameplate);
     enemies.splice(enemies.indexOf(e), 1);
     player.ko++;
     hitStop = Math.max(hitStop, REDUCED_MOTION ? 0.02 : 0.05); /* 化解瞬間頓幀 */
-    calmEnemy(e);
+    calmEnemy(e, dirX);
     showDamage(e.x, e.height + 0.95, e.z, '化解 ♥', 'heavy');
     burst(e.x, 1.0, e.z, 0xf9a8d4, e.isBoss ? 30 : 14, 3.6, 5.2);
     burst(e.x, 1.25, e.z, 0xfde047, 12, 3.2, 6);
@@ -7957,7 +8068,7 @@ function damageEnemy(e, dmg, dirX, opts) {
     if (!e.isBoss && Math.random() > 0.5)
       spawnPickup(e.x + 0.75, e.z - 0.45, Math.random() > 0.5 ? 'boba' : 'bun');
     if (e.kindKey === 'responsibility') {
-      showToast('小魔王「責任制」坐下來喘口氣了！年終獎金掉出來了！');
+      showToast('小魔王「責任制」被化解了，輕飄飄升空！年終獎金掉出來了！');
       showDialog('阿日', '年終獎金……我先收好，回家路上慢慢花。');
       for (let i = 0; i < 6; i++)
         spawnPickup(e.x + (i - 2.5) * 0.85, e.z + (i % 2 ? 0.8 : -0.8), 'coin');
@@ -7971,9 +8082,9 @@ function damageEnemy(e, dmg, dirX, opts) {
     audio.ko();
     if (!REDUCED_MOTION) shake = Math.max(shake, e.isBoss ? 0.3 : 0.08);
     if (e.isBoss) {
-      victoryPending = true; victoryTimer = 1.9;
+      victoryPending = true; victoryTimer = 2.6; /* 先看 Boss 踉蹌後騰空升天，再進結算 */
       /* 不立刻收奧義：讓拖鞋把剩下幾下拍完、空拍鏡頭看完整場 */
-      showToast('化解了！黑曜路霸王坐下來，把委屈說開了');
+      showToast('化解了！黑曜路霸王把委屈說開，輕飄飄升空了');
       showDialog('阿日', '壓力不會消失，但今天，我先好好回家。');
       victorySafety = setTimeout(() => showEndScreen(true), 5200);
       burst(e.x, 2.4, e.z, 0x38bdf8, 30, 6, 9);
@@ -8180,7 +8291,7 @@ function showEndScreen(win) {
   dom.endTitle.textContent = win ? '這一天，過完了' : '今天先到這裡';
   dom.endTitle.className = win ? '' : 'lose';
   dom.endDesc.textContent = win
-    ? '黑曜路霸王坐下來喘口氣，委屈說開了。紅包發完、年夜飯吃飽，壓力明天還會來，\n但你已經證明：普通人的一天，也能過得這麼帥。\n街尾轉角，佛堂的燈還亮著——那是下一段故事。'
+    ? '黑曜路霸王把委屈說開，輕飄飄升空了。紅包發完、年夜飯吃飽，壓力明天還會來，\n但你已經證明：普通人的一天，也能過得這麼帥。\n街尾轉角，佛堂的燈還亮著——那是下一段故事。'
     : '別氣餒，明天鬧鐘響了，我們再過一次這一天。';
   const honor = computeHonor();
   dom.endHonor.innerHTML = '<span class="honorBadge">' +
@@ -9489,7 +9600,7 @@ function syncMeshes(now, rawDt) {
   for (const sc of scenery) sc.obj.visible = Math.abs(sc.x - player.x) < 82;
   for (const npc of npcs) {
     if (Math.abs(npc.x - player.x) < 40)
-      npc.rig.inner.position.y = Math.sin(now * 0.003 + npc.phase) * 0.045;
+      npc.rig.inner.position.y = (Math.sin(now * 0.003 + npc.phase) + 1) * 0.0225; /* 只往上浮，腳不沉地 */
   }
   /* 外送員 NPC：停路邊的東張西望等單，鑽車縫的前傾加引擎震動 */
   for (const sr of scooterRiders) {
