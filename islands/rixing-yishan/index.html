@@ -1310,7 +1310,7 @@
 </div>
 
 <div id="taskCard" role="status"></div>
-<div id="versionTag">v.261218.9</div>
+<div id="versionTag">v.261218.10</div>
 <div id="errBox"></div>
 <script>
 /* 載入流程：先畫輕量載入畫面，Three.js 以 defer 載入，
@@ -1330,8 +1330,42 @@ const __bootT0 = performance.now();
 const CONFIG = {
   world: { length: 800, zMin: -3.35, zMax: 3.55 },
   player: { maxHp: 140, speed: 9.2, jumpVel: 14.7, gravity: 32, radius: 0.6, height: 1.34 },
-  bossX: 778
+  bossX: 778,
+  /* Blender .glb 資產接口（規劃書三）：檔案放 assets/models/ 後把 enabled 改 true，
+     GLTFLoader 載入成功才替換程序化模型，失敗/未啟用自動 fallback，
+     （目前 three bundle 未打包 DRACOLoader 類別，未壓縮 .glb 可直接載；
+     要用 Draco 壓縮資產需再補 decoder 模組，掛點已預留 setDRACOLoader）
+     不會因為缺資產就破圖或噴 404。尺寸規範：正面朝 +X、原點在底部中央、1 單位 = 1m。
+     hero 1.36x1.40x1.36 / bus 7.20x3.00x2.30 / boss 2.85x2.95x2.85 / crate 1.05^3。
+     注意：阿日/Boss 人偶造型以心魔島為準，.glb 也必須照同一比例，不可走鐘。 */
+  assets: {
+    enabled: false,
+    dracoDecoderPath: 'assets/draco/',
+    hero: 'assets/models/mantou_hero.glb',
+    bus: 'assets/models/city_bus.glb',
+    boss: 'assets/models/boss_obsidian.glb',
+    crate: 'assets/models/crate.glb'
+  }
 };
+/* ================================================================
+   v.261218.10 依《3D 遊戲開發與技術規劃書》檢視 + 優化
+   盤點結果（已在前幾版落地的只確認、不重做）：
+   [已有] ACESFilmic + 曝光 1.16、FogExp2 + 章節天色漸變（清晨→黃昏→暮色→魔王夜）、
+          DPR 上限 1.5 + 動態解析度、陰影 1024 + 隔幀更新、Hitstop 頓幀、
+          Camera Shake + 大招 FOV 拉開、路燈/太陽光暈 sprite（輕量 Bloom 替代）、
+          共用幾何/材質、分段串流載入、resetGame 原地重置（不用 reload）、
+          章節動態音樂（Boss 小調 140bpm）、六面 AABB + 圓柱推擠碰撞。
+   [本版補] 程序化 IBL 環境光（PMREM + RoomEnvironment，免 HDR 大檔案）、
+          公車清漆烤漆/玻璃、紙箱 bump 質感、Boss 配件霓虹 emissive 強化
+          （人偶本體造型/比例/粉彩完全不動，只微調光影）、
+          陰影只留主角/Boss/公車 castShadow，其餘改柔邊接觸陰影防浮空、
+          路燈/行道樹/花台改 InstancedMesh 大幅降 draw call、
+          GLTFLoader fallback 接口 + DRACO 掛點預留（CONFIG.assets）、
+          受擊 FOV kick、化解頓幀、人偶動作過渡平滑。
+   [略過] Blender 高模烘焙 Normal Map、骨架綁定動畫、真 HDR 環境貼圖檔、
+          SSAO/DOF/Bloom 重後製管線、換引擎（Babylon/PlayCanvas/Godot/Unity）：
+          現階段需付費資產、外部製作或手機效能不划算，先不做。
+   ================================================================ */
 const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = id => document.getElementById(id);
 const dom = {
@@ -1593,6 +1627,10 @@ const scene = new THREE.Scene();
 const scenery = [];
 function registerScenery(obj, x) {
   obj.visible = x < 84; /* 起點附近先顯示，遠處分段載入 */
+  /* 陰影精簡（規劃書四.5）：只有主角/Boss/公車 castShadow，
+     場景物件只 receiveShadow，地面接觸感改由柔邊接觸陰影（blob）負責，
+     陰影 pass 的 draw call 因此大幅下降 */
+  if (obj.traverse) obj.traverse(o => { if (o.isMesh) o.castShadow = false; });
   scenery.push({ obj, x });
   return obj;
 }
@@ -1621,6 +1659,16 @@ function pumpStream(px) {
 }
 scene.background = new THREE.Color(0x87ceeb);
 scene.fog = new THREE.FogExp2(0xc4e8ff, 0.0095);
+/* 程序化 IBL：PMREM + RoomEnvironment 生成環境光，免下載 HDR 大檔案，
+   讓公車烤漆、玻璃、金屬配件有真實反射（規劃書四.2 的輕量版） */
+try {
+  if (THREE.PMREMGenerator && THREE.RoomEnvironment) {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new THREE.RoomEnvironment(), 0.04).texture;
+    if ('environmentIntensity' in scene) scene.environmentIntensity = 0.22; /* 太高會洗白粉彩場景 */
+    pmrem.dispose();
+  }
+} catch (e) { /* 環境光失敗就退回燈光照明，不影響遊戲 */ }
 const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 320);
 
 const hemiLight = new THREE.HemisphereLight(0xe8f4ff, 0x64748b, 1.25);
@@ -1684,7 +1732,8 @@ const GEO = {
 };
 function stdMat(color, rough, metal, extra) {
   const m = new THREE.MeshStandardMaterial({
-    color, roughness: rough == null ? 0.7 : rough, metalness: metal || 0 });
+    color, roughness: rough == null ? 0.7 : rough, metalness: metal || 0,
+    envMapIntensity: 0.5 });
   if (extra) for (const k in extra) m[k] = extra[k];
   return m;
 }
@@ -1702,13 +1751,14 @@ const MAT = {
   blob: new THREE.MeshBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.3, depthWrite: false }),
   metal: stdMat(0x475569, 0.35, 0.8),
   chrome: stdMat(0xdbe4ee, 0.18, 0.9),
-  glassDark: stdMat(0x17384d, 0.08, 0.65),
+  glassDark: new THREE.MeshPhysicalMaterial({ color: 0x17384d, roughness: 0.08,
+    metalness: 0.85, clearcoat: 0.6, clearcoatRoughness: 0.12, envMapIntensity: 1.3 }),
   tire: stdMat(0x151a22, 0.92)
 };
 function box(mat, sx, sy, sz, x, y, z, parent, shadow, rounded) {
   const m = new THREE.Mesh(rounded ? GEO.roundedUnit : GEO.unitBox, mat);
   m.scale.set(sx, sy, sz); m.position.set(x, y, z);
-  if (shadow) { m.castShadow = true; m.receiveShadow = true; }
+  if (shadow) m.receiveShadow = true; /* cast 只留主角/Boss/公車本體，見 registerScenery */
   if (parent) parent.add(m);
   return m;
 }
@@ -1718,7 +1768,7 @@ function cyl(mat, rTop, rBot, h, x, y, z, parent, seg, shadow) {
   if (!cylGeoCache[key]) cylGeoCache[key] = new THREE.CylinderGeometry(rTop, rBot, h, seg || 14);
   const m = new THREE.Mesh(cylGeoCache[key], mat);
   m.position.set(x, y, z);
-  if (shadow) { m.castShadow = true; m.receiveShadow = true; }
+  if (shadow) m.receiveShadow = true;
   if (parent) parent.add(m);
   return m;
 }
@@ -1872,6 +1922,10 @@ const softSpriteTex = canvasTex(64, 64, ctx => {
   g.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64);
 });
+/* 接觸陰影柔邊化：blob 套徑向漸層貼圖，邊緣自然淡出、不再是硬邊圓盤 */
+MAT.blob.map = softSpriteTex;
+MAT.blob.opacity = 0.36;
+MAT.blob.needsUpdate = true;
 const sunGlow = new THREE.Sprite(new THREE.SpriteMaterial({
   map: softSpriteTex, color: 0xfde68a, transparent: true, opacity: 0.85, depthWrite: false, fog: false }));
 sunGlow.scale.set(26, 26, 1);
@@ -2215,90 +2269,130 @@ const CHAPTER_LEAF = [
   [0x1d7a3a, 0x2a9d4e, 0x177245], [0x14532d, 0x166534, 0x1d6a3a],
   [0xd97706, 0xb45309, 0x65a30d], [0xbe185d, 0xdb2777, 0x1d7a3a],
   [0x2a3a3a, 0x334155, 0x3b2f4a]
-].map(row => row.map(c => stdMat(c, 0.9, 0, { flatShading: true })));
+]; /* 原始色票，InstancedMesh 以 instanceColor 上色 */
 const CHAPTER_FLOWER = [
   [0xf472b6, 0xfacc15, 0xfb923c], [0xe2e8f0, 0x93c5fd, 0xfacc15],
   [0xfb923c, 0xf59e0b, 0xef4444], [0xef4444, 0xfbbf24, 0xf472b6],
   [0x8b5cf6, 0x64748b, 0xa5b4fc]
 ];
-const CHAPTER_PLANTER = [0x7d8ca0, 0x475569, 0xa16207, 0x991b1b, 0x334155]
-  .map(c => stdMat(c, 0.88));
+const CHAPTER_PLANTER = [0x7d8ca0, 0x475569, 0xa16207, 0x991b1b, 0x334155];
 const CHAPTER_LAMP = [
   { head: 0xfef3c7, glow: 0xfde68a }, { head: 0xe0f2fe, glow: 0xbae6fd },
   { head: 0xffd9a0, glow: 0xfb923c }, { head: 0xfca5a5, glow: 0xef4444 },
   { head: 0xc4b5fd, glow: 0x8b5cf6 }
 ];
-const chapterLampHeadMats = CHAPTER_LAMP.map(l =>
-  stdMat(l.head, 0.4, 0, { emissive: new THREE.Color(l.glow), emissiveIntensity: 0.85 }));
-const chapterLampGlowMats = CHAPTER_LAMP.map(l =>
-  new THREE.SpriteMaterial({ map: softSpriteTex, color: l.glow,
-    transparent: true, opacity: 0.25, depthWrite: false }));
+/* 燈頭/光暈改單一材質 + instanceColor/vertexColors，亮度隨章節天色整體漸變 */
+const lampHeadMat = stdMat(0xffffff, 0.4, 0,
+  { emissive: new THREE.Color(0xffedb8), emissiveIntensity: 0.6 });
+const lampGlowMat = new THREE.PointsMaterial({ size: 2.7, map: softSpriteTex,
+  transparent: true, opacity: 0.1, depthWrite: false, vertexColors: true,
+  blending: THREE.AdditiveBlending, sizeAttenuation: true });
 const trunkMat = stdMat(0x6b4423, 0.92);
-for (let i0 = 0; i0 < 77; i0++) {
-  const i = i0;
-  streamAt(i * 10.5 + 3, () => {
-  const lx = i * 10.5 + 3;
-  const ci = sceneChapter(lx);
-  const lg = new THREE.Group();
-  const pole = cyl(MAT.metal, 0.09, 0.14, 5.4, lx, 2.7, -4.55, lg, 10, true);
-  pole.receiveShadow = false;
-  const armCurve = new THREE.QuadraticBezierCurve3(
-    new THREE.Vector3(lx, 5.35, -4.55), new THREE.Vector3(lx, 5.75, -4.1), new THREE.Vector3(lx, 5.55, -3.55));
-  const arm = new THREE.Mesh(new THREE.TubeGeometry(armCurve, 10, 0.055, 8), MAT.metal);
-  lg.add(arm);
-  if (ci === 3) {
-    /* 過年路燈換紅燈籠 */
-    const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 12),
-      chapterLampHeadMats[ci]);
-    lantern.scale.y = 0.85;
-    lantern.position.set(lx, 5.32, -3.45); lg.add(lantern);
-  } else {
-    box(chapterLampHeadMats[ci], 0.34, 0.16, 0.72, lx, 5.5, -3.45, lg, false, true);
-  }
-  const glow = new THREE.Sprite(chapterLampGlowMats[ci]);
-  glow.scale.set(2.6, 2.6, 1); glow.position.set(lx, 5.45, -3.45);
-  lg.add(glow);
-  /* 行道樹：避開店面招牌、牌樓、站牌、攤販與道具，不擋視線不黏物件 */
-  const tx = lx + 5.2;
+/* 路燈/行道樹/花台改 InstancedMesh（規劃書四.5）：77 組重複景物原本每組約 10 個
+   mesh、畫面內約 16 組就是 160 個 draw call，現在每種零件 1 個 InstancedMesh，
+   章節配色用 instanceColor、燈光暈用單一 Points，總共約 12 個 draw call。
+   造型/位置/避讓邏輯與原本逐一相同，只換渲染方式；不 castShadow，
+   地面接觸感由 instanced 柔邊 blob 接觸陰影負責。 */
+{
   const TREE_CLEAR = [10,32,54,76,98,120,146,168,190,210,232,254,274,296,318,342,364,386,
     410,432,454,476,498,520,542,564,586,608,630,652,674,696,718,740,762,
     13,66,133,200,266,333,400,466,533,600,666,733,757,
     4.5,78,165,430,25.5,312,46,129,204,395,481,538,625,705,225,290,355,505,545,171.5];
-  if (!TREE_CLEAR.some(cx => Math.abs(tx - cx) < 5.2)) {
-    const leafMats = CHAPTER_LEAF[sceneChapter(tx)];
-    cyl(trunkMat, 0.16, 0.28, 2.0, tx, 1.0, -5.85, lg, 9, true);
-    for (let b = 0; b < 3; b++) {
-      const branch = cyl(trunkMat, 0.05, 0.09, 1.15, tx, 2.25, -5.85, lg, 7);
-      branch.rotation.z = (b - 1) * 0.65; branch.rotation.x = (b % 2 ? 0.4 : -0.3);
-      branch.position.x += (b - 1) * 0.38; branch.position.y += 0.38;
+  const inst = { pole: [], arm: [], head: [], lantern: [], trunk: [], branch: [],
+    crown: [], planter: [], bush: [], flower: [], blob: [] };
+  const glowPos = [], glowCol = [];
+  const put = (list, x, y, z, o) => list.push(Object.assign(
+    { x, y, z, rx: 0, ry: 0, rz: 0, sx: 1, sy: 1, sz: 1, color: null }, o || {}));
+  for (let i = 0; i < 77; i++) {
+    const lx = i * 10.5 + 3;
+    const ci = sceneChapter(lx);
+    put(inst.pole, lx, 2.7, -4.55);
+    put(inst.arm, lx, 0, 0);
+    if (ci === 3) /* 過年路燈換紅燈籠 */
+      put(inst.lantern, lx, 5.32, -3.45, { sy: 0.85, color: CHAPTER_LAMP[ci].head });
+    else
+      put(inst.head, lx, 5.5, -3.45, { sx: 0.34, sy: 0.16, sz: 0.72, color: CHAPTER_LAMP[ci].head });
+    glowPos.push(lx, 5.45, -3.45);
+    const gc = new THREE.Color(CHAPTER_LAMP[ci].glow);
+    glowCol.push(gc.r, gc.g, gc.b);
+    put(inst.blob, lx, 0.18, -4.55, { rx: -Math.PI / 2, sx: 0.6, sy: 0.6 });
+    /* 行道樹：避開店面招牌、牌樓、站牌、攤販與道具，不擋視線不黏物件 */
+    const tx = lx + 5.2;
+    if (!TREE_CLEAR.some(cx => Math.abs(tx - cx) < 5.2)) {
+      const leaf = CHAPTER_LEAF[sceneChapter(tx)];
+      put(inst.trunk, tx, 1.0, -5.85);
+      for (let b = 0; b < 3; b++)
+        put(inst.branch, tx + (b - 1) * 0.38, 2.63, -5.85,
+          { rx: b % 2 ? 0.4 : -0.3, rz: (b - 1) * 0.65 });
+      for (let f = 0; f < 3; f++) {
+        const r = 0.88 - f * 0.12;
+        let sx = r, sy = r, sz = r;
+        if (ci === 1) sy = r * 0.72; /* 職場行道樹修剪整齊 */
+        if (ci === 4) { sx = r * 0.85; sy = r * 1.15; sz = r * 0.85; } /* 魔王章枯瘦高樹 */
+        put(inst.crown,
+          tx + (f % 2 ? 0.52 : -0.46) * (f > 1 ? 0.5 : 1),
+          2.95 + f * 0.38, -5.85 + (f % 3 - 1) * 0.35,
+          { sx, sy, sz, color: leaf[(i + f) % 3] });
+      }
+      put(inst.blob, tx, 0.18, -5.85, { rx: -Math.PI / 2, sx: 2.3, sy: 1.5 });
     }
-    for (let f = 0; f < 3; f++) {
-      const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(0.88 - f * 0.12, 1),
-        leafMats[(i + f) % 3]);
-      crown.position.set(tx + (f % 2 ? 0.52 : -0.46) * (f > 1 ? 0.5 : 1),
-        2.95 + f * 0.38, -5.85 + (f % 3 - 1) * 0.35);
-      if (ci === 1) crown.scale.y = 0.72; /* 職場行道樹修剪整齊 */
-      if (ci === 4) crown.scale.set(0.85, 1.15, 0.85); /* 魔王章枯瘦高樹 */
-      crown.castShadow = true;
-      lg.add(crown);
-    }
+    /* 前景花台（在遊玩區外，不擋路） */
+    const px = i * 10.5 + 8;
+    const pci = sceneChapter(px);
+    put(inst.planter, px, 0.28, 5.35,
+      { sx: 2.8, sy: 0.55, sz: 0.9, color: CHAPTER_PLANTER[pci] });
+    put(inst.bush, px, 0.78, 5.35,
+      { sx: 0.72 * 1.9, sy: 0.72 * 0.72, sz: 0.72 * 0.75, color: CHAPTER_LEAF[pci][i % 3] });
+    for (let fl = 0; fl < 3; fl++)
+      put(inst.flower, px - 0.8 + fl * 0.8, 1.02 + (fl % 2) * 0.1, 5.15,
+        { color: CHAPTER_FLOWER[pci][fl % 3] });
+    put(inst.blob, px, 0.18, 5.35, { rx: -Math.PI / 2, sx: 2.5, sy: 1.15 });
   }
-  /* 前景花台（在遊玩區外，不擋路） */
-  const px = i * 10.5 + 8;
-  const pci = sceneChapter(px);
-  box(CHAPTER_PLANTER[pci], 2.8, 0.55, 0.9, px, 0.28, 5.35, lg, true, true);
-  const bush = new THREE.Mesh(new THREE.IcosahedronGeometry(0.72, 1),
-    CHAPTER_LEAF[pci][i % 3]);
-  bush.scale.set(1.9, 0.72, 0.75); bush.position.set(px, 0.78, 5.35);
-  bush.castShadow = true; lg.add(bush);
-  for (let fl = 0; fl < 3; fl++) {
-    const flower = new THREE.Mesh(GEO.eye,
-      stdMat(CHAPTER_FLOWER[pci][fl % 3], 0.7));
-    flower.position.set(px - 0.8 + fl * 0.8, 1.02 + (fl % 2) * 0.1, 5.15);
-    lg.add(flower);
+  const dummy = new THREE.Object3D();
+  const tmpColor = new THREE.Color();
+  function makeInstanced(geo, mat, list, receive) {
+    if (!list.length) return null;
+    const mesh = new THREE.InstancedMesh(geo, mat, list.length);
+    list.forEach((t, idx) => {
+      dummy.position.set(t.x, t.y, t.z);
+      dummy.rotation.set(t.rx, t.ry, t.rz);
+      dummy.scale.set(t.sx, t.sy, t.sz);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(idx, dummy.matrix);
+      if (t.color != null) mesh.setColorAt(idx, tmpColor.setHex(t.color));
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.castShadow = false;
+    mesh.receiveShadow = !!receive;
+    mesh.frustumCulled = false; /* 實例橫跨 800m，整體剔除會誤殺 */
+    scene.add(mesh);
+    return mesh;
   }
-  scene.add(lg); registerScenery(lg, lx + 2.5);
-  });
+  const armCurve = new THREE.QuadraticBezierCurve3(
+    new THREE.Vector3(0, 5.35, -4.55), new THREE.Vector3(0, 5.75, -4.1),
+    new THREE.Vector3(0, 5.55, -3.55));
+  const leafMat = stdMat(0xffffff, 0.9, 0, { flatShading: true });
+  makeInstanced(new THREE.CylinderGeometry(0.09, 0.14, 5.4, 10), MAT.metal, inst.pole);
+  makeInstanced(new THREE.TubeGeometry(armCurve, 10, 0.055, 8), MAT.metal, inst.arm);
+  makeInstanced(GEO.roundedUnit, lampHeadMat, inst.head);
+  makeInstanced(new THREE.SphereGeometry(0.42, 14, 12), lampHeadMat, inst.lantern);
+  makeInstanced(new THREE.CylinderGeometry(0.16, 0.28, 2.0, 9), trunkMat, inst.trunk, true);
+  makeInstanced(new THREE.CylinderGeometry(0.05, 0.09, 1.15, 7), trunkMat, inst.branch);
+  makeInstanced(new THREE.IcosahedronGeometry(1, 1), leafMat, inst.crown, true);
+  makeInstanced(GEO.roundedUnit, stdMat(0xffffff, 0.88), inst.planter, true);
+  makeInstanced(new THREE.IcosahedronGeometry(1, 1), leafMat, inst.bush, true);
+  makeInstanced(GEO.eye, stdMat(0xffffff, 0.7), inst.flower);
+  const blobMesh = makeInstanced(GEO.blobShadow, MAT.blob, inst.blob);
+  if (blobMesh) blobMesh.renderOrder = 1;
+  /* 燈光暈：單一 Points 取代 77 個 Sprite（輕量 Bloom 替代） */
+  const glowGeo = new THREE.BufferGeometry();
+  glowGeo.setAttribute('position', new THREE.Float32BufferAttribute(glowPos, 3));
+  glowGeo.setAttribute('color', new THREE.Float32BufferAttribute(glowCol, 3));
+  const lampGlow = new THREE.Points(glowGeo, lampGlowMat);
+  lampGlow.frustumCulled = false;
+  lampGlow.renderOrder = 6;
+  scene.add(lampGlow);
 }
 
 /* --- 章節牌樓（柱子在遊玩區外，橫幅在頭頂上方，不穿模） --- */
@@ -2306,6 +2400,12 @@ function addChapterGate(x, title, sub, color) {
   const g = new THREE.Group();
   [-4.35, 4.55].forEach(pz => {
     cyl(stdMat(0x8a4b2a, 0.8), 0.26, 0.32, 5.6, 0, 2.8, pz, g, 12, true);
+    const gateBlob = new THREE.Mesh(GEO.blobShadow, MAT.blob);
+    gateBlob.rotation.x = -Math.PI / 2;
+    gateBlob.position.set(0, 0.18, pz);
+    gateBlob.scale.set(1.15, 1.15, 1);
+    gateBlob.renderOrder = 1;
+    g.add(gateBlob);
     const cap = new THREE.Mesh(new THREE.SphereGeometry(0.4, 14, 12), stdMat(color, 0.5));
     cap.position.set(0, 5.75, pz); cap.castShadow = true; g.add(cap);
     box(stdMat(0x6b4423, 0.85), 0.9, 0.5, 0.9, 0, 0.25, pz, g, true, true);
@@ -2751,6 +2851,13 @@ function addScooter(x, z, color, flip, opts) {
   addDeliveryBox(g, kind);
   addDeliveryRider(g, kind, opts && opts.hazard);
   scooterCount++;
+  const scooterBlob = new THREE.Mesh(GEO.blobShadow, MAT.blob);
+  scooterBlob.rotation.x = -Math.PI / 2;
+  scooterBlob.position.y = 0.03;
+  scooterBlob.scale.set(1.7, 0.75, 1);
+  scooterBlob.renderOrder = 1;
+  g.add(scooterBlob);
+  g.traverse(o => { if (o.isMesh) o.castShadow = false; }); /* 陰影精簡，靠 blob */
   g.position.set(x, 0, z);
   if (flip) g.rotation.y = Math.PI;
   scene.add(g);
@@ -3134,9 +3241,23 @@ function createMantou(bodyColor, bandColor, scale, opts) {
     cape.position.set(-0.42, 0.78, 0); cape.rotation.z = 0.3;
     inner.add(cape);
     [-0.3, 0.3].forEach(pz => {
-      const plate = box(stdMat(0x1e1b4b, 0.4, 0.5), 0.42, 0.28, 0.36, 0.28, 1.02, pz, inner, true, true);
+      /* 黑曜肩甲：金屬感 + 霓虹紅 emissive（只動配件，人偶本體造型/粉彩不變） */
+      const plate = box(stdMat(0x1e1b4b, 0.38, 0.75,
+        { emissive: new THREE.Color(0x7f1d2d), emissiveIntensity: opts.boss ? 0.85 : 0.25,
+          envMapIntensity: 1.2 }),
+        0.42, 0.28, 0.36, 0.28, 1.02, pz, inner, true, true);
       plate.rotation.x = pz > 0 ? -0.4 : 0.4;
     });
+    if (opts.boss) {
+      /* 輕量 Bloom 替代：身後一層霓虹光暈 sprite，不引入後製管線 */
+      const aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: softSpriteTex,
+        color: 0xf43f5e, transparent: true, opacity: 0.32, depthWrite: false,
+        blending: THREE.AdditiveBlending }));
+      aura.scale.set(3.4, 3.4, 1);
+      aura.position.set(-0.35, 1.05, 0);
+      aura.renderOrder = 2;
+      inner.add(aura);
+    }
   }
   if (opts.bag) {
     box(stdMat(0xf59e0b, 0.85), 0.3, 0.46, 0.42, 0.12, 0.48, 0.6, inner, true, true);
@@ -3166,6 +3287,9 @@ function createMantou(bodyColor, bandColor, scale, opts) {
   blob.rotation.x = -Math.PI / 2;
   blob.position.y = 0.02;
   blob.renderOrder = 1;
+  /* 陰影精簡：只有主角/Boss 投射即時陰影，NPC/小怪靠柔邊 blob 接觸陰影 */
+  if (!opts.hero && !opts.boss)
+    g.traverse(o => { if (o.isMesh) o.castShadow = false; });
   g.scale.setScalar(scale);
   return { group: g, inner, doll, head: doll, body, bodyMat, legs, feet: legs, mouth,
     soleStripes: [], arms, armBaseZ: [-0.9, 0.9], tails: [], eyes, tongue, openMouth, lidPull, butt,
@@ -3364,7 +3488,9 @@ const crackTex = canvasTex(256, 256, (ctx, w, h) => {
 });
 function createBus(def) {
   const g = new THREE.Group();
-  const bodyMat = stdMat(def.color, 0.34, 0.22);
+  /* 烤漆：清漆層 + 環境反射，告別塑膠感（規劃書三：Roughness 0.32） */
+  const bodyMat = new THREE.MeshPhysicalMaterial({ color: def.color, roughness: 0.32,
+    metalness: 0.12, clearcoat: 0.75, clearcoatRoughness: 0.22, envMapIntensity: 1.1 });
   const darkMat = stdMat(0x2b2f36, 0.8);
   const body = new THREE.Mesh(RBox(7.3, 2.25, 2.32, 0.22), bodyMat);
   body.position.y = 1.72; body.castShadow = true; body.receiveShadow = true;
@@ -3501,7 +3627,7 @@ function createBus(def) {
    ================================================================ */
 let state = 'ready'; /* ready | playing | paused | ended */
 let elapsedSec = 0, victoryPending = false, victoryTimer = 0, victorySafety = null;
-let shake = 0, hitStop = 0, comboHits = 0, comboTimer = 0, bossEnraged = false;
+let shake = 0, hitStop = 0, fovKick = 0, comboHits = 0, comboTimer = 0, bossEnraged = false;
 let currentChapterKey = 'life', bossIntroDone = false, maxChapterIdx = 0;
 let currentSectionId = '1-1', overtimeBuff = false;
 const storyFired = new Set();
@@ -3635,7 +3761,7 @@ function spawnEnemy(x, z, kindKey) {
     const tex = shieldTexture(kind.shield);
     const board = new THREE.Mesh(RBox(0.16, 1.5, 1.24, 0.05),
       new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5 }));
-    board.castShadow = true;
+    board.castShadow = false; /* 陰影精簡，靠 blob */
     shieldMesh.add(board);
     box(MAT.shieldEdge, 0.2, 0.13, 1.3, 0, 0.78, 0, shieldMesh, false);
     box(MAT.shieldEdge, 0.2, 0.13, 1.3, 0, -0.78, 0, shieldMesh, false);
@@ -3658,7 +3784,7 @@ function spawnEnemy(x, z, kindKey) {
       stdMat(canopyColors[spawnCounter % 3], 0.75, 0, { side: THREE.DoubleSide }));
     dome.scale.y = 0.58;
     dome.position.y = 2.15;
-    dome.castShadow = true;
+    dome.castShadow = false;
     canopy.add(dome);
     [[-0.92, 0], [0.92, 0], [0, -0.92], [0, 0.92]].forEach(p => {
       const line = cyl(stdMat(0xe2e8f0, 0.8), 0.016, 0.016, 1.35, p[0] * 0.55, 1.55, p[1] * 0.55, canopy, 5);
@@ -3726,19 +3852,55 @@ function crateMat(label, x) {
       ctx.fillStyle = th.sub; ctx.font = '700 24px sans-serif';
       ctx.fillText(th.note, w / 2, 196);
     });
-    crateMats[key] = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.88 });
+    crateMats[key] = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9,
+      bumpMap: tex, bumpScale: 0.25, envMapIntensity: 0.35 }); /* 瓦楞紙凹凸 */
   }
   return crateMats[key];
+}
+/* ================================================================
+   Blender .glb 資產管線（規劃書一/三）：CONFIG.assets.enabled 開啟後，
+   GLTFLoader 載入成功才替換程序化模型（DRACO 掛點預留，bundle 未打包
+   DRACOLoader 類別，未壓縮 .glb 可直接載）；未啟用、載入失敗
+   或 loader 不存在都自動 fallback 程序化模型，遊戲照常可玩。
+   目前先接紙箱（最單純、無動畫依賴）；主角/Boss/公車的替換點已預留，
+   但人偶造型必須與心魔島一致、公車需保留分段損壞節點，資產到位再接。
+   ================================================================ */
+let glbLoader = null;
+const glbCache = {};
+function loadGlbAsset(key, onReady) {
+  if (!CONFIG.assets.enabled || !CONFIG.assets[key] ||
+      typeof THREE.GLTFLoader !== 'function') return;
+  if (glbCache[key]) { onReady(glbCache[key].clone(true)); return; }
+  if (!glbLoader) {
+    glbLoader = new THREE.GLTFLoader();
+    if (typeof THREE.DRACOLoader === 'function') {
+      const draco = new THREE.DRACOLoader();
+      draco.setDecoderPath(CONFIG.assets.dracoDecoderPath);
+      glbLoader.setDRACOLoader(draco);
+    }
+  }
+  glbLoader.load(CONFIG.assets[key], gltf => {
+    glbCache[key] = gltf.scene;
+    onReady(gltf.scene.clone(true));
+  }, undefined, () => { /* 載入失敗：保留程序化模型，不中斷遊戲 */ });
 }
 function spawnCrate(x, z, label) {
   const mesh = new THREE.Mesh(RBox(1.08, 1.08, 1.08, 0.05), crateMat(label, x));
   mesh.position.set(x, 0.54, z);
-  mesh.castShadow = true; mesh.receiveShadow = true;
+  mesh.receiveShadow = true;
   scene.add(mesh);
   const crate = { id: nextId++, kind: 'crate', x, z, y: 0, half: 0.56, height: 1.08,
     hp: 34, mesh, wobble: 0, label, solid: null };
   crate.solid = addSolid(x, 0.54, z, 1.1, 1.08, 1.1, 'crate', crate);
   destructibles.push(crate);
+  loadGlbAsset('crate', model => {
+    if (destructibles.indexOf(crate) < 0) return; /* 已被化解就不用換了 */
+    model.position.set(x, 0, z); /* 規範：原點底部中央、正面朝 +X */
+    model.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; } });
+    scene.add(model);
+    crate.glbMesh = model;
+    mesh.visible = false; /* 程序化紙箱退場，碰撞/血量不變 */
+  });
 }
 const PICKUP_STYLE = {
   coin: { geo: GEO.coin, mat: stdMat(0xfacc15, 0.22, 0.8, { emissive: new THREE.Color(0xa16207), emissiveIntensity: 0.55 }) },
@@ -3765,7 +3927,6 @@ function spawnPickup(x, z, type) {
       const dot = new THREE.Mesh(GEO.eye, stdMat(0x65a30d, 0.8));
       dot.scale.setScalar(0.7); dot.position.y = 0.3; mesh.add(dot);
     }
-    mesh.castShadow = true;
   }
   mesh.position.set(px, 0.72, pz);
   scene.add(mesh);
@@ -3807,7 +3968,6 @@ function spawnPuff(x, y, z, opts) {
 }
 function spawnDebris(x, y, z, mesh, vx, vy, vz, life, half) {
   mesh.position.set(x, y, z);
-  mesh.castShadow = true;
   scene.add(mesh);
   debris.push({ mesh, vx, vy, vz, rx: (Math.random() - 0.5) * 9, rz: (Math.random() - 0.5) * 9,
     life: life || 4.5, half: half || 0.22, rest: false, roll: false });
@@ -3832,7 +3992,7 @@ function spawnCone(x, z) {
   const g = new THREE.Group();
   box(stdMat(pal[0], 0.8), 0.62, 0.09, 0.62, 0, 0.045, 0, g, true, true);
   const cone = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.85, 18), stdMat(pal[1], 0.75));
-  cone.position.y = 0.51; cone.castShadow = true; g.add(cone);
+  cone.position.y = 0.51; g.add(cone);
   const stripe = cyl(stdMat(pal[2], 0.7), 0.21, 0.26, 0.2, 0, 0.52, 0, g, 18);
   stripe.castShadow = false;
   g.position.set(x, 0, z);
@@ -4111,7 +4271,7 @@ const papers = [];
     new THREE.MeshStandardMaterial({ map: paperTex, roughness: 0.9 }));
   mesh.position.set(p[0], 0.05, p[1]);
   mesh.rotation.y = i * 1.13;
-  mesh.castShadow = true; mesh.receiveShadow = true;
+  mesh.receiveShadow = true;
   scene.add(mesh);
   const paper = { x: p[0], z: p[1], mesh, got: false, phase: i * 1.7 };
   papers.push(paper);
@@ -6960,7 +7120,6 @@ function spawnProjectile(kind, opts) {
   } else if (kind === 'pearl') {
     mesh = new THREE.Mesh(GEO.pearl, stdMat(0x2b1a12, 0.24, 0.1));
     mesh.scale.setScalar(0.82); /* 珍珠大小配合細吸管管口，看得出是從吸管噴出來的 */
-    mesh.castShadow = true;
     /* 高光點：珍珠飛行旋轉、落地滾動都看得出來 */
     const glint = new THREE.Mesh(GEO.eye, MAT.eyeWhite);
     glint.scale.setScalar(0.5);
@@ -7785,6 +7944,7 @@ function damageEnemy(e, dmg, dirX, opts) {
     scene.remove(e.hpBar.group); scene.remove(e.nameplate);
     enemies.splice(enemies.indexOf(e), 1);
     player.ko++;
+    hitStop = Math.max(hitStop, REDUCED_MOTION ? 0.02 : 0.05); /* 化解瞬間頓幀 */
     calmEnemy(e);
     showDamage(e.x, e.height + 0.95, e.z, '化解 ♥', 'heavy');
     burst(e.x, 1.0, e.z, 0xf9a8d4, e.isBoss ? 30 : 14, 3.6, 5.2);
@@ -7828,6 +7988,7 @@ function damageCrate(crate, dmg, opts) {
   crate.wobble = 1;
   if (crate.hp <= 0) {
     scene.remove(crate.mesh);
+    if (crate.glbMesh) scene.remove(crate.glbMesh);
     removeSolidsByOwner(crate);
     destructibles.splice(destructibles.indexOf(crate), 1);
     spawnChunkDebris(crate.x, 0.7, crate.z, 0xb97e46, 9, 3.2);
@@ -8048,7 +8209,8 @@ function clearEntities() {
     c.hearts.forEach(h => { scene.remove(h.mesh); h.mesh.material.dispose(); });
   });
   calmed = [];
-  destructibles.forEach(c => { scene.remove(c.mesh); removeSolidsByOwner(c); });
+  destructibles.forEach(c => { scene.remove(c.mesh);
+    if (c.glbMesh) scene.remove(c.glbMesh); removeSolidsByOwner(c); });
   destructibles = [];
   buses.forEach(b => { scene.remove(b.group); scene.remove(b.hpBar.group); removeSolidsByOwner(b); });
   buses = [];
@@ -8088,7 +8250,7 @@ function resetGame() {
   resetDemo();
   player.rig.tongue.visible = false;
   elapsedSec = 0; victoryPending = false; victoryTimer = 0;
-  shake = 0; hitStop = 0; comboHits = 0; comboTimer = 0; bossEnraged = false;
+  shake = 0; hitStop = 0; fovKick = 0; comboHits = 0; comboTimer = 0; bossEnraged = false;
   currentChapterKey = 'life'; bossIntroDone = false; maxChapterIdx = 0;
   currentSectionId = '1-1'; overtimeBuff = false;
   storyFired.clear(); eventFired.clear();
@@ -8257,7 +8419,7 @@ function hurtPlayer(dmg, fromX) {
   showDamage(player.x, player.y + 2.0, player.z, '-' + dmg, 'hurt');
   burst(player.x, player.y + 0.9, player.z, 0xfb7185, 10, 3, 4);
   audio.hurt();
-  if (!REDUCED_MOTION) shake = Math.max(shake, 0.22);
+  if (!REDUCED_MOTION) { shake = Math.max(shake, 0.22); fovKick = Math.max(fovKick, 4.5); }
   if (player.hp <= 0) { player.hp = 0; showEndScreen(false); }
 }
 function stepGame(dt, rawDt) {
@@ -9187,8 +9349,12 @@ function updateCamera(rawDt, now) {
     camTarget.set(player.x + 2.2, player.y + 1.1, 0);
     return;
   }
-  if (Math.abs(camera.fov - baseFov()) > 0.05) {
-    camera.fov += (baseFov() - camera.fov) * (1 - Math.exp(-rawDt * 6));
+  /* 受擊 FOV kick：瞬間拉開再平滑收回（大招 FOV 在 ult 分支處理） */
+  fovKick *= Math.exp(-rawDt * 7);
+  if (fovKick < 0.02) fovKick = 0;
+  const fovTarget = baseFov() + fovKick;
+  if (Math.abs(camera.fov - fovTarget) > 0.05) {
+    camera.fov += (fovTarget - camera.fov) * (1 - Math.exp(-rawDt * 10));
     camera.updateProjectionMatrix();
   }
   const idle = state === 'ready';
@@ -9277,31 +9443,37 @@ function updateHud() {
     }
   }
 }
-function animateRig(rig, walkPhase, moving, hurtFlash, squash, now, attackPose) {
+function animateRig(rig, walkPhase, moving, hurtFlash, squash, now, attackPose, dt) {
   /* 照心魔島 poseFigure：腿 ±sin*0.7、手 ∓sin*0.8、|cos| 小跳步、
      前傾 0.08、左右搖 sin*0.05；待機手輕擺 ±0.08、身體微浮。
-     人偶本地面朝 +Z，腿/手前後擺是 rotation.x，外張是 rotation.z */
+     人偶本地面朝 +Z，腿/手前後擺是 rotation.x，外張是 rotation.z。
+     造型/比例/姿勢目標值完全不變，只把「移動<->待機<->攻擊」切換瞬間
+     用指數平滑過渡，避免手腳/身體硬跳（動作平滑度微調）。 */
   const sw = Math.sin(walkPhase);
   const t = now * 0.001;
-  rig.inner.position.y = moving ? Math.abs(Math.cos(walkPhase)) * 0.06
+  const k = dt ? 1 - Math.exp(-dt * 16) : 1;      /* 一般過渡 */
+  const kFast = dt ? 1 - Math.exp(-dt * 26) : 1;  /* 攻擊出手要俐落 */
+  const yTarget = moving ? Math.abs(Math.cos(walkPhase)) * 0.06
     : (Math.sin(t * 3 + walkPhase) + 1) * 0.014;
+  rig.inner.position.y += (yTarget - rig.inner.position.y) * kFast;
   const sq = squash || 0;
-  rig.inner.scale.set(1 + sq * 0.22, 1 - sq * 0.3, 1 + sq * 0.22);
-  rig.inner.rotation.z = moving ? -0.08 : 0;        /* 前傾（面朝 +X） */
-  rig.inner.rotation.x = moving ? sw * 0.05 : 0;    /* 左右搖 */
-  rig.legs[0].rotation.x = moving ? sw * 0.7 : 0;
-  rig.legs[1].rotation.x = moving ? -sw * 0.7 : 0;
+  const sqx = 1 + sq * 0.22, sqy = 1 - sq * 0.3;
+  rig.inner.scale.set(
+    rig.inner.scale.x + (sqx - rig.inner.scale.x) * kFast,
+    rig.inner.scale.y + (sqy - rig.inner.scale.y) * kFast,
+    rig.inner.scale.z + (sqx - rig.inner.scale.z) * kFast);
+  rig.inner.rotation.z += ((moving ? -0.08 : 0) - rig.inner.rotation.z) * k;
+  rig.inner.rotation.x += ((moving ? sw * 0.05 : 0) - rig.inner.rotation.x) * k;
+  rig.legs[0].rotation.x += ((moving ? sw * 0.7 : 0) - rig.legs[0].rotation.x) * kFast;
+  rig.legs[1].rotation.x += ((moving ? -sw * 0.7 : 0) - rig.legs[1].rotation.x) * kFast;
   rig.arms[0].rotation.z = rig.armBaseZ[0];         /* 外張基準角 */
   rig.arms[1].rotation.z = rig.armBaseZ[1];
-  if (attackPose) {                                 /* 雙手前伸攻擊 */
-    rig.arms[0].rotation.x = -1.25;
-    rig.arms[1].rotation.x = -1.05;
-  } else {
-    rig.arms[0].rotation.x = moving ? -sw * 0.8
-      : Math.sin(t * 2 + walkPhase) * 0.08;
-    rig.arms[1].rotation.x = moving ? sw * 0.8
-      : -Math.sin(t * 2 + walkPhase) * 0.08;
-  }
+  const arm0 = attackPose ? -1.25
+    : (moving ? -sw * 0.8 : Math.sin(t * 2 + walkPhase) * 0.08);
+  const arm1 = attackPose ? -1.05
+    : (moving ? sw * 0.8 : -Math.sin(t * 2 + walkPhase) * 0.08);
+  rig.arms[0].rotation.x += (arm0 - rig.arms[0].rotation.x) * kFast;
+  rig.arms[1].rotation.x += (arm1 - rig.arms[1].rotation.x) * kFast;
   if (hurtFlash > 0) {
     rig.bodyMat.emissive.setHex(0xef4444);
     rig.bodyMat.emissiveIntensity = Math.min(0.85, hurtFlash * 5);
@@ -9344,7 +9516,7 @@ function syncMeshes(now, rawDt) {
       granny.rig.group.position.set(granny.x, 0, granny.z);
       granny.plate.position.set(granny.x, 1.72, granny.z);
       granny.rig.blob.position.set(granny.x, 0.02, granny.z);
-      animateRig(granny.rig, escort.walkPhase, escort.moving, 0, 0, now, false);
+      animateRig(granny.rig, escort.walkPhase, escort.moving, 0, 0, now, false, rawDt);
       if (escort.active) granny.rig.arms[1].rotation.x = -0.95; /* 手前伸扶著玩家 */
       else if (quests.escortDone)
         granny.rig.arms[1].rotation.z = 2.5 + Math.sin(now * 0.011) * 0.45; /* 舉手揮手 */
@@ -9457,7 +9629,7 @@ function syncMeshes(now, rawDt) {
   player.mesh.visible = player.invuln <= 0 || Math.floor(now / 65) % 2 === 0;
   animateRig(player.rig, player.walkPhase, pMoving, player.hurtFlash, player.squash, now,
     player.atkCd > 0.08 || player.bobaTimer > 0 || (ult.phase === 'active' && !ult.launched) ||
-    (MG.active && MG.kind === 'drone')); /* POV 運鏡：阿日舉手瞄準空拍機 */
+    (MG.active && MG.kind === 'drone'), rawDt); /* POV 運鏡：阿日舉手瞄準空拍機 */
   updateHeldBobaPose(rawDt); /* 隨身杯：垂手拿杯 <-> 舉杯含嘴 */
   applyAtkPose(rawDt); /* J 三招身體表演（覆寫 animateRig 的手臂/前傾） */
   /* 接地陰影跟著高度縮放淡化 */
@@ -9474,7 +9646,7 @@ function syncMeshes(now, rawDt) {
       animateRig(e.rig, e.walkPhase,
         e.enterState === 'entering' && e.enterMode === 'walk' ||
         Math.hypot(player.x - e.x, player.z - e.z) < 14.5,
-        e.hurtFlash, e.squash || 0, now, false);
+        e.hurtFlash, e.squash || 0, now, false, rawDt);
     else if (e.hurtFlash > 0) {
       e.rig.bodyMat.emissive.setHex(0xef4444);
       e.rig.bodyMat.emissiveIntensity = Math.min(0.85, e.hurtFlash * 5);
@@ -9508,12 +9680,9 @@ function syncMeshes(now, rawDt) {
   sunLight.intensity += (chapter.sunI - sunLight.intensity) * blend;
   hemiLight.intensity += (chapter.hemiI - hemiLight.intensity) * blend;
   starMat.opacity += (chapter.star - starMat.opacity) * blend;
-  chapterLampGlowMats.forEach(m => {
-    m.opacity += (chapter.lamp * 0.55 - m.opacity) * blend;
-  });
-  chapterLampHeadMats.forEach(m => {
-    m.emissiveIntensity += (0.35 + chapter.lamp * 1.5 - m.emissiveIntensity) * blend;
-  });
+  lampGlowMat.opacity += (chapter.lamp * 0.5 - lampGlowMat.opacity) * blend;
+  lampHeadMat.emissiveIntensity +=
+    (0.35 + chapter.lamp * 1.5 - lampHeadMat.emissiveIntensity) * blend;
   cloudMat.opacity += (chapter.cloud - cloudMat.opacity) * blend;
   sunBall.position.set(player.x + 30, chapter.sunY, -46);
   sunGlow.position.copy(sunBall.position);
@@ -9601,6 +9770,21 @@ function animate(now) {
 window.__dayGame = { player, quests, MG, motionSense, startMiniGame, closeMiniGame,
   stream: () => ({ built: streamBuilt, queued: streamJobs.filter(j => !j.done).length,
     scenery: scenery.length, drawCalls: renderer.info.render.calls }),
+  perf: () => {
+    let casters = 0, meshes = 0, instanced = 0;
+    scene.traverse(o => {
+      if (o.isInstancedMesh) instanced++;
+      if (o.isMesh) { meshes++; if (o.castShadow && o.visible) casters++; }
+    });
+    return { drawCalls: renderer.info.render.calls,
+      triangles: renderer.info.render.triangles,
+      geometries: renderer.info.memory.geometries,
+      textures: renderer.info.memory.textures,
+      meshes, instanced, casters,
+      pixelRatio, envMap: !!scene.environment,
+      glbLoader: typeof THREE.GLTFLoader === 'function',
+      dracoLoader: typeof THREE.DRACOLoader === 'function' };
+  },
   startDroneEvent, droneLifeProp, droneWorkProp,
   get state() { return state; }, get enemies() { return enemies; } };
 resetGame();
