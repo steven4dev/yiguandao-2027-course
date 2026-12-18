@@ -654,14 +654,6 @@
     #toastBox,#comboBox,#chapterBanner,#dialogBox,#hudTop,#joystickZone,#skillCluster{transition:none;animation:none}
     #speedLines{display:none}
   }
-
-/* iPhone 17 Pro (402x874 CSS px) typography: avoid wraps, break at phrases */
-.gameTitle,.gameSub,#stageText,.btn,button{white-space:nowrap}
-p,.desc,.hint,#toast,#dialogText,#endDesc{text-wrap:balance;word-break:keep-all;overflow-wrap:break-word;line-break:strict}
-@media (max-width:430px){
- .gameTitle{font-size:clamp(48px,15vw,64px);letter-spacing:.06em}
- .gameSub{font-size:15px}
-}
 </style>
 </head>
 <body class="menu-open">
@@ -2436,6 +2428,35 @@ function createMantou(bodyColor, bandColor, scale, opts) {
   /* 裝鬼臉吐舌（遊戲座標，嘴巴前方） */
   const tongue = box(MAT.tongue, 0.3, 0.06, 0.2, 0.66, 0.94, 0, inner, false, true);
   tongue.rotation.z = -0.35; tongue.visible = false;
+  /* 阿日專屬表演零件（人偶座標）：打嗝張嘴、鬼臉拉下眼瞼、放屁翹屁股雙頰 */
+  let openMouth = null, lidPull = null, butt = null;
+  if (opts.hero) {
+    openMouth = new THREE.Group();
+    openMouth.position.set(0, 0.84, 0.49);
+    doll.add(openMouth);
+    const maw = mesh(DOLL_GEO.dot, lam(0x7f1d1d), 0, 0, 0, openMouth);
+    maw.scale.set(0.085, 0.115, 0.035); maw.castShadow = false;
+    const mawTongue = mesh(DOLL_GEO.dot, lam(0xf472b6), 0, -0.055, 0.012, openMouth);
+    mawTongue.scale.set(0.055, 0.045, 0.03); mawTongue.castShadow = false;
+    openMouth.visible = false;
+    /* 空手那側（sx=+1，遠離珍奶杯側）下眼瞼被拉下：粉紅內瞼 + 皮膚瓣 */
+    lidPull = new THREE.Group();
+    lidPull.position.set(0.15, 0.99, 0.48);
+    doll.add(lidPull);
+    const lidInner = mesh(DOLL_GEO.dot, lam(0xfda4af), 0, -0.055, 0.012, lidPull);
+    lidInner.scale.set(0.058, 0.05, 0.025); lidInner.castShadow = false;
+    const lidFlap = mesh(DOLL_GEO.dot, bodyMat, 0, -0.115, 0.004, lidPull);
+    lidFlap.scale.set(0.062, 0.034, 0.022); lidFlap.castShadow = false;
+    lidPull.visible = false;
+    /* 屁股雙頰：放屁轉身時翹出來（平常不顯示） */
+    butt = new THREE.Group();
+    doll.add(butt);
+    for (const sx of [-1, 1]) {
+      const cheek = mesh(DOLL_GEO.dot, bodyMat, sx * 0.14, 0.3, -0.31, butt);
+      cheek.scale.set(0.17, 0.16, 0.15);
+    }
+    butt.visible = false;
+  }
 
   /* 配件（遊戲座標，面朝 +X）：依身分區分，位置貼合人偶新比例 */
   if (opts.backpack) { /* 阿日：年輕社畜後背包 */
@@ -2531,7 +2552,7 @@ function createMantou(bodyColor, bandColor, scale, opts) {
   blob.renderOrder = 1;
   g.scale.setScalar(scale);
   return { group: g, inner, doll, head: doll, body, bodyMat, legs, feet: legs, mouth,
-    soleStripes: [], arms, armBaseZ: [-0.9, 0.9], tails: [], eyes, tongue,
+    soleStripes: [], arms, armBaseZ: [-0.9, 0.9], tails: [], eyes, tongue, openMouth, lidPull, butt,
     blob, baseScale: scale };
 }
 
@@ -2876,7 +2897,7 @@ const player = {
   mp: 65, coins: 0, sky: 0, ko: 0, pearls: 30, maxPearls: 30, /* 珍珠彈匣：30 顆一匣 */
   onGround: true, coyote: 0, jumpBuffer: 0, airJumps: 1, invuln: 0, atkCd: 0, combo: 0,
   kbx: 0, kbz: 0, walkPhase: 0, squash: 0, hurtFlash: 0, ghostFaceTimer: 0, bobaTimer: 0, boostTimer: 0,
-  rig: createMantou(0xfff6e8, 0xf97316, 1, { backpack: true, slippers: true })
+  rig: createMantou(0xfff6e8, 0xf97316, 1, { backpack: true, slippers: true, hero: true })
 };
 player.mesh = player.rig.group;
 scene.add(player.mesh);
@@ -6028,20 +6049,34 @@ function spawnProjectile(kind, opts) {
     mesh.renderOrder = 6;
     radius = 0.52; speed = 17; dmg = 22; life = 0.72;
   } else if (kind === 'burp') {
-    mesh = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.13, 10, 26),
-      new THREE.MeshBasicMaterial({ color: 0xa3e635, transparent: true, opacity: 0.85, depthWrite: false }));
-    mesh.rotation.y = Math.PI / 2;
-    radius = 0.62; speed = 15; dmg = 28; life = 0.8;
-  } else if (kind === 'fart') {
+    /* 綠色煙圈：一嗝三圈，依序冒出、擴大變淡（stepProjectiles 驅動） */
     mesh = new THREE.Group();
-    const cloudMatF = stdMat(0x84cc16, 0.9, 0, { transparent: true, opacity: 0.82 });
-    for (let i = 0; i < 5; i++) {
-      const puff = new THREE.Mesh(GEO.sphere, cloudMatF);
-      puff.scale.setScalar(0.55 + Math.random() * 0.4);
-      puff.position.set((Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.45, (Math.random() - 0.5) * 0.5);
+    const ringCols = [0x4ade80, 0x22c55e, 0x86efac];
+    for (let i = 0; i < 3; i++) {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.1, 10, 28),
+        new THREE.MeshBasicMaterial({ color: ringCols[i], transparent: true,
+          opacity: 0, depthWrite: false }));
+      ring.rotation.y = Math.PI / 2;
+      ring.position.x = -dir * i * 0.55; /* 後圈拖在後面，依序跟上 */
+      ring.renderOrder = 6;
+      mesh.add(ring);
+    }
+    radius = 0.62; speed = 13.5; dmg = 28; life = 0.85;
+  } else if (kind === 'fart') {
+    /* 黃色霧團：像煙霧彈一樣一團一團翻滾擴散（stepProjectiles 驅動） */
+    mesh = new THREE.Group();
+    const fogCols = [0xfacc15, 0xeab308, 0xfde047];
+    mesh.userData.mats = fogCols.map(c => stdMat(c, 0.95, 0,
+      { transparent: true, opacity: 0.52, depthWrite: false }));
+    for (let i = 0; i < 8; i++) {
+      const puff = new THREE.Mesh(GEO.sphere, mesh.userData.mats[i % 3]);
+      puff.scale.setScalar(0.42 + Math.random() * 0.38);
+      puff.position.set((Math.random() - 0.5) * 0.85, (Math.random() - 0.5) * 0.55,
+        (Math.random() - 0.5) * 0.7);
+      puff.renderOrder = 6;
       mesh.add(puff);
     }
-    radius = 0.72; speed = 14; dmg = 36; life = 0.85;
+    radius = 0.85; speed = 11.5; dmg = 36; life = 1.0;
   } else if (kind === 'pearl') {
     mesh = new THREE.Mesh(GEO.pearl, stdMat(0x2b1a12, 0.24, 0.1));
     mesh.scale.setScalar(0.82); /* 珍珠大小配合細吸管管口，看得出是從吸管噴出來的 */
@@ -6065,7 +6100,7 @@ function spawnProjectile(kind, opts) {
     vx: dir * (opts.speed || speed), vy: opts.vy || 0, vz: opts.vz || 0,
     radius, dmg, life: opts.life || life, dir, demo: !!opts.demo,
     isHeavy: kind === 'pearl' || kind === 'slipperUlt',
-    isUlt: kind === 'slipperUlt', spin: 0, trailTimer: 0 };
+    isUlt: kind === 'slipperUlt', spin: 0, trailTimer: 0, age: 0 };
   projectiles.push(p);
   return p;
 }
@@ -6074,32 +6109,141 @@ const J_MOVES = [
   { name: '打嗝音波！', kind: 'burp' },
   { name: '放屁彈！', kind: 'fart' }
 ];
+/* --- J 三招身體表演：動作先行、特效稍晚噴出（pendingAtkFx 排程，
+   applyAtkPose 每幀推進；開場 demo 共用同一套） --- */
+const atkPose = { kind: null, t: 0, dur: 0 };
+const pendingAtkFx = [];
+function startAtkPose(kind, dur) { atkPose.kind = kind; atkPose.t = 0; atkPose.dur = dur; }
+function restoreFaceParts() {
+  const r = player.rig;
+  if (!r.openMouth) return;
+  r.openMouth.visible = false; r.lidPull.visible = false; r.butt.visible = false;
+  r.mouth.visible = true;
+  r.eyes[0].scale.set(0.052, 0.078, 0.03);
+  r.eyes[1].scale.set(0.052, 0.078, 0.03);
+  r.tongue.scale.set(1, 1, 1);
+  r.legs[0].rotation.z = 0; r.legs[1].rotation.z = 0;
+}
+function clearAtkPose() {
+  atkPose.kind = null;
+  pendingAtkFx.length = 0;
+  restoreFaceParts();
+  player.rig.inner.position.x = 0;
+}
+function applyAtkPose(rawDt) {
+  for (let i = pendingAtkFx.length - 1; i >= 0; i--) {
+    pendingAtkFx[i].delay -= rawDt;
+    if (pendingAtkFx[i].delay <= 0) {
+      const fx = pendingAtkFx[i];
+      pendingAtkFx.splice(i, 1);
+      fx.fn();
+    }
+  }
+  const rig = player.rig, inner = rig.inner;
+  if (!atkPose.kind) { inner.position.x = 0; return; }
+  atkPose.t += rawDt;
+  const t = atkPose.t, dur = atkPose.dur;
+  if (t >= dur) { atkPose.kind = null; restoreFaceParts(); inner.position.x = 0; return; }
+  /* 蓄力→停留→收尾包絡 */
+  const u = smooth(clamp(t / 0.16, 0, 1)) * smooth(clamp((dur - t) / 0.16, 0, 1));
+  if (atkPose.kind === 'ghost') {
+    /* 前傾湊近、空手拉下眼瞼、吐舌；拿珍奶杯那隻手不動 */
+    inner.rotation.z -= 0.4 * u;
+    inner.rotation.x += 0.16 * u + (REDUCED_MOTION ? 0 : Math.sin(t * 30) * 0.03 * u);
+    inner.position.x = 0.14 * u;
+    rig.arms[1].rotation.x = lerp(rig.arms[1].rotation.x, -2.45, u);
+    rig.arms[1].rotation.z = lerp(rig.arms[1].rotation.z, 0.3, u);
+    rig.arms[0].rotation.x = lerp(rig.arms[0].rotation.x, -0.3, u);
+    rig.lidPull.visible = u > 0.25;
+    rig.lidPull.scale.setScalar(0.6 + 0.4 * u);
+    rig.eyes[1].scale.set(0.052, lerp(0.078, 0.028, u), 0.03); /* 被拉的那眼瞇起 */
+    rig.eyes[0].scale.set(lerp(0.052, 0.066, u), lerp(0.078, 0.1, u), 0.03);
+    rig.tongue.scale.set(1 + 0.35 * u, 1, 1 + 0.2 * u);
+  } else if (atkPose.kind === 'burp') {
+    /* 身體前傾、頭往前伸、嘴巴張大，嗝的節奏全身抖 */
+    const pulse = Math.max(0, Math.sin(t * 22)) * 0.07 * u;
+    inner.rotation.z -= 0.42 * u + pulse;
+    inner.position.x = 0.18 * u;
+    rig.arms[0].rotation.x = lerp(rig.arms[0].rotation.x, 0.45, u);
+    rig.arms[1].rotation.x = lerp(rig.arms[1].rotation.x, 0.65, u);
+    rig.mouth.visible = u < 0.2;
+    rig.openMouth.visible = u >= 0.2;
+    const ms = 0.7 + 0.5 * u + Math.sin(t * 22) * 0.12 * u;
+    rig.openMouth.scale.set(ms, ms, 1);
+    rig.eyes[0].scale.set(0.052, lerp(0.078, 0.04, u), 0.03);
+    rig.eyes[1].scale.set(0.052, lerp(0.078, 0.04, u), 0.03);
+  } else if (atkPose.kind === 'fart') {
+    /* 轉身背對敵人、翹屁股朝向敵人、手扶膝蓋，屁股抖兩下 */
+    const turn = smooth(clamp(t / 0.16, 0, 1)) * smooth(clamp((dur - t) / 0.18, 0, 1));
+    player.mesh.rotation.y = (player.facing > 0 ? 0 : Math.PI) - turn * Math.PI;
+    inner.rotation.z -= 0.58 * u;
+    inner.position.x = -0.16 * u;
+    inner.position.y += 0.05 * u;
+    const emit = (t > 0.16 && t < dur - 0.18) ? 1 : 0.3;
+    inner.rotation.x += REDUCED_MOTION ? 0 : Math.sin(t * 38) * 0.07 * u * emit;
+    rig.arms[0].rotation.x = lerp(rig.arms[0].rotation.x, -0.95, u);
+    rig.arms[1].rotation.x = lerp(rig.arms[1].rotation.x, -0.95, u);
+    rig.arms[0].rotation.z = lerp(rig.arms[0].rotation.z, -0.35, u);
+    rig.arms[1].rotation.z = lerp(rig.arms[1].rotation.z, 0.35, u);
+    rig.legs[0].rotation.z = 0.22 * u;
+    rig.legs[1].rotation.z = -0.22 * u;
+    rig.butt.visible = u > 0.15;
+    const bs = 0.7 + 0.45 * u + (REDUCED_MOTION ? 0 : Math.sin(t * 38) * 0.05 * u * emit);
+    rig.butt.scale.setScalar(bs);
+  }
+}
+/* 三招特效本體（動作到位才噴）：遊戲與 demo 共用 */
+function fireGhost(demo) {
+  spawnProjectile('ghost', demo
+    ? { demo: true, speed: 10, life: 0.68, x: player.x + 0.95, y: player.y + 1.05 }
+    : { x: player.x + player.facing * 0.95, y: player.y + 1.05 });
+}
+function fireBurp(demo) {
+  audio.burp();
+  spawnProjectile('burp', demo
+    ? { demo: true, speed: 9.5, life: 0.8, x: player.x + 0.85, y: player.y + 1.0 }
+    : { x: player.x + player.facing * 0.85, y: player.y + 1.0 });
+  for (let i = 0; i < 2; i++)
+    spawnPuff(player.x + player.facing * 0.8, player.y + 1.0, player.z + (i ? 0.18 : -0.18),
+      { color: 0x4ade80, size: 0.55, vy: 0.4, vx: player.facing * 2.4, life: 0.6, opacity: 0.45 });
+}
+function fireFart(demo) {
+  audio.fart(false);
+  if (!demo) player.kbx -= player.facing * 2.2; /* 放屁反作用力 */
+  spawnProjectile('fart', demo
+    ? { demo: true, speed: 8.5, life: 0.95, x: player.x + 0.6, y: player.y + 0.52 }
+    : { x: player.x + player.facing * 0.6, y: player.y + 0.52 });
+  /* 黃霧從屁股噴出：像煙霧彈一樣一團團擴散翻滾、慢慢變淡 */
+  const fogCols = [0xfacc15, 0xeab308, 0xfde047];
+  for (let i = 0; i < 9; i++)
+    spawnPuff(player.x + player.facing * (0.45 + Math.random() * 0.3),
+      player.y + 0.42 + Math.random() * 0.3, player.z + (Math.random() - 0.5) * 0.55,
+      { color: fogCols[i % 3], size: 0.75 + Math.random() * 0.5,
+        vx: player.facing * (2.2 + Math.random() * 3.2), vy: 0.25 + Math.random() * 0.7,
+        vz: (Math.random() - 0.5) * 1.4, life: 1.05 + Math.random() * 0.45,
+        opacity: 0.55, grow: 2.3 });
+}
 function triggerAtkJ() {
   if (state !== 'playing' || player.atkCd > 0 || ult.phase !== 'none' || escort.active) return;
-  player.atkCd = 0.24;
+  player.atkCd = 0.4; /* 動作表演要看得清，三連節奏放慢一點 */
   player.bobaTimer = 0; setBobaAttackPose(false); /* 吸管放回杯中 */
   const move = J_MOVES[player.combo % 3];
   player.combo++;
   showDamage(player.x, player.y + 2.05, player.z, move.name, 'moveName');
   if (move.kind === 'ghost') {
-    player.ghostFaceTimer = 0.42;
+    startAtkPose('ghost', 0.55);
+    player.ghostFaceTimer = 0.5;
     player.rig.tongue.visible = true;
     addSlashArc(0xfff7ed, 1);
     audio.ghostFace();
+    pendingAtkFx.push({ delay: 0.08, fn: () => fireGhost(false) });
   } else if (move.kind === 'burp') {
-    addSlashArc(0xa3e635, 1.2);
-    audio.burp();
-    spawnPuff(player.x + player.facing * 0.8, player.y + 0.85, player.z,
-      { color: 0xa3e635, size: 0.7, vy: 0.5, vx: player.facing * 2.2, life: 0.7, opacity: 0.45 });
+    startAtkPose('burp', 0.6);
+    pendingAtkFx.push({ delay: 0.09, fn: () => fireBurp(false) });
   } else {
-    addSlashArc(0x84cc16, 1.35);
-    audio.fart(false);
-    player.kbx -= player.facing * 2.4; /* 放屁反作用力 */
-    for (let i = 0; i < 4; i++)
-      spawnPuff(player.x - player.facing * 0.55, player.y + 0.45, player.z + (Math.random() - 0.5) * 0.4,
-        { color: 0x84cc16, size: 0.65, vy: 0.7, vx: -player.facing * (1.6 + Math.random()), life: 0.9, opacity: 0.5 });
+    startAtkPose('fart', 0.72);
+    pendingAtkFx.push({ delay: 0.17, fn: () => fireFart(false) }); /* 轉身翹好屁股才放 */
   }
-  spawnProjectile(move.kind);
   player.squash = 0.38;
 }
 /* 吸管槍管前方淨空距離：貼著公車/牆時管身縮短、珍珠在障礙前出膛，不穿模 */
@@ -6214,7 +6358,7 @@ function updateUlt(rawDt) {
       if (!REDUCED_MOTION) shake = Math.max(shake, 0.22);
       for (let i = 0; i < 10; i++)
         spawnPuff(player.x, player.y + 0.6, player.z,
-          { color: 0x84cc16, size: 0.9, vy: 0.8, vx: -player.facing * (2 + Math.random() * 2.4),
+          { color: 0xfacc15, size: 0.9, vy: 0.8, vx: -player.facing * (2 + Math.random() * 2.4),
             vz: (Math.random() - 0.5) * 2, life: 1.1, opacity: 0.45 });
     }
   }
@@ -6233,11 +6377,11 @@ function endUlt() {
    落點高度依實體決定——拍在公車頂、箱子上都成立，不穿模 */
 /* ================================================================
    開場 demo：主角在中間自動循環表演招式吸引玩家按開始
-   裝鬼臉 → 含吸管噴珍珠 → 打嗝音波 → 藍白拖丟拍，節奏明快一圈 6 秒。
+   裝鬼臉 → 含吸管噴珍珠 → 打嗝音波 → 放屁彈 → 藍白拖丟拍，一圈 6.9 秒。
    demo 不扣玩家彈藥/能量（player.pearls / mp 不動），杯中珍珠只是
    表演時暫時變少、循環結束補回滿杯；按開始 resetGame 全面重置。
    ================================================================ */
-const DEMO_LOOP = 6.0;
+const DEMO_LOOP = 6.9;
 const demo = { t: 0, clock: 0, cupShown: 30, slipperPhase: 'idle', slipperT: 0, slapped: false };
 const demoSlipper = createSlipper(2.0);
 demoSlipper.visible = false;
@@ -6249,6 +6393,7 @@ function resetDemo() {
   demoSlipper.scale.setScalar(2.0);
   heldSlipper.visible = false;
   player.rig.tongue.visible = false;
+  clearAtkPose(); /* 表演姿勢與排程特效歸位 */
   dmgPool.forEach(d => { d.life = 0; d.el.style.opacity = '0'; });
 }
 function demoCrossed(prev, at) { return prev < at && demo.t >= at; }
@@ -6261,7 +6406,7 @@ function updateDemo(rawDt) {
   player.facing = 1;
   /* 小跳躍讓表演活起來（鬼臉時跳一下、丟拖鞋時跳一下） */
   const hop = (a, b, h) => (t > a && t < b) ? Math.sin(Math.PI * (t - a) / (b - a)) * h : 0;
-  player.y = Math.max(hop(0.3, 0.78, 0.3), hop(4.0, 4.48, 0.34));
+  player.y = Math.max(hop(0.3, 0.78, 0.3), hop(4.9, 5.38, 0.34));
   /* 計時器衰減（與遊戲內相同手感） */
   if (player.atkCd > 0) player.atkCd -= rawDt;
   if (player.ghostFaceTimer > 0) {
@@ -6280,12 +6425,13 @@ function updateDemo(rawDt) {
 
   /* --- 0.30 裝鬼臉 --- */
   if (demoCrossed(prev, 0.3)) {
-    player.atkCd = 0.35;
+    player.atkCd = 0.4;
+    startAtkPose('ghost', 0.55);
     player.ghostFaceTimer = 0.5;
     player.rig.tongue.visible = true;
     addSlashArc(0xfff7ed, 1);
     showDamage(player.x, player.y + 2.05, player.z, '裝鬼臉！', 'moveName');
-    spawnProjectile('ghost', { demo: true, speed: 10, life: 0.68 });
+    pendingAtkFx.push({ delay: 0.08, fn: () => fireGhost(true) });
     player.squash = 0.38;
     audio.ghostFace();
   }
@@ -6315,32 +6461,37 @@ function updateDemo(rawDt) {
   });
   /* --- 2.55 打嗝音波 --- */
   if (demoCrossed(prev, 2.55)) {
-    player.atkCd = 0.35;
-    addSlashArc(0xa3e635, 1.2);
+    player.atkCd = 0.4;
+    startAtkPose('burp', 0.6);
     showDamage(player.x, player.y + 2.05, player.z, '打嗝音波！', 'moveName');
-    spawnProjectile('burp', { demo: true, speed: 9, life: 0.72 });
-    spawnPuff(player.x + 0.8, player.y + 0.85, player.z,
-      { color: 0xa3e635, size: 0.7, vy: 0.5, vx: 2.2, life: 0.7, opacity: 0.45 });
+    pendingAtkFx.push({ delay: 0.09, fn: () => fireBurp(true) });
     player.squash = 0.42;
-    audio.burp();
   }
-  /* --- 3.35 藍白拖高舉蓄力 --- */
+  /* --- 3.35 放屁彈：轉身翹屁股，黃霧噴出 --- */
   if (demoCrossed(prev, 3.35)) {
+    player.atkCd = 0.45;
+    startAtkPose('fart', 0.72);
+    showDamage(player.x, player.y + 2.05, player.z, '放屁彈！', 'moveName');
+    pendingAtkFx.push({ delay: 0.17, fn: () => fireFart(true) });
+    player.squash = 0.42;
+  }
+  /* --- 4.25 藍白拖高舉蓄力 --- */
+  if (demoCrossed(prev, 4.25)) {
     player.atkCd = 0.8;
     heldSlipper.visible = true;
     showDamage(player.x, player.y + 2.15, player.z, '藍白拖・天降正義！', 'moveName');
     burst(player.x, player.y + 1, player.z, 0xfde047, 14, 4, 6);
     audio.ultCharge();
   }
-  if (t >= 3.35 && t < 4.0) {
-    const u = smooth(clamp((t - 3.35) / 0.65, 0, 1));
+  if (t >= 4.25 && t < 4.9) {
+    const u = smooth(clamp((t - 4.25) / 0.65, 0, 1));
     heldSlipper.scale.setScalar(1 + u * 0.95);
     heldSlipper.position.set(lerp(0.3, 0.2, u), lerp(0.55, 2.0, u), lerp(0.72, 0.4, u));
     heldSlipper.rotation.set(lerp(0.4, 0, u), lerp(0.3, 0, u), lerp(-0.7, -0.18, u));
     player.squash = -0.35 * (1 - u * 0.5);
   }
-  /* --- 4.00 丟出藍白拖，弧線飛出拍在地上 --- */
-  if (demoCrossed(prev, 4.0)) {
+  /* --- 4.90 丟出藍白拖，弧線飛出拍在地上 --- */
+  if (demoCrossed(prev, 4.9)) {
     heldSlipper.visible = false;
     demo.slipperPhase = 'fly'; demo.slipperT = 0; demo.slapped = false;
     demoSlipper.visible = true;
@@ -6378,8 +6529,8 @@ function updateDemo(rawDt) {
       if (u >= 1) { demoSlipper.visible = false; demo.slipperPhase = 'idle'; }
     }
   }
-  /* --- 5.55 循環重置：杯中珍珠補回滿杯（表演道具歸位） --- */
-  if (demoCrossed(prev, 5.55) && demo.cupShown < player.maxPearls) {
+  /* --- 6.45 循環重置：杯中珍珠補回滿杯（表演道具歸位） --- */
+  if (demoCrossed(prev, 6.45) && demo.cupShown < player.maxPearls) {
     demo.cupShown = player.maxPearls;
     syncCupPearls(demo.cupShown);
     spawnPuff(player.x + 0.4, player.y + 0.8, player.z + 0.72,
@@ -6736,7 +6887,7 @@ function damageEnemy(e, dmg, dirX, opts) {
   registerHit();
   showDamage(e.x, e.height + 0.75, e.z, String(Math.round(dmg)),
     opts.isUlt ? 'ult' : (opts.isHeavy ? 'heavy' : ''));
-  burst(e.x, 1.0, e.z, opts.kind === 'fart' ? 0x84cc16 : (opts.isHeavy ? 0xc4b5fd : 0xfde047),
+  burst(e.x, 1.0, e.z, opts.kind === 'fart' ? 0xfacc15 : (opts.isHeavy ? 0xc4b5fd : 0xfde047),
     opts.isUlt ? 18 : 7, 3.4, 3.6);
   audio.hit(opts.isHeavy || opts.isUlt);
   if (opts.kind === 'fart' && !REDUCED_MOTION) shake = Math.max(shake, 0.1);
@@ -7300,8 +7451,10 @@ function stepGame(dt, rawDt) {
   const mLen = Math.hypot(mx, mz);
   if (mLen > 1) { mx /= mLen; mz /= mLen; }
   input.mx = mx; input.mz = mz;
-  if (mx > 0.1) player.facing = 1;
-  if (mx < -0.1) player.facing = -1;
+  if (!(atkPose.kind === 'fart' && atkPose.t < 0.5)) { /* 放屁轉身中不翻面 */
+    if (mx > 0.1) player.facing = 1;
+    if (mx < -0.1) player.facing = -1;
+  }
   const moving = Math.hypot(mx, mz);
   const ultLock = ult.phase === 'active' && !ult.launched;
   if (player.boostTimer > 0) player.boostTimer -= rawDt;
@@ -7355,7 +7508,7 @@ function stepGame(dt, rawDt) {
       showDamage(player.x, player.y + 1.9, player.z, '放屁二段跳！', 'moveName');
       for (let i = 0; i < 6; i++)
         spawnPuff(player.x + (Math.random() - 0.5) * 0.5, player.y + 0.18, player.z + (Math.random() - 0.5) * 0.5,
-          { color: 0x84cc16, size: 0.72, vy: -0.6, vx: (Math.random() - 0.5) * 1.6, life: 0.85, opacity: 0.52 });
+          { color: 0xfacc15, size: 0.72, vy: -0.6, vx: (Math.random() - 0.5) * 1.6, life: 0.85, opacity: 0.52 });
     }
   }
   if (player.atkCd > 0) player.atkCd -= rawDt;
@@ -7466,7 +7619,7 @@ function stepProjectiles(dt, rawDt) {
       p.y += p.vy * pdt / subSteps;
       p.z += p.vz * pdt / subSteps;
       if (p.y < p.radius * 0.6) { /* 落地 */
-        burst(p.x, 0.25, p.z, p.kind === 'fart' ? 0x84cc16 : 0xe2e8f0, 6, 2, 2.4);
+        burst(p.x, 0.25, p.z, p.kind === 'fart' ? 0xfacc15 : 0xe2e8f0, 6, 2, 2.4);
         if (p.kind === 'pearl') { /* 珍珠落地彈開滾走，不直接消失 */
           p.bounceVx = p.vx * 0.38; p.bounceVy = 3.4;
           p.bounceVz = p.vz * 0.7 + (Math.random() - 0.5) * 1.6;
@@ -7524,17 +7677,30 @@ function stepProjectiles(dt, rawDt) {
       const sc = 1 + Math.sin(fxTime * 30) * 0.1;
       p.mesh.scale.set(sc, sc, 1);
     } else if (p.kind === 'burp') {
-      const sc = 1 + (0.8 - p.life) * 1.5;
-      p.mesh.scale.set(sc, sc, sc);
-      p.mesh.material.opacity = clamp(p.life / 0.8, 0, 1) * 0.85;
+      /* 三圈綠煙圈依序冒出、擴大、變淡 */
+      p.age += rawDt;
+      p.mesh.children.forEach((ring, i) => {
+        const local = p.age - i * 0.13;
+        if (local < 0) { ring.scale.setScalar(0.01); ring.material.opacity = 0; return; }
+        const sc = 0.55 + local * 2.7;
+        ring.scale.set(sc, sc, sc);
+        ring.material.opacity = clamp(1 - local / 0.6, 0, 1) * 0.9;
+        ring.rotation.x = Math.sin(fxTime * 18 + i * 2) * 0.14;
+      });
     } else if (p.kind === 'fart') {
-      p.mesh.rotation.y += rawDt * 7;
-      const sc = 1 + (0.85 - p.life) * 0.9;
-      p.mesh.scale.setScalar(sc);
+      /* 黃霧翻滾擴散、慢慢變淡，身後拖一串霧 */
+      p.age += rawDt;
+      p.mesh.rotation.y += rawDt * 3.2;
+      p.mesh.rotation.x += rawDt * 1.1;
+      p.mesh.scale.setScalar(1 + p.age * 1.15);
+      const fade = clamp(p.life / 0.55, 0, 1);
+      p.mesh.userData.mats.forEach(m => { m.opacity = 0.52 * fade; });
       p.trailTimer -= rawDt;
       if (p.trailTimer <= 0) {
-        p.trailTimer = 0.05;
-        spawnPuff(p.x, p.y, p.z, { color: 0x84cc16, size: 0.75, vy: 0.55, life: 0.8, opacity: 0.42 });
+        p.trailTimer = 0.06;
+        spawnPuff(p.x, p.y + (Math.random() - 0.5) * 0.3, p.z + (Math.random() - 0.5) * 0.4,
+          { color: Math.random() > 0.5 ? 0xfacc15 : 0xeab308, size: 1.0,
+            vy: 0.45, vx: p.dir * 0.8, life: 1.1, opacity: 0.5, grow: 2.2 });
       }
     } else if (p.kind === 'pearl') {
       p.mesh.rotation.x += rawDt * 12;
@@ -8371,6 +8537,7 @@ function syncMeshes(now, rawDt) {
     player.atkCd > 0.08 || player.bobaTimer > 0 || (ult.phase === 'active' && !ult.launched) ||
     (MG.active && MG.kind === 'drone')); /* POV 運鏡：阿日舉手瞄準空拍機 */
   updateHeldBobaPose(rawDt); /* 隨身杯：垂手拿杯 <-> 舉杯含嘴 */
+  applyAtkPose(rawDt); /* J 三招身體表演（覆寫 animateRig 的手臂/前傾） */
   /* 接地陰影跟著高度縮放淡化 */
   player.rig.blob.position.set(player.x, 0.02, player.z);
   const blobScale = clamp(1.15 - player.y * 0.16, 0.4, 1.15);
