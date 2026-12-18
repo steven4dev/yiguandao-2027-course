@@ -1512,6 +1512,171 @@ function addFoodStall(x, z) {
 const stallPos = addFoodStall(25.5, -2.6);
 addFoodStall(312, -2.6);
 
+/* --- 外送員 NPC：安全帽 + 制服外套 + 大外送箱 ---
+   粉紅系 / 綠黑系兩種台灣街頭常見的外送配色交替出現，
+   箱面只畫通用餐罩圖案與「外送」字，不使用任何品牌名稱或 logo。 */
+const DELIVERY_LIVERIES = {
+  pink:  { main: 0xef5d8f, dark: 0xc73e6d, jacket: 0xf06a9b, helmet: 0xef5d8f, css: '#ef5d8f', label: '熱食外送' },
+  green: { main: 0x1da87a, dark: 0x127a57, jacket: 0x243b35, helmet: 0x1f2937, css: '#1da87a', label: '即時外送' }
+};
+const deliveryTexCache = {};
+function deliveryBoxTex(kind) {
+  if (deliveryTexCache[kind]) return deliveryTexCache[kind];
+  const lv = DELIVERY_LIVERIES[kind];
+  const tex = canvasTex(256, 256, (ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    /* 白圓底 + 通用餐罩圖案（非任何品牌標誌） */
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(w / 2, 104, 72, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = lv.css; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.arc(w / 2, 104, 72, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = lv.css; ctx.lineCap = 'round';
+    /* 熱氣 */
+    ctx.lineWidth = 6;
+    [-26, 0, 26].forEach(dx => {
+      ctx.beginPath();
+      ctx.moveTo(w / 2 + dx, 66);
+      ctx.quadraticCurveTo(w / 2 + dx - 7, 54, w / 2 + dx, 42);
+      ctx.stroke();
+    });
+    /* 餐罩半圓 + 底盤 + 把手 */
+    ctx.fillStyle = lv.css;
+    ctx.beginPath(); ctx.arc(w / 2, 128, 44, Math.PI, 0); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.arc(w / 2, 80, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.fillRect(w / 2 - 56, 132, 112, 9);
+    /* 通用字樣 */
+    ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center';
+    ctx.font = '900 44px "Noto Sans TC",sans-serif';
+    ctx.fillText(lv.label, w / 2, 226);
+  });
+  deliveryTexCache[kind] = tex;
+  return tex;
+}
+function limbBetween(mat, ax, ay, az, bx, by, bz, r, parent) {
+  const a = new THREE.Vector3(ax, ay, az), b = new THREE.Vector3(bx, by, bz);
+  const dir = new THREE.Vector3().subVectors(b, a);
+  const len = dir.length();
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.88, r, len, 10), mat);
+  m.position.copy(a).addScaledVector(dir, 0.5);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+  m.castShadow = true;
+  parent.add(m);
+  return m;
+}
+const scooterRiders = [];
+let scooterCount = 0;
+const RIDER_SKINS = [0xffd9b3, 0xf2c294, 0xe8b088, 0xffcf9e];
+const RIDER_PANTS = [0x334155, 0x1f2937, 0x475569, 0x3f3f46];
+function addDeliveryRider(g, kind, hazard) {
+  const lv = DELIVERY_LIVERIES[kind];
+  const idx = scooterCount;
+  const skinMat = stdMat(RIDER_SKINS[idx % RIDER_SKINS.length], 0.65);
+  const jacketMat = stdMat(lv.jacket, 0.75);
+  const pantsMat = stdMat(RIDER_PANTS[idx % RIDER_PANTS.length], 0.85);
+  /* rider 群組以座墊為支點，方便待機晃動 / 騎乘前傾；inner 用機車本地座標建模 */
+  const rider = new THREE.Group();
+  rider.position.set(-0.22, 1.14, 0);
+  const inner = new THREE.Group();
+  inner.position.set(0.22, -1.14, 0);
+  rider.add(inner); g.add(rider);
+  /* 軀幹：制服外套，坐姿微前傾 */
+  const torso = new THREE.Mesh(new THREE.SphereGeometry(0.46, 20, 16), jacketMat);
+  torso.scale.set(0.84, 1.02, 0.9);
+  torso.position.set(-0.22, 1.62, 0); torso.rotation.z = -0.1;
+  torso.castShadow = true; inner.add(torso);
+  /* 外套拉鍊 + 胸前反光條 */
+  const zip = box(stdMat(0xf8fafc, 0.6), 0.05, 0.62, 0.07, 0.14, 1.62, 0, inner, false);
+  zip.rotation.z = -0.1;
+  const stripe = box(stdMat(lv.main, 0.55), 0.06, 0.12, 0.62, 0.1, 1.86, 0, inner, false, true);
+  stripe.rotation.z = -0.1;
+  /* 頭 + 安全帽（head 群組以脖子為支點，待機時會東張西望） */
+  const head = new THREE.Group();
+  head.position.set(-0.12, 2.08, 0);
+  inner.add(head);
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.34, 20, 16), skinMat);
+  skull.position.set(0, 0.2, 0); skull.castShadow = true; head.add(skull);
+  [-0.13, 0.13].forEach(ez => {
+    const eye = new THREE.Mesh(GEO.eye, MAT.eye);
+    eye.position.set(0.3, 0.22, ez); eye.scale.set(0.5, 1.15, 0.9);
+    head.add(eye);
+    const cheek = new THREE.Mesh(GEO.cheek, MAT.cheek);
+    cheek.position.set(0.27, 0.08, ez * 1.55); cheek.scale.set(0.4, 0.62, 0.9);
+    head.add(cheek);
+  });
+  const mouth = new THREE.Mesh(GEO.eye, MAT.eye);
+  mouth.position.set(0.325, 0.07, 0); mouth.scale.set(0.4, 0.55, 0.95);
+  head.add(mouth);
+  const helmet = new THREE.Mesh(
+    new THREE.SphereGeometry(0.405, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.56),
+    stdMat(lv.helmet, 0.32, 0.15));
+  helmet.scale.set(1, 0.88, 1);
+  helmet.position.set(-0.02, 0.3, 0); helmet.castShadow = true;
+  head.add(helmet);
+  const helmetStripe = box(stdMat(0xffffff, 0.5), 0.62, 0.07, 0.14, -0.02, 0.62, 0, head, false, true);
+  helmetStripe.rotation.z = 0.06;
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.395, 0.04, 8, 28), stdMat(lv.dark, 0.5));
+  rim.rotation.x = Math.PI / 2;
+  rim.position.set(-0.02, 0.3, 0);
+  head.add(rim);
+  /* 掀起的擋風鏡片 + 帽帶 */
+  const visor = box(stdMat(0x1e293b, 0.15, 0.4, { transparent: true, opacity: 0.55 }),
+    0.06, 0.2, 0.54, 0.34, 0.42, 0, head, false, true);
+  visor.rotation.z = -0.28;
+  const strap = box(stdMat(0x1f2937, 0.8), 0.07, 0.3, 0.05, 0.16, -0.02, 0.3, head, false);
+  strap.rotation.z = 0.25;
+  /* 手臂：肩 → 肘 → 握住把手（把手在 0.68, 1.58, ±0.42） */
+  [-1, 1].forEach(side => {
+    limbBetween(jacketMat, -0.1, 1.88, side * 0.34, 0.28, 1.68, side * 0.46, 0.135, inner);
+    limbBetween(jacketMat, 0.28, 1.68, side * 0.46, 0.66, 1.59, side * 0.42, 0.11, inner);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 10), skinMat);
+    hand.position.set(0.68, 1.58, side * 0.42); hand.castShadow = true;
+    inner.add(hand);
+    /* 腿：跨坐姿勢，大腿向前、小腿垂下踩踏板 */
+    limbBetween(pantsMat, -0.3, 1.3, side * 0.28, 0.22, 1.14, side * 0.4, 0.155, inner);
+    limbBetween(pantsMat, 0.22, 1.14, side * 0.4, 0.28, 0.8, side * 0.37, 0.12, inner);
+    box(stdMat(0x1f2937, 0.8), 0.37, 0.13, 0.2, 0.38, 0.73, side * 0.37, inner, true, true);
+    box(stdMat(0xf8fafc, 0.8), 0.39, 0.05, 0.22, 0.38, 0.665, side * 0.37, inner, false);
+  });
+  /* 手機架：外送員標配，螢幕朝向騎士 */
+  limbBetween(MAT.metal, 0.68, 1.58, 0, 0.62, 1.74, 0, 0.03, inner);
+  const phone = box(stdMat(0x111827, 0.4, 0.3), 0.05, 0.36, 0.23, 0.6, 1.86, 0, inner, true, true);
+  phone.rotation.z = 0.32;
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 0.3),
+    stdMat(0xbae6fd, 0.3, 0, { emissive: new THREE.Color(0x38bdf8), emissiveIntensity: 0.75 }));
+  screen.position.set(0.565, 1.87, 0);
+  screen.quaternion.setFromAxisAngle(new THREE.Vector3(0, 0, 1), 0.32)
+    .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2));
+  inner.add(screen);
+  scooterRiders.push({ rider, head, mesh: g, hazard: !!hazard, phase: idx * 1.7 });
+}
+function addDeliveryBox(g, kind) {
+  const lv = DELIVERY_LIVERIES[kind];
+  const boxMat = stdMat(lv.main, 0.55);
+  /* 後貨架 */
+  [-0.26, 0.26].forEach(rz =>
+    limbBetween(MAT.metal, -0.82, 0.92, rz, -1.32, 1.06, rz, 0.04, g));
+  /* 大外送箱本體 + 箱蓋（與騎士背部留間隔，不穿模） */
+  box(boxMat, 0.86, 0.92, 0.94, -1.18, 1.56, 0, g, true, true);
+  box(stdMat(lv.dark, 0.55), 0.92, 0.13, 1.0, -1.18, 2.06, 0, g, true, true);
+  box(stdMat(0xffffff, 0.6), 0.88, 0.09, 0.96, -1.18, 1.16, 0, g, false);
+  /* 箱面圖案：兩側 + 後方 */
+  const tex = deliveryBoxTex(kind);
+  const panelMat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.6 });
+  [1, -1].forEach(side => {
+    const panel = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.8), panelMat);
+    panel.position.set(-1.18, 1.56, side * 0.478);
+    if (side < 0) panel.rotation.y = Math.PI;
+    g.add(panel);
+  });
+  const backPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.86), panelMat);
+  backPanel.position.set(-1.618, 1.56, 0);
+  backPanel.rotation.y = -Math.PI / 2;
+  g.add(backPanel);
+  /* 尾燈 + 車牌 */
+  const tail = box(stdMat(0xef4444, 0.35, 0, { emissive: new THREE.Color(0xdc2626), emissiveIntensity: 0.8 }),
+    0.07, 0.14, 0.34, -1.63, 1.02, 0, g, false, true);
+  box(stdMat(0xf8fafc, 0.6), 0.04, 0.24, 0.44, -1.6, 0.78, 0, g, false);
+}
 function addScooter(x, z, color, flip, opts) {
   const g = new THREE.Group();
   const bodyMat = stdMat(color, 0.35, 0.3);
@@ -1538,7 +1703,11 @@ function addScooter(x, z, color, flip, opts) {
     const hub = cyl(MAT.chrome, 0.14, 0.14, 0.24, p[0], 0.34, 0, g, 12);
     hub.rotation.x = Math.PI / 2;
   });
-  box(stdMat(0x374151, 0.7), 0.55, 0.5, 0.58, -1.05, 1.28, 0, g, true, true);
+  /* 每台機車都有外送員 NPC 騎乘，粉紅系 / 綠黑系交替 */
+  const kind = (opts && opts.delivery) || (scooterCount % 2 ? 'green' : 'pink');
+  addDeliveryBox(g, kind);
+  addDeliveryRider(g, kind, opts && opts.hazard);
+  scooterCount++;
   g.position.set(x, 0, z);
   if (flip) g.rotation.y = Math.PI;
   scene.add(g);
@@ -4873,6 +5042,21 @@ function syncMeshes(now, rawDt) {
   for (const npc of npcs) {
     if (Math.abs(npc.x - player.x) < 40)
       npc.rig.inner.position.y = Math.sin(now * 0.003 + npc.phase) * 0.045;
+  }
+  /* 外送員 NPC：停路邊的東張西望等單，鑽車縫的前傾加引擎震動 */
+  for (const sr of scooterRiders) {
+    if (Math.abs(sr.mesh.position.x - player.x) > 82) continue;
+    if (sr.hazard) {
+      sr.rider.position.y = 1.14 + Math.sin(now * 0.045 + sr.phase) * 0.018;
+      sr.rider.rotation.z = -0.055 + Math.sin(now * 0.03 + sr.phase) * 0.012;
+      sr.head.rotation.y = Math.sin(now * 0.002 + sr.phase) * 0.14;
+      sr.head.rotation.z = 0.05;
+    } else {
+      sr.rider.position.y = 1.14 + Math.sin(now * 0.0022 + sr.phase) * 0.016;
+      sr.rider.rotation.z = Math.sin(now * 0.0018 + sr.phase) * 0.02;
+      sr.head.rotation.y = Math.sin(now * 0.0009 + sr.phase * 2) * 0.38;
+      sr.head.rotation.z = Math.sin(now * 0.0016 + sr.phase) * 0.07;
+    }
   }
   /* 阿嬤：跟著扶行移動，過完馬路揮手道謝 */
   {
