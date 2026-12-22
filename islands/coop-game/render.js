@@ -1,0 +1,161 @@
+/* 同心島・燈燈相傳｜畫面（主畫面用；也能在 Node 用 @napi-rs/canvas 算預覽圖）
+   createRenderer(ctx, G, { nameOf, colorOf, isOff }) → { resize(W, H), draw(t) }
+   宮崎駿風暖色：天空、遠山、雲、草地土坡；小燈靈是會發光的紙燈籠 */
+export function createRenderer(cx, G, { nameOf = () => '', colorOf = () => null, isOff = () => false } = {}) {
+let W = 0, H = 0, TS = 40;   // TS：一格幾像素
+
+// 背景：宮崎駿風的暖色天空、遠山、雲
+const clouds = Array.from({ length: 7 }, (_, i) => ({ x: i * 9 + Math.random() * 5, y: 1 + Math.random() * 3.5, s: 1 + Math.random() * 1.4 }));
+function drawSky(camL, t) {
+  const g = cx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#9fd3ea'); g.addColorStop(0.6, '#d9eef0'); g.addColorStop(1, '#fbeed2');
+  cx.fillStyle = g; cx.fillRect(0, 0, W, H);
+  for (const c of clouds) { const x = ((c.x - camL * 0.15 + t * 0.08) % 70 + 70) % 70 - 5; cloud(x * TS, c.y * TS, c.s * TS); }
+  hills(camL * 0.3, 8.6, '#b9d7a5', 3.2, 0.31); hills(camL * 0.5, 9.8, '#9cc78a', 2.4, 0.47);
+}
+function cloud(x, y, s) { cx.fillStyle = '#ffffffd9'; cx.beginPath(); cx.ellipse(x, y, s * 1.3, s * 0.45, 0, 0, 7); cx.ellipse(x - s * 0.7, y + s * 0.1, s * 0.7, s * 0.35, 0, 0, 7); cx.ellipse(x + s * 0.6, y - s * 0.15, s * 0.8, s * 0.45, 0, 0, 7); cx.fill(); }
+function hills(off, base, col, amp, freq) {
+  cx.fillStyle = col; cx.beginPath(); cx.moveTo(0, H);
+  for (let x = 0; x <= W + 10; x += 10) { const wx = x / TS + off; cx.lineTo(x, (base - amp * (0.5 + 0.5 * Math.sin(wx * freq) * Math.cos(wx * freq * 0.37))) * TS); }
+  cx.lineTo(W, H); cx.fill();
+}
+const solidAt = (L, c, r) => r >= 0 && r < L.H && c >= 0 && c < L.W && L.solid[r][c];
+function drawTiles(L) {
+  const c0 = Math.max(0, Math.floor(camL)), c1 = Math.min(L.W - 1, Math.ceil(camL + G.viewW));
+  for (let r = 1; r < L.H; r++) for (let c = c0; c <= c1; c++) {   // 最上面一排是看不見的天花板，不畫
+    if (!L.solid[r][c]) continue;
+    const x = sx(c), y = r * TS, top = !solidAt(L, c, r - 1);
+    cx.fillStyle = r === 0 ? '#8a6a4a' : top ? '#c99a6b' : ((c + r) % 2 ? '#b8875a' : '#bd8d5f');
+    cx.fillRect(x, y, TS + 1, TS + 1);
+    if (top && r > 0) { cx.fillStyle = '#7cc47a'; cx.fillRect(x, y, TS + 1, TS * 0.22); cx.fillStyle = '#5fa85e'; cx.fillRect(x, y + TS * 0.22, TS + 1, TS * 0.06); }
+    if (!top && (c * 7 + r * 3) % 5 === 0) { cx.fillStyle = '#a67a50'; cx.beginPath(); cx.ellipse(x + TS * 0.5, y + TS * 0.55, TS * 0.18, TS * 0.11, 0, 0, 7); cx.fill(); }
+  }
+}
+let camL = 0;
+const sx = (wx) => (wx - camL) * TS;
+function roundRect(x, y, w, h, r) { cx.beginPath(); cx.moveTo(x + r, y); cx.arcTo(x + w, y, x + w, y + h, r); cx.arcTo(x + w, y + h, x, y + h, r); cx.arcTo(x, y + h, x, y, r); cx.arcTo(x, y, x + w, y, r); cx.closePath(); }
+function glow(x, y, r, col) { const g = cx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col); g.addColorStop(1, '#ffd27a00'); cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.fill(); }
+
+function drawDoor(L, t) {
+  if (L.doorX < 0) return;
+  const r0 = Math.min(...L.doorRows), r1 = Math.max(...L.doorRows), x = sx(L.doorX), y = r0 * TS, h = (r1 - r0 + 1) * TS;
+  // 門後的終點區：柔光
+  const g = cx.createLinearGradient(x, 0, x + TS * 4, 0); g.addColorStop(0, G.doorOpen ? '#ffe9a8aa' : '#ffe9a833'); g.addColorStop(1, '#ffe9a800');
+  cx.fillStyle = g; cx.fillRect(x + TS, y, TS * 5, h);
+  if (G.doorOpen) { cx.strokeStyle = '#e8a93a'; cx.lineWidth = 3; cx.setLineDash([6, 6]); cx.strokeRect(x + 2, y + 2, TS - 4, h - 4); cx.setLineDash([]); glow(x + TS / 2, y + h - TS, TS * 2.5, '#fff1b8cc'); return; }
+  cx.fillStyle = '#b8452f'; cx.fillRect(x + 2, y, TS - 4, h);
+  cx.fillStyle = '#9a3424'; for (let k = 0; k < (r1 - r0 + 1); k++) cx.fillRect(x + 2, y + k * TS + TS * 0.45, TS - 4, 3);
+  cx.fillStyle = '#f1c65a'; cx.beginPath(); cx.arc(x + TS / 2, y + h - TS * 1.3, TS * 0.18, 0, 7); cx.fill();
+  // 鎖孔：等心燈
+  const pulse = 0.5 + 0.5 * Math.sin(t * 3);
+  glow(x + TS / 2, y + h - TS * 1.3, TS * (0.6 + pulse * 0.3), '#ffd27a88');
+}
+function drawLever(L) {
+  if (!L.lever) return; const x = sx(L.lever.x), y = L.lever.y * TS;
+  cx.fillStyle = '#6b4a2a'; cx.fillRect(x + TS * 0.44, y + TS * 0.25, TS * 0.12, TS * 0.75);
+  cx.fillStyle = L.lever.on ? '#ffd27a' : '#c9b08a'; roundRect(x + TS * 0.25, y + TS * 0.05, TS * 0.5, TS * 0.32, 6); cx.fill();
+  if (L.lever.on) glow(x + TS / 2, y + TS * 0.2, TS, '#ffe08aaa');
+}
+function drawLadder(L) {
+  for (const t of L.ladder) {
+    const x = sx(t.c), y = t.r * TS;
+    if (G.ladderOn) { cx.fillStyle = '#a87445'; cx.fillRect(x, y, TS + 1, TS + 1); cx.fillStyle = '#c99358'; cx.fillRect(x, y, TS + 1, TS * 0.25); cx.strokeStyle = '#7a5230'; cx.lineWidth = 2; cx.strokeRect(x + 1, y + 1, TS - 2, TS - 2); }
+    else { cx.strokeStyle = '#a8744588'; cx.setLineDash([5, 5]); cx.lineWidth = 2; cx.strokeRect(x + 3, y + 3, TS - 6, TS - 6); cx.setLineDash([]); }
+  }
+}
+function drawGate(L, t) {
+  if (!L.gate.length) return;
+  const c = L.gate[0].c, x = sx(c);
+  if (!G.gateOpen) { for (const g of L.gate) { const y = g.r * TS; cx.fillStyle = '#7fa65a'; cx.fillRect(x + TS * 0.2, y, TS * 0.6, TS + 1); cx.fillStyle = '#5d8a40'; cx.fillRect(x + TS * 0.2, y + TS * 0.45, TS * 0.6, 3); } }
+  // 天秤：左右兩盤中間的橫桿，依兩邊人數傾斜
+  const pl = L.panL, pr = L.panR; if (!pl.length || !pr.length) return;
+  const lx = sx(pl[0].x + pl.length / 2), rx = sx(pr[0].x + pr.length / 2), mx = (lx + rx) / 2, my = TS * 7.2;
+  const diff = (G.balL || 0) - (G.balR || 0), ang = G.gateOpen ? 0 : Math.max(-0.35, Math.min(0.35, diff * 0.12));
+  cx.strokeStyle = '#8a5a2a'; cx.lineWidth = TS * 0.16; cx.beginPath(); cx.moveTo(mx, my); cx.lineTo(mx, TS * 12); cx.stroke();
+  cx.save(); cx.translate(mx, my); cx.rotate(ang); cx.strokeStyle = '#c98a3a'; cx.lineWidth = TS * 0.14; cx.beginPath(); cx.moveTo(lx - mx, 0); cx.lineTo(rx - mx, 0); cx.stroke();
+  cx.fillStyle = '#f1c65a'; cx.beginPath(); cx.arc(0, 0, TS * 0.22, 0, 7); cx.fill(); cx.restore();
+  for (const [zone, cnt] of [[pl, G.balL || 0], [pr, G.balR || 0]]) {
+    const x0 = sx(zone[0].x), w = zone.length * TS, y = 12 * TS - TS * 0.12;
+    cx.fillStyle = '#e8b04a'; roundRect(x0 + 2, y, w - 4, TS * 0.16, 4); cx.fill();
+    cx.fillStyle = '#3a2a1c'; cx.font = `700 ${TS * 0.45}px sans-serif`; cx.textAlign = 'center'; cx.fillText(String(cnt), x0 + w / 2, y + TS * 0.75);
+  }
+  if (!G.gateOpen && G.balT > 0) { cx.fillStyle = '#fff8ea'; roundRect(mx - TS, my - TS * 1.1, TS * 2, TS * 0.3, 6); cx.fill(); cx.fillStyle = '#e8a93a'; roundRect(mx - TS, my - TS * 1.1, TS * 2 * Math.min(1, G.balT / 1.5), TS * 0.3, 6); cx.fill(); }
+}
+function drawBoulders(L) {
+  for (const b of L.boulders) {
+    const x = sx(b.x), y = b.y * TS, w = b.w * TS, h = b.h * TS;
+    cx.fillStyle = '#8d8a83'; roundRect(x + 2, y + 2, w - 4, h - 2, TS * 0.6); cx.fill();
+    cx.fillStyle = '#a9a69e'; cx.beginPath(); cx.ellipse(x + w * 0.38, y + h * 0.35, w * 0.22, h * 0.14, -0.4, 0, 7); cx.fill();
+    cx.fillStyle = '#7fae5e'; cx.beginPath(); cx.ellipse(x + w * 0.5, y + TS * 0.15, w * 0.3, TS * 0.12, 0, 0, 7); cx.fill();
+    // 需要幾個人一起推
+    const ok = b.pushers >= b.need;
+    cx.fillStyle = ok ? '#3aa76d' : '#fff8eae6'; roundRect(x + w / 2 - TS * 0.9, y - TS * 0.75, TS * 1.8, TS * 0.55, 10); cx.fill();
+    cx.fillStyle = ok ? '#fff' : '#3a2a1c'; cx.font = `700 ${TS * 0.34}px sans-serif`; cx.textAlign = 'center';
+    cx.fillText(`${b.pushers}／${b.need} 人推`, x + w / 2, y - TS * 0.36);
+  }
+}
+function drawBoat(L) {
+  const B = L.boat; if (!B) return;
+  const x = sx(B.x), y = B.y * TS, w = B.w * TS;
+  cx.fillStyle = '#9a6a3c'; cx.beginPath(); cx.moveTo(x - TS * 0.2, y); cx.lineTo(x + w + TS * 0.2, y); cx.lineTo(x + w - TS * 0.4, y + TS * 0.7); cx.lineTo(x + TS * 0.4, y + TS * 0.7); cx.closePath(); cx.fill();
+  cx.fillStyle = '#c4945e'; cx.fillRect(x - TS * 0.1, y, w + TS * 0.2, TS * 0.14);
+  cx.fillStyle = '#fff8ea'; cx.font = `700 ${TS * 0.3}px sans-serif`; cx.textAlign = 'center'; cx.fillText('同心船', x + w / 2, y + TS * 0.5);
+  // 船底的水
+}
+function drawWater(L, t) {
+  if (!L.boat) return;
+  cx.fillStyle = '#6fb6d6'; cx.fillRect(0, 12.6 * TS, W, H); cx.fillStyle = '#8fcbe3';
+  for (let x = 0; x < W; x += TS) { const o = Math.sin(t * 2 + x / TS) * TS * 0.08; cx.fillRect(x, 12.6 * TS + o, TS * 0.6, 3); }
+}
+function drawCheck(L) {
+  if (!L.check || L.check === L.spawn || !L.def.allRespawn) return;
+  const x = sx(L.check.x + 0.5), y = (L.check.y + 1) * TS;
+  cx.fillStyle = '#5a4030'; cx.fillRect(x - 3, y - TS * 1.8, 6, TS * 1.8);
+  cx.fillStyle = '#ffd27a'; roundRect(x - TS * 0.22, y - TS * 2.2, TS * 0.44, TS * 0.45, 6); cx.fill(); glow(x, y - TS * 2, TS * 1.2, '#ffe39a99');
+}
+function drawLamp(t) {
+  const l = G.lamp; if (!l || l.gone) return;
+  const x = sx(l.x + l.w / 2), y = (l.y + l.h / 2) * TS, s = TS * 0.36, bob = l.holder == null ? Math.sin(t * 3) * TS * 0.05 : 0;
+  glow(x, y + bob, TS * 1.6, '#ffe08acc');
+  cx.fillStyle = '#e0452f'; roundRect(x - s, y - s * 1.1 + bob, s * 2, s * 2.2, s * 0.8); cx.fill();
+  cx.fillStyle = '#ffcf5a'; roundRect(x - s * 0.55, y - s * 0.7 + bob, s * 1.1, s * 1.4, s * 0.5); cx.fill();
+  cx.fillStyle = '#7a3a1c'; cx.fillRect(x - s * 0.7, y - s * 1.25 + bob, s * 1.4, s * 0.22); cx.fillRect(x - s * 0.7, y + s * 1.05 + bob, s * 1.4, s * 0.22);
+  cx.strokeStyle = '#e8a93a'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(x, y + s * 1.25 + bob); cx.lineTo(x, y + s * 1.7 + bob); cx.stroke();
+}
+function shade(hex, k) { const n = parseInt(hex.slice(1), 16); const f = (v) => Math.max(0, Math.min(255, Math.round(v * k))); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; }
+function drawPlayer(p, t) {
+  const x = sx(p.x), y = p.y * TS, w = p.w * TS, h = p.h * TS, moving = Math.abs(p.dx) > 0.001 && p.ground;
+  const sq = p.ground ? 1 : 1.06, bob = moving ? Math.abs(Math.sin(t * 14)) * TS * 0.05 : 0;
+  const col = colorOf(p.id) || p.color, off = isOff(p.id);
+  // 小火苗
+  const fl = 0.85 + 0.15 * Math.sin(t * 11 + p.x);
+  glow(x + w / 2, y - TS * 0.05 - bob, TS * 0.5, '#ffd27a66');
+  cx.fillStyle = '#ffb02e'; cx.beginPath(); cx.ellipse(x + w / 2, y - TS * 0.08 - bob, TS * 0.1, TS * 0.17 * fl, 0, 0, 7); cx.fill();
+  cx.fillStyle = '#fff3b0'; cx.beginPath(); cx.ellipse(x + w / 2, y - TS * 0.04 - bob, TS * 0.05, TS * 0.08 * fl, 0, 0, 7); cx.fill();
+  // 燈籠身體
+  cx.save(); cx.translate(x + w / 2, y + h); cx.scale(1 / sq, sq); cx.translate(-(x + w / 2), -(y + h));
+  cx.fillStyle = col; roundRect(x, y + TS * 0.06 - bob, w, h - TS * 0.06 + bob, w * 0.42); cx.fill();
+  cx.strokeStyle = shade(col, 0.82); cx.lineWidth = 1.5;
+  for (const k of [0.33, 0.66]) { cx.beginPath(); cx.moveTo(x + w * k, y + TS * 0.12 - bob); cx.quadraticCurveTo(x + w * (k + (k - 0.5) * 0.5), y + h / 2, x + w * k, y + h - TS * 0.05); cx.stroke(); }
+  cx.fillStyle = shade(col, 0.7); cx.fillRect(x + w * 0.18, y + h - TS * 0.12, w * 0.64, TS * 0.12); cx.fillRect(x + w * 0.22, y + TS * 0.04 - bob, w * 0.56, TS * 0.08);
+  // 眼睛
+  const ex = x + w / 2 + p.face * w * 0.1, ey = y + h * 0.48 - bob * 0.5, blink = (t + p.x) % 4 < 0.12;
+  cx.fillStyle = '#fff'; for (const d of [-1, 1]) { cx.beginPath(); cx.ellipse(ex + d * w * 0.16, ey, w * 0.11, blink ? 1 : w * 0.13, 0, 0, 7); cx.fill(); }
+  if (!blink) { cx.fillStyle = '#2b1d14'; for (const d of [-1, 1]) { cx.beginPath(); cx.arc(ex + d * w * 0.16 + p.face * w * 0.04, ey + 1, w * 0.06, 0, 7); cx.fill(); } }
+  cx.fillStyle = '#ff8a8a66'; for (const d of [-1, 1]) { cx.beginPath(); cx.ellipse(ex + d * w * 0.3, ey + h * 0.14, w * 0.08, w * 0.05, 0, 0, 7); cx.fill(); }
+  cx.restore();
+  // 名字
+  const nm = nameOf(p.id), ny = p.lamp ? y - TS * 1.25 : y - TS * 0.36; if (nm) { cx.font = `700 ${Math.max(11, TS * 0.26)}px sans-serif`; cx.textAlign = 'center'; cx.lineWidth = 3; cx.strokeStyle = '#fff8eacc'; cx.strokeText(nm, x + w / 2, ny); cx.fillStyle = shade(col, 0.55); cx.fillText(nm, x + w / 2, ny); }
+  if (off) { cx.font = `${TS * 0.3}px sans-serif`; cx.fillText('💤', x + w, y); }
+}
+
+
+function draw(t, phase) {
+  if (phase === 'lobby' || !G.L) { camL = t * 0.6 % 40; drawSky(camL, t); return; }
+  const L = G.L; camL = G.camX - G.viewW / 2;
+  drawSky(camL, t); drawWater(L, t); drawCheck(L); drawDoor(L, t); drawTiles(L); drawLadder(L); drawLever(L); drawGate(L, t); drawBoulders(L); drawBoat(L);
+  for (const p of G.players) drawPlayer(p, t);
+  drawLamp(t);
+  if (!G.players.length) { cx.fillStyle = '#3a2a1c'; cx.font = `700 ${TS * 0.6}px sans-serif`; cx.textAlign = 'center'; cx.fillText('還沒有人加入：手機掃大廳的 QR，或按鍵盤方向鍵', W / 2, H * 0.4); }
+}
+return { resize(w, h) { W = w; H = h; TS = H / 14; G.viewW = W / TS; }, draw, get TS() { return TS; } };
+}
