@@ -1,0 +1,215 @@
+/* 同心島・燈燈相傳｜關卡模擬測試（不用瀏覽器）
+   執行：node islands/coop-game/tests/levels.test.mjs
+   每一關、1～6 個人，用簡單的電腦小燈靈照「合作」的方法玩，檢查每關都過得去、
+   也檢查一個人自己不能偷吃步（第一關沒繩梯跳不上牆、第三關拿燈跳不上兩格、第四關天秤不平門不開⋯） */
+import assert from 'node:assert/strict';
+import { createGame, LEVELS, BTN, MAXP, needToPush } from '../coop.js';
+
+let fails = 0;
+const check = (name, fn) => { try { fn(); console.log('✓', name); } catch (e) { fails++; console.log('✗', name, '\n ', String(e.stack || e).split('\n').slice(0, 4).join('\n  ')); } };
+const DT = 1 / 60;
+
+function newGame(n, level) {
+  const G = createGame({ viewW: 24.9 });
+  for (let i = 0; i < n; i++) G.addPlayer(i, '#fff', 'P' + i);
+  G.startLevel(level); G.events.length = 0; return G;
+}
+const cx = (p) => p.x + p.w / 2;
+
+/* 電腦小燈靈的小動作 */
+function bot(G) {
+  const mem = new Map();
+  const M = (p) => { if (!mem.has(p.id)) mem.set(p.id, { stuck: 0, lastX: p.x, jt: 0, aT: 0 }); return mem.get(p.id); };
+  const out = new Map();
+  const press = (p, b) => out.set(p.id, (out.get(p.id) || 0) | b);
+  const walkTo = (p, x, tol = 0.15) => { const d = x - cx(p); if (d > tol) press(p, BTN.R); else if (d < -tol) press(p, BTN.L); return Math.abs(d) <= tol; };
+  // 往右走，被擋住就跳（爬台階、跳上別人的頭）
+  const climbRight = (p) => {
+    const m = M(p); press(p, BTN.R);
+    if (m.jt > 0) { press(p, BTN.J); m.jt -= DT; m.stuck = 0; return; }   // 跳的時候按住跳鍵
+    if (p.ground && Math.abs(p.x - m.lastX) < 0.002) m.stuck += DT; else m.stuck = 0;
+    if (m.stuck > 0.08) { m.jt = 0.35; m.stuck = 0; }   // 下一拍才按（中間放開一拍，才算新的一次跳）
+  };
+  const tapA = (p) => { const m = M(p); if (m.aT <= 0) { press(p, BTN.A); m.aT = 0.25; } };
+  return {
+    out, M, press, walkTo, climbRight, tapA,
+    begin() { out.clear(); for (const p of G.players) { const m = M(p); m.aT -= DT; } },
+    end() { for (const p of G.players) { G.setInput(p.id, out.get(p.id) || 0); const m = M(p); m.lastX = p.x; if (p.ground) m.gy = p.y; } },
+  };
+}
+
+/* 拿心燈：最靠近心燈、還沒拿的人去拿 */
+function fetchLamp(G, B) {
+  const l = G.lamp; if (l.holder != null || l.gone) return null;
+  const p = [...G.players].sort((a, b) => Math.abs(cx(a) - l.x) - Math.abs(cx(b) - l.x))[0];
+  if (B.walkTo(p, l.x + l.w / 2, 0.4) && p.ground) B.tapA(p);
+  return p;
+}
+/* 接力往右：拿燈的人被擋住就把燈傳給上面的夥伴；沒拿燈的人最多比拿燈的人高一階就等著接 */
+function relayRight(G, B) {
+  const holder = G.players.find((p) => p.lamp);
+  for (const p of G.players) {
+    if (p.lamp) {
+      const m = B.M(p);
+      const up = G.players.filter((q) => q !== p && q.y < p.y - 1 && Math.hypot(q.x - p.x, q.y - p.y) < 3.1);
+      if (up.length && p.ground && m.stuck > 0.05) { B.tapA(p); continue; }
+      B.climbRight(p); continue;
+    }
+    const hy = holder ? (holder.ground ? holder.y : (B.M(holder).gy ?? holder.y)) : 0;
+    if (holder && p.ground && p.y < hy - 1.5 && cx(p) > cx(holder)) { B.walkTo(p, cx(p)); continue; }   // 已經比拿燈的人高一階：站著等接燈
+    B.climbRight(p);
+  }
+}
+
+const STRAT = {
+  ladder(G, B) {
+    if (fetchLamp(G, B)) return;
+    const n = G.players.length;
+    if (n > 1 && !G.ladderOn) {
+      const base = G.players.find((p) => p.lamp) || G.players[0];
+      const climber = G.players.filter((p) => p !== base).sort((a, b) => b.x - a.x)[0];
+      const atWall = B.walkTo(base, 21.5, 0.12);
+      for (const q of G.players) if (q !== base && q !== climber) B.walkTo(q, 8 + G.players.indexOf(q) * 0.9);
+      if (climber.ground && climber.y < 9) { B.walkTo(climber, 25.6, 0.2); return; }   // 上到牆頂：去踩開關
+      if (!climber.ground && climber.y < 10.3) { B.press(climber, BTN.R | BTN.J); return; }   // 空中：按住跳、往牆頂靠
+      if (!atWall) { B.walkTo(climber, 17); return; }
+      if (climber.ground && climber.ground.kind === 'player') { B.climbRight(climber); return; }
+      if (cx(climber) < 19.4) { B.walkTo(climber, 19.6); return; }
+      B.press(climber, BTN.R | BTN.J); return;
+    }
+    relayRight(G, B);
+  },
+  boulder(G, B) {
+    if (fetchLamp(G, B)) return;
+    const b = G.L.boulders[0], n = G.players.length;
+    if (n > 1 && b.x < 20.95) {   // 大家到石頭左邊一起推
+      const xs = [...G.players].sort((p, q) => q.x - p.x);
+      for (const p of xs) { if (cx(p) > b.x) { B.walkTo(p, b.x - 3); continue; } B.press(p, BTN.R); }
+      return;
+    }
+    relayRight(G, B);
+  },
+  relay(G, B) { if (fetchLamp(G, B)) return; relayRight(G, B); },
+  balance(G, B) {
+    if (fetchLamp(G, B)) return;
+    if (!G.gateOpen) {
+      const n = G.players.length, k = n === 1 ? 1 : Math.floor(n / 2);
+      const sorted = [...G.players].sort((a, b) => a.x - b.x), mid = sorted.slice(k, n - k);
+      sorted.forEach((p, idx) => {
+        const i = idx < k ? idx : idx >= n - k ? k + (idx - (n - k)) : 2 * k;
+        if (i < k) B.walkTo(p, 6.6 + i * 0.9, 0.12);
+        else if (i < 2 * k) B.walkTo(p, 13.6 + (i - k) * 0.9, 0.12);
+        else B.walkTo(p, 10.6 + mid.indexOf(p) * 0.9, 0.12);
+      });
+      return;
+    }
+    relayRight(G, B);
+  },
+  boat(G, B) {
+    if (fetchLamp(G, B)) return;
+    const bt = G.L.boat;
+    if (bt.x < bt.x1) {
+      const ps = [...G.players].sort((p, q) => q.x - p.x);
+      ps.forEach((p, i) => {
+        if (i < 5) B.walkTo(p, bt.x + bt.w - 0.5 - i * 0.95, 0.12);
+        else { // 第 6 位站到第 1 位頭上
+          const top = ps[0];
+          if (p.ground && p.ground.kind === 'player') { B.walkTo(p, cx(top), 0.1); return; }
+          if (B.walkTo(p, cx(ps[4]) - 1.1, 0.2)) B.press(p, BTN.J | BTN.R);
+        }
+      });
+      return;
+    }
+    relayRight(G, B);
+  },
+};
+
+export function play(n, level, maxSec = 150, trace) {
+  const G = newGame(n, level), B = bot(G), strat = STRAT[LEVELS[level].key];
+  for (let t = 0; t < maxSec / DT; t++) {
+    B.begin(); strat(G, B); B.end(); G.step(DT);
+    if (trace && t % (+process.env.EVERY || 30) === 0) trace(G, t);
+    if (G.phase !== 'play') return { G, ok: true, sec: t * DT };
+  }
+  return { G, ok: false, sec: maxSec };
+}
+
+if (process.env.COOP_NOAUTO) { /* 給預覽圖程式借用 play() */ } else if (process.env.COOP_TRACE) {   // 除錯：COOP_TRACE=關卡,人數 只跑一場並印出位置
+  const [lv, n] = process.env.COOP_TRACE.split(',').map(Number);
+  const r = play(n, lv, 60, (G, t) => console.log((t * DT).toFixed(1), G.players.map((p) => `(${p.x.toFixed(2)},${p.y.toFixed(1)}${p.lamp ? "燈" : ""}${p.ground ? p.ground.kind[0] : "-"} b${p.btn} c${p.coyote.toFixed(2)})`).join(' '), 'cam', G.camX.toFixed(1)));
+  console.log(r.ok, r.sec); process.exit(0);
+}
+if (!process.env.COOP_NOAUTO) {
+for (let lv = 0; lv < LEVELS.length; lv++) {
+  check(`${LEVELS[lv].name}：1～${MAXP} 人都過得去`, () => {
+    const res = [];
+    for (let n = 1; n <= MAXP; n++) {
+      const r = play(n, lv); res.push(`${n}人 ${r.ok ? r.sec.toFixed(0) + '秒' : '沒過'}`);
+      if (!r.ok) { const G = r.G; throw new Error(`${n} 人沒過：${res.join('、')}｜位置 ${G.players.map((p) => `(${p.x.toFixed(1)},${p.y.toFixed(1)}${p.lamp ? '燈' : ''})`).join(' ')} 門${G.doorOpen ? '開' : '關'} 燈(${G.lamp.x.toFixed(1)},${G.lamp.y.toFixed(1)}) 摔${G.deaths}`); }
+    }
+    console.log('   ', res.join('、'));
+  });
+}
+
+check('第一關：兩個人時，沒踩開關前一個人自己跳不上牆', () => {
+  const G = newGame(2, 0), p = G.players[1];
+  for (let t = 0; t < 600; t++) { G.setInput(1, BTN.R | ((t % 40) < 20 ? BTN.J : 0)); G.setInput(0, 0); G.step(DT); }
+  assert.ok(p.y > 10, '不該上到牆頂'); assert.equal(G.ladderOn, false);
+});
+check('第二關：石頭一個人推不動（2 人以上要 2 人以上一起推）', () => {
+  for (const n of [2, 4, 6]) {
+    const G = newGame(n, 1), b = G.L.boulders[0], x0 = b.x;
+    G.players.forEach((p, i) => { p.x = 1.5 + i * 0.9; });
+    G.players[0].x = b.x - G.players[0].w;   // 一個人貼著石頭推
+    for (let t = 0; t < 120; t++) { G.setInput(0, BTN.R); G.step(DT); }
+    assert.ok(Math.abs(b.x - x0) < 0.01, `${n} 人時一個人推得動`); assert.equal(b.need, needToPush(n));
+  }
+});
+check('第三關：拿著心燈跳不上兩格高的台階', () => {
+  const G = newGame(2, 2), p = G.players[0];
+  p.x = 9.5; p.y = 11.2; p.lamp = true; G.lamp.holder = p.id;
+  for (let t = 0; t < 300; t++) { G.setInput(0, BTN.R | ((t % 30) < 15 ? BTN.J : 0)); G.step(DT); }
+  assert.ok(p.x + p.w <= 11.01, '拿燈不該跳上 2 格');
+  p.lamp = false; G.lamp.holder = null;
+  for (let t = 0; t < 300; t++) { G.setInput(0, BTN.R | ((t % 30) < 15 ? BTN.J : 0)); G.step(DT); }
+  assert.ok(p.x > 11.5, '沒拿燈跳得上 2 格');
+});
+check('第四關：天秤不平門不開；平了站 1.5 秒才開', () => {
+  const G = newGame(3, 3), [a, b, c] = G.players;
+  a.x = 6.5; b.x = 7.5; c.x = 13.5;   // 左 2 右 1
+  for (let t = 0; t < 200; t++) G.step(DT);
+  assert.equal(G.gateOpen, false);
+  b.x = 11.2; for (let t = 0; t < 60; t++) G.step(DT); assert.equal(G.gateOpen, false, '還沒滿 1.5 秒');   // 左 1 右 1，b 站在中間不算
+  for (let t = 0; t < 40; t++) G.step(DT); assert.equal(G.gateOpen, true);
+});
+check('第五關：有人沒上船，船不開；有人掉下去全隊回路燈', () => {
+  const G = newGame(2, 4), bt = G.L.boat, [a, b] = G.players;
+  a.x = bt.x + 1; a.y = bt.y - a.h; for (let t = 0; t < 120; t++) G.step(DT);
+  assert.equal(bt.x, bt.x0, '只有一個人上船不該開');
+  b.x = bt.x + 3; b.y = bt.y - b.h; for (let t = 0; t < 120; t++) G.step(DT);
+  assert.ok(bt.x > bt.x0, '兩個人都上船就開');
+  a.y = 30; G.step(DT);
+  assert.equal(bt.x, bt.x0); assert.ok(G.events.some((e) => e.k === 'fall' && e.all)); assert.ok(Math.abs(b.x - G.L.check.x) < 2);
+});
+check('傳燈：3 格內傳給夥伴、沒人就放下；放下的燈可以撿起來', () => {
+  const G = newGame(2, 2), [a, b] = G.players;
+  a.lamp = true; G.lamp.holder = 0;
+  G.setInput(0, BTN.A); G.step(DT); G.setInput(0, 0);
+  assert.equal(b.lamp, true); assert.equal(a.lamp, false);
+  b.x = 30; b.y = 3; G.step(DT);
+  G.setInput(1, BTN.A); G.step(DT); G.setInput(1, 0);
+  assert.equal(b.lamp, false); assert.equal(G.lamp.holder, null);
+  for (let t = 0; t < 60; t++) G.step(DT);
+  G.setInput(1, BTN.A); G.step(DT); assert.equal(b.lamp, true);
+});
+check('五關都過完：最後出現「全部過關」', () => {
+  const G = newGame(2, 4); G.doorOpen = true;
+  G.players.forEach((p, i) => { p.x = G.L.doorX + 1.05 + i * 0.85; p.y = 11.2; }); G.camX = G.L.W - G.viewW / 2;
+  G.step(DT); assert.equal(G.phase, 'clear');
+  for (let t = 0; t < 4 / DT; t++) G.step(DT);
+  assert.equal(G.phase, 'done'); assert.ok(G.events.some((e) => e.k === 'alldone'));
+});
+
+console.log(fails ? `\n${fails} 項失敗` : '\n全部通過');
+process.exit(fails ? 1 : 0);
+}

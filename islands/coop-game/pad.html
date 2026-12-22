@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#2b2340">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>同心島・搖桿</title>
+<meta property="og:title" content="同心島・燈燈相傳｜手機搖桿">
+<meta property="og:description" content="掃主畫面的 QR，手機就是搖桿，大家一起把心燈送到門口。">
+<style>
+  :root { --c: #ff8f6b; --bg: #2b2340; --ink: #fff7e8; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; overflow: hidden; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  button { font: inherit; color: inherit; }
+  /* 加入畫面 */
+  #join { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; }
+  #join h1 { margin: 0; font-size: 24px; letter-spacing: .1em; }
+  #join p { margin: 0; opacity: .8; font-size: 15px; line-height: 1.6; }
+  #join input { width: min(320px, 80vw); height: 52px; border-radius: 14px; border: 2px solid #ffffff33; background: #ffffff12; color: var(--ink); font-size: 22px; text-align: center; outline: none; }
+  #join input#code { font-size: 30px; letter-spacing: .4em; }
+  #join input:focus { border-color: #ffd27a; }
+  #go { min-width: 200px; height: 54px; border-radius: 27px; border: 0; background: #ffd27a; color: #3a2a10; font-size: 20px; font-weight: 700; }
+  #go:disabled { opacity: .5; }
+  #err { color: #ff9c8a; min-height: 1.4em; font-size: 15px; }
+  /* 搖桿 */
+  #pad { position: fixed; inset: 0; display: none; touch-action: none; }
+  #pad.on { display: block; }
+  #bar { position: absolute; left: 0; right: 0; top: 0; height: calc(46px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 14px 0; display: flex; align-items: center; gap: 10px; font-size: 15px; background: #00000033; }
+  #dot { width: 22px; height: 22px; border-radius: 50%; background: var(--c); box-shadow: 0 0 12px var(--c); flex: none; }
+  #who { font-weight: 700; }
+  #link { margin-left: auto; font-size: 13px; padding: 4px 10px; border-radius: 12px; background: #ffffff1a; }
+  #link.p2p { background: #3aa76d44; color: #b8f0cf; }
+  #link.ws { background: #d9a13a44; color: #ffe3a8; }
+  #msg { position: absolute; left: 50%; top: calc(56px + env(safe-area-inset-top)); transform: translateX(-50%); text-align: center; font-size: 16px; line-height: 1.5; width: 70%; pointer-events: none; }
+  #start { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); min-width: 180px; height: 64px; border-radius: 32px; border: 0; background: #ffd27a; color: #3a2a10; font-size: 22px; font-weight: 700; display: none; z-index: 3; }
+  .btn { position: absolute; border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 3px solid #ffffff40; background: #ffffff14; font-weight: 700; color: var(--ink); transition: background .05s, transform .05s; }
+  .btn.down { background: var(--c); border-color: #fff; transform: scale(.94); color: #2b1d14; }
+  .btn svg { width: 46%; height: 46%; fill: currentColor; }
+  #bL, #bR { width: min(26vw, 30vh, 150px); height: min(26vw, 30vh, 150px); bottom: calc(6vh + env(safe-area-inset-bottom)); }
+  #bL { left: calc(4vw + env(safe-area-inset-left)); }
+  #bR { left: calc(6vw + min(26vw, 30vh, 150px) + env(safe-area-inset-left)); }
+  #bJ { width: min(30vw, 36vh, 170px); height: min(30vw, 36vh, 170px); right: calc(4vw + env(safe-area-inset-right)); bottom: calc(6vh + env(safe-area-inset-bottom)); font-size: 26px; }
+  #bA { width: min(20vw, 24vh, 112px); height: min(20vw, 24vh, 112px); right: calc(8vw + min(30vw, 36vh, 170px) + env(safe-area-inset-right)); bottom: calc(14vh + env(safe-area-inset-bottom)); font-size: 17px; line-height: 1.2; text-align: center; }
+  #leave { position: absolute; right: 12px; bottom: calc(8px + env(safe-area-inset-bottom)); font-size: 12px; background: none; border: 0; opacity: .45; padding: 6px; display: none; }
+  #ver { position: fixed; left: 8px; bottom: calc(4px + env(safe-area-inset-bottom)); font-size: 10px; opacity: .35; }
+  @media (orientation: portrait) {
+    #bL, #bR { bottom: calc(22vh + env(safe-area-inset-bottom)); }
+    #bJ { bottom: calc(22vh + env(safe-area-inset-bottom)); }
+    #bA { bottom: calc(22vh + min(30vw, 36vh, 170px) + 18px + env(safe-area-inset-bottom)); right: calc(4vw + env(safe-area-inset-right)); }
+    #turn { display: block !important; }
+  }
+  #turn { display: none; position: absolute; left: 0; right: 0; bottom: calc(6vh + env(safe-area-inset-bottom)); text-align: center; font-size: 13px; opacity: .6; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="join">
+  <h1>同心島・手機搖桿</h1>
+  <p>輸入主畫面上的 4 位數場次碼</p>
+  <input id="code" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="0000" aria-label="場次碼">
+  <input id="name" maxlength="8" autocomplete="nickname" placeholder="暱稱（可不填）" aria-label="暱稱">
+  <button id="go">加入</button>
+  <div id="err" role="alert"></div>
+</div>
+
+<div id="pad" aria-label="搖桿">
+  <div id="bar"><span id="dot"></span><span id="who">小燈靈</span><span id="link">連線中</span></div>
+  <div id="msg"></div>
+  <button id="start">開始</button>
+  <div class="btn" id="bL" aria-label="左"><svg viewBox="0 0 24 24"><path d="M15.5 4 6 12l9.5 8z"/></svg></div>
+  <div class="btn" id="bR" aria-label="右"><svg viewBox="0 0 24 24"><path d="M8.5 4 18 12l-9.5 8z"/></svg></div>
+  <div class="btn" id="bA" aria-label="動作：拿燈、傳燈">拿燈<br>傳燈</div>
+  <div class="btn" id="bJ" aria-label="跳">跳</div>
+  <div id="turn">手機橫拿比較好按</div>
+  <button id="leave">離開</button>
+</div>
+<div id="ver"></div>
+
+<script type="module">
+import { createPadNet, serverBase } from './net.js';
+import { BTN, COLORS, COLOR_NAMES, VER } from './coop.js';
+const $ = (s) => document.querySelector(s);
+const QS = new URLSearchParams(location.search);
+const BASE = serverBase(QS);
+$('#ver').textContent = VER;
+let net = null, bits = 0, wake = null;
+const codeIn = $('#code'), nameIn = $('#name');
+codeIn.value = (QS.get('c') || '').replace(/\D/g, '').slice(0, 4);
+try { nameIn.value = localStorage.getItem('coop-name') || ''; } catch (e) {}
+codeIn.addEventListener('input', () => { codeIn.value = codeIn.value.replace(/\D/g, '').slice(0, 4); });
+if (codeIn.value.length !== 4) codeIn.focus();
+
+/* 按鍵：多指同時按、手指滑到旁邊那顆也算（左右鍵之間滑來滑去） */
+const keys = [['#bL', BTN.L], ['#bR', BTN.R], ['#bA', BTN.A], ['#bJ', BTN.J]].map(([sel, b]) => ({ el: $(sel), b }));
+const touches = new Map();   // pointerId → bit
+function hit(x, y) { for (const k of keys) { const r = k.el.getBoundingClientRect(), pad = 14; if (x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad) return k; } return null; }
+function refresh() {
+  let b = 0; for (const v of touches.values()) b |= v;
+  for (const k of keys) k.el.classList.toggle('down', !!(b & k.b));
+  if (b !== bits) { if ((b & ~bits) && navigator.vibrate) try { navigator.vibrate(8); } catch (e) {} bits = b; net && net.setKeys(b); }
+}
+const padEl = $('#pad');
+padEl.addEventListener('pointerdown', (e) => { if (e.target.closest('#start,#leave')) return; const k = hit(e.clientX, e.clientY); touches.set(e.pointerId, k ? k.b : 0); try { padEl.setPointerCapture(e.pointerId); } catch (x) {} refresh(); e.preventDefault(); });
+padEl.addEventListener('pointermove', (e) => { if (!touches.has(e.pointerId)) return; const k = hit(e.clientX, e.clientY); const was = touches.get(e.pointerId); const b = k ? k.b : 0; if ((was & (BTN.L | BTN.R)) && !(b & (BTN.L | BTN.R)) && b !== 0) return; touches.set(e.pointerId, b); refresh(); });
+const up = (e) => { touches.delete(e.pointerId); refresh(); };
+padEl.addEventListener('pointerup', up); padEl.addEventListener('pointercancel', up);
+document.addEventListener('visibilitychange', () => { if (document.hidden) { touches.clear(); refresh(); } else keepAwake(); });
+padEl.addEventListener('contextmenu', (e) => e.preventDefault());
+// 電腦測試：鍵盤也能當搖桿
+const KB = { ArrowLeft: BTN.L, a: BTN.L, ArrowRight: BTN.R, d: BTN.R, ArrowUp: BTN.J, w: BTN.J, ' ': BTN.J, x: BTN.A, s: BTN.A };
+addEventListener('keydown', (e) => { const b = KB[e.key]; if (!b || !net) return; touches.set('k' + e.key, b); refresh(); e.preventDefault(); });
+addEventListener('keyup', (e) => { if (!KB[e.key]) return; touches.delete('k' + e.key); refresh(); });
+
+async function keepAwake() { try { if ('wakeLock' in navigator && !document.hidden) wake = await navigator.wakeLock.request('screen'); } catch (e) {} }
+
+const ERR = { full: '這一場已經滿了（最多 6 支手機）', kicked: '主畫面把你移出這一場了', no_room: '找不到這一場，請再確認場次碼', bad_code: '場次碼是 4 位數字' };
+function setColor(seat) { const c = COLORS[((seat % COLORS.length) + COLORS.length) % COLORS.length]; document.documentElement.style.setProperty('--c', c); }
+function showMsg(t) { $('#msg').textContent = t || ''; }
+
+async function go() {
+  const code = codeIn.value.trim(), name = nameIn.value.trim().slice(0, 8);
+  if (!/^\d{4}$/.test(code)) { $('#err').textContent = ERR.bad_code; return; }
+  try { localStorage.setItem('coop-name', name); } catch (e) {}
+  $('#go').disabled = true; $('#err').textContent = '連線中…';
+  const info = await fetch(BASE + '/api/room/' + code).then((r) => r.json()).catch(() => null);
+  if (!info || !info.ok) { $('#go').disabled = false; $('#err').textContent = info ? ERR.no_room : '連不上伺服器，請確認網路'; return; }
+  history.replaceState(null, '', '?c=' + code + (QS.get('mp') ? '&mp=' + encodeURIComponent(QS.get('mp')) : ''));
+  net = createPadNet({ base: BASE, code, name,
+    onHello: (m) => {
+      $('#join').style.display = 'none'; padEl.classList.add('on'); $('#leave').style.display = 'block';
+      setColor(m.seat); $('#who').textContent = (m.name || ('小燈靈 ' + (m.seat + 1))) + '・' + COLOR_NAMES[m.seat % COLOR_NAMES.length];
+      showMsg(m.screen ? '' : '主畫面還沒打開'); keepAwake();
+    },
+    onLink: (l) => { const el = $('#link'); el.className = l === 'p2p' ? 'p2p' : l === 'ws' ? 'ws' : ''; el.textContent = l === 'p2p' ? '直連' : l === 'ws' ? '經伺服器' : '連線中'; },
+    onScreen: (on) => showMsg(on ? '' : '主畫面斷線了，等它回來…'),
+    onMsg: (m) => {
+      if (!m || typeof m !== 'object') return;
+      if (m.k === 'phase') {
+        $('#start').style.display = m.phase === 'lobby' || m.phase === 'done' ? 'block' : 'none';
+        $('#start').textContent = m.phase === 'done' ? '再玩一次' : '開始';
+        showMsg(m.phase === 'lobby' ? '人到齊了就按開始（誰按都可以）' : m.phase === 'done' ? '全部過關了！' : (m.title || ''));
+      } else if (m.k === 'buzz' && navigator.vibrate) { try { navigator.vibrate(m.ms ? [m.ms] : [30, 40, 30]); } catch (e) {} }
+      else if (m.k === 'say') showMsg(String(m.t || '').slice(0, 60));
+    },
+    onError: (c) => { padEl.classList.remove('on'); $('#join').style.display = 'flex'; $('#go').disabled = false; $('#err').textContent = ERR[c] || '連線出了問題，請再試一次'; net && net.close(); net = null; },
+  });
+}
+$('#go').addEventListener('click', go);
+if (codeIn.value.length === 4) go();   // 掃 QR 進來：直接變成搖桿（暱稱之後也能不填）
+codeIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') nameIn.focus(); });
+nameIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+$('#start').addEventListener('click', () => net && net.act('start'));
+$('#leave').addEventListener('click', () => { if (!net) return; net.leave(); net = null; padEl.classList.remove('on'); $('#join').style.display = 'flex'; $('#go').disabled = false; $('#err').textContent = '已離開'; });
+</script>
+</body>
+</html>
