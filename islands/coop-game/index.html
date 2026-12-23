@@ -30,6 +30,11 @@
   .seat { display: flex; align-items: center; gap: 8px; padding: 8px 14px 8px 8px; border-radius: 30px; background: #fff; box-shadow: 0 2px 8px #6b4a2022; font-size: min(2.4vh, 17px); }
   .seat i { width: 30px; height: 30px; border-radius: 50%; display: block; }
   .seat em { font-style: normal; font-size: .75em; padding: 2px 8px; border-radius: 10px; background: #eee; }
+  .seat em.bot { background: #e4e0f7; color: #4a3f8a; }
+  .botrow { margin: -.2em 0 1em; font-size: min(2.3vh, 16px); font-weight: 700; }
+  #botSeg { display: inline-flex; border-radius: 20px; overflow: hidden; border: 2px solid #c9a46e; margin: 0 6px; }
+  #botSeg button { border: 0; background: #fff8; padding: 6px 14px; font-size: 15px; min-height: 36px; }
+  #botSeg button.on { background: var(--gold); color: #3a2410; font-weight: 800; }
   .seat em.p2p { background: #d5f2e1; color: #1f7a4a; } .seat em.ws { background: #fbe9c6; color: #8a5a10; } .seat em.off { background: #f3d4cf; color: #9a3a2a; }
   .seat.empty { opacity: .4; background: none; box-shadow: none; border: 2px dashed #b8946a; }
   .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
@@ -67,6 +72,7 @@
       <h1>同心島・燈燈相傳<small>一台主畫面＋每人一支手機當搖桿</small></h1>
       <div class="how">掃了 QR，手機就變成搖桿：<b>◀ ▶ 走</b>、<b>跳</b>、<b>拿燈／傳燈</b>。<br>大家一起把<b>心燈</b>送到門口，全員進門才算過關。站到夥伴頭上就能疊高高。</div>
       <div id="seats"></div>
+      <div class="row botrow">電腦夥伴<span id="botSeg"><button data-v="auto">自動</button><button data-v="0">0</button><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button></span><span class="sub">自動＝一個人玩時補 1 隻；有人加入就讓位</span></div>
       <div class="row"><button class="big" id="bStart" disabled>開始</button><button class="ghost" id="bNew">換一個場次碼</button><button class="ghost" id="bLv">從第 1 關開始</button></div>
       <div id="note"></div>
       <div id="kbd">沒有手機也能先試：鍵盤 ← → 走、↑ 或空白鍵跳、↓ 拿燈傳燈；第二位用 A D 走、W 跳、S 拿燈。</div>
@@ -80,6 +86,7 @@
 import { createGame, LEVELS, COLORS, COLOR_NAMES, BTN, MAXP, VER } from './coop.js';
 import { createScreenNet, serverBase } from './net.js';
 import { createRenderer } from './render.js';
+import { createHelpers } from './bot.js';
 const $ = (s) => document.querySelector(s);
 const QS = new URLSearchParams(location.search);
 const BASE = serverBase(QS);
@@ -88,22 +95,41 @@ const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 
 /* ───── 遊戲與玩家 ───── */
 const G = createGame({ viewW: 24 });
+const HELP = createHelpers(G);   // 電腦燈靈
 const seats = new Map();   // id → { name, color, link, on }；手機 id 是座位 0～5，鍵盤是 k1、k2
 let phase = 'lobby', startLevel = 0;
 const colorFor = (id) => {
   if (typeof id === 'number') return COLORS[id % COLORS.length];
+  if (isBot(id)) { const used = new Set([...seats.entries()].filter(([k]) => k !== id).map(([, v]) => v.color)); return [...COLORS].reverse().find((c) => !used.has(c)) || COLORS[5]; }   // 電腦從後面的顏色挑，手機座位的顏色留給真人
   const used = new Set([...seats.entries()].filter(([k]) => k !== id).map(([, v]) => v.color));
   return COLORS.find((c) => !used.has(c)) || COLORS[0];
 };
+const isBot = (id) => typeof id === 'string' && id[0] === 'c';   // 電腦燈靈 c1～c3
+const humanCount = () => [...seats.keys()].filter((id) => !isBot(id)).length;
 function addSeat(id, name, link) {
   let s = seats.get(id);
-  if (!s) { if (seats.size >= MAXP) return; s = { name: '', color: colorFor(id), link: link || 'ws', on: true }; seats.set(id, s); }
+  if (!s) {
+    if (!isBot(id) && seats.size >= MAXP) { const b = [...seats.keys()].reverse().find(isBot); if (b) dropSeat(b, true); }   // 真人來了，電腦讓位
+    if (seats.size >= MAXP) return;
+    s = { name: '', color: colorFor(id), link: isBot(id) ? 'bot' : link || 'ws', on: true }; seats.set(id, s);
+  }
   if (name !== undefined) s.name = name; s.on = true;
-  if (phase !== 'lobby' && !G.players.some((p) => p.id === id)) G.addPlayer(id, s.color, s.name);
+  if (phase !== 'lobby' && !G.players.some((p) => p.id === id)) { const p = G.addPlayer(id, s.color, s.name); if (p && isBot(id)) p.bot = true; }
+  if (!isBot(id)) syncBots();
   renderSeats();
 }
-function dropSeat(id) { seats.delete(id); G.removePlayer(id); renderSeats(); }
-const nameOf = (id) => { const s = seats.get(id); return (s && s.name) || (typeof id === 'number' ? '小燈靈 ' + (id + 1) : '鍵盤 ' + id.slice(1)); };
+function dropSeat(id, quiet) { seats.delete(id); G.removePlayer(id); if (isBot(id)) HELP.forget(id); if (!quiet && !isBot(id)) syncBots(); renderSeats(); }
+const nameOf = (id) => { const s = seats.get(id); return (s && s.name) || (isBot(id) ? '電腦 ' + id.slice(1) : typeof id === 'number' ? '小燈靈 ' + (id + 1) : '鍵盤 ' + id.slice(1)); };
+/* 電腦補位：自動＝只有一個人時補 1 隻；也可以選 0～3 隻。真人加入就讓位 */
+let botMode = 'auto'; try { botMode = localStorage.getItem('coop-bots') || 'auto'; } catch (e) {}
+function botTarget() { const h = humanCount(); const want = botMode === 'auto' ? (h === 1 ? 1 : 0) : +botMode || 0; return Math.max(0, Math.min(want, MAXP - h)); }
+function syncBots() {
+  const now = [...seats.keys()].filter(isBot), want = botTarget();
+  for (let i = now.length; i > want; i--) { const id = [...seats.keys()].filter(isBot).sort((a, b) => { const pa = G.players.find((p) => p.id === a), pb = G.players.find((p) => p.id === b); return (pa && pa.lamp ? 1 : 0) - (pb && pb.lamp ? 1 : 0) || (b > a ? 1 : -1); })[0]; dropSeat(id, true); }
+  for (let k = 1; [...seats.keys()].filter(isBot).length < want && k <= 3; k++) if (!seats.has('c' + k)) addSeat('c' + k);
+  renderBotSeg();
+}
+function renderBotSeg() { for (const b of document.querySelectorAll('#botSeg button')) b.classList.toggle('on', b.dataset.v === botMode); }
 
 /* ───── 連線 ───── */
 const NET = createScreenNet({ base: BASE,
@@ -136,11 +162,11 @@ function renderSeats() {
   for (let i = 0; i < MAXP; i++) {
     const e = [...seats.entries()][i];
     if (!e) { h += `<div class="seat empty"><i style="background:#ddd"></i>等人加入</div>`; continue; }
-    const [id, s] = e, tag = !s.on ? ['off', '離線'] : typeof id !== 'number' ? ['p2p', '鍵盤'] : s.link === 'p2p' ? ['p2p', '直連'] : ['ws', '經伺服器'];
+    const [id, s] = e, tag = isBot(id) ? ['bot', '電腦'] : !s.on ? ['off', '離線'] : typeof id !== 'number' ? ['p2p', '鍵盤'] : s.link === 'p2p' ? ['p2p', '直連'] : ['ws', '經伺服器'];
     h += `<div class="seat"><i style="background:${s.color}"></i>${esc(nameOf(id))}<em class="${tag[0]}">${tag[1]}</em></div>`;
   }
   el.innerHTML = h;
-  $('#bStart').disabled = !seats.size;
+  $('#bStart').disabled = !humanCount();
   $('#hudWho').innerHTML = [...seats.entries()].map(([id, s]) => `<i style="background:${s.color}" class="${!s.on ? 'off' : s.link === 'ws' && typeof id === 'number' ? 'ws' : ''}" title="${esc(nameOf(id))}"></i>`).join('');
 }
 renderSeats();
@@ -159,7 +185,8 @@ function kbSync() { for (const [id, m] of Object.entries(KMAP)) { if (!seats.has
 
 /* ───── 流程 ───── */
 function startGame(level) {
-  G.players.splice(0); for (const [id, s] of seats) G.addPlayer(id, s.color, s.name);
+  syncBots();
+  G.players.splice(0); for (const [id, s] of seats) { const p = G.addPlayer(id, s.color, s.name); if (p && isBot(id)) p.bot = true; }
   G.done = false; G.startLevel(level); phase = 'play'; $('#lobby').hidden = true; $('#hud').hidden = false; $('#bMenu').hidden = false; toPads(); audio.resume();
 }
 function backToLobby() { phase = 'lobby'; G.L = null; $('#lobby').hidden = false; $('#hud').hidden = true; $('#bMenu').hidden = true; startLevel = 0; $('#bLv').textContent = '從第 1 關開始'; toPads(); }
@@ -167,6 +194,8 @@ $('#bStart').addEventListener('click', () => startGame(startLevel));
 $('#bNew').addEventListener('click', () => { for (const id of [...seats.keys()]) if (typeof id === 'number') dropSeat(id); NET.newRoom().catch(() => {}); });
 $('#bLv').addEventListener('click', () => { startLevel = (startLevel + 1) % LEVELS.length; $('#bLv').textContent = '從第 ' + (startLevel + 1) + ' 關開始'; });
 $('#bMenu').addEventListener('click', backToLobby);
+$('#botSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; botMode = b.dataset.v; try { localStorage.setItem('coop-bots', botMode); } catch (x) {} syncBots(); renderSeats(); });
+renderBotSeg();
 $('#bFull').addEventListener('click', () => { const d = document.documentElement; if (!document.fullscreenElement) (d.requestFullscreen || d.webkitRequestFullscreen || (() => {})).call(d); else document.exitFullscreen && document.exitFullscreen(); });
 
 /* ───── 聲音（自己合成，不用音檔） ───── */
@@ -225,7 +254,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - last) / 1000); last = now; const t = now / 1000;
   cx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  if (phase !== 'lobby' && G.L) { acc += dt; while (acc >= 1 / 60) { G.step(1 / 60); acc -= 1 / 60; } handleEvents(); }
+  if (phase !== 'lobby' && G.L) { acc += dt; while (acc >= 1 / 60) { HELP.step(1 / 60); G.step(1 / 60); acc -= 1 / 60; } handleEvents(); }
   R.draw(t, phase);
 }
 requestAnimationFrame(frame);

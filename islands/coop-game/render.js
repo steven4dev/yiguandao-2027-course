@@ -145,6 +145,14 @@ function drawPlayer(p, t) {
   cx.restore();
   // 名字
   const nm = nameOf(p.id), ny = p.lamp ? y - TS * 1.25 : y - TS * 0.36; if (nm) { cx.font = `700 ${Math.max(11, TS * 0.26)}px sans-serif`; cx.textAlign = 'center'; cx.lineWidth = 3; cx.strokeStyle = '#fff8eacc'; cx.strokeText(nm, x + w / 2, ny); cx.fillStyle = shade(col, 0.55); cx.fillText(nm, x + w / 2, ny); }
+  // 電腦燈靈頭上的提示泡泡
+  const hint = G.hints && G.hints[p.id];
+  if (hint) {
+    cx.font = `700 ${Math.max(12, TS * 0.3)}px sans-serif`; const tw = cx.measureText(hint).width, bw = tw + TS * 0.5, bh = TS * 0.55, bx = Math.max(4, Math.min(W - bw - 4, x + w / 2 - bw / 2)), by = ny - TS * 0.95;
+    cx.fillStyle = '#fffdf6'; cx.strokeStyle = shade(col, 0.7); cx.lineWidth = 2; roundRect(bx, by, bw, bh, bh / 2); cx.fill(); cx.stroke();
+    cx.beginPath(); cx.moveTo(x + w / 2 - TS * 0.1, by + bh); cx.lineTo(x + w / 2, by + bh + TS * 0.16); cx.lineTo(x + w / 2 + TS * 0.1, by + bh); cx.fill();
+    cx.fillStyle = '#3a2a1c'; cx.textAlign = 'center'; cx.fillText(hint, bx + bw / 2, by + bh * 0.68);
+  }
   if (off) { cx.font = `${TS * 0.3}px sans-serif`; cx.fillText('💤', x + w, y); }
 }
 
