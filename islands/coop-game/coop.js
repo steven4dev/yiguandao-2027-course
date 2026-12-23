@@ -3,7 +3,7 @@
    座標以「格」為單位，y 往下為正。每關 14 格高。
    按鍵位元：1 左、2 右、4 跳、8 動作（拿燈、傳燈、放燈） */
 
-export const VER = 'v261223.5';
+export const VER = 'v261223.6';
 export const MAXP = 6;
 export const BTN = { L: 1, R: 2, J: 4, A: 8 };
 export const PHYS = { g: 40, run: 6, jumpH: 2.5, lampJumpH: 1.3, maxFall: 22, pw: 0.8, ph: 0.8, reach: 3.2, pushSpeed: 2.2, boatSpeed: 2.6 };
@@ -257,7 +257,7 @@ export function createGame(opt = {}) {
         const score = d - (q.y < p.y - 0.3 ? 1.5 : 0); if (score < bd) { bd = score; best = q; }
       }
       if (best) { p.lamp = false; best.lamp = true; G.lamp.holder = best.id; st(p).pass++; emit('pass', { from: p.id, to: best.id }); }
-      else dropLamp(p);
+      else emit('nopass', { id: p.id });   // 附近沒有人可以接：燈留在手上（手滑不會把燈弄掉）
       return;
     }
     const l = G.lamp;
@@ -389,7 +389,7 @@ export function createGame(opt = {}) {
     if (L.panL.length && !G.gateOpen) {
       const on = (zone) => G.players.filter((p) => p.ground && zone.some((z) => p.x + p.w / 2 >= z.x && p.x + p.w / 2 <= z.x + 1 && Math.abs(p.y + p.h - (z.y + 1)) < 0.1)).length;
       G.balL = on(L.panL); G.balR = on(L.panR);
-      if (balanced(G.balL, G.balR, n)) { G.balT += dt; if (G.balT >= 1.5) { G.gateOpen = true; emit('gate'); } } else G.balT = 0;
+      if (balanced(G.balL, G.balR, n)) { G.balT += dt; if (G.balT >= 1.5) { G.gateOpen = true; emit('gate'); } } else G.balT = Math.max(0, G.balT - dt);   // 有人晃一下下不會整個歸零，慢慢退回去
     }
     // 掉下去
     const fallen = G.players.filter((p) => p.y > L.H + 1.5);

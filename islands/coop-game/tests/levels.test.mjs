@@ -199,16 +199,14 @@ check('第五關：有人沒上船，船不開；有人掉下水被拉回船上�
   for (let t = 0; t < 30; t++) G.step(DT); assert.ok(bt.x - x1 < 0.2, '船先停一下');
   for (let t = 0; t < 150; t++) G.step(DT); assert.ok(bt.x > x1 + 0.5, '站穩了船繼續走'); assert.ok(Math.abs(b.x - G.L.check.x) > 2, '另一個人不用回路燈');
 });
-check('傳燈：3 格內傳給夥伴、沒人就放下；放下的燈可以撿起來', () => {
+check('傳燈：3 格內傳給夥伴；附近沒人時燈留在手上', () => {
   const G = newGame(2, 2), [a, b] = G.players;
   a.lamp = true; G.lamp.holder = 0;
   G.setInput(0, BTN.A); G.step(DT); G.setInput(0, 0);
   assert.equal(b.lamp, true); assert.equal(a.lamp, false);
   b.x = 30; b.y = 3; G.step(DT);
   G.setInput(1, BTN.A); G.step(DT); G.setInput(1, 0);
-  assert.equal(b.lamp, false); assert.equal(G.lamp.holder, null);
-  for (let t = 0; t < 60; t++) G.step(DT);
-  G.setInput(1, BTN.A); G.step(DT); assert.equal(b.lamp, true);
+  assert.equal(b.lamp, true, '附近沒人，燈不會掉'); assert.equal(G.lamp.holder, 1); assert.ok(G.events.some((e) => e.k === 'nopass'));
 });
 check('五關都過完：最後出現「全部過關」', () => {
   const G = newGame(2, 4); G.doorOpen = true;
