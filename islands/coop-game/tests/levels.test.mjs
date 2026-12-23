@@ -12,7 +12,7 @@ const DT = 1 / 60;
 function newGame(n, level) {
   const G = createGame({ viewW: 24.9 });
   for (let i = 0; i < n; i++) G.addPlayer(i, '#fff', 'P' + i);
-  G.startLevel(level); G.events.length = 0; return G;
+  G.startLevel(level); G.events.length = 0; if (globalThis.__coopHook) globalThis.__coopHook(G); return G;
 }
 const cx = (p) => p.x + p.w / 2;
 
@@ -187,14 +187,17 @@ check('第四關：天秤不平門不開；平了站 1.5 秒才開', () => {
   b.x = 11.2; for (let t = 0; t < 60; t++) G.step(DT); assert.equal(G.gateOpen, false, '還沒滿 1.5 秒');   // 左 1 右 1，b 站在中間不算
   for (let t = 0; t < 40; t++) G.step(DT); assert.equal(G.gateOpen, true);
 });
-check('第五關：有人沒上船，船不開；有人掉下去全隊回路燈', () => {
+check('第五關：有人沒上船，船不開；有人掉下水被拉回船上，船停一下再走', () => {
   const G = newGame(2, 4), bt = G.L.boat, [a, b] = G.players;
   a.x = bt.x + 1; a.y = bt.y - a.h; for (let t = 0; t < 120; t++) G.step(DT);
   assert.equal(bt.x, bt.x0, '只有一個人上船不該開');
   b.x = bt.x + 3; b.y = bt.y - b.h; for (let t = 0; t < 120; t++) G.step(DT);
   assert.ok(bt.x > bt.x0, '兩個人都上船就開');
-  a.y = 30; G.step(DT);
-  assert.equal(bt.x, bt.x0); assert.ok(G.events.some((e) => e.k === 'fall' && e.all)); assert.ok(Math.abs(b.x - G.L.check.x) < 2);
+  const x1 = bt.x; a.y = 30; G.step(DT);
+  assert.ok(G.events.some((e) => e.k === 'fall' && e.rescue), '要有「拉回船上」');
+  assert.ok(a.x >= bt.x - 0.1 && a.x <= bt.x + bt.w, '掉下去的人回到船的上方');
+  for (let t = 0; t < 30; t++) G.step(DT); assert.ok(bt.x - x1 < 0.2, '船先停一下');
+  for (let t = 0; t < 150; t++) G.step(DT); assert.ok(bt.x > x1 + 0.5, '站穩了船繼續走'); assert.ok(Math.abs(b.x - G.L.check.x) > 2, '另一個人不用回路燈');
 });
 check('傳燈：3 格內傳給夥伴、沒人就放下；放下的燈可以撿起來', () => {
   const G = newGame(2, 2), [a, b] = G.players;

@@ -3,7 +3,7 @@
    座標以「格」為單位，y 往下為正。每關 14 格高。
    按鍵位元：1 左、2 右、4 跳、8 動作（拿燈、傳燈、放燈） */
 
-export const VER = 'v261223.4';
+export const VER = 'v261223.5';
 export const MAXP = 6;
 export const BTN = { L: 1, R: 2, J: 4, A: 8 };
 export const PHYS = { g: 40, run: 6, jumpH: 2.5, lampJumpH: 1.3, maxFall: 22, pw: 0.8, ph: 0.8, reach: 3.2, pushSpeed: 2.2, boatSpeed: 2.6 };
@@ -97,7 +97,7 @@ export const LEVELS = [
     ],
   },
   {
-    key: 'boat', name: '第五關・一個都不能少', word: '同舟', tip: '同心船要大家都上船才會開。有人掉下去，全隊回到路燈重來。',
+    key: 'boat', name: '第五關・一個都不能少', word: '同舟', tip: '同心船要大家都上船才會開。有人掉下水，大家會把他拉回船上，船停一下再走。',
     allRespawn: true,
     map: [
       '########################################',
@@ -152,6 +152,7 @@ export function parseLevel(def, n) {
     }
   }
   if (L.boat) { for (let r = 0; r < H; r++) { const c = rows[r].indexOf('m'); if (c >= 0) L.boat.x1 = c; } }
+  if (L.boat && n >= 6) { L.boat.w = 6; L.boat.x1 -= 1; }   // 6 個人：船加長一格，大家都站得下（到岸時船頭還是貼著對岸）
   if (!L.check) L.check = { ...L.spawn };
   return L;
 }
@@ -207,7 +208,12 @@ export function createGame(opt = {}) {
     const c0 = Math.floor(a.x) - 1, c1 = Math.floor(a.x + a.w) + 1, r0 = Math.floor(a.y) - 1, r1 = Math.floor(a.y + a.h) + 1;
     for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (tileSolid(c, r)) out.push({ x: c, y: r, w: 1, h: 1, kind: 'tile' });
     for (const b of L.boulders) if (b !== self) out.push({ x: b.x, y: b.y, w: b.w, h: b.h, kind: 'boulder', ref: b });
-    if (L.boat && L.boat !== self) out.push({ x: L.boat.x, y: L.boat.y, w: L.boat.w, h: L.boat.h, kind: 'boat', ref: L.boat });
+    if (L.boat && L.boat !== self) {
+      const B = L.boat; out.push({ x: B.x, y: B.y, w: B.w, h: B.h, kind: 'boat', ref: B });
+      // 船頭的桅杆：船到岸以前擋住，跑太快也不會衝下水；船開了船尾也升起欄杆
+      if (B.x < B.x1) out.push({ x: B.x + B.w - 0.12, y: B.y - 6, w: 0.12, h: 6, kind: 'rail', ref: B });
+      if ((B.moving || B.pauseT > 0) && B.x < B.x1) out.push({ x: B.x, y: B.y - 6, w: 0.12, h: 6, kind: 'rail', ref: B });
+    }
     if (self && self.id !== undefined) for (const q of G.players) if (q !== self) out.push({ x: q.x, y: q.y, w: q.w, h: q.h, kind: 'player', ref: q });
     return out;
   }
@@ -266,6 +272,12 @@ export function createGame(opt = {}) {
     G.players.forEach((p, k) => placeAtCheck(p, k));
     G.camX = clampCam(avgX());
   }
+  // 同心船：掉下水的人被拉回船上（不再全隊重來；船停 1.2 秒等他站穩）
+  function rescueToBoat(p) {
+    const B = G.L.boat; G.deaths++; emit('fall', { id: p.id, rescue: true });
+    const k = G.players.indexOf(p) % 4; p.x = B.x + 0.6 + k * 1.0; p.y = B.y - p.h - 1.4; p.vx = 0; p.vy = 0; p.ground = null;
+    B.pauseT = 1.2;
+  }
   function respawnOne(p) {
     G.deaths++; emit('fall', { id: p.id });
     if (p.lamp) { p.lamp = false; resetLamp(); }
@@ -293,7 +305,8 @@ export function createGame(opt = {}) {
       const B = L.boat, onBoat = (p, depth = 0) => { if (depth > 8 || !p.ground) return false; if (p.ground.kind === 'boat') return true; return p.ground.kind === 'player' && onBoat(p.ground.ref, depth + 1); };
       const all = n > 0 && G.players.every((p) => onBoat(p)); B.aboard = G.players.filter((p) => onBoat(p)).length;
       const before = B.x;
-      if (all && B.x < B.x1) { B.x = Math.min(B.x1, B.x + PHYS.boatSpeed * dt); if (!B.moving) emit('boat'); B.moving = true; } else B.moving = false;
+      if (B.pauseT > 0) B.pauseT -= dt;
+      if (all && B.x < B.x1 && !(B.pauseT > 0)) { B.x = Math.min(B.x1, B.x + PHYS.boatSpeed * dt); if (!B.moving) emit('boat'); B.moving = true; } else B.moving = false;
       B.dx = B.x - before;
     }
 
@@ -380,7 +393,7 @@ export function createGame(opt = {}) {
     }
     // 掉下去
     const fallen = G.players.filter((p) => p.y > L.H + 1.5);
-    if (fallen.length) { if (L.def.allRespawn) respawnAll(); else fallen.forEach(respawnOne); }
+    if (fallen.length) { if (L.boat) fallen.forEach(rescueToBoat); else if (L.def.allRespawn) respawnAll(); else fallen.forEach(respawnOne); }
     // 路燈存檔點
     // 過關：門開了、全員都走進門裡
     if (G.doorOpen && n && G.players.every((p) => p.x >= L.doorX + 1)) { G.phase = 'clear'; G.clearT = 0; emit('clear', { i: G.level, awards: awards() }); }

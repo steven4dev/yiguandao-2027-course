@@ -47,7 +47,7 @@ export function run(level, nh, nb, grab, maxSec = 180) {
   const G = createGame({ viewW: 24.9 });
   for (let i = 0; i < nh; i++) G.addPlayer('h' + (i + 1), '#fff');
   for (let i = 0; i < nb; i++) { const p = G.addPlayer('b' + (i + 1), '#fff'); p.bot = true; }
-  G.startLevel(level); G.events.length = 0;
+  G.startLevel(level); G.events.length = 0; if (globalThis.__coopHook) globalThis.__coopHook(G);
   const H = createHelpers(G), hu = human(G);
   for (let t = 0; t < maxSec / DT; t++) {
     for (const p of G.players) if (!p.bot) hu(p, 0, grab && p.id === 'h1');

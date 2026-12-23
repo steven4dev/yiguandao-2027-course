@@ -130,6 +130,9 @@ function drawBoat(L) {
   const x = sx(B.x), y = B.y * TS, w = B.w * TS;
   cx.fillStyle = '#9a6a3c'; cx.beginPath(); cx.moveTo(x - TS * 0.2, y); cx.lineTo(x + w + TS * 0.2, y); cx.lineTo(x + w - TS * 0.4, y + TS * 0.7); cx.lineTo(x + TS * 0.4, y + TS * 0.7); cx.closePath(); cx.fill();
   cx.fillStyle = '#c4945e'; cx.fillRect(x - TS * 0.1, y, w + TS * 0.2, TS * 0.14);
+  // 船頭桅杆（船到岸以前擋著）、船尾欄杆（船開了才升起）
+  const rail = (rx, on, flag) => { if (!on) return; cx.fillStyle = '#7a4a24'; cx.fillRect(rx, y - TS * 3, TS * 0.12, TS * 3); if (flag) { cx.fillStyle = '#e8453c'; cx.beginPath(); cx.moveTo(rx, y - TS * 3); cx.lineTo(rx - TS * 0.9, y - TS * 2.7); cx.lineTo(rx, y - TS * 2.4); cx.closePath(); cx.fill(); } else { cx.fillRect(rx - TS * 0.3, y - TS * 0.7, TS * 0.42, TS * 0.08); } };
+  rail(x + w - TS * 0.12, B.x < B.x1, true); rail(x, (B.moving || B.pauseT > 0) && B.x < B.x1, false);
   cx.fillStyle = '#fff8ea'; cx.font = `700 ${TS * 0.3}px sans-serif`; cx.textAlign = 'center'; cx.fillText('同心船', x + w / 2, y + TS * 0.5);
   // 幾個人上船了；船面站滿（5 格）還有人沒上，就提醒疊到夥伴頭上
   const n = G.players.length, a = B.aboard || 0;
