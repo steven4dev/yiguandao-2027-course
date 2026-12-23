@@ -3,7 +3,7 @@
    座標以「格」為單位，y 往下為正。每關 14 格高。
    按鍵位元：1 左、2 右、4 跳、8 動作（拿燈、傳燈、放燈） */
 
-export const VER = 'v261222.1';
+export const VER = 'v261223.1';
 export const MAXP = 6;
 export const BTN = { L: 1, R: 2, J: 4, A: 8 };
 export const PHYS = { g: 40, run: 6, jumpH: 2.5, lampJumpH: 1.3, maxFall: 22, pw: 0.8, ph: 0.8, reach: 3.2, pushSpeed: 2.2, boatSpeed: 2.6 };
@@ -119,7 +119,8 @@ export const LEVELS = [
 ];
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+const EPS = 1e-6;   // 小數誤差：只差 0.000001 格的「重疊」不算，不然會卡在別人肩膀邊緣浮在半空中
+const overlap = (a, b) => a.x < b.x + b.w - EPS && a.x + a.w > b.x + EPS && a.y < b.y + b.h - EPS && a.y + a.h > b.y + EPS;
 const jumpV = (h) => Math.sqrt(2 * PHYS.g * h);
 export const needToPush = (n) => (n <= 1 ? 1 : Math.max(2, Math.ceil(n / 2)));
 export const balanced = (l, r, n) => (n <= 1 ? l + r === 1 : l === r && l >= 1);
