@@ -12,7 +12,7 @@ const DT = 1 / 60;
 function newGame(n, level) {
   const G = createGame({ viewW: 24.9 });
   for (let i = 0; i < n; i++) G.addPlayer(i, '#fff', 'P' + i);
-  G.startLevel(level); G.events.length = 0; return G;
+  G.startLevel(level); G.events.length = 0; if (globalThis.__coopHook) globalThis.__coopHook(G); return G;
 }
 const cx = (p) => p.x + p.w / 2;
 
@@ -53,8 +53,11 @@ function relayRight(G, B) {
       const m = B.M(p);
       const up = G.players.filter((q) => q !== p && q.y < p.y - 1 && Math.hypot(q.x - p.x, q.y - p.y) < 3.1);
       if (up.length && p.ground && m.stuck > 0.05) { B.tapA(p); continue; }
+      m.stuckLong = p.ground && Math.abs(p.x - m.lastX) < 0.01 ? (m.stuckLong || 0) + DT : 0;
+      if (m.stuckLong > 2.5 && !G.call) { B.tapA(p); m.stuckLong = 0; continue; }   // 卡住了：按「拿燈傳燈」叫人回來
       B.climbRight(p); continue;
     }
+    if (G.call && G.call.to === p.id && holder) { if (p.y > holder.y - 0.5) B.climbRight(p); else B.walkTo(p, cx(holder) + 1.2, 0.3); continue; }   // 被叫了：比拿燈的人低就往上爬，高就走回去接燈
     const hy = holder ? (holder.ground ? holder.y : (B.M(holder).gy ?? holder.y)) : 0;
     if (holder && p.ground && p.y < hy - 1.5 && cx(p) > cx(holder)) { B.walkTo(p, cx(p)); continue; }   // 已經比拿燈的人高一階：站著等接燈
     B.climbRight(p);
@@ -151,6 +154,11 @@ for (let lv = 0; lv < LEVELS.length; lv++) {
   });
 }
 
+check('過關時頒小獎：第二關有人傳燈、有人推石頭', () => {
+  const r = play(4, 1, 150), e = r.G.events.find((x) => x.k === 'clear');
+  assert.ok(r.ok && e, '要過關'); const t = (e.awards || []).map((a) => a.title);
+  assert.ok(t.includes('傳燈王') && t.includes('大力士'), '小獎：' + t.join('、'));
+});
 check('第一關：兩個人時，沒踩開關前一個人自己跳不上牆', () => {
   const G = newGame(2, 0), p = G.players[1];
   for (let t = 0; t < 600; t++) { G.setInput(1, BTN.R | ((t % 40) < 20 ? BTN.J : 0)); G.setInput(0, 0); G.step(DT); }
@@ -182,25 +190,26 @@ check('第四關：天秤不平門不開；平了站 1.5 秒才開', () => {
   b.x = 11.2; for (let t = 0; t < 60; t++) G.step(DT); assert.equal(G.gateOpen, false, '還沒滿 1.5 秒');   // 左 1 右 1，b 站在中間不算
   for (let t = 0; t < 40; t++) G.step(DT); assert.equal(G.gateOpen, true);
 });
-check('第五關：有人沒上船，船不開；有人掉下去全隊回路燈', () => {
+check('第五關：有人沒上船，船不開；有人掉下水被拉回船上，船停一下再走', () => {
   const G = newGame(2, 4), bt = G.L.boat, [a, b] = G.players;
   a.x = bt.x + 1; a.y = bt.y - a.h; for (let t = 0; t < 120; t++) G.step(DT);
   assert.equal(bt.x, bt.x0, '只有一個人上船不該開');
   b.x = bt.x + 3; b.y = bt.y - b.h; for (let t = 0; t < 120; t++) G.step(DT);
   assert.ok(bt.x > bt.x0, '兩個人都上船就開');
-  a.y = 30; G.step(DT);
-  assert.equal(bt.x, bt.x0); assert.ok(G.events.some((e) => e.k === 'fall' && e.all)); assert.ok(Math.abs(b.x - G.L.check.x) < 2);
+  const x1 = bt.x; a.y = 30; G.step(DT);
+  assert.ok(G.events.some((e) => e.k === 'fall' && e.rescue), '要有「拉回船上」');
+  assert.ok(a.x >= bt.x - 0.1 && a.x <= bt.x + bt.w, '掉下去的人回到船的上方');
+  for (let t = 0; t < 30; t++) G.step(DT); assert.ok(bt.x - x1 < 0.2, '船先停一下');
+  for (let t = 0; t < 150; t++) G.step(DT); assert.ok(bt.x > x1 + 0.5, '站穩了船繼續走'); assert.ok(Math.abs(b.x - G.L.check.x) > 2, '另一個人不用回路燈');
 });
-check('傳燈：3 格內傳給夥伴、沒人就放下；放下的燈可以撿起來', () => {
+check('傳燈：3 格內傳給夥伴；附近沒人時燈留在手上', () => {
   const G = newGame(2, 2), [a, b] = G.players;
   a.lamp = true; G.lamp.holder = 0;
   G.setInput(0, BTN.A); G.step(DT); G.setInput(0, 0);
   assert.equal(b.lamp, true); assert.equal(a.lamp, false);
   b.x = 30; b.y = 3; G.step(DT);
   G.setInput(1, BTN.A); G.step(DT); G.setInput(1, 0);
-  assert.equal(b.lamp, false); assert.equal(G.lamp.holder, null);
-  for (let t = 0; t < 60; t++) G.step(DT);
-  G.setInput(1, BTN.A); G.step(DT); assert.equal(b.lamp, true);
+  assert.equal(b.lamp, true, '附近沒人，燈不會掉'); assert.equal(G.lamp.holder, 1); assert.ok(G.events.some((e) => e.k === 'nopass'));
 });
 check('五關都過完：最後出現「全部過關」', () => {
   const G = newGame(2, 4); G.doorOpen = true;

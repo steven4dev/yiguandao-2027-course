@@ -36,6 +36,7 @@ function human(G) {
     if (key === 'boulder' && G.L.boulders[0] && G.L.boulders[0].x < 20.95 && cx(p) < G.L.boulders[0].x) { R(); return done(); }
     if (key === 'balance' && !G.gateOpen) { const hint = Object.values(G.hints || {}).join(''); walk(p.id === 'h2' && /到右邊/.test(hint + (m.right ? '到右邊' : '')) ? (m.right = 1, 14.5) : 6.6, 0.12); return done(); }   // 第二位照提示走到右邊
     if (key === 'boat' && G.L.boat.x < G.L.boat.x1) { walk(G.L.boat.x + 0.5 + (p.id === 'h2' ? 0.95 : 0), 0.1); return done(); }
+    if (G.call && G.call.to === p.id && h) { if (p.y > h.y - 0.5) climb(); else walk(cx(h) + 1.2, 0.3); return done(); }   // 被叫了：比拿燈的人低就往上爬，高就走回去接燈
     if (p.lamp) { const up = others.some((q) => q.y < p.y - 1 && Math.hypot(q.x - p.x, q.y - p.y) < 3.1); if (up && p.ground && m.stuck > 0.06) A(); else climb(); return done(); }
     if (h && h.bot && cx(p) - cx(h) > 2.2 && p.y < h.y && /回來接燈/.test(G.hints[h.id] || '')) { walk(cx(h) + 1.6, 0.3); return done(); }   // 照提示回來接燈
     if (h && h !== p && p.ground && p.y < (h.ground ? h.y : h.y) - 1.5 && cx(p) > cx(h) && Math.hypot(h.x - p.x, h.y - p.y) < 3.4) return done();   // 照提示站著等接燈
@@ -43,26 +44,26 @@ function human(G) {
   };
 }
 
-function run(level, nh, nb, grab, maxSec = 180) {
+export function run(level, nh, nb, grab, maxSec = 180) {
   const G = createGame({ viewW: 24.9 });
   for (let i = 0; i < nh; i++) G.addPlayer('h' + (i + 1), '#fff');
   for (let i = 0; i < nb; i++) { const p = G.addPlayer('b' + (i + 1), '#fff'); p.bot = true; }
-  G.startLevel(level); G.events.length = 0;
+  G.startLevel(level); G.events.length = 0; if (globalThis.__coopHook) globalThis.__coopHook(G);
   const H = createHelpers(G), hu = human(G);
   for (let t = 0; t < maxSec / DT; t++) {
     for (const p of G.players) if (!p.bot) hu(p, 0, grab && p.id === 'h1');
     H.step(DT); G.step(DT);
-    if (process.env.DBG && t % 60 === 0) { const b = G.players.find((q) => q.bot); console.log(t, b.x.toFixed(4), b.y.toFixed(4), b.vy.toFixed(2), G.players.map(q=>q.id+":"+q.x.toFixed(4)+","+q.y.toFixed(4)).join(" "), b.btn, b.ground && b.ground.kind, JSON.stringify(G.events.slice(-2))); }
     if (G.phase !== 'play') return { ok: true, sec: t * DT, G };
   }
   return { ok: false, sec: maxSec, G };
 }
 const where = (G) => G.players.map((p) => `${p.id}(${p.x.toFixed(1)},${p.y.toFixed(1)}${p.lamp ? '燈' : ''})`).join(' ') + ` 門${G.doorOpen ? '開' : '關'} 梯${G.ladderOn ? '下' : '上'} 燈(${G.lamp.x.toFixed(1)},${G.lamp.y.toFixed(1)}) 提示「${Object.values(G.hints || {}).filter(Boolean).join('／')}」`;
 
-if (process.env.COOP_TRACE) {
+if (process.env.COOP_NOAUTO) { /* 給試玩紀錄程式借用 run() */ } else if (process.env.COOP_TRACE) {
   const [lv, nh, nb, g] = process.env.COOP_TRACE.split(',').map(Number);
   const r = run(lv, nh, nb, !!g, 60); console.log(r.ok, r.sec.toFixed(1), where(r.G)); process.exit(0);
 }
+if (!process.env.COOP_NOAUTO) {
 for (let lv = 0; lv < LEVELS.length; lv++) {
   check(`${LEVELS[lv].name}：真人＋電腦補位都過得去`, () => {
     const res = [];
@@ -81,3 +82,4 @@ check('電腦燈靈頭上有提示（第一關當墊腳時）', () => {
 });
 console.log(fails ? `\n${fails} 項失敗` : '\n全部通過');
 process.exit(fails ? 1 : 0);
+}
