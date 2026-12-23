@@ -1,43 +1,147 @@
 /* 同心島・燈燈相傳｜畫面（主畫面用；也能在 Node 用 @napi-rs/canvas 算預覽圖）
    createRenderer(ctx, G, { nameOf, colorOf, isOff }) → { resize(W, H), draw(t) }
-   v261224：配色照荒誕派對（亮天空、藍綠海、亮草綠、描邊），角色換成群島的豆子人偶（正面輪廓跟全真島學員同一條），
+   v261224：場景照 Steven 選的 B「斜俯視的暖色石板小鎮」：地形斜投影（看得到正面、頂面、側面）、背景暖色天空和紅瓦小屋；人和機關站在頂面中間，腳下有影子；
+   人偶配色照荒誕派對，角色換成群島的豆子人偶（正面輪廓跟全真島學員同一條），
    鏡頭跟著大家拉近拉遠（只是畫面，碰撞和鏡頭邊界照 coop.js） */
 export function createRenderer(cx, G, { nameOf = () => '', colorOf = () => null, isOff = () => false } = {}) {
 let W = 0, H = 0, TS = 40, visW = 24, camT = 0, zoomW = 0;   // TS：一格幾像素；visW：畫面看得到幾格寬；camT：畫面最上面是第幾列
 
-// 背景：宮崎駿風的暖色天空、遠山、雲
-const clouds = Array.from({ length: 7 }, (_, i) => ({ x: i * 9 + Math.random() * 5, y: 1 + Math.random() * 3.5, s: 1 + Math.random() * 1.4 }));
+// 場景照 Steven 選的 B：斜斜往下看的暖色石板小鎮（RO 的精神，畫面全部原創）。
+// 用「斜投影」畫：每塊地看得到正面、頂面、右側面，正面仍是正的，所以高低、誰疊在誰頭上照樣一眼看得出來；
+// 全部是 2D，整關地形先畫進一張圖，手機當主畫面也順。
+const DX = 0.32, DY = 0.5;
+let skyImg = null;   // 頂面往右上退多少格（深度）
+// 背景：暖色的天、霧裡的遠丘和圓樹、後排的白牆紅瓦小屋（窗台花箱）、木柵欄、路燈
+const clouds = Array.from({ length: 6 }, (_, i) => ({ x: i * 11 + Math.random() * 5, y: 0.8 + Math.random() * 2.6, s: 0.9 + Math.random() * 1.2 }));
+const rnd = (i) => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 function drawSky(camL, t) {
-  const g = cx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#5fc6ee'); g.addColorStop(0.55, '#a9e4f7'); g.addColorStop(1, '#e4f8ff');
-  cx.fillStyle = g; cx.fillRect(0, 0, W, H);
-    for (const c of clouds) { const x = ((c.x - camL * 0.15 + t * 0.08) % 70 + 70) % 70 - 5; cloud(x * TS, (c.y - camT * 0.5) * TS, c.s * TS); }
-  // 遠方藍綠色的海＋小島（荒誕派對的海色）
-  const seaY = (8.2 - camT * 0.85) * TS; cx.fillStyle = '#5eb1b1'; cx.fillRect(0, seaY, W, H - seaY);
-  cx.fillStyle = '#7fcaca'; for (let x = ((-camL * 0.4 * TS) % (TS * 2) + TS * 2) % (TS * 2) - TS * 2; x < W; x += TS * 2) cx.fillRect(x, seaY + TS * 0.35, TS * 0.8, Math.max(2, TS * 0.05));
-  hills(camL * 0.3, 8.4 - camT * 0.85, '#8fd06a', 1.6, 0.31, seaY + TS * 0.4); hills(camL * 0.5, 9.6 - camT * 0.85, '#76c04f', 1.4, 0.47, seaY + TS * 1.6);
+  const paintSky = (g0) => { const g = g0.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#8fc3ea'); g.addColorStop(0.45, '#cfe0e8'); g.addColorStop(0.75, '#f8dfb4'); g.addColorStop(1, '#f6d3a0'); g0.fillStyle = g; g0.fillRect(0, 0, W, H); };
+  if (!skyImg || skyImg.width !== W || skyImg.height !== H) { skyImg = newCanvas(W, H); if (skyImg) paintSky(skyImg.getContext('2d')); }   // 天空漸層算一次存成圖（每格重算漸層最花時間）
+  if (skyImg) cx.drawImage(skyImg, 0, 0); else paintSky(cx);
+  for (const c of clouds) { const x = ((c.x - camL * 0.12 + t * 0.06) % 70 + 70) % 70 - 5; cloud(x * TS, (c.y - camT * 0.5) * TS, c.s * TS); }
+  const vy = camT * 0.6;
+  farHills(camL * 0.12, 9.2 - vy, (10.6 - vy) * TS);
+  town(camL * 0.35, 10.6 - vy);
+  const hb = (10.6 - vy - 3.2) * TS; cx.fillStyle = 'rgba(250,236,212,0.3)'; cx.fillRect(0, hb, W, 4 * TS);   // 只罩小屋那一條   // 後排小鎮罩一層薄霧，前面的人才跳出來
 }
-function cloud(x, y, s) { cx.fillStyle = '#ffffff'; cx.beginPath(); cx.ellipse(x, y, s * 1.3, s * 0.45, 0, 0, 7); cx.ellipse(x - s * 0.7, y + s * 0.1, s * 0.7, s * 0.35, 0, 0, 7); cx.ellipse(x + s * 0.6, y - s * 0.15, s * 0.8, s * 0.45, 0, 0, 7); cx.fill(); }
-function hills(off, base, col, amp, freq, foot) {   // 海上的小島：只畫隆起的地方
-  cx.fillStyle = col; cx.beginPath(); cx.moveTo(0, foot);
-  for (let x = 0; x <= W + 10; x += 10) { const wx = x / TS + off, k = Math.sin(wx * freq) * Math.cos(wx * freq * 0.37); cx.lineTo(x, Math.min(foot, (base - amp * Math.max(0, k)) * TS)); }
-  cx.lineTo(W, foot); cx.fill();
+function cloud(x, y, s) {
+  cx.fillStyle = '#f6e6d2'; cx.beginPath(); cx.ellipse(x, y + s * 0.1, s * 1.3, s * 0.38, 0, 0, 7); cx.fill();
+  cx.fillStyle = '#fffaf2'; cx.beginPath(); cx.ellipse(x, y, s * 1.25, s * 0.38, 0, 0, 7); cx.ellipse(x - s * 0.6, y + s * 0.02, s * 0.65, s * 0.32, 0, 0, 7); cx.ellipse(x + s * 0.5, y - s * 0.12, s * 0.7, s * 0.42, 0, 0, 7); cx.fill();
 }
-const solidAt = (L, c, r) => r >= 0 && r < L.H && c >= 0 && c < L.W && L.solid[r][c];
+function farHills(off, base, bot) {
+  const hy = (wx) => (base - 1.2 * (0.6 + 0.4 * Math.sin(wx * 0.29) * Math.cos(wx * 0.11))) * TS;
+  cx.fillStyle = '#b9c99a'; cx.beginPath(); cx.moveTo(0, bot); for (let x = 0; x <= W + 10; x += 12) cx.lineTo(x, hy(x / TS + off)); cx.lineTo(W, bot); cx.fill();
+  const sp = 2.6, i0 = Math.floor(off / sp) - 1, i1 = i0 + Math.ceil(W / TS / sp) + 2;
+  for (let i = i0; i <= i1; i++) { if (rnd(i) < 0.4) continue; const wx = i * sp + rnd(i + 2), x = (wx - off) * TS, y = hy(wx) + TS * 0.2, r = TS * (0.45 + rnd(i + 4) * 0.3);
+    cx.fillStyle = '#a3b884'; cx.beginPath(); cx.arc(x, y - r * 0.8, r, 0, 7); cx.fill(); }
+  const hz = cx.createLinearGradient(0, base * TS - TS * 2, 0, base * TS + TS); hz.addColorStop(0, '#f8dfb400'); hz.addColorStop(1, '#f8dfb4aa'); cx.fillStyle = hz; cx.fillRect(0, base * TS - TS * 2, W, TS * 3);
+}
+function town(off, base) {   // 後排小鎮：一棟一棟斜投影的小屋，屋前一排木柵欄和路燈
+  const by = base * TS, gy = by;
+  cx.fillStyle = '#d7b98a'; cx.fillRect(0, gy, W, H - gy);   // 小鎮的石板路面（後排）
+  cx.fillStyle = '#cdae7e'; for (let x = ((-off * TS) % (TS * 0.9) + TS * 0.9) % (TS * 0.9) - TS; x < W; x += TS * 0.9) cx.fillRect(x, gy + TS * 0.25, TS * 0.6, Math.max(2, TS * 0.05));
+  const sp = 4.2, i0 = Math.floor(off / sp) - 1, i1 = i0 + Math.ceil(W / TS / sp) + 2;
+  for (let i = i0; i <= i1; i++) {
+    const wx = i * sp + rnd(i) * 0.8, x = (wx - off) * TS;
+    if (rnd(i + 7) < 0.22) { tree(x + TS * 1.4, gy, TS * 0.9); continue; }
+    house(x, gy, TS * (2.4 + rnd(i + 1) * 0.8), TS * (1.7 + rnd(i + 3) * 0.6), i);
+  }
+  // 木柵欄
+  const fy = gy + TS * 0.55; cx.fillStyle = '#9a6a3c';
+  for (let x = ((-off * TS) % (TS * 0.4) + TS * 0.4) % (TS * 0.4) - TS * 0.4; x < W; x += TS * 0.4) roundRect(x, fy - TS * 0.5, TS * 0.12, TS * 0.55, 3), cx.fill();
+  cx.fillRect(0, fy - TS * 0.38, W, TS * 0.07); cx.fillRect(0, fy - TS * 0.18, W, TS * 0.07);
+  // 路燈
+  const lp = 9, j0 = Math.floor(off / lp) - 1, j1 = j0 + Math.ceil(W / TS / lp) + 2;
+  for (let j = j0; j <= j1; j++) { const x = (j * lp + 2.2 - off) * TS; cx.fillStyle = '#5e4630'; cx.fillRect(x - TS * 0.05, gy - TS * 1.7, TS * 0.1, TS * 1.9);
+    cx.fillStyle = '#5e4630'; cx.fillRect(x - TS * 0.18, gy - TS * 1.85, TS * 0.36, TS * 0.08); glow(x, gy - TS * 1.62, TS * 0.7, '#ffe3a066'); cx.fillStyle = '#ffe9a8'; roundRect(x - TS * 0.12, gy - TS * 1.78, TS * 0.24, TS * 0.3, 4); cx.fill(); }
+}
+function house(x, gy, w, h, i) {
+  const d = TS * 0.9, dx = d * DX / DY * 0.6, dy = d * 0.6, roofs = ['#c8553c', '#d2733c', '#b84a3a', '#c9643a'], walls = ['#fbf1e0', '#f6e6cc', '#fff6e8'];
+  const roof = roofs[i & 3], wall = walls[i % 3], top = gy - h;
+  cx.fillStyle = '#e2cfae'; cx.beginPath(); cx.moveTo(x + w, top); cx.lineTo(x + w + dx, top - dy); cx.lineTo(x + w + dx, gy - dy); cx.lineTo(x + w, gy); cx.fill();   // 右側牆
+  cx.fillStyle = wall; cx.fillRect(x, top, w, h);
+  cx.strokeStyle = '#a8875c'; cx.lineWidth = Math.max(1, TS * 0.03); cx.strokeRect(x, top, w, h);
+  // 斜屋頂：前面一片斜坡（往後退），屋簷一排瓦
+  const rh = TS * 0.9; cx.fillStyle = roof; cx.beginPath(); cx.moveTo(x - TS * 0.15, top); cx.lineTo(x + w + TS * 0.15, top); cx.lineTo(x + w + dx, top - rh); cx.lineTo(x + dx - TS * 0.1, top - rh); cx.closePath(); cx.fill();
+  cx.fillStyle = shade(roof, 0.8); for (let k = 1; k < 4; k++) { const yy = top - rh * k / 4; cx.fillRect(x - TS * 0.15 + dx * k / 4, yy, w + TS * 0.3 - TS * 0.05 * k, Math.max(1.5, TS * 0.04)); }
+  cx.fillStyle = shade(roof, 0.7); cx.fillRect(x - TS * 0.15, top - TS * 0.04, w + TS * 0.3, TS * 0.1);
+  if (i % 3 === 1) { cx.fillStyle = '#9a7a5a'; cx.fillRect(x + w * 0.7 + dx * 0.6, top - rh - TS * 0.35, TS * 0.22, TS * 0.5); }   // 煙囪
+  // 木窗＋花箱、木門
+  const ww = TS * 0.46, wy = top + h * 0.22;
+  for (const fx of [0.2, 0.62]) { const wx2 = x + w * fx; cx.fillStyle = '#7a4a24'; cx.fillRect(wx2, wy, ww, ww); cx.fillStyle = '#9fd0e6'; cx.fillRect(wx2 + 3, wy + 3, ww - 6, ww - 6); cx.fillStyle = '#7a4a24'; cx.fillRect(wx2 + ww / 2 - 1, wy, 2, ww);
+    cx.fillStyle = '#a86a3a'; cx.fillRect(wx2 - TS * 0.05, wy + ww, ww + TS * 0.1, TS * 0.12); for (let k = 0; k < 3; k++) { cx.fillStyle = ['#e8453c', '#ffd24a', '#ff7ab0'][(k + i) % 3]; cx.beginPath(); cx.arc(wx2 + ww * (0.2 + k * 0.3), wy + ww - TS * 0.01, TS * 0.07, 0, 7); cx.fill(); } }
+  cx.fillStyle = '#7a4a24'; roundRect(x + w * 0.42, gy - h * 0.42, TS * 0.42, h * 0.42, TS * 0.18); cx.fill();
+}
+function tree(x, gy, r) { cx.fillStyle = '#7a5230'; cx.fillRect(x - r * 0.1, gy - r * 1.3, r * 0.2, r * 1.3); cx.fillStyle = '#6e9e4a'; cx.beginPath(); cx.arc(x, gy - r * 1.7, r, 0, 7); cx.fill(); cx.fillStyle = '#88b85c'; cx.beginPath(); cx.arc(x - r * 0.3, gy - r * 1.95, r * 0.5, 0, 7); cx.fill(); }
+// 地形：石板台階。正面是砌石、頂面是草皮邊的石板、右側面比較暗
+const solidAt = (L, c, r) => r >= 1 && r < L.H && c >= 0 && c < L.W && L.solid[r][c];   // 最上面一排是看不見的天花板，不算
+function newCanvas(w, h) {
+  try { const C = cx.canvas && cx.canvas.constructor; if (typeof C === 'function' && C !== Object && C !== Function) { const c = new C(w, h); if (c && c.getContext) return c; } } catch (e) { /* 瀏覽器不能 new，改用 document */ }
+  try { if (typeof document !== 'undefined') { const c = document.createElement('canvas'); c.width = w; c.height = h; if (c.getContext && c.getContext('2d')) return c; } } catch (e) { /* 沒有第二張畫布就直接畫 */ }
+  return null;
+}
+let tileCache = null, tileFor = null;
+function stones(g, x, y, w, h, K, seed) {   // 正面砌石：一排排圓角石塊，錯縫
+  const rows = 2, sh = h / rows;
+  for (let j = 0; j < rows; j++) { const off = ((seed + j) % 2) * K * 0.25; for (let k = -1; k < 3; k++) { const sx0 = x + k * K * 0.5 + off, sx1 = Math.min(x + w, sx0 + K * 0.5); const a = Math.max(x, sx0); if (sx1 - a < K * 0.08) continue;
+    g.fillStyle = ['#e3c79c', '#d8b98a', '#dec092'][(seed + j + k + 3) % 3]; roundRectOn(g, a + K * 0.02, y + j * sh + K * 0.02, sx1 - a - K * 0.04, sh - K * 0.04, K * 0.08); g.fill(); } }
+}
+function paintTiles(g, L, K, c0 = 0, c1 = L.W - 1) {
+  const at = (c, r) => solidAt(L, c, r), dx = K * DX, dy = K * DY, ol = Math.max(1.5, K * 0.035);
+  for (let r = 1; r < L.H; r++) for (let c = c0; c <= c1; c++) {   // 右側面
+    if (!at(c, r) || at(c + 1, r)) continue; const x = c * K + K, y = r * K;
+    g.fillStyle = '#b48a5a'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + dx, y - dy); g.lineTo(x + dx, y + K - dy); g.lineTo(x, y + K); g.closePath(); g.fill();
+    g.strokeStyle = '#7a5530'; g.lineWidth = ol; g.stroke();
+  }
+  for (let r = 1; r < L.H; r++) for (let c = c0; c <= c1; c++) {   // 頂面：石板＋前緣一圈草
+    if (!at(c, r) || at(c, r - 1)) continue; const x = c * K, y = r * K;
+    g.fillStyle = '#e9d3a8'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + K, y); g.lineTo(x + K + dx, y - dy); g.lineTo(x + dx, y - dy); g.closePath(); g.fill();
+    g.strokeStyle = '#c9ab78'; g.lineWidth = Math.max(1, K * 0.02); g.beginPath(); g.moveTo(x + dx * 0.5, y - dy * 0.5); g.lineTo(x + K + dx * 0.5, y - dy * 0.5); g.moveTo(x + K * 0.5, y); g.lineTo(x + K * 0.5 + dx, y - dy); g.stroke();
+    g.fillStyle = '#8fbf5a'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + K, y); g.lineTo(x + K + dx * 0.28, y - dy * 0.28); g.lineTo(x + dx * 0.28, y - dy * 0.28); g.closePath(); g.fill();
+    g.fillStyle = '#a9d36e'; for (let k = 0; k < 3; k++) g.fillRect(x + K * (0.12 + k * 0.32) + dx * 0.1, y - dy * 0.18, K * 0.1, Math.max(1.5, K * 0.03));
+    if ((c * 5 + r) % 4 === 0) { g.fillStyle = ['#ff7ab0', '#ffd24a', '#ffffff'][c % 3]; g.beginPath(); g.arc(x + K * 0.7 + dx * 0.2, y - dy * 0.2, K * 0.04, 0, 7); g.fill(); }
+    g.strokeStyle = '#7a5530'; g.lineWidth = ol; g.beginPath(); g.moveTo(x, y); g.lineTo(x + dx, y - dy); g.lineTo(x + K + dx, y - dy); g.lineTo(x + K, y); g.stroke();
+  }
+  for (let r = 1; r < L.H; r++) for (let c = c0; c <= c1; c++) {   // 正面
+    if (!at(c, r)) continue; const x = c * K, y = r * K;
+    g.fillStyle = '#c9a374'; g.fillRect(x, y, K + 0.5, K + 0.5); stones(g, x, y, K, K, K, c + r * 3);
+    if (!at(c, r - 1)) { g.fillStyle = '#6fa63e'; g.fillRect(x, y, K + 0.5, K * 0.12); g.fillStyle = '#8fbf5a'; for (let k = 0; k < 4; k++) { g.beginPath(); g.ellipse(x + K * (0.12 + k * 0.25), y + K * 0.12, K * 0.08, K * 0.06, 0, 0, Math.PI); g.fill(); } }
+    g.strokeStyle = '#7a5530'; g.lineWidth = ol; g.beginPath();
+    if (!at(c - 1, r)) { g.moveTo(x, y); g.lineTo(x, y + K); }
+    if (!at(c + 1, r)) { g.moveTo(x + K, y); g.lineTo(x + K, y + K); }
+    if (!at(c, r - 1)) { g.moveTo(x, y); g.lineTo(x + K, y); }
+    if (!at(c, r + 1)) { g.moveTo(x, y + K); g.lineTo(x + K, y + K); }
+    g.stroke();
+  }
+}
+function roundRectOn(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
 function drawTiles(L) {
-  const c0 = Math.max(0, Math.floor(camL)), c1 = Math.min(L.W - 1, Math.ceil(camL + visW));
-  for (let r = 1; r < L.H; r++) for (let c = c0; c <= c1; c++) {   // 最上面一排是看不見的天花板，不畫
-    if (!L.solid[r][c]) continue;
-    const x = sx(c), y = r * TS, top = !solidAt(L, c, r - 1);
-    cx.fillStyle = top ? '#e8bd82' : ((c + r) % 2 ? '#dcae72' : '#e2b57a');
-    cx.fillRect(x, y, TS + 1, TS + 1);
-    if (top && r > 0) {   // 亮草皮＋深色描邊（荒誕派對的草色）
-      cx.fillStyle = '#9fdc5c'; cx.fillRect(x, y, TS + 1, TS * 0.26);
-      cx.fillStyle = '#5f9e2e'; cx.fillRect(x, y + TS * 0.26, TS + 1, Math.max(2, TS * 0.06)); cx.fillRect(x, y, TS + 1, Math.max(2, TS * 0.05));
-      if ((c * 5 + r) % 3 === 0) { cx.fillStyle = '#c4f08a'; cx.fillRect(x + TS * 0.2, y + TS * 0.08, TS * 0.08, TS * 0.1); cx.fillRect(x + TS * 0.62, y + TS * 0.1, TS * 0.08, TS * 0.08); }
-    }
-    if (!solidAt(L, c - 1, r)) { cx.fillStyle = '#9a6a3c'; cx.fillRect(x, y, Math.max(2, TS * 0.05), TS + 1); }
-    if (!solidAt(L, c + 1, r)) { cx.fillStyle = '#9a6a3c'; cx.fillRect(x + TS - Math.max(2, TS * 0.05), y, Math.max(2, TS * 0.05), TS + 1); }
-    if (!top && (c * 7 + r * 3) % 5 === 0) { cx.fillStyle = '#c9955c'; cx.beginPath(); cx.ellipse(x + TS * 0.5, y + TS * 0.55, TS * 0.18, TS * 0.11, 0, 0, 7); cx.fill(); }
+  const pad = 1;   // 圖上方多留一格給頂面
+  if (tileFor !== L) {
+    tileFor = L; const K = Math.max(32, Math.min(96, Math.floor(4096 / (L.W + pad)), Math.round(H / 9.5)));
+    tileCache = newCanvas((L.W + pad) * K, (L.H + pad) * K);
+    if (tileCache) { tileCache.K = K; const g = tileCache.getContext('2d'); g.translate(0, pad * K); paintTiles(g, L, K); }
+  }
+  if (tileCache) { cx.drawImage(tileCache, -camL * TS, -pad * TS, (L.W + pad) * TS, (L.H + pad) * TS); return; }
+  cx.save(); cx.translate(-camL * TS, 0); cx.scale(TS / 64, TS / 64);   // 沒有第二張畫布（測試用的假畫布）：直接畫看得到的那幾欄
+  paintTiles(cx, L, 64, Math.max(0, Math.floor(camL)), Math.min(L.W - 1, Math.ceil(camL + visW))); cx.restore();
+}
+// 影子：每個人正下方第一個踩得到的地方（地面、石頭、船、別人的頭）畫一個影子；離地越高越淡越小，跳起來也看得出會落在哪
+function supportY(L, p) {
+  let best = L.H + 2; const c0 = Math.floor(p.x + 0.02), c1 = Math.floor(p.x + p.w - 0.02), foot = p.y + p.h - 0.02;
+  for (let c = c0; c <= c1; c++) for (let r = Math.max(1, Math.ceil(foot)); r < L.H; r++) if (solidAt(L, c, r)) { best = Math.min(best, r); break; }
+  const over = (o) => o.x < p.x + p.w - 0.02 && o.x + o.w > p.x + 0.02;
+  for (const q of G.players) if (q !== p && over(q) && q.y >= foot) best = Math.min(best, q.y);
+  for (const b of L.boulders || []) if (over(b) && b.y >= foot) best = Math.min(best, b.y);
+  const B = L.boat; if (B && over(B) && B.y >= foot) best = Math.min(best, B.y);
+  return best;
+}
+function drawShadows(L) {
+  for (const p of G.players) {
+    const gy = supportY(L, p); if (gy > L.H) continue;
+    const hgt = gy - (p.y + p.h), mid = sx(p.x + p.w / 2), k = Math.max(0.35, 1 - hgt * 0.18);
+    cx.fillStyle = `rgba(60,40,20,${(0.32 * k).toFixed(2)})`; cx.beginPath(); cx.ellipse(mid, gy * TS, p.w * TS * 0.6 * k, TS * 0.12 * k, 0, 0, 7); cx.fill();
+    if (hgt > 0.6) { cx.strokeStyle = 'rgba(60,40,20,0.25)'; cx.lineWidth = 2; cx.setLineDash([3, 5]); cx.beginPath(); cx.moveTo(mid, (p.y + p.h) * TS + 4); cx.lineTo(mid, gy * TS - 4); cx.stroke(); cx.setLineDash([]); }
   }
 }
 let camL = 0, camC = null;
@@ -91,14 +195,20 @@ function drawLever(L) {
 function drawLadder(L) {
   for (const t of L.ladder) {
     const x = sx(t.c), y = t.r * TS;
-    if (G.ladderOn) { cx.fillStyle = '#a87445'; cx.fillRect(x, y, TS + 1, TS + 1); cx.fillStyle = '#c99358'; cx.fillRect(x, y, TS + 1, TS * 0.25); cx.strokeStyle = '#7a5230'; cx.lineWidth = 2; cx.strokeRect(x + 1, y + 1, TS - 2, TS - 2); }
+    if (G.ladderOn) {   // 放下來的木箱台階：跟石板一樣斜投影
+      const isL = (c, r) => L.ladder.some((q) => q.c === c && q.r === r) || solidAt(L, c, r), dx = TS * DX, dy = TS * DY;
+      if (!isL(t.c + 1, t.r)) { cx.fillStyle = '#a8703a'; cx.beginPath(); cx.moveTo(x + TS, y); cx.lineTo(x + TS + dx, y - dy); cx.lineTo(x + TS + dx, y + TS - dy); cx.lineTo(x + TS, y + TS); cx.fill(); }
+      if (!isL(t.c, t.r - 1)) { cx.fillStyle = '#e8b878'; cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x + TS, y); cx.lineTo(x + TS + dx, y - dy); cx.lineTo(x + dx, y - dy); cx.fill(); }
+      cx.fillStyle = '#d99a52'; cx.fillRect(x, y, TS, TS); cx.strokeStyle = '#7a4a24'; cx.lineWidth = Math.max(1.5, TS * 0.04); cx.strokeRect(x, y, TS, TS);
+      cx.fillStyle = '#b87a3a'; for (const k of [0.33, 0.66]) cx.fillRect(x + 2, y + TS * k, TS - 4, Math.max(1.5, TS * 0.04));
+    }
     else { cx.strokeStyle = '#a8744588'; cx.setLineDash([5, 5]); cx.lineWidth = 2; cx.strokeRect(x + 3, y + 3, TS - 6, TS - 6); cx.setLineDash([]); }
   }
 }
 function drawGate(L, t) {
   if (!L.gate.length) return;
   const c = L.gate[0].c, x = sx(c);
-  if (!G.gateOpen) { for (const g of L.gate) { const y = g.r * TS; cx.fillStyle = '#7fa65a'; cx.fillRect(x + TS * 0.2, y, TS * 0.6, TS + 1); cx.fillStyle = '#5d8a40'; cx.fillRect(x + TS * 0.2, y + TS * 0.45, TS * 0.6, 3); } }
+  if (!G.gateOpen) { for (const g of L.gate) { const y = g.r * TS; cx.fillStyle = '#2f5a1c'; roundRect(x + TS * 0.16, y, TS * 0.68, TS + 1, TS * 0.12); cx.fill(); cx.fillStyle = '#7fc85a'; roundRect(x + TS * 0.22, y + 3, TS * 0.56, TS - 5, TS * 0.1); cx.fill(); cx.fillStyle = '#b6ec8a'; cx.fillRect(x + TS * 0.3, y + TS * 0.15, TS * 0.08, TS * 0.6); } }
   // 天秤：左右兩盤中間的橫桿，依兩邊人數傾斜
   const pl = L.panL, pr = L.panR; if (!pl.length || !pr.length) return;
   const lx = sx(pl[0].x + pl.length / 2), rx = sx(pr[0].x + pr.length / 2), mx = (lx + rx) / 2, my = TS * 7.2;
@@ -116,7 +226,7 @@ function drawGate(L, t) {
 function drawBoulders(L) {
   for (const b of L.boulders) {
     const x = sx(b.x), y = b.y * TS, w = b.w * TS, h = b.h * TS;
-    cx.fillStyle = '#8d8a83'; roundRect(x + 2, y + 2, w - 4, h - 2, TS * 0.6); cx.fill();
+    cx.fillStyle = '#4a4640'; roundRect(x, y, w, h, TS * 0.62); cx.fill(); cx.fillStyle = '#9d9a92'; roundRect(x + 3, y + 3, w - 6, h - 6, TS * 0.58); cx.fill();
     cx.fillStyle = '#a9a69e'; cx.beginPath(); cx.ellipse(x + w * 0.38, y + h * 0.35, w * 0.22, h * 0.14, -0.4, 0, 7); cx.fill();
     cx.fillStyle = '#7fae5e'; cx.beginPath(); cx.ellipse(x + w * 0.5, y + TS * 0.15, w * 0.3, TS * 0.12, 0, 0, 7); cx.fill();
     // 需要幾個人一起推
@@ -129,7 +239,7 @@ function drawBoulders(L) {
 function drawBoat(L) {
   const B = L.boat; if (!B) return;
   const x = sx(B.x), y = B.y * TS, w = B.w * TS;
-  cx.fillStyle = '#9a6a3c'; cx.beginPath(); cx.moveTo(x - TS * 0.2, y); cx.lineTo(x + w + TS * 0.2, y); cx.lineTo(x + w - TS * 0.4, y + TS * 0.7); cx.lineTo(x + TS * 0.4, y + TS * 0.7); cx.closePath(); cx.fill();
+  cx.fillStyle = '#9a6a3c'; cx.strokeStyle = '#5a2a10'; cx.lineWidth = Math.max(2, TS * 0.06); cx.lineJoin = 'round'; cx.beginPath(); cx.moveTo(x - TS * 0.2, y); cx.lineTo(x + w + TS * 0.2, y); cx.lineTo(x + w - TS * 0.4, y + TS * 0.7); cx.lineTo(x + TS * 0.4, y + TS * 0.7); cx.closePath(); cx.fill(); cx.stroke();
   cx.fillStyle = '#c4945e'; cx.fillRect(x - TS * 0.1, y, w + TS * 0.2, TS * 0.14);
   // 船頭桅杆（船到岸以前擋著）、船尾欄杆（船開了才升起）
   const rail = (rx, on, flag) => { if (!on) return; cx.fillStyle = '#7a4a24'; cx.fillRect(rx, y - TS * 3, TS * 0.12, TS * 3); if (flag) { cx.fillStyle = '#e8453c'; cx.beginPath(); cx.moveTo(rx, y - TS * 3); cx.lineTo(rx - TS * 0.9, y - TS * 2.7); cx.lineTo(rx, y - TS * 2.4); cx.closePath(); cx.fill(); } else { cx.fillRect(rx - TS * 0.3, y - TS * 0.7, TS * 0.42, TS * 0.08); } };
@@ -258,12 +368,14 @@ function draw(t, phase) {
   const L = G.L; frameCam(L);
   drawSky(camL, t);
   cx.save(); cx.translate(0, -camT * TS);
-  drawWater(L, t); drawCheck(L); drawDoor(L, t); drawTiles(L); drawLadder(L); drawLever(L); drawGate(L, t); drawBoulders(L); drawBoat(L);
+  drawWater(L, t); drawTiles(L); drawLadder(L);
+  cx.translate(TS * DX * 0.5, -TS * DY * 0.5);   // 人和機關站在台階頂面的中間（深度一半）
+  drawCheck(L); drawDoor(L, t); drawLever(L); drawGate(L, t); drawBoulders(L); drawBoat(L); drawShadows(L);
   labels.length = 0;
   for (const p of G.players) drawPlayer(p, t);
   drawLamp(t); drawLabels(); drawPointers(L, t);
   cx.restore();
   if (!G.players.length) { cx.fillStyle = '#3a2a1c'; cx.font = `700 ${TS * 0.6}px sans-serif`; cx.textAlign = 'center'; cx.fillText('還沒有人加入：手機掃大廳的 QR，或按鍵盤方向鍵', W / 2, H * 0.4); }
 }
-return { resize(w, h) { W = w; H = h; TS = H / 14; }, draw, get TS() { return TS; }, view: () => ({ w: visW, h: H / TS }), doll: 1.12, nameK: 0.3 };
+return { resize(w, h) { if (h !== H) tileFor = null; W = w; H = h; TS = H / 14; }, draw, get TS() { return TS; }, view: () => ({ w: visW, h: H / TS }), doll: 1.12, nameK: 0.3 };
 }
