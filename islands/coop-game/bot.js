@@ -54,6 +54,7 @@ export function createHelpers(G) {
   function relay(b, dt) {
     const h = holder();
     if (G.doorOpen) { climbRight(b, dt); say(b, '門開了，一起進門！'); return; }
+    if (G.call && G.call.to === b.id && h) { if (b.y > h.y - 0.5) climbRight(b, dt); else walkTo(b, cx(h) + 1.2, 0.3); say(b, '來了！我去接燈'); return; }   // 被叫去接燈：比拿燈的人低就往上爬，高就走回去
     if (b.lamp) {
       const m = M(b);
       const up = G.players.some((q) => q !== b && q.y < b.y - 1 && Math.hypot(q.x - b.x, q.y - b.y) < 3.1);
@@ -61,6 +62,7 @@ export function createHelpers(G) {
       climbRight(b, dt);
       // 一秒多都沒往前：拿著燈跳不上去，請真人回來接
       if (m.px === undefined || cx(b) > m.px + 0.3) { m.px = cx(b); m.pt = 0; } else m.pt += dt;
+      if (m.pt > 2.5 && !up && !G.call) tapA(b);   // 按「拿燈傳燈」叫人回來
       say(b, m.pt > 1.2 && !up ? '我拿著燈跳不上去，回來接燈！' : ''); return;
     }
     const l = G.lamp;

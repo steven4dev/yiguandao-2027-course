@@ -73,6 +73,7 @@ function edgeArrow(wx, wy, t, txt) {   // 目標在畫面外：在畫面右（�
   cx.font = `800 ${Math.max(13, TS * 0.3)}px sans-serif`; cx.textAlign = right ? 'right' : 'left'; cx.lineWidth = Math.max(3, TS * 0.1); cx.strokeText(txt, x - d * TS * 0.35, y + TS * 0.1); cx.fillStyle = '#e8453c'; cx.fillText(txt, x - d * TS * 0.35, y + TS * 0.1);
 }
 function drawPointers(L, t) {
+  if (G.call) { const q = G.players.find((r) => r.id === G.call.to); if (q) pointer(sx(q.x + q.w / 2), q.y * TS - TS * 0.9, t, '', '#e8a93a'); }
   const off = (wx) => sx(wx) > W - TS * 0.2 || sx(wx) < TS * 0.2;
   if (L.lever && !L.lever.on && !G.ladderOn && off(L.lever.x + 0.5)) edgeArrow(L.lever.x + 0.5, L.lever.y, t, '開關在前面');
   else if (!G.doorOpen && L.doorX >= 0 && off(L.doorX + 0.5) && !(L.lever && !L.lever.on && !G.ladderOn)) edgeArrow(L.doorX + 0.5, Math.max(...L.doorRows) - 1, t, '門在前面');
@@ -219,8 +220,9 @@ function drawPlayer(p, t) {
   // 名字：白底膠囊、座位色框
   const nm = nameOf(p.id), ny = p.lamp ? y - TS * 1.3 : y - TS * 0.42;
   if (nm) { const fs = Math.max(13, TS * 0.3); cx.font = `800 ${fs}px sans-serif`; labels.push({ nm, col, fs, x: mid, y: ny, w: cx.measureText(nm).width + fs * 0.9 }); }
-  // 電腦燈靈頭上的提示泡泡
-  const hint = G.hints && G.hints[p.id];
+  // 電腦燈靈頭上的提示泡泡；拿燈的人叫夥伴回來接燈時也冒泡泡
+  const call = G.call && G.call.from === p.id ? nameOf(G.call.to) + '，回來接燈！' : '';
+  const hint = call || (G.hints && G.hints[p.id]);
   if (hint) {
     cx.font = `700 ${Math.max(13, TS * 0.3)}px sans-serif`; const tw = cx.measureText(hint).width, bw = tw + TS * 0.5, bh = Math.max(20, TS * 0.55), bx = Math.max(4, Math.min(W - bw - 4, x + w / 2 - bw / 2)), by2 = ny - TS * 0.6 - bh;
     cx.fillStyle = '#fffdf6'; cx.strokeStyle = line; cx.lineWidth = 2; roundRect(bx, by2, bw, bh, bh / 2); cx.fill(); cx.stroke();

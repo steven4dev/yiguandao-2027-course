@@ -53,8 +53,11 @@ function relayRight(G, B) {
       const m = B.M(p);
       const up = G.players.filter((q) => q !== p && q.y < p.y - 1 && Math.hypot(q.x - p.x, q.y - p.y) < 3.1);
       if (up.length && p.ground && m.stuck > 0.05) { B.tapA(p); continue; }
+      m.stuckLong = p.ground && Math.abs(p.x - m.lastX) < 0.01 ? (m.stuckLong || 0) + DT : 0;
+      if (m.stuckLong > 2.5 && !G.call) { B.tapA(p); m.stuckLong = 0; continue; }   // 卡住了：按「拿燈傳燈」叫人回來
       B.climbRight(p); continue;
     }
+    if (G.call && G.call.to === p.id && holder) { if (p.y > holder.y - 0.5) B.climbRight(p); else B.walkTo(p, cx(holder) + 1.2, 0.3); continue; }   // 被叫了：比拿燈的人低就往上爬，高就走回去接燈
     const hy = holder ? (holder.ground ? holder.y : (B.M(holder).gy ?? holder.y)) : 0;
     if (holder && p.ground && p.y < hy - 1.5 && cx(p) > cx(holder)) { B.walkTo(p, cx(p)); continue; }   // 已經比拿燈的人高一階：站著等接燈
     B.climbRight(p);

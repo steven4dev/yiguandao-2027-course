@@ -36,6 +36,7 @@ function human(G) {
     if (key === 'boulder' && G.L.boulders[0] && G.L.boulders[0].x < 20.95 && cx(p) < G.L.boulders[0].x) { R(); return done(); }
     if (key === 'balance' && !G.gateOpen) { const hint = Object.values(G.hints || {}).join(''); walk(p.id === 'h2' && /到右邊/.test(hint + (m.right ? '到右邊' : '')) ? (m.right = 1, 14.5) : 6.6, 0.12); return done(); }   // 第二位照提示走到右邊
     if (key === 'boat' && G.L.boat.x < G.L.boat.x1) { walk(G.L.boat.x + 0.5 + (p.id === 'h2' ? 0.95 : 0), 0.1); return done(); }
+    if (G.call && G.call.to === p.id && h) { if (p.y > h.y - 0.5) climb(); else walk(cx(h) + 1.2, 0.3); return done(); }   // 被叫了：比拿燈的人低就往上爬，高就走回去接燈
     if (p.lamp) { const up = others.some((q) => q.y < p.y - 1 && Math.hypot(q.x - p.x, q.y - p.y) < 3.1); if (up && p.ground && m.stuck > 0.06) A(); else climb(); return done(); }
     if (h && h.bot && cx(p) - cx(h) > 2.2 && p.y < h.y && /回來接燈/.test(G.hints[h.id] || '')) { walk(cx(h) + 1.6, 0.3); return done(); }   // 照提示回來接燈
     if (h && h !== p && p.ground && p.y < (h.ground ? h.y : h.y) - 1.5 && cx(p) > cx(h) && Math.hypot(h.x - p.x, h.y - p.y) < 3.4) return done();   // 照提示站著等接燈

@@ -3,7 +3,7 @@
    座標以「格」為單位，y 往下為正。每關 14 格高。
    按鍵位元：1 左、2 右、4 跳、8 動作（拿燈、傳燈、放燈） */
 
-export const VER = 'v261223.6';
+export const VER = 'v261223.7';
 export const MAXP = 6;
 export const BTN = { L: 1, R: 2, J: 4, A: 8 };
 export const PHYS = { g: 40, run: 6, jumpH: 2.5, lampJumpH: 1.3, maxFall: 22, pw: 0.8, ph: 0.8, reach: 3.2, pushSpeed: 2.2, boatSpeed: 2.6 };
@@ -176,7 +176,7 @@ export function createGame(opt = {}) {
   G.startLevel = (i) => {
     G.level = clamp(i, 0, LEVELS.length - 1); G.n = Math.max(1, G.players.length);
     G.L = parseLevel(LEVELS[G.level], G.n);
-    G.doorOpen = false; G.gateOpen = false; G.balT = 0; G.ladderOn = G.n <= 1 && G.L.ladder.length > 0;   // 一個人玩：繩梯一開始就放好 G.clearT = 0; G.phase = 'play'; G.t = 0;
+    G.doorOpen = false; G.gateOpen = false; G.balT = 0; G.call = null; G.ladderOn = G.n <= 1 && G.L.ladder.length > 0;   // 一個人玩：繩梯一開始就放好 G.clearT = 0; G.phase = 'play'; G.t = 0;
     G.players.forEach((p, k) => { p.lamp = false; placeAtCheck(p, k); }); G.stats = {};
     resetLamp(); G.camX = G.players.length ? avgX() : G.L.spawn.x + 6; G.camX = clampCam(G.camX);
     emit('level', { i: G.level });
@@ -256,8 +256,12 @@ export function createGame(opt = {}) {
         const d = Math.hypot(q.x - p.x, q.y - p.y); if (d > PHYS.reach) continue;
         const score = d - (q.y < p.y - 0.3 ? 1.5 : 0); if (score < bd) { bd = score; best = q; }
       }
-      if (best) { p.lamp = false; best.lamp = true; G.lamp.holder = best.id; st(p).pass++; emit('pass', { from: p.id, to: best.id }); }
-      else emit('nopass', { id: p.id });   // 附近沒有人可以接：燈留在手上（手滑不會把燈弄掉）
+      if (best) { p.lamp = false; best.lamp = true; G.lamp.holder = best.id; st(p).pass++; G.call = null; emit('pass', { from: p.id, to: best.id }); }
+      else {   // 附近沒有人可以接：燈留在手上（手滑不會把燈弄掉），改成「叫最近的夥伴回來接燈」
+        let near = null, nd = 1e9; for (const q of G.players) if (q !== p) { const d = Math.hypot(q.x - p.x, q.y - p.y); if (d < nd) { nd = d; near = q; } }
+        G.call = near ? { from: p.id, to: near.id, t: G.t } : null;
+        emit('nopass', { id: p.id, to: near ? near.id : null });
+      }
       return;
     }
     const l = G.lamp;
@@ -379,6 +383,7 @@ export function createGame(opt = {}) {
       if (h && overlap(h, door)) { G.doorOpen = true; h.lamp = false; l.holder = null; l.gone = true; l.x = -99; l.y = -99; l.vy = 0; emit('door'); }
     }
     if (l.gone) { l.x = -99; l.y = -99; l.vy = 0; }
+    if (G.call && (G.t - G.call.t > 10 || l.holder !== G.call.from || !G.players.some((q) => q.id === G.call.to))) G.call = null;   // 叫人回來：10 秒、或燈傳出去了就結束
     // 繩梯開關
     if (L.lever && !L.lever.on && G.players.some((p) => overlap(p, L.lever))) {
       G.ladderOn = true; L.lever.on = true; emit('ladder');
