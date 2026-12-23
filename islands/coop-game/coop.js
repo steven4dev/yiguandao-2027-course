@@ -3,7 +3,7 @@
    座標以「格」為單位，y 往下為正。每關 14 格高。
    按鍵位元：1 左、2 右、4 跳、8 動作（拿燈、傳燈、放燈） */
 
-export const VER = 'v261223.3';
+export const VER = 'v261223.4';
 export const MAXP = 6;
 export const BTN = { L: 1, R: 2, J: 4, A: 8 };
 export const PHYS = { g: 40, run: 6, jumpH: 2.5, lampJumpH: 1.3, maxFall: 22, pw: 0.8, ph: 0.8, reach: 3.2, pushSpeed: 2.2, boatSpeed: 2.6 };
@@ -159,7 +159,7 @@ export function parseLevel(def, n) {
 /* ───── 一場遊戲 ───── */
 export function createGame(opt = {}) {
   const G = {
-    level: 0, L: null, players: [], lamp: null, events: [], t: 0, phase: 'play', clearT: 0, doorOpen: false, gateOpen: false, balT: 0, deaths: 0,
+    level: 0, L: null, players: [], lamp: null, events: [], t: 0, phase: 'play', clearT: 0, doorOpen: false, gateOpen: false, balT: 0, deaths: 0, stats: {},
     viewW: opt.viewW || 24, camX: 0, n: 0, ladderOn: false, done: false,
   };
   const emit = (k, d = {}) => G.events.push({ k, ...d });
@@ -176,7 +176,7 @@ export function createGame(opt = {}) {
     G.level = clamp(i, 0, LEVELS.length - 1); G.n = Math.max(1, G.players.length);
     G.L = parseLevel(LEVELS[G.level], G.n);
     G.doorOpen = false; G.gateOpen = false; G.balT = 0; G.ladderOn = G.n <= 1 && G.L.ladder.length > 0;   // 一個人玩：繩梯一開始就放好 G.clearT = 0; G.phase = 'play'; G.t = 0;
-    G.players.forEach((p, k) => { p.lamp = false; placeAtCheck(p, k); });
+    G.players.forEach((p, k) => { p.lamp = false; placeAtCheck(p, k); }); G.stats = {};
     resetLamp(); G.camX = G.players.length ? avgX() : G.L.spawn.x + 6; G.camX = clampCam(G.camX);
     emit('level', { i: G.level });
   };
@@ -231,6 +231,16 @@ export function createGame(opt = {}) {
   const avgX = () => G.players.reduce((s, p) => s + p.x + p.w / 2, 0) / Math.max(1, G.players.length);
   const clampCam = (x) => clamp(x, G.viewW / 2, Math.max(G.viewW / 2, G.L.W - G.viewW / 2));
 
+  // 這一關每個人幫了多少忙（過關時頒小獎）：被踩幾秒、傳燈幾次、推石頭幾秒
+  const st = (p) => (G.stats[p.id] || (G.stats[p.id] = { carry: 0, pass: 0, push: 0 }));
+  function awards() {
+    const best = (k, min) => { let id = null, v = min; for (const p of G.players) { const x = (G.stats[p.id] || {})[k] || 0; if (x > v) { v = x; id = p.id; } } return id; };
+    const out = [], c = best('carry', 0.4), ps = best('pass', 0), pu = best('push', 1);
+    if (c != null) out.push({ k: 'carry', id: c, title: '最佳墊腳石' });
+    if (ps != null) out.push({ k: 'pass', id: ps, title: '傳燈王' });
+    if (pu != null) out.push({ k: 'push', id: pu, title: '大力士' });
+    return out;
+  }
   function dropLamp(p) { p.lamp = false; G.lamp.holder = null; G.lamp.x = p.x + p.w / 2 - G.lamp.w / 2 + p.face * 0.6; G.lamp.y = p.y; G.lamp.vy = -3; emit('drop', { id: p.id }); }
   function doAction(p) {
     if (p.lamp) {
@@ -240,7 +250,7 @@ export function createGame(opt = {}) {
         const d = Math.hypot(q.x - p.x, q.y - p.y); if (d > PHYS.reach) continue;
         const score = d - (q.y < p.y - 0.3 ? 1.5 : 0); if (score < bd) { bd = score; best = q; }
       }
-      if (best) { p.lamp = false; best.lamp = true; G.lamp.holder = best.id; emit('pass', { from: p.id, to: best.id }); }
+      if (best) { p.lamp = false; best.lamp = true; G.lamp.holder = best.id; st(p).pass++; emit('pass', { from: p.id, to: best.id }); }
       else dropLamp(p);
       return;
     }
@@ -281,7 +291,7 @@ export function createGame(opt = {}) {
     // ── 同心船：全員都在船上（站在船上或疊在船上的人頭上）才開 ──
     if (L.boat) {
       const B = L.boat, onBoat = (p, depth = 0) => { if (depth > 8 || !p.ground) return false; if (p.ground.kind === 'boat') return true; return p.ground.kind === 'player' && onBoat(p.ground.ref, depth + 1); };
-      const all = n > 0 && G.players.every((p) => onBoat(p));
+      const all = n > 0 && G.players.every((p) => onBoat(p)); B.aboard = G.players.filter((p) => onBoat(p)).length;
       const before = B.x;
       if (all && B.x < B.x1) { B.x = Math.min(B.x1, B.x + PHYS.boatSpeed * dt); if (!B.moving) emit('boat'); B.moving = true; } else B.moving = false;
       B.dx = B.x - before;
@@ -315,6 +325,7 @@ export function createGame(opt = {}) {
       p.ground = groundUnder(p);
       p.dx = p.x - before;
     }
+    for (const p of G.players) { if (p.ground && p.ground.kind === 'player') st(p.ground.ref).carry += dt; if (p.pushing && p.pushing.kind === 'boulder') st(p).push += dt; }
     // 鏡頭：大家的中間；跑太遠的人被鏡頭邊緣擋住（大家要一起走）
     if (n) {
       G.camX += (clampCam(avgX()) - G.camX) * Math.min(1, dt * 4);
@@ -372,7 +383,7 @@ export function createGame(opt = {}) {
     if (fallen.length) { if (L.def.allRespawn) respawnAll(); else fallen.forEach(respawnOne); }
     // 路燈存檔點
     // 過關：門開了、全員都走進門裡
-    if (G.doorOpen && n && G.players.every((p) => p.x >= L.doorX + 1)) { G.phase = 'clear'; G.clearT = 0; emit('clear', { i: G.level }); }
+    if (G.doorOpen && n && G.players.every((p) => p.x >= L.doorX + 1)) { G.phase = 'clear'; G.clearT = 0; emit('clear', { i: G.level, awards: awards() }); }
   };
 
   G.snapshot = () => ({ level: G.level, phase: G.phase, players: G.players.map((p) => ({ id: p.id, x: p.x, y: p.y, lamp: p.lamp })), doorOpen: G.doorOpen, gateOpen: G.gateOpen, ladderOn: G.ladderOn });

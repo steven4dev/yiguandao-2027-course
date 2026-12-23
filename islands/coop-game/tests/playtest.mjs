@@ -55,7 +55,7 @@ if (OUT) {
   fs.mkdirSync(OUT, { recursive: true });
   const NAMES = ['小紅', '小藍', '小黃', '電腦 1', '小紫', '小粉'];
   process.env.EVERY = '1';
-  for (const [lv, n, sec] of [[0, 4, 5], [1, 6, 6], [2, 4, 4.5], [3, 6, 4]]) {
+  for (const [lv, n, sec] of [[0, 4, 5], [1, 6, 6], [2, 4, 4.5], [3, 6, 4], [4, 6, 9]]) {
     let snapG = null; play(n, lv, sec, (G, t) => { if (t >= Math.round(sec / DT) - 1) snapG = G; });
     const G = snapG; if (!G) continue;
     for (const [nm, w, h] of SCREENS.slice(0, 4)) {

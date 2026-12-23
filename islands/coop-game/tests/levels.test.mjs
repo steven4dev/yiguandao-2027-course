@@ -151,6 +151,11 @@ for (let lv = 0; lv < LEVELS.length; lv++) {
   });
 }
 
+check('過關時頒小獎：第二關有人傳燈、有人推石頭', () => {
+  const r = play(4, 1, 150), e = r.G.events.find((x) => x.k === 'clear');
+  assert.ok(r.ok && e, '要過關'); const t = (e.awards || []).map((a) => a.title);
+  assert.ok(t.includes('傳燈王') && t.includes('大力士'), '小獎：' + t.join('、'));
+});
 check('第一關：兩個人時，沒踩開關前一個人自己跳不上牆', () => {
   const G = newGame(2, 0), p = G.players[1];
   for (let t = 0; t < 600; t++) { G.setInput(1, BTN.R | ((t % 40) < 20 ? BTN.J : 0)); G.setInput(0, 0); G.step(DT); }

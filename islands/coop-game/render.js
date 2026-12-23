@@ -59,6 +59,28 @@ function drawDoor(L, t) {
   const pulse = 0.5 + 0.5 * Math.sin(t * 3);
   glow(x + TS / 2, y + h - TS * 1.3, TS * (0.6 + pulse * 0.3), '#ffd27a88');
 }
+// 場景裡的提示箭頭：第一次玩的人不用讀字也知道要去哪（踩開關、把燈帶到門）
+function pointer(x, y, t, txt, col = '#e8453c') {
+  const b = Math.sin(t * 5) * TS * 0.12;
+  cx.fillStyle = col; cx.beginPath(); cx.moveTo(x - TS * 0.28, y - TS * 0.55 + b); cx.lineTo(x + TS * 0.28, y - TS * 0.55 + b); cx.lineTo(x, y - TS * 0.12 + b); cx.closePath(); cx.fill();
+  cx.strokeStyle = '#fff'; cx.lineWidth = Math.max(2, TS * 0.05); cx.stroke();
+  if (txt) { cx.font = `800 ${Math.max(13, TS * 0.3)}px sans-serif`; cx.textAlign = 'center'; cx.lineWidth = Math.max(3, TS * 0.1); cx.strokeStyle = '#fff'; cx.strokeText(txt, x, y - TS * 0.7 + b); cx.fillStyle = col; cx.fillText(txt, x, y - TS * 0.7 + b); }
+}
+function edgeArrow(wx, wy, t, txt) {   // 目標在畫面外：在畫面右（左）緣放一個箭頭指過去
+  const right = sx(wx) > W, x = right ? W - TS * 0.5 : TS * 0.5, y = Math.max(TS * 1.5, Math.min(H - TS * 1.2, (wy - camT) * TS)) + camT * TS, b = Math.sin(t * 5) * TS * 0.1 * (right ? 1 : -1);
+  cx.fillStyle = '#e8453c'; cx.beginPath(); const d = right ? 1 : -1; cx.moveTo(x + d * TS * 0.3 + b, y); cx.lineTo(x - d * TS * 0.2 + b, y - TS * 0.3); cx.lineTo(x - d * TS * 0.2 + b, y + TS * 0.3); cx.closePath(); cx.fill();
+  cx.strokeStyle = '#fff'; cx.lineWidth = Math.max(2, TS * 0.05); cx.stroke();
+  cx.font = `800 ${Math.max(13, TS * 0.3)}px sans-serif`; cx.textAlign = right ? 'right' : 'left'; cx.lineWidth = Math.max(3, TS * 0.1); cx.strokeText(txt, x - d * TS * 0.35, y + TS * 0.1); cx.fillStyle = '#e8453c'; cx.fillText(txt, x - d * TS * 0.35, y + TS * 0.1);
+}
+function drawPointers(L, t) {
+  const off = (wx) => sx(wx) > W - TS * 0.2 || sx(wx) < TS * 0.2;
+  if (L.lever && !L.lever.on && !G.ladderOn && off(L.lever.x + 0.5)) edgeArrow(L.lever.x + 0.5, L.lever.y, t, '開關在前面');
+  else if (!G.doorOpen && L.doorX >= 0 && off(L.doorX + 0.5) && !(L.lever && !L.lever.on && !G.ladderOn)) edgeArrow(L.doorX + 0.5, Math.max(...L.doorRows) - 1, t, '門在前面');
+  if (L.lever && !L.lever.on && !G.ladderOn) pointer(sx(L.lever.x + 0.5), L.lever.y * TS, t, '踩這裡');
+  const l = G.lamp;
+  if (!G.doorOpen && L.doorX >= 0 && l && l.holder != null && !l.gone) { const r0 = Math.min(...L.doorRows), r1 = Math.max(...L.doorRows); pointer(sx(L.doorX + 0.5), (r1 - 1) * TS, t, '燈帶來這裡', '#e8a93a'); }
+  if (G.doorOpen && L.doorX >= 0) { const r1 = Math.max(...L.doorRows); pointer(sx(L.doorX + 2), (r1 - 1) * TS, t, '大家都進來', '#3aa76d'); }
+}
 function drawLever(L) {
   if (!L.lever) return; const x = sx(L.lever.x), y = L.lever.y * TS;
   cx.fillStyle = '#6b4a2a'; cx.fillRect(x + TS * 0.44, y + TS * 0.25, TS * 0.12, TS * 0.75);
@@ -109,6 +131,14 @@ function drawBoat(L) {
   cx.fillStyle = '#9a6a3c'; cx.beginPath(); cx.moveTo(x - TS * 0.2, y); cx.lineTo(x + w + TS * 0.2, y); cx.lineTo(x + w - TS * 0.4, y + TS * 0.7); cx.lineTo(x + TS * 0.4, y + TS * 0.7); cx.closePath(); cx.fill();
   cx.fillStyle = '#c4945e'; cx.fillRect(x - TS * 0.1, y, w + TS * 0.2, TS * 0.14);
   cx.fillStyle = '#fff8ea'; cx.font = `700 ${TS * 0.3}px sans-serif`; cx.textAlign = 'center'; cx.fillText('同心船', x + w / 2, y + TS * 0.5);
+  // 幾個人上船了；船面站滿（5 格）還有人沒上，就提醒疊到夥伴頭上
+  const n = G.players.length, a = B.aboard || 0;
+  if (n && B.x < B.x1 && !B.moving) {
+    const full = a >= Math.floor(B.w) && a < n, txt = full ? `船站滿了！還有 ${n - a} 人：疊到夥伴頭上` : `${a}／${n} 人上船`;
+    cx.font = `700 ${TS * 0.34}px sans-serif`; const tw = cx.measureText(txt).width + TS * 0.6;
+    cx.fillStyle = a >= n ? '#3aa76d' : full ? '#e8a93a' : '#fff8eae6'; roundRect(x + w / 2 - tw / 2, y - TS * 3.7, tw, TS * 0.55, 10); cx.fill();
+    cx.fillStyle = full ? '#3a2410' : '#3a2a1c'; cx.fillText(txt, x + w / 2, y - TS * 3.31);
+  }
   // 船底的水
 }
 function drawWater(L, t) {
@@ -132,6 +162,19 @@ function drawLamp(t) {
   cx.strokeStyle = '#e8a93a'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(x, y + s * 1.25 + bob); cx.lineTo(x, y + s * 1.7 + bob); cx.stroke();
 }
 function shade(hex, k) { const n = parseInt(hex.slice(1), 16); const f = (v) => Math.max(0, Math.min(255, Math.round(v * k))); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; }
+// 名字膠囊：擠在一起時往上錯開，不會疊在一起
+const labels = [];
+function drawLabels() {
+  labels.sort((a, b) => b.y - a.y || a.x - b.x);
+  const placed = [];
+  for (const L of labels) {
+    for (let k = 0; k < 6; k++) { const hit = placed.find((q) => Math.abs(q.x - L.x) < (q.w + L.w) / 2 + 2 && Math.abs(q.y - L.y) < L.fs * 1.35); if (!hit) break; L.y = hit.y - L.fs * 1.4; }
+    placed.push(L);
+    cx.font = `800 ${L.fs}px sans-serif`; cx.fillStyle = '#ffffffee'; cx.strokeStyle = L.col; cx.lineWidth = Math.max(2, L.fs * 0.14);
+    roundRect(L.x - L.w / 2, L.y - L.fs * 0.95, L.w, L.fs * 1.3, L.fs * 0.65); cx.fill(); cx.stroke();
+    cx.fillStyle = '#2c2f62'; cx.textAlign = 'center'; cx.fillText(L.nm, L.x, L.y);
+  }
+}
 // 群島的豆子人偶：全真島學員的旋轉輪廓（半徑, 高）取正面剪影，高 1.42
 const PROFILE = [[0, 0.16], [0.2, 0.17], [0.28, 0.22], [0.31, 0.32], [0.31, 0.45], [0.33, 0.55], [0.42, 0.66], [0.49, 0.8], [0.51, 0.96], [0.48, 1.12], [0.4, 1.26], [0.26, 1.36], [0.12, 1.41], [0, 1.42]];
 function beanPath(cxp, footY, k) {   // k：每單位幾像素；腳底在 footY
@@ -172,11 +215,7 @@ function drawPlayer(p, t) {
   cx.restore();
   // 名字：白底膠囊、座位色框
   const nm = nameOf(p.id), ny = p.lamp ? y - TS * 1.3 : y - TS * 0.42;
-  if (nm) {
-    const fs = Math.max(13, TS * 0.3); cx.font = `800 ${fs}px sans-serif`; const tw = cx.measureText(nm).width + fs * 0.9;
-    cx.fillStyle = '#ffffffee'; cx.strokeStyle = col; cx.lineWidth = Math.max(2, fs * 0.14); roundRect(mid - tw / 2, ny - fs * 0.95, tw, fs * 1.3, fs * 0.65); cx.fill(); cx.stroke();
-    cx.fillStyle = '#2c2f62'; cx.textAlign = 'center'; cx.fillText(nm, mid, ny);
-  }
+  if (nm) { const fs = Math.max(13, TS * 0.3); cx.font = `800 ${fs}px sans-serif`; labels.push({ nm, col, fs, x: mid, y: ny, w: cx.measureText(nm).width + fs * 0.9 }); }
   // 電腦燈靈頭上的提示泡泡
   const hint = G.hints && G.hints[p.id];
   if (hint) {
@@ -196,6 +235,9 @@ function frameCam(L) {
   let lo = Infinity, hi = -Infinity, ylo = Infinity, yhi = -Infinity;
   for (const p of ps) { lo = Math.min(lo, p.x); hi = Math.max(hi, p.x + (p.w || 0)); ylo = Math.min(ylo, p.y); yhi = Math.max(yhi, p.y + 1); }
   const lamp = G.lamp; if (lamp && !lamp.gone && lamp.holder == null) { lo = Math.min(lo, lamp.x); hi = Math.max(hi, lamp.x + 1); }
+  // 下一個目標（開關、門）也框進來，拉近時才不會看不到要去哪；最多到 G.viewW 格寬
+  const goal = L.lever && !L.lever.on && !G.ladderOn ? L.lever.x + 1.5 : !G.doorOpen && L.doorX >= 0 ? L.doorX + 1.5 : null;
+  if (goal != null && goal - hi < 7 && goal > lo - 7) { hi = Math.max(hi, goal); lo = Math.min(lo, goal - 1); }   // 快到了才框進來；還很遠就在畫面邊緣放箭頭
   const want = Math.max(MINW, Math.min(G.viewW, hi - lo + 9));
   zoomW = zoomW ? zoomW + (want - zoomW) * 0.04 : want;
   TS = Math.min(W / zoomW, H / MINH); visW = W / TS;
@@ -212,8 +254,9 @@ function draw(t, phase) {
   drawSky(camL, t);
   cx.save(); cx.translate(0, -camT * TS);
   drawWater(L, t); drawCheck(L); drawDoor(L, t); drawTiles(L); drawLadder(L); drawLever(L); drawGate(L, t); drawBoulders(L); drawBoat(L);
+  labels.length = 0;
   for (const p of G.players) drawPlayer(p, t);
-  drawLamp(t);
+  drawLamp(t); drawLabels(); drawPointers(L, t);
   cx.restore();
   if (!G.players.length) { cx.fillStyle = '#3a2a1c'; cx.font = `700 ${TS * 0.6}px sans-serif`; cx.textAlign = 'center'; cx.fillText('還沒有人加入：手機掃大廳的 QR，或按鍵盤方向鍵', W / 2, H * 0.4); }
 }
