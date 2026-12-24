@@ -91,7 +91,7 @@ function drawShadows(L) {
     if (hgt > 0.6) { cx.strokeStyle = 'rgba(60,40,20,0.25)'; cx.lineWidth = 2; cx.setLineDash([3, 5]); cx.beginPath(); cx.moveTo(mid, (p.y + p.h) * TS + 4); cx.lineTo(mid, gy * TS - 4); cx.stroke(); cx.setLineDash([]); }
   }
 }
-let camL = 0, camC = null;
+let camL = 0, camC = null, camLv = null;
 const sx = (wx) => (wx - camL) * TS;
 const UT = () => Math.min(TS, H / 8);   // 字的大小：鏡頭拉很近時字不跟著變超大（人偶放大、字維持好讀）
 function roundRect(x, y, w, h, r) { cx.beginPath(); cx.moveTo(x + r, y); cx.arcTo(x + w, y, x + w, y + h, r); cx.arcTo(x + w, y + h, x, y + h, r); cx.arcTo(x, y + h, x, y, r); cx.arcTo(x, y, x + w, y, r); cx.closePath(); }
@@ -391,6 +391,7 @@ function drawPlayer(p, t) {
 const NEAR_H = 5.8, FAR_H = 9, NEAR_W = 8, FAR_W = 14;
 let zoomTS = 0, offscreen = [];
 function frameCam(L) {
+  if (L !== camLv) { camLv = L; camC = null; zoomTS = 0; }   // 換關：鏡頭直接跳到大家身上
   const ps = G.players.length ? G.players : [{ x: G.camX, w: 0, y: 8, h: 0.8 }];
   // 鏡頭中心：大家的平均位置；拿燈的人一定在畫面裡
   const xs = ps.map((p) => p.x + (p.w || 0) / 2), avg = xs.reduce((a, b) => a + b, 0) / xs.length;
@@ -408,6 +409,9 @@ function frameCam(L) {
   let c = (hi - lo) <= visW - 1 ? (lo + hi) / 2 : avg;
   const holder = lamp && lamp.holder != null ? G.players.find((q) => q.id === lamp.holder) : null;
   if (holder) { const hx = holder.x + holder.w / 2; c = Math.max(hx - visW / 2 + 1.2, Math.min(hx + visW / 2 - 1.2, c)); }
+  { const hum = G.players.filter((q) => !String(q.id).startsWith("c")), [svl, svr] = SAFE();   // 人跟電腦夥伴離太遠時（電腦拿著燈先走也一樣），先顧真人（不躲進瀏海、動態島那段）
+    if (hum.length) { const mL = svl / TS + 1, mR = svr / TS + 1, hl = Math.min(...hum.map((q) => q.x)), hh = Math.max(...hum.map((q) => q.x + (q.w || 0)));
+      if (hh - hl < visW - mL - mR) c = Math.max(hh - visW / 2 + mR, Math.min(hl + visW / 2 - mL, c)); } }
   camC = camC == null ? c : camC + (c - camC) * 0.08;
   camL = Math.max(0, Math.min(L.W - visW, camC - visW / 2));
   if (visW >= L.W) camL = (L.W - visW) / 2;

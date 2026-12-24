@@ -517,7 +517,7 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
     if (L.doorX >= 0) {
       const r0 = Math.min(...L.doorRows), r1 = Math.max(...L.doorRows), base = -r1 - 1, x = L.doorX;
       const g = new THREE.Group(); root.add(g);
-      const wallH = (r1 + 1) + 2;
+      const lob = L.def && L.def.key === 'lobby', wallH = lob ? 3.5 : (r1 + 1) + 2;   // 大廳：門樓只砌到門上方一點、加屋頂（不要一根磚柱把畫面切成兩半）
       const tt = stoneTex.clone(); tt.repeat.set(0.25, wallH / 8); tt.needsUpdate = true; const wm = new THREE.MeshLambertMaterial({ map: tt, color: '#efe0c4' });
       box(1, wallH, Z_FRONT - Z_BACK + 0.2, wm, x + 0.5, base + wallH / 2, (Z_FRONT + Z_BACK) / 2, g);
       const dh = Math.min(2.3, r1 - r0 + 1 - 0.2), dw = 0.74, zf = Z_FRONT + 0.1;
@@ -552,6 +552,7 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
       const cg = new THREE.Group(); cg.position.set(x + 0.5, base + dh + 0.18, Z_FRONT + 0.32); g.add(cg); tiledRoof(cg, 0.86, 0.36, 0.22, '#b54d3c', M('#d8c39a'), 0);
       const ln = lantern(g, x - 0.12, base + dh + 0.05, Z_FRONT + 0.22, 0.8, true);
       if (mood.dusk > 0.3) addGlow(ln, 0, 0.1, 0, 1.4, 0.6);
+      if (lob) { const rg = new THREE.Group(); rg.position.set(x + 0.5, base + wallH, (Z_FRONT + Z_BACK) / 2); g.add(rg); tiledRoof(rg, 1.7, Z_FRONT - Z_BACK + 0.7, 0.7, '#b54d3c', M('#d8c39a'), 0); }
       g.updateMatrixWorld(true); solidObj('門樓', g);
       P.door = { g, leaf, leaves, glowIn, base, dh };
     }
@@ -726,6 +727,10 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
     let cx = (hi - lo) <= wantH2 * asp - 1 ? (lo + hi) / 2 : avg;
     const holder = lamp && lamp.holder != null ? G.players.find((q) => q.id === lamp.holder) : null;
     if (holder) { const hx = holder.x + holder.w / 2, vw = wantH * asp; cx = Math.max(hx - vw / 2 + 1.2, Math.min(hx + vw / 2 - 1.2, cx)); }
+    { const hum = G.players.filter((q) => !String(q.id).startsWith('c'));   // 人跟電腦夥伴離太遠時（電腦拿著燈先走也一樣），先顧真人：真人一定留在畫面裡（也不躲進瀏海、動態島那段）
+      if (hum.length) { const vw = wantH2 * asp, mL = (GO.safeL || 0) / W * vw + 1.0, mR = (GO.safeR || 0) / W * vw + 1.0;
+        const hl = Math.min(...hum.map((q) => q.x)), hh = Math.max(...hum.map((q) => q.x + (q.w || 0)));
+        if (hh - hl < vw - mL - mR) cx = Math.max(hh - vw / 2 + mR, Math.min(hl + vw / 2 - mL, cx)); } }
     const cy = -((ylo + yhi) / 2 - 0.6) - (GO.lift || 0) * wantH2;
     if (!cam.set) { cam = { x: cx, y: cy, h: wantH2, set: true }; }
     if (locked) Object.assign(cam, locked); else { cam.x += (cx - cam.x) * 0.08; cam.y += (cy - cam.y) * 0.08; cam.h += (wantH2 - cam.h) * 0.05; }
@@ -743,7 +748,7 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
   function draw(t, phase) {
     const L = G.L;
     if (!L) { if (ov) ov.clearRect(0, 0, W, H); R.setClearColor('#bfe3f2'); R.clear(); return; }
-    if (!built || built.L !== L) build(L, G.level);
+    if (!built || built.L !== L) { build(L, G.level); cam.set = false; }   // 換關（含從大廳進第一關）：鏡頭直接跳到大家身上，不要從大廳的位置慢慢滑過來
     frame(L);
     const P = built.props;
     // 機關狀態
@@ -853,7 +858,8 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
     const P = built.props, asp = W / H, h = opt.h || Math.max(6.2, 9.4 / asp), vw = h * asp, home = L.lampHome, gap = 0.95, left = home.x - 0.7 - 5 * gap, right = L.doorX + 1.9;
     // 鏡頭：說明卡在上面，人偶排在畫面下緣；6 個人的位置、心燈和門樓一起框進來（4:3 平板也看得到門開）
     // opt.shift：畫面左邊被卡片蓋住的比例，鏡頭往左移讓人偶和門樓落在卡片右邊；opt.cxR：鏡頭中心離門樓右邊幾格（手機首頁）
-    cam = { x: opt.cxR != null ? right - opt.cxR : (left - 0.5 + right) / 2 - (opt.shift || 0) * vw + Math.sin(t * 0.08) * Math.max(0, (vw * (1 - Math.abs(opt.shift || 0) * 2) - (right - left + 0.5)) / 2 - 0.3) * 0.5, y: -12 + (opt.gy ?? 0.43) * h - 0.4, h, set: true };
+    const left0 = left + (opt.startI || 0) * gap;   // 人少時大家站在靠門那幾格，鏡頭只框有人的那段（人偶看起來比較大）
+    cam = { x: opt.cxR != null ? right - opt.cxR : (left0 - 0.5 + right) / 2 - (opt.shift || 0) * vw + Math.sin(t * 0.08) * Math.max(0, (vw * (1 - Math.abs(opt.shift || 0) * 2) - (right - left0 + 0.5)) / 2 - 0.3) * 0.5, y: -12 + (opt.gy ?? 0.43) * h - 0.4, h, set: true };
     const fov = camera.fov * Math.PI / 180, d = cam.h / 2 / Math.tan(fov / 2);
     camera.position.set(cam.x, cam.y + Math.sin(PITCH) * d + 0.4, Math.cos(PITCH) * d); camera.lookAt(cam.x, cam.y + 0.4, 0); camera.updateMatrixWorld();
     built.sun.position.set(cam.x + sunOff[0], cam.y + sunOff[1], sunOff[2]); built.sun.target.position.set(cam.x, cam.y, 0);
