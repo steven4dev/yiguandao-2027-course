@@ -106,7 +106,7 @@ function nameBox(cur, onOk) { panel('榜上名字', `<p>大家都看得到，最
 const PEND = 'zhili-claim';
 function claimFlow(run, ms) {
   if (!net.loggedIn()) { try { localStorage.setItem(PEND, JSON.stringify({ id: run.id, k: run.k, ms, at: Date.now() })); } catch (e) {} return panel('登上英雄榜', `<p>滿分，${fmt(ms)}。用 LINE 登入就能登記，成績先幫你留一小時。</p>`, [['用 LINE 登入', () => loginLine(), 'g'], ['先不要', home, 'w']]); }
-  nameBox((accountState().acct.nm || '').slice(0, 8), async (v) => { await net.claim(run, v); try { localStorage.removeItem(PEND); } catch (e) {} });
+  nameBox('', async (v) => { await net.claim(run, v); try { localStorage.removeItem(PEND); } catch (e) {} });
 }
 
 // ───────── 開始一場 ─────────
@@ -152,7 +152,7 @@ function onEv(e) {
   else if (n === 'miss') sfx.play('wrong'); else if (n === 'ans') sfx.play('right'); else if (n === 'done' || n === 'pass') sfx.play('done'); else if (n === 'crumble') sfx.play('land'); else if (n === 'shake' || n === 'gate') { /* 沒有聲音 */ } else if (n === 'land') { if (e[1] < -6) sfx.play('land'); } else if (n === 'fin') { sfx.play('fin'); G.over = performance.now(); } else sfx.play(n);
 }
 function result() {
-  const { L, S, o, run } = G, r = score(S), ms = S.fin + Math.round(G.lost), miss = L.items.filter((_, i) => S.res[i] === 2), list = miss.length ? `<p>要再背的：</p><div class="miss">${miss.map((m) => esc(m.label)).join('<br>')}</div>` : '';
+  const { L, S, o, run } = G, r = score(S), ms = S.fin + Math.round(G.lost), miss = L.items.filter((_, i) => S.res[i] === 2), list = miss.length ? `<p>要再背的：</p><div class="miss">${miss.map((m) => (o.ch === 7 ? `<i>第${cn1(m.sect)}段</i>　` : '') + esc(m.label)).join('<br>')}</div>` : '';
   if (o.ch < 7) {
     const ok = o.hint === 2 || (o.hint === 1 ? r.pts >= 80 : r.perfect); if (ok) save.prog[o.ch] = (save.prog[o.ch] || 0) | (1 << (2 - o.hint)); const again = [o.hint === 0 && !ok ? '再來一次' : '再玩一次', () => { close(); start(o.ch, o.hint); }, 'w']; let nx; if (ok && o.hint > 0) { save.lv = o.hint - 1; nx = [`下一遍：${LV[save.lv]}`, () => { close(); start(o.ch, save.lv); }]; } else if (ok) { const n = [1, 2, 3, 4, 5, 6].find((c) => !passed(c, 0)); nx = n ? [`去${CHAPTERS[n - 1].name}`, () => { pickCh(n); close(); start(save.ch, save.lv); }] : ['挑戰終章', () => { pickCh(7); finalIntro(); }]; } store();
     return panel(ok ? (o.hint ? '走完了' : '這一段背熟了') : '差一點點', `<div class="scr2"><div><b>${r.pts}</b>分</div><div><b>${r.ok}／${r.n}</b>第一次就對</div></div>${list}${!ok ? `<p class="sm">${o.hint === 1 ? '80 分以上' : '全部第一次就對'}才算過這一遍。</p>` : ''}`, [...(nx ? [nx] : []), again, ['回首頁', home, 'w']], { noX: 1 });
