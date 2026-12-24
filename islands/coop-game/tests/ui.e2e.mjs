@@ -81,6 +81,9 @@ for (const [mode, q] of [['2D', ''], ['3D', '?3d=1&keep3d=1']]) {
   await pg.evaluate(() => localStorage.setItem('coop-name', '阿明')); await pg.reload({ waitUntil: 'load' }); await pg.waitForTimeout(1500);
   const st = await pg.evaluate(() => ({ code: document.querySelector('#code').value, name: document.querySelector('#name').value, err: document.querySelector('#err').textContent }));
   ok(st.code === '4827' && st.name === '阿明' && st.err !== '', `掃 QR 的網址（pad.html?c=場次碼）帶入場次碼和記住的暱稱，馬上去連線（這台測試機沒網路，所以顯示：${st.err}）`); await pg.close(); }
+for (const [u, sel] of [['', '#bMulti'], ['pad.html', '#code']]) { const pg = await open(u, { width: 402, height: 680 }, true); await pg.waitForTimeout(300);   // 手機上點兩下不要放大網頁（12/24）
+  const ta = await pg.evaluate((s) => ({ b: getComputedStyle(document.body).touchAction, e: getComputedStyle(document.querySelector(s)).touchAction, v: document.querySelector('meta[name=viewport]').content }), sel);
+  ok(ta.b === 'manipulation' && ta.e === 'manipulation' && /user-scalable=no/.test(ta.v), `${u || '主畫面'} 點兩下不會放大網頁（touch-action ${ta.b}／${ta.e}）`); await pg.close(); }
 for (const q of ['?3d=1', '?fps=1', '?low=1', '?3d=1&low=1']) { const pg = await open(q, { width: 1280, height: 720 }); await pg.waitForTimeout(500);
   ok(pg.errs.length === 0 && await vis(pg, '#bMulti'), `舊網址 ${q} 打得開、第一頁正常`); await pg.close(); }
 await b.close();
