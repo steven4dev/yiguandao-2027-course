@@ -123,6 +123,8 @@ h1 .sub,h2 .sub,.big .sub{font-size:.42em;font-weight:700;letter-spacing:2px;mar
 .steps p{margin-top:10px;font:700 28px/1.45 var(--fm);color:#d8c9e6}
 .qrbox{width:330px;height:330px;background:#fff;border-radius:24px;padding:16px}
 .qrbox svg{width:100%;height:100%}
+.brkqr{width:380px;height:380px;margin:14px auto 0;background:#fff;border-radius:26px;padding:18px}
+.brkqr svg{width:100%;height:100%}
 .phone{height:360px;border-radius:30px;border:6px solid #3a2450;box-shadow:0 18px 50px rgba(0,0,0,.5)}
 
 /* ── 簡報模式（螢幕上一次一頁；列印時攤開全部） ── */
@@ -175,6 +177,8 @@ function ULT_TH(i) { return [
 ][i]; }
 const byDemon = Object.fromEntries(WEAPONS.map((w) => [w.beats, w]));
 const GAME = 'https://steven4dev.github.io/yiguandao-2027-course/islands/xinmo-game/?pack=shoushi&lang=th';
+// 休息時間（10:50）投影用：活動版，整局約 6 分鐘（執行手冊第六節）
+const GAME_BREAK = 'https://steven4dev.github.io/yiguandao-2027-course/islands/xinmo-game/?pack=shoushi&min=6&lang=th';
 function qrSvg(text) { try { const q = window.qrcode(0, 'M'); q.addData(text); q.make(); const n = q.getModuleCount(); let d = ''; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`; return `<svg viewBox="-1 -1 ${n + 2} ${n + 2}" shape-rendering="crispEdges"><path d="${d}" fill="#2a1640"/></svg>`; } catch (e) { return ''; } }
 const vsSlide = (d, w, kickTh, kickZh) => `<section class="s"><div class="kick">${B(kickTh, kickZh)}</div>
 <div class="vs"><div class="side dm"><img src="img/${d.id}.png" alt=""><b>${d.emoji} ${B(d.th, d.zh)}</b><div class="say">${B(`“${d.sayTh}”`, `「${d.say}」`)}</div></div>
@@ -276,7 +280,14 @@ vsSlide(dm('kao'), byDemon.kao, 'ราชาปีศาจ・น้องเ�
 <div style="flex:1;display:flex;align-items:center;justify-content:center;gap:56px;min-height:0">
 <img class="phone" src="img/game-title.jpg" alt=""><div class="qrbox">${qrSvg(GAME)}</div><img class="phone" src="img/game-play.jpg" alt=""></div></section>`,
 ];
-document.getElementById('root').innerHTML = S.map((h, i) => h.replace('</section>', `${D}<div class="no">${i + 1}／${S.length}</div></section>`)).join('');
+// 第 0 頁：休息時間（10:50 先投這頁，11:00 鈴響、發完獎勵再按到第 1 頁）。不佔頁碼、不印進 PDF；頁面上刻意不提鈴聲
+const BREAK = `<section class="s c brk"><div class="kick">☕ ${B('เวลาพัก', '休息時間')}</div>
+<h1 style="margin-top:10px;font-size:58px">${B('สแกนแล้วเล่น เกาะปีศาจในใจ!', '掃 QR code，來玩心魔島！')}</h1>
+<div class="brkqr">${qrSvg(GAME_BREAK)}</div>
+<div class="mid" style="margin-top:10px">🎮 ${B('เกาะปีศาจในใจ・ตอน รักษาสัญญา', '心魔島・守信篇')}</div></section>`;
+const PRINT = Q.has('print') || matchMedia('print').matches;
+document.getElementById('root').innerHTML = (PRINT ? '' : BREAK.replace('</section>', `${D}</section>`)) + S.map((h, i) => h.replace('</section>', `${D}<div class="no">${i + 1}／${S.length}</div></section>`)).join('');
+const OFF = PRINT ? 0 : 1; // 有休息頁時，第 N 頁在 slides[N]
 
 // ── 簡報模式 ──
 (() => {
@@ -291,8 +302,8 @@ document.getElementById('root').innerHTML = S.map((h, i) => h.replace('</section
     i = Math.max(0, Math.min(slides.length - 1, i));
     slides.forEach((s, j) => { s.classList.toggle('on', j === i); s.classList.toggle('was', j < i); });
     const f = frags(i); step = st === 'all' ? f.length : Math.max(0, Math.min(f.length, st)); f.forEach((e, j) => e.classList.toggle('in', j < step));
-    cur = i; pg.textContent = `${i + 1}／${slides.length}`; prog.style.width = `${((i + 1) / slides.length) * 100}%`;
-    history.replaceState(null, '', '#' + (i + 1));
+    cur = i; const n = i + 1 - OFF, tot = slides.length - OFF; pg.textContent = n > 0 ? `${n}／${tot}` : '☕'; prog.style.width = `${(Math.max(0, n) / tot) * 100}%`;
+    history.replaceState(null, '', '#' + n);
   };
   const next = () => { const f = frags(cur); if (step < f.length) { f[step].classList.add('in'); step++; } else if (cur < slides.length - 1) show(cur + 1, 0); };
   const prev = () => { if (step > 0 && frags(cur).length) { step--; frags(cur)[step].classList.remove('in'); } else if (cur > 0) show(cur - 1, 'all'); };
@@ -312,7 +323,7 @@ document.getElementById('root').innerHTML = S.map((h, i) => h.replace('</section
   addEventListener('pointerup', (e) => { if (sx == null) return; const dx = e.clientX - sx, dy = e.clientY - sy; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) { swiped = true; dx < 0 ? next() : prev(); } sx = null; });
   addEventListener('click', (e) => { if (swiped || e.target.closest('#bar')) return; e.clientX > innerWidth / 3 ? next() : prev(); wake(); });
   addEventListener('mousemove', wake);
-  const h = parseInt(location.hash.slice(1), 10); show(h > 0 ? h - 1 : 0, 0); wake();
+  const h = parseInt(location.hash.slice(1), 10); show(h > 0 ? h - 1 + OFF : 0, 0); wake();
 })();
 </script>
 </body>
