@@ -25,10 +25,10 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
   const allTex = []; let baseTex = null;   // baseTex：一開始就做好、每關共用的貼圖，換關時不丟
 
   // ── 貼圖：砌石（2×2 格一張、可以接）、頂面石板、天空 ──
-  const stoneTex = tex(1024, 1024, (g, w, h) => {   // 一張蓋 4×4 公尺（原本 2×2），石塊、裂縫、青苔才不會一直重複
+  const stoneTex = tex(1024, 2048, (g, w, h) => {   // 一張蓋 4×8 公尺：上下兩半是不同的石塊；牆面再切成一段一段、各自錯開，裂縫青苔不會排成一列
     const R2 = S.rng(11), cols = ['#d9bd92', '#cfb084', '#dcc39b', '#c9a879', '#d4b78b', '#d0b48a'];
     g.fillStyle = '#c2a57e'; g.fillRect(0, 0, w, h);   // 灰縫用暖色，不要像髒掉
-    const rows = 10, rh = h / rows;
+    const rows = 20, rh = h / rows;
     for (let r = 0; r < rows; r++) { let x = -R2() * 60; while (x < w) { const sw = 70 + R2() * 90, c = cols[Math.floor(R2() * cols.length)];
       const pad = 5, x0 = x + pad, y0 = r * rh + pad, ww = sw - pad * 2, hh = rh - pad * 2;
       for (const ox of [-w, 0, w]) { g.fillStyle = S.shade(c, 0.78); rr(g, x0 + ox + 3, y0 + 3, ww, hh, 10); g.fill(); g.fillStyle = S.mix(c, '#fff6e0', 0.35); rr(g, x0 + ox - 1, y0 - 1, ww, hh, 10); g.fill(); g.fillStyle = c; rr(g, x0 + ox + 1, y0 + 1, ww - 2, hh - 2, 10); g.fill();
@@ -46,7 +46,7 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
         if (crack) { g.strokeStyle = 'rgba(100,75,50,0.5)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x + ox + 8, y + 20); g.lineTo(x + ox + 30, y + 30); g.lineTo(x + ox + 52, y + 50); g.stroke(); }
         if (moss) { g.fillStyle = 'rgba(96,128,60,0.45)'; g.fillRect(x + ox + 3, y + 59, 58, 4); } } }   // 磚縫長青苔
   }, true);
-  stoneTex.repeat.set(0.25, 0.25); paverTex.repeat.set(1, 1);
+  stoneTex.repeat.set(0.25, 0.125); paverTex.repeat.set(1, 1);
   // 第二輪貼圖：筒瓦、灰泥牆、垂藤葉子、布旗、柔光、接觸陰影
   const tileTex = tex(512, 512, (g, w, h) => {   // 10×8 片瓦一張（重複得比較不明顯）；偶爾有新補的瓦（偏亮偏橘）、長青苔的舊瓦、缺一片露出底下木板
     g.fillStyle = '#b9a996'; g.fillRect(0, 0, w, h); const rows = 8, cols = 10, rh = h / rows, cw = w / cols, R3 = S.rng(41);
@@ -94,7 +94,15 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
   }, true);
   const rockTex = tex(256, 256, (g, w, h) => { const R3 = S.rng(81); g.fillStyle = '#b4ab9c'; g.fillRect(0, 0, w, h); for (let i = 0; i < 900; i++) { const v = 150 + R3() * 70 | 0; g.fillStyle = `rgba(${v},${v - 6},${v - 14},0.5)`; g.beginPath(); g.arc(R3() * w, R3() * h, 1 + R3() * 5, 0, 7); g.fill(); } g.strokeStyle = 'rgba(70,60,50,0.4)'; g.lineWidth = 1.5; for (let i = 0; i < 6; i++) { let x = R3() * w, y = R3() * h; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 5; k++) { x += (R3() - 0.5) * 30; y += (R3() - 0.5) * 30; g.lineTo(x, y); } g.stroke(); } }, true);
   const waterFrontTex = tex(64, 256, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(110,190,196,0.92)'); gr.addColorStop(0.35, 'rgba(60,140,150,0.95)'); gr.addColorStop(1, 'rgba(30,90,105,1)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,0.18)'; for (let y = 10; y < h; y += 22) g.fillRect(0, y, w, 2); });
-  const flagTex = () => tex(128, 64, (g, w, h) => { g.fillStyle = '#d8463a'; g.fillRect(0, 0, w, h); g.fillStyle = '#f6c45a'; g.fillRect(0, 0, w, 6); g.fillRect(0, h - 6, w, 6); g.fillStyle = '#fff4dc'; g.font = 'bold 40px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('心', w * 0.32, h / 2 + 2); });   // 船旗：紅底、金邊、一個「心」字
+  const rippleTex = tex(256, 256, (g, w, h) => {   // 水波紋：橫向長短不一的亮紋、暗紋（白底，乘上水色）
+    const R2 = S.rng(57); g.fillStyle = '#e9eef0'; g.fillRect(0, 0, w, h);
+    for (let k = 0; k < 90; k++) { const x = R2() * w, y = R2() * h, lw = 10 + R2() * 46, lh = 1.5 + R2() * 2.5, bright = R2() < 0.55;
+      for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) { g.fillStyle = bright ? 'rgba(255,255,255,0.75)' : 'rgba(150,170,180,0.45)'; g.beginPath(); g.ellipse(x + ox, y + oy, lw, lh, 0, 0, 7); g.fill(); } }
+  }, true);
+  const waterNear = () => S.mix('#2f8796', mood.sky[3] || mood.sky[2], 0.12 + mood.dusk * 0.12), waterFar = () => S.mix(S.mix('#5fb4c2', mood.sky[2], 0.45), '#ffffff', 0.08);
+  const waterTexs = [];
+  const glowStrip = tex(64, 128, (g, w, h) => { const id = g.createImageData(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const ax = Math.exp(-(((x / w - 0.5) / 0.2) ** 2)), v = y / h, ay = Math.min(1, v / 0.25) * Math.min(1, (1 - v) / 0.2), a = Math.round(255 * ax * ay), k = (y * w + x) * 4; id.data[k] = id.data[k + 1] = id.data[k + 2] = a; id.data[k + 3] = 255; } g.putImageData(id, 0, 0); });   // 中間亮、四邊慢慢淡掉的遮罩（不會有硬邊）
+  const flagTex = () => tex(128, 64, (g, w, h) => { g.fillStyle = '#d8463a'; g.fillRect(0, 0, w, h); g.fillStyle = '#f6c45a'; g.fillRect(0, 0, w, 6); g.fillRect(0, h - 6, w, 6); g.fillStyle = '#fff4dc'; g.font = 'bold 40px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('心', w * 0.68, h / 2 + 2); });   // 船旗：紅底、金邊、一個「心」字，字放在靠桅桿那半邊（窄的那頭不會切到字）
   const nameTex = (txt) => tex(256, 64, (g, w, h) => { g.fillStyle = '#5a3a22'; rr(g, 2, 2, w - 4, h - 4, 10); g.fill(); g.strokeStyle = '#d8b880'; g.lineWidth = 3; rr(g, 6, 6, w - 12, h - 12, 8); g.stroke(); g.fillStyle = '#fff1d6'; g.font = 'bold 38px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, w / 2, h / 2 + 2); });
   function addGlow(parent, x, y, z, s, a) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: '#ffd28a', transparent: true, opacity: a, depthWrite: false })); sp.scale.set(s, s, 1); sp.position.set(x, y, z); parent.add(sp); return sp; }
 
@@ -117,6 +125,7 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
   function build(L, lv) {
     solids = [];
     if (!baseTex) baseTex = new Set(allTex);
+    waterTexs.length = 0;
     if (built) { scene.remove(built.root); built.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.shadow && o.shadow.map) { o.shadow.map.dispose(); o.shadow.map = null; }   // 太陽的陰影貼圖每關一張，不丟會一直累積（重玩幾輪就吃掉幾百 MB）
       const ms = o.material ? [].concat(o.material) : []; for (const m of ms) if (m.map && !baseTex.has(m.map)) m.map.dispose(); }); if (scene.background && scene.background.dispose) scene.background.dispose(); }   // 換關：舊網格和貼圖都還給顯示卡（共用的貼圖下次用到會自己重新上傳）
     mood = S.MOODS[((lv % S.MOODS.length) + S.MOODS.length) % S.MOODS.length];
@@ -133,11 +142,14 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
     sun.shadow.mapSize.set(2048, 2048); const sc = sun.shadow.camera; sc.left = -16; sc.right = 16; sc.top = 12; sc.bottom = -12; sc.near = 1; sc.far = 80; sun.shadow.bias = -0.0008; sun.shadow.radius = 4; sun.shadow.normalBias = 0.02;
     root.add(sun); root.add(sun.target);
     // 地形：正面（每一列連續的一段一塊）、頂面、左右側面，各合併成一個網格
-    const front = [], top = [], side = [];
+    const front = [], top = [], side = [], RW = S.rng(71 + lv);
     const quad = (arr, a, b, c, d, uv) => arr.push([a, b, c, d, uv]);
     for (let r = 1; r < L.H; r++) { let c = 0; while (c < L.W) { if (!at(c, r)) { c++; continue; } let e = c; while (e + 1 < L.W && at(e + 1, r)) e++;
-      const y0 = -r - 1, y1 = -r; const ou = (r * 1.37 + c * 0.61) % 4;   // 每一列起點錯開，花紋不會上下對齊
-      quad(front, [c, y0, Z_FRONT], [e + 1, y0, Z_FRONT], [e + 1, y1, Z_FRONT], [c, y1, Z_FRONT], [c + ou, y0, e + 1 + ou, y1]); c = e + 1; } }
+      const y0 = -r - 1, y1 = -r;
+      const ov = Math.floor(RW() * 20) * 0.4; let u = RW() * 8, dir = RW() < 0.5 ? 1 : -1;   // 每一列從石塊圖不同的一排開始（灰縫照樣對齊）
+      for (let a = c; a < e + 1;) { const b = Math.min(e + 1, a + 1.5 + RW() * 2.5), u2 = u + dir * (b - a);   // 每 1.5～4 公尺換方向讀石塊圖：接縫兩邊石塊是連著的（鏡射），整面牆不會有固定週期
+        quad(front, [a, y0, Z_FRONT], [b, y0, Z_FRONT], [b, y1, Z_FRONT], [a, y1, Z_FRONT], [u, y0 + ov, u2, y1 + ov]); u = u2; dir = -dir; a = b; }
+      c = e + 1; } }
     for (let r = 1; r < L.H; r++) for (let c = 0; c < L.W; c++) {
       if (!at(c, r)) continue; const y = -r;
       if (!at(c, r - 1)) quad(top, [c, y, Z_FRONT], [c + 1, y, Z_FRONT], [c + 1, y, Z_BACK], [c, y, Z_BACK], [c, Z_BACK, c + 1, Z_FRONT]);
@@ -163,16 +175,16 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
     merged(trims, ([x, y, z, w, h, d]) => new THREE.BoxGeometry(w, h, d).translate(x, y, z), M('#e8d6b0'));
     merged(parapet, ([x, y, z, w, h, d]) => new THREE.BoxGeometry(w, h, d).translate(x, y, z), M('#dcc49a'));
     merged(grass, ([x, y, z, w, h, d]) => new THREE.BoxGeometry(w, h, d).translate(x, y, z), M('#8fbf55'), false);
-    // 草叢、小花（頂面後半，合併）
-    const bushes = [], flowers = [];
-    for (let r = 1; r < L.H; r++) for (let c = 0; c < L.W; c++) if (at(c, r) && !at(c, r - 1) && RV() < 0.28) { const x = c + 0.2 + RV() * 0.6, z = Z_BACK + 0.25 + RV() * 0.35, s = 0.16 + RV() * 0.1; bushes.push([x, -r + s * 0.6, z, s]); if (RV() < 0.6) for (let q = 0; q < 3; q++) flowers.push([x + (RV() - 0.5) * s * 1.4, -r + s * 1.05 + RV() * 0.05, z + s * 0.5]); }
-    merged(bushes, ([x, y, z, s]) => new THREE.IcosahedronGeometry(s, 1).scale(1.3, 0.8, 1).translate(x, y, z), M('#6fa743', { flatShading: true }), true);
-    merged(flowers, ([x, y, z]) => new THREE.IcosahedronGeometry(0.035, 0).translate(x, y, z), M(['#ffffff', '#ffd24a', '#ff8fb8'][lv % 3]), false);
     // 後排街屋（在台階後面、地面那一列上；一棟一棟不一樣）＋山坡上的山城＋燈塔
     let canal = null; if (L.boat) { let c0 = L.W, c1 = -1; for (let c = 0; c < L.W; c++) if (!at(c, 12)) { c0 = Math.min(c0, c); c1 = Math.max(c1, c); } if (c1 >= 0) canal = { c0, c1 }; }
     const town = new THREE.Group(); root.add(town); buildTown(town, L, lv, canal); bake(town); wallFeatures(root, L, at);   // 街屋、山城、燈塔都不會動：同一種材質併成一個網格，繪製次數少很多
     // 機關
     const props = buildProps(root, L, at, canal);
+    // 草叢、小花（頂面後半，合併）：放在機關後面算，碰到天秤柱、門樓、開關、木箱、巨石路線的就不種
+    const bushes = [], flowers = [];
+    for (let r = 1; r < L.H; r++) for (let c = 0; c < L.W; c++) if (at(c, r) && !at(c, r - 1) && RV() < 0.28) { const x = c + 0.2 + RV() * 0.6, z = Z_BACK + 0.25 + RV() * 0.35, s = 0.16 + RV() * 0.1; const bb = new THREE.Box3(new THREE.Vector3(x - s * 1.3, -r, z - s), new THREE.Vector3(x + s * 1.3, -r + s * 1.2, z + s)); if (solids.some((q) => q.b.intersectsBox(bb))) continue; solids.push({ tag: '草叢', b: bb }); bushes.push([x, -r + s * 0.6, z, s]); if (RV() < 0.6) for (let q = 0; q < 3; q++) flowers.push([x + (RV() - 0.5) * s * 1.4, -r + s * 1.05 + RV() * 0.05, z + s * 0.5]); }
+    merged(bushes, ([x, y, z, s]) => new THREE.IcosahedronGeometry(s, 1).scale(1.3, 0.8, 1).translate(x, y, z), M('#6fa743', { flatShading: true }), true);
+    merged(flowers, ([x, y, z]) => new THREE.IcosahedronGeometry(0.035, 0).translate(x, y, z), M(['#ffffff', '#ffd24a', '#ff8fb8'][lv % 3]), false);
     // 人偶
     const dolls = new Map();
     root.updateMatrixWorld(true);
@@ -269,7 +281,8 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
     const gaps = [];
     for (let i = 0; i + 1 < fronts.length; i++) { const a = fronts[i], b = fronts[i + 1], gap = b.x0 - a.x1; if (gap < 1.6 || (canal && a.x1 < canal.c1 + 1 && b.x0 > canal.c0)) continue; gaps.push({ a, b, gap, x0: a.x1 + 0.18, x1: b.x0 - 0.18, fz: Math.min(a.fz, b.fz) }); }
     for (const G2 of gaps) { if (RT() < 0.3) { G2.free = true; continue; }   // 這塊空地留給圍籬或路燈
-      const room = G2.x1 - G2.x0, cr = Math.min(0.6, room / 2 - 0.1), tx = (G2.x0 + G2.x1) / 2, tz = G2.fz - 0.2, tr = new THREE.Group(); tr.position.set(tx, ground, tz); root.add(tr);   // 樹冠整個在兩棟中間（扣掉屋簷出挑），往巷子裡退一點
+      const room = G2.x1 - G2.x0, cr = Math.min(0.55, (room / 2 - 0.3) / 1.25);   if (cr < 0.3) { G2.free = true; continue; }   // 樹冠離兩邊屋簷至少 0.3 公尺，看得出空隙
+      const tx = (G2.x0 + G2.x1) / 2, tz = G2.fz - 0.2, tr = new THREE.Group(); tr.position.set(tx, ground, tz); root.add(tr);   // 樹冠整個在兩棟中間（扣掉屋簷出挑），往巷子裡退一點
       solid('樹', tx - cr * 1.25, tx + cr * 1.25, ground, ground + 1.45 + cr, tz - cr, tz + cr * 1.1);
       const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 1.15, 7), trunkM); trunk.position.y = 0.57; trunk.castShadow = true; tr.add(trunk); for (const [bx, by] of [[-0.12, 0.95], [0.1, 1.05]]) { const br = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.035, 0.4, 5), trunkM); br.position.set(bx, by, 0); br.rotation.z = -bx * 4; tr.add(br); }
       const seedT = Math.floor(tx * 7.13); for (let q = 0; q < 4; q++) { const a = q * 1.7 + seedT, rr2 = cr * (q ? 0.62 : 0.85), bl = new THREE.Mesh(leafBlob(rr2, seedT + q), q % 2 ? crown2 : crownM); bl.position.set(q ? Math.cos(a) * cr * 0.42 : 0, 1.4 + (q ? Math.sin(a * 1.3) * cr * 0.25 + cr * 0.1 : 0), q ? Math.sin(a) * cr * 0.3 : 0); bl.castShadow = true; tr.add(bl); }
@@ -291,7 +304,12 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
       const lp = new THREE.Group(); lp.position.set(G2.x0 + 0.15, ground, fz2 - 0.35); root.add(lp); box(0.06, 1.6, 0.06, M('#2f2a26'), 0, 0.8, 0, lp); box(0.3, 0.04, 0.04, M('#2f2a26'), 0.12, 1.55, 0, lp); const gl3 = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.07, 0.2, 6), new THREE.MeshBasicMaterial({ color: '#ffe2a0' })); gl3.position.set(0.24, 1.42, 0); lp.add(gl3); lp.updateMatrixWorld(true); solidObj('路燈', lp); }
     for (const f of fronts) contactStrip(root, (f.x0 + f.x1) / 2, ground + 0.011, f.fz + 0.16, f.x1 - f.x0 + 0.1);   // 牆腳的接觸陰影
     // 每關自己的街景：五關不要長得一樣（清晨修房子、正午採石場、午後傳燈的燈串、黃昏市集、傍晚港口）
+    const keepX = [];   // 天秤柱、吊繩、柵門、門樓、開關正後方不擺主題擺設（從前面看會被柱子切成兩半）
+    if (L.panL.length && L.panR.length) { const lx = L.panL[0].x + L.panL.length / 2, rx = L.panR[0].x + L.panR.length / 2; keepX.push([(lx + rx) / 2, 1.0], [lx, 0.45], [rx, 0.45]); }
+    if (L.gate.length) keepX.push([L.gate[0].c + 0.5, 0.9]); if (L.doorX >= 0) keepX.push([L.doorX + 0.5, 1.4]); if (L.lever) keepX.push([L.lever.x + 0.5, 0.7]);
     const tryPut = (tag, g, bump) => { g.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(g).expandByScalar(0.04);
+      if (keepX.some(([kx, hw]) => bb.max.x > kx - hw && bb.min.x < kx + hw)) { root.remove(g); return false; }
+      if (bump === 'x') for (let i = solids.length - 1; i >= 0; i--) { const q = solids[i]; if (q.tag === '街道物件' && q.o && q.b.max.x > bb.min.x - 0.3 && q.b.min.x < bb.max.x + 0.3) { q.o.parent.remove(q.o); if (q.o.userData.shadow) root.remove(q.o.userData.shadow); solids.splice(i, 1); } }   // 從前面看會疊在一起的小東西也搬走（不只真的碰到的）
       if (bump) for (let i = solids.length - 1; i >= 0; i--) { const q = solids[i]; if (q.tag === '街道物件' && q.o && q.b.intersectsBox(bb)) { q.o.parent.remove(q.o); if (q.o.userData.shadow) root.remove(q.o.userData.shadow); solids.splice(i, 1); } }   // 主題擺設比一般木箱盆栽重要：擋到就把小東西搬走
       if (solids.some((q) => q.b.intersectsBox(bb))) { root.remove(g); return false; } solidObj(tag, g); return true; };
     const grp = (x, z, ry = 0) => { const g = new THREE.Group(); g.position.set(x, ground, z); g.rotation.y = ry; root.add(g); return g; };
@@ -309,21 +327,21 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
         const lg = grp((a.x1 + b.x0) / 2, Math.max(a.fz, b.fz) - 0.35), span = b.x0 - a.x1 + 0.3; box(span, 0.015, 0.015, M('#efe6d4'), 0, 2.4, 0, lg, false);
         ['#f4f1ea', '#9fc4e0', '#f2b6b6', '#f6dc8a'].forEach((c, k) => { if (k * 0.34 + 0.3 > span) return; box(0.28, k % 2 ? 0.4 : 0.32, 0.012, M(c, { side: THREE.DoubleSide }), -span / 2 + 0.25 + k * 0.34, k % 2 ? 2.2 : 2.24, 0, lg, false); }); }
     } else if (lv % 5 === 1) {   // 正午：採石場邊的街，切好的石塊堆、木頭吊架、裝石頭的推車、碎石
-      const xs = fronts.filter((f) => !inCanal(f.x0, f.x1)).map((f) => ({ x: mid(f), z: f.fz + 1.75 })), RQ = S.rng(5);
+      const xs = fronts.slice(0, -1).map((f, i) => ({ x: (f.x1 + fronts[i + 1].x0) / 2, z: Z_BACK - 0.75, room: fronts[i + 1].x0 - f.x1 })).filter((p) => !inCanal(p.x, p.x)), RQ = S.rng(5);   // 採石場的東西擺在巷口（不擋窗台和門口的盆栽）
       xs.forEach((p, i) => { if (i % 2 === 0) { const sg = grp(p.x + (RQ() - 0.5) * 0.6, p.z, (RQ() - 0.5) * 0.3);   // 石塊堆：下兩塊上一塊，有切痕
-          box(0.8, 0.48, 0.55, stoneB, -0.42, 0.24, 0, sg); box(0.72, 0.46, 0.55, stoneD, 0.4, 0.23, 0.03, sg); box(0.74, 0.42, 0.52, M('#d6c4a0'), 0.02, 0.69, -0.02, sg).rotation.y = 0.12; box(0.4, 0.3, 0.4, stoneD, 1.0, 0.15, 0.2, sg).rotation.y = -0.3;
-          if (!tryPut('石塊', sg)) return; blob(root, sg.position.x, ground + 0.012, sg.position.z, 1.4, 0.4); }
+          box(0.7, 0.4, 0.5, stoneB, -0.36, 0.2, 0, sg); box(0.64, 0.38, 0.5, stoneD, 0.34, 0.19, 0.03, sg); box(0.62, 0.32, 0.46, M('#d6c4a0'), 0.0, 0.56, -0.02, sg).rotation.y = 0.12;
+          if (!tryPut('石塊', sg, 'x')) return; blob(root, sg.position.x, ground + 0.012, sg.position.z, 1.4, 0.4); }
         else if (i % 4 === 1) { const cg = grp(p.x, p.z - 0.1);   // 推車
           box(0.9, 0.08, 0.5, wood('#8a5a3a'), 0, 0.38, 0, cg); for (const sx of [-1, 1]) box(0.9, 0.22, 0.04, wood('#9a6a42'), 0, 0.5, sx * 0.25, cg); box(0.04, 0.22, 0.5, wood('#9a6a42'), -0.45, 0.5, 0, cg);
           for (const sx of [-1, 1]) { const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.05, 12), M('#5a3f28')); wh.rotation.x = Math.PI / 2; wh.position.set(0.05, 0.2, sx * 0.29); cg.add(wh); }
           for (const sx of [-1, 1]) box(0.6, 0.04, 0.04, wood(), 0.72, 0.42, sx * 0.18, cg, false);
           for (let k = 0; k < 5; k++) { const r = new THREE.Mesh(new THREE.IcosahedronGeometry(0.12 + (k % 2) * 0.04, 0), M(k % 2 ? '#bda983' : '#a8956f', { flatShading: true })); r.position.set(-0.28 + k * 0.14, 0.55 + (k % 2) * 0.06, (k % 3 - 1) * 0.1); cg.add(r); }
-          tryPut('推車', cg); }
+          tryPut('推車', cg, 'x'); }
         else { const kg = grp(p.x, p.z - 0.6);   // 木頭三腳吊架＋吊著一塊石頭
           const apex = new THREE.Vector3(0, 2.45, 0); for (const [fx, fz] of [[-0.6, 0.35], [0.6, 0.35], [0, -0.55]]) { const foot = new THREE.Vector3(fx, 0, fz), dir = apex.clone().sub(foot), len = dir.length(), leg = box(0.06, len + 0.1, 0.06, wood('#8a6440'), (fx + apex.x) / 2, apex.y / 2, (fz + apex.z) / 2, kg); leg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize()); }   // 三支腳從地上斜斜收到頂點（以前各自轉，看起來像散掉的棍子）
           box(0.14, 0.1, 0.14, wood('#5a3f28'), 0, 2.45, 0, kg);
           box(0.012, 1.0, 0.012, M('#6a5a48'), 0, 1.85, 0, kg, false); box(0.34, 0.26, 0.3, stoneB, 0, 1.25, 0, kg);
-          tryPut('吊架', kg); } });
+          tryPut('吊架', kg, 'x'); } });
       for (let k = 0; k < 14; k++) { const x = -4 + RQ() * (L.W + 8), z = streetZ(0.4 + RQ() * 2.4); if (inCanal(x, x)) continue; const r = new THREE.Mesh(new THREE.IcosahedronGeometry(0.05 + RQ() * 0.06, 0), M('#b8a580', { flatShading: true })); r.position.set(x, ground + 0.03, z); root.add(r); }   // 碎石
     } else if (lv % 5 === 2) {   // 午後：傳燈。屋子之間拉一串一串的紅燈籠，路邊有燈籠架
       const lanternM = M('#d8463a', { emissive: '#ff6a3a', emissiveIntensity: 0.25 + mood.dusk * 0.5 }), capM = M('#3a2a1c'), ropeM = M('#4a3a2c');
@@ -337,26 +355,27 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
           px = x; py = y; pz = z; } }
       fronts.forEach((f, i) => { if (i % 3 !== 1 || inCanal(f.x0, f.x1)) return; const sg = grp(f.x1 - 0.2, f.fz + 1.3);   // 燈籠架
         box(0.07, 1.5, 0.07, wood('#6b4a32'), 0, 0.75, 0, sg); box(0.4, 0.05, 0.05, wood('#6b4a32'), 0.16, 1.45, 0, sg); const ln = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), lanternM); ln.scale.y = 1.3; ln.position.set(0.3, 1.2, 0); sg.add(ln);
-        box(0.14, 0.04, 0.14, capM, 0.3, 1.41, 0, sg, false); box(0.3, 0.06, 0.3, stoneD, 0, 0.03, 0, sg); tryPut('燈籠架', sg); });
+        box(0.14, 0.04, 0.14, capM, 0.3, 1.41, 0, sg, false); box(0.3, 0.06, 0.3, stoneD, 0, 0.03, 0, sg); tryPut('燈籠架', sg, 'x'); });
     } else if (lv % 5 === 3) {   // 黃昏：市集。帆布攤子、成箱的水果、一具老秤
       const cloth = ['#c0473a', '#3b7fa8', '#d9a23a', '#4f8a4a'], fruit = ['#e8553c', '#f0b020', '#7fbf4a', '#b04a7a'];
-      fronts.forEach((f, i) => { if (i % 2 || inCanal(f.x0, f.x1)) return; const sg = grp(mid(f) + 0.2, f.fz + 1.5), c = cloth[i % 4];
+      let lastStall = -9; fronts.forEach((f, i) => { if (i - lastStall < 2 || inCanal(f.x0, f.x1)) return; const sg = grp(mid(f) + 0.2, f.fz + 1.5), c = cloth[i % 4];
         for (const sx of [-0.65, 0.65]) for (const sz of [-0.3, 0.3]) box(0.05, 1.35, 0.05, wood('#7a5434'), sx, 0.67, sz, sg);
         const roof = box(1.5, 0.04, 0.85, M(S.mix(c, '#d8ccb4', 0.2)), 0, 1.4, 0, sg); roof.rotation.x = -0.12; for (let k = 0; k < 4; k++) box(1.5 / 4 - 0.02, 0.15, 0.01, M(k % 2 ? '#f4ead8' : S.mix(c, '#d8ccb4', 0.2)), -0.56 + k * 0.375, 1.28, 0.44, sg, false);
         box(1.3, 0.06, 0.6, wood('#9a6a42'), 0, 0.7, 0.02, sg); box(1.3, 0.62, 0.04, wood('#8a5a3a'), 0, 0.37, 0.3, sg);
         for (let k = 0; k < 3; k++) { box(0.36, 0.14, 0.3, wood('#b8895a'), -0.42 + k * 0.42, 0.8, 0.05, sg); for (let q = 0; q < 4; q++) { const fr = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), M(fruit[(i + k) % 4])); fr.position.set(-0.52 + k * 0.42 + (q % 2) * 0.12, 0.9, (q < 2 ? -0.04 : 0.1)); sg.add(fr); } }
         if (i % 4 === 0) { const sc = new THREE.Group(); sc.position.set(0.5, 0.73, -0.15); sg.add(sc); box(0.04, 0.4, 0.04, M('#8a6a3a'), 0, 0.2, 0, sc, false); box(0.5, 0.025, 0.025, M('#8a6a3a'), 0, 0.4, 0, sc, false);   // 老秤（呼應天秤）
           for (const sx of [-1, 1]) { const pan = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.07, 0.03, 10), M('#c9a24a')); pan.position.set(sx * 0.22, 0.26, 0); sc.add(pan); } }
-        if (tryPut('攤子', sg)) blob(root, sg.position.x, ground + 0.012, sg.position.z, 1.9, 0.38); });
+        if (tryPut('攤子', sg, 'x')) { lastStall = i; blob(root, sg.position.x, ground + 0.012, sg.position.z, 1.9, 0.38); } });   // 攤子不擺在相鄰兩棟前面；被天秤擋住的那棟換下一棟
     } else if (canal) {   // 傍晚：港口。運河兩岸是石砌碼頭，後面接到海；岸邊有繫船柱、漁網、木箱、停著的小船，海上有帆船
       const qz0 = Z_BACK - 0.02, qz1 = Z_BACK - 16.4, qx0 = canal.c0, qx1 = canal.c1 + 1;
       for (const [qx, dir] of [[qx0, -1], [qx1, 1]]) { const qg = grp(qx + dir * 0.3, (qz0 + qz1) / 2); box(0.6, 0.42, qz0 - qz1, stoneB, 0, -0.21, 0, qg); box(0.64, 0.06, qz0 - qz1, M('#d9c8a4'), 0, 0.03, 0, qg);   // 碼頭邊的石岸
         for (let k = 0; k < 7; k++) { const z = qz0 - 1.2 - k * 2.2, bl = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.3, 10), M('#3a3330')); bl.position.set(qx + dir * 0.1, ground + 0.15, z); root.add(bl); const cp = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), M('#3a3330')); cp.position.set(qx + dir * 0.1, ground + 0.3, z); root.add(cp); } }
-      const boatAt = (x, z, len, col, sail) => { const bg = grp(x, z, 0); bg.position.y = WATER_Y - 0.02; const hs = new THREE.Shape(); hs.moveTo(-len / 2, 0.32); hs.lineTo(len / 2 + 0.15, 0.32); hs.quadraticCurveTo(len / 2, 0, len / 2 - 0.4, -0.05); hs.lineTo(-len / 2 + 0.25, -0.05); hs.quadraticCurveTo(-len / 2, 0.05, -len / 2, 0.32);
-        const hull = new THREE.Mesh(new THREE.ExtrudeGeometry(hs, { depth: len * 0.32, bevelEnabled: false }), M(col)); hull.position.z = -len * 0.16; bg.add(hull); box(len * 0.85, 0.04, len * 0.3, wood('#a77a4c'), 0.05, 0.22, 0, bg, false);
+      const boatAt = (x, z, len, col, sail) => { const bg = grp(x, z, 0); bg.position.y = WATER_Y + 0.06;   // 浮在水面上（原本壓太低，加上水面半透明，看起來像沉在水裡）
+        const hs = new THREE.Shape(); hs.moveTo(-len / 2, 0.32); hs.lineTo(len / 2 + 0.15, 0.32); hs.quadraticCurveTo(len / 2, 0, len / 2 - 0.4, -0.05); hs.lineTo(-len / 2 + 0.25, -0.05); hs.quadraticCurveTo(-len / 2, 0.05, -len / 2, 0.32);
+        const hull = new THREE.Mesh(new THREE.ExtrudeGeometry(hs, { depth: len * 0.32, bevelEnabled: false }), M(col)); hull.position.z = -len * 0.16; bg.add(hull); box(len * 0.85, 0.04, len * 0.3, wood('#a77a4c'), 0.05, 0.22, 0, bg, false); box(len * 0.98, 0.05, 0.012, M('#f4ead8'), 0.05, 0.24, len * 0.165, bg, false);   // 船身一條白邊
         if (sail) { box(0.06, len * 1.1, 0.06, wood('#6b4a32'), 0, 0.3 + len * 0.55, 0, bg); const sl = new THREE.Shape(); sl.moveTo(0.05, 0.45); sl.lineTo(0.05, 0.35 + len * 1.05); sl.lineTo(len * 0.5, 0.45); const sm = new THREE.Mesh(new THREE.ShapeGeometry(sl), M('#f4ead8', { side: THREE.DoubleSide })); bg.add(sm); }
         return bg; };
-      const RB = S.rng(41); [[qx0 + 2.5, Z_BACK - 1.6, 1.6, '#4f7f9a'], [qx1 - 3, Z_BACK - 3.2, 1.8, '#a9493a'], [qx0 + 7, Z_BACK - 6.5, 1.5, '#e8d6b8']].forEach(([x, z, l, c]) => { const bg = boatAt(x, z, l, c, false); bg.rotation.y = (RB() - 0.5) * 0.5; tryPut('停的小船', bg); });
+      const RB = S.rng(41); [[qx0 + 2.5, Z_BACK - 1.6, 1.6, '#3f8fc0'], [qx1 - 3, Z_BACK - 3.2, 1.8, '#c2553f'], [qx0 + 7, Z_BACK - 6.5, 1.5, '#f0e2c4']].forEach(([x, z, l, c]) => { const bg = boatAt(x, z, l, c, false); bg.rotation.y = (RB() - 0.5) * 0.5; tryPut('停的小船', bg); });
       [[qx0 + 5, -22, 2.6], [qx1 + 8, -30, 3.2], [qx0 - 14, -27, 2.4]].forEach(([x, z, l], k) => boatAt(x, z, l, ['#a9493a', '#4f7f9a', '#6b4a32'][k], true));   // 海上的帆船
       const sideStuff = [[qx0 - 1.2, Z_BACK - 1.4], [qx1 + 1.4, Z_BACK - 2.2], [qx0 - 2.2, Z_BACK - 2.6]];
       sideStuff.forEach(([x, z], k) => { const sg = grp(x, z, k * 0.4); if (k === 1) { for (let q = 0; q < 3; q++) box(0.4, 0.3, 0.34, wood(q % 2 ? '#a87a4a' : '#8a5a3a'), (q - 1) * 0.42, 0.15, 0, sg); box(0.4, 0.3, 0.34, wood('#9a6a42'), -0.2, 0.45, 0, sg); }
@@ -366,11 +385,12 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
     // 街道（台階後面的石板路，一路到街屋門口）、街屋後面的草地
     const pieces = canal ? [[-30, canal.c0], [canal.c1 + 1, L.W + 30]] : [[-30, L.W + 30]];   // 有運河就分成左右兩段，中間露出水和海
     const lawnM = M(S.mix(mood.hill[0], '#9fc06a', 0.4));
-    for (const [a, b] of pieces) { const sw = b - a, street = new THREE.Mesh(new THREE.PlaneGeometry(sw, 9), new THREE.MeshLambertMaterial({ map: paverTex.clone(), color: '#efe3c8' })); street.material.map.repeat.set(sw / 1.6, 9 / 1.6); street.material.map.needsUpdate = true;
-      street.rotation.x = -Math.PI / 2; street.position.set((a + b) / 2, ground - 0.01, Z_BACK - 4.5); street.receiveShadow = true; root.add(street);
-      const lw = canal ? sw : L.W + 140, ld = canal ? 8 : 60, lawn = new THREE.Mesh(new THREE.PlaneGeometry(lw, ld), lawnM); lawn.rotation.x = -Math.PI / 2; lawn.position.set(canal ? (a + b) / 2 : L.W / 2, ground - 0.03, Z_BACK - 9 - ld / 2 + 0.5); root.add(lawn); }
-    if (canal) { const sea = new THREE.Mesh(new THREE.PlaneGeometry(L.W + 200, 90), new THREE.MeshLambertMaterial({ color: S.mix('#4f9fb3', mood.sky[2], 0.3) })); sea.rotation.x = -Math.PI / 2; sea.position.set(L.W / 2, WATER_Y - 0.01, Z_BACK - 16 - 45); root.add(sea);   // 草地後面是海，山變成海上的島
-      const sx2 = -20 + mood.sun[0] * (L.W + 40), refl = new THREE.Mesh(new THREE.PlaneGeometry(5, 60), new THREE.MeshBasicMaterial({ map: glowTex, color: mood.dusk > 0.5 ? '#ffb46a' : '#fff0c8', transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending }));   // 海面上太陽的倒影：一條亮帶
+    for (const [a, b] of pieces) { const sd = canal ? 15.4 : 9, sw = b - a, street = new THREE.Mesh(new THREE.PlaneGeometry(sw, sd), new THREE.MeshLambertMaterial({ map: paverTex.clone(), color: '#efe3c8' })); street.material.map.repeat.set(sw / 1.6, sd / 1.6); street.material.map.needsUpdate = true;
+      street.rotation.x = -Math.PI / 2; street.position.set((a + b) / 2, ground - 0.01, Z_BACK - sd / 2); street.receiveShadow = true; root.add(street);   // 港口那關：碼頭石板一路鋪到海邊（原本後面是一塊深綠草地）
+      if (canal) continue;
+      const lw = L.W + 140, ld = 60, lawn = new THREE.Mesh(new THREE.PlaneGeometry(lw, ld), lawnM); lawn.rotation.x = -Math.PI / 2; lawn.position.set(L.W / 2, ground - 0.03, Z_BACK - 9 - ld / 2 + 0.5); root.add(lawn); }
+    if (canal) { const st2 = rippleTex.clone(); st2.repeat.set((L.W + 200) / 8, 90 / 8); st2.needsUpdate = true; waterTexs.push(st2); const sea = new THREE.Mesh(new THREE.PlaneGeometry(L.W + 200, 90), new THREE.MeshPhongMaterial({ map: st2, color: waterFar(), specular: mood.dusk > 0.5 ? '#ffcf96' : '#fff4d8', shininess: 22, emissive: new THREE.Color(waterNear()), emissiveIntensity: 0.22 + mood.dusk * 0.2 })); sea.rotation.x = -Math.PI / 2; sea.position.set(L.W / 2, WATER_Y - 0.08, Z_BACK - 16 - 45); sea.userData.noRecv = true; root.add(sea);   // 草地後面是海，山變成海上的島
+      const sx2 = -20 + mood.sun[0] * (L.W + 40), refl = new THREE.Mesh(new THREE.PlaneGeometry(9, 70), new THREE.MeshBasicMaterial({ map: glowTex, color: mood.dusk > 0.5 ? '#ffb46a' : '#fff0c8', transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending }));   // 海面上太陽的倒影：一條亮帶
       refl.rotation.x = -Math.PI / 2; refl.position.set(sx2, WATER_Y + 0.02, Z_BACK - 17 - 30); root.add(refl);
       for (const [a, b] of [[-100, canal.c0 - 0.6], [canal.c1 + 1.6, L.W + 100]]) { const beach = new THREE.Mesh(new THREE.PlaneGeometry(b - a, 1.4), M('#e6d3a8')); beach.rotation.x = -0.35; beach.position.set((a + b) / 2, ground - 0.25, Z_BACK - 17.05); root.add(beach); } }   // 草地到海邊是一條斜沙灘
     // 山坡和山城：圓潤的坡（不再是硬三角），房子一叢一叢聚成小村
@@ -470,14 +490,14 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
     group.traverse((o) => { if (o.isSprite) { const p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3(); o.matrixWorld.decompose(p, q, sc); keep.push([o, p, sc]); return; } if (!o.isMesh) return;
       const mt = o.material, plain = mt.isMeshLambertMaterial && !mt.map && !mt.transparent && mt.side === THREE.FrontSide && mt.fog !== false && (!mt.emissive || mt.emissive.getHex() === 0);
       // 沒貼圖的純色材質全部併成一個（顏色存進頂點），不然一種顏色就是一次繪製
-      const k = plain ? 'vc' + (mt.flatShading ? 'f' : '') + (o.castShadow ? 's' : '') : mt.uuid + (o.castShadow ? 's' : '');
-      if (!bins.has(k)) bins.set(k, { mat: plain ? (vcMats[k] || (vcMats[k] = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: !!mt.flatShading }))) : mt, cast: o.castShadow, geos: [] });
+      const k = (plain ? 'vc' + (mt.flatShading ? 'f' : '') + (o.castShadow ? 's' : '') : mt.uuid + (o.castShadow ? 's' : '')) + (o.userData.noRecv ? 'n' : '');
+      if (!bins.has(k)) bins.set(k, { mat: plain ? (vcMats[k] || (vcMats[k] = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: !!mt.flatShading }))) : mt, cast: o.castShadow, noRecv: !!o.userData.noRecv, geos: [] });
       let g = o.geometry.clone().applyMatrix4(o.matrixWorld); if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
       if (plain) { const n = g.attributes.position.count, col = new Float32Array(n * 3); for (let i = 0; i < n; i++) { col[i * 3] = mt.color.r; col[i * 3 + 1] = mt.color.g; col[i * 3 + 2] = mt.color.b; } g.setAttribute('color', new THREE.BufferAttribute(col, 3)); }
       bins.get(k).geos.push(g); old.push(o); });
     for (const o of old) { o.parent.remove(o); o.geometry.dispose(); }
     group.clear();
-    for (const b of bins.values()) { const m = new THREE.Mesh(mergeGeos(THREE, b.geos), b.mat); m.castShadow = b.cast; m.receiveShadow = true; group.add(m); }
+    for (const b of bins.values()) { const m = new THREE.Mesh(mergeGeos(THREE, b.geos), b.mat); m.castShadow = b.cast; m.receiveShadow = !b.noRecv; group.add(m); }
     for (const [o, p, sc] of keep) { o.position.copy(p); o.scale.copy(sc); group.add(o); }   // 光暈、太陽是 Sprite，不併
   }
 
@@ -489,7 +509,7 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
       const r0 = Math.min(...L.doorRows), r1 = Math.max(...L.doorRows), base = -r1 - 1, x = L.doorX;
       const g = new THREE.Group(); root.add(g);
       const wallH = (r1 + 1) + 2;
-      const tt = stoneTex.clone(); tt.repeat.set(0.25, wallH / 4); tt.needsUpdate = true; const wm = new THREE.MeshLambertMaterial({ map: tt, color: '#efe0c4' });
+      const tt = stoneTex.clone(); tt.repeat.set(0.25, wallH / 8); tt.needsUpdate = true; const wm = new THREE.MeshLambertMaterial({ map: tt, color: '#efe0c4' });
       box(1, wallH, Z_FRONT - Z_BACK + 0.2, wm, x + 0.5, base + wallH / 2, (Z_FRONT + Z_BACK) / 2, g);
       const dh = Math.min(2.3, r1 - r0 + 1 - 0.2), dw = 0.74, zf = Z_FRONT + 0.1;
       const frame = new THREE.Mesh(new THREE.ExtrudeGeometry(archShape(dw + 0.18, dh + 0.1), { depth: 0.1, bevelEnabled: false }), M('#e6d3ab')); frame.position.set(x + 0.5, base, zf - 0.04); g.add(frame);
@@ -523,7 +543,7 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
     if (L.ladder.length) {   // 繩梯：還沒放下時收在牆頂的木箱裡、地上淡淡虛線框；放下來變成木箱台階（跟 2D 一樣）
       const g = new THREE.Group(); root.add(g); P.ladder = { g, crates: [], ghosts: [] };
       const xs = L.ladder.map((q) => q.c), cx = Math.max(...xs), cw = cx + 1; let topR = 1; while (topR < L.H && !at(cw, topR)) topR++;
-      const roll = new THREE.Group(); g.add(roll); box(0.6, 0.36, 0.5, M('#8a5a3a'), cw + 0.45, -topR + 0.18, -0.9, roll); box(0.5, 0.14, 0.14, M('#c9a879'), cw + 0.45, -topR + 0.43, -0.9, roll); blob(roll, cw + 0.45, -topR + 0.012, -0.9, 0.9, 0.35); P.ladder.roll = roll;
+      const roll = new THREE.Group(); g.add(roll); box(0.6, 0.36, 0.5, M('#8a5a3a'), cw + 0.45, -topR + 0.18, -0.9, roll); box(0.5, 0.14, 0.14, M('#c9a879'), cw + 0.45, -topR + 0.43, -0.9, roll); blob(roll, cw + 0.45, -topR + 0.012, -0.9, 0.9, 0.35); P.ladder.roll = roll; roll.updateMatrixWorld(true); solidObj('木箱梯', roll);
       const ct = woodTex.clone(); ct.repeat.set(1, 1); ct.needsUpdate = true; const cm = new THREE.MeshLambertMaterial({ map: ct, color: '#e0a868' }), gm = new THREE.LineBasicMaterial({ color: '#a87445', transparent: true, opacity: 0.75 });
       const dz = Z_FRONT - Z_BACK;
       for (const q of L.ladder) { const c = box(0.98, 0.98, dz, cm, q.c + 0.5, -q.r - 0.5, (Z_FRONT + Z_BACK) / 2, g); c.visible = false; for (const yy of [-0.17, 0.17]) { const b2 = box(0.98, 0.04, 0.02, M('#8a5a2a'), 0, yy, dz / 2 + 0.01, c, false); b2.castShadow = false; } P.ladder.crates.push(c);
@@ -534,7 +554,7 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
       const ph = [R4() * 6, R4() * 6, R4() * 6]; for (let k = 0; k < p.count; k++) { const x = p.getX(k), y = p.getY(k), z = p.getZ(k), n = 1 + 0.09 * Math.sin(x * 3 + ph[0]) * Math.sin(y * 2.6 + ph[1]) + 0.05 * Math.sin(z * 5 + ph[2]); p.setXYZ(k, x * n, y * n, z * n); } geo.computeVertexNormals();
       const rock = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: rockTex, color: '#d8d0c4' })); rock.scale.set(b.w * 0.5, b.h * 0.49, 0.95); rock.castShadow = true; rock.receiveShadow = true; gg.add(rock);
       const moss = new THREE.Mesh(leafBlob(0.5, 33 + i), M('#7fae5e')); moss.scale.set(b.w * 0.55, 0.22, 0.9); moss.position.y = b.h * 0.42; rock.add(moss); moss.scale.divide(rock.scale);
-      blob(gg, 0, -b.h / 2 + 0.012, 0, b.w * 1.3, 0.45); return { gg, rock };
+      blob(gg, 0, -b.h / 2 + 0.012, 0, b.w * 1.3, 0.45); solid('巨石', b.x - 0.2, b.x + b.w + 8, -b.y - b.h, -b.y + 0.1, -0.98, 0.98); return { gg, rock };   // 巨石會往右滾：整條路線都算
     });
     if (L.boat) {   // 同心船：船身木板、甲板、船緣、船頭桅杆和紅旗（到岸前擋著）、船尾欄杆（開船才升起）、船名牌
       const B = L.boat, g = new THREE.Group(); root.add(g);
@@ -545,21 +565,29 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
       box(B.w + 0.56, 0.07, 0.08, M('#c4945e'), B.w / 2, 0.02, 0.78, g); box(B.w + 0.56, 0.07, 0.08, M('#c4945e'), B.w / 2, 0.02, -0.78, g);   // 船緣
       const dt = woodTex.clone(); dt.repeat.set(B.w / 1.2, 1); dt.needsUpdate = true; box(B.w + 0.5, 0.05, 1.5, new THREE.MeshLambertMaterial({ map: dt, color: '#e2b67e' }), B.w / 2, 0.0, 0, g);
       const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.24), new THREE.MeshBasicMaterial({ map: nameTex('同心船'), transparent: true })); plate.position.set(B.w / 2, -0.3, 0.83); g.add(plate);
-      const mast = new THREE.Group(); g.add(mast); box(0.1, 3, 0.1, M('#7a4a24'), B.w - 0.1, 1.5, 0, mast); const fgeo = new THREE.PlaneGeometry(0.7, 0.44, 6, 1); { const fp = fgeo.attributes.position; for (let i = 0; i < fp.count; i++) { const u = (fp.getX(i) + 0.35) / 0.7; fp.setY(i, fp.getY(i) * (1 - u * 0.45)); } }   // 船旗：越往尾端越窄的燕尾旗
-      const flag = new THREE.Mesh(fgeo, new THREE.MeshLambertMaterial({ map: flagTex(), side: THREE.DoubleSide })); flag.position.set(B.w - 0.1 - 0.37, 2.75, 0); flag.rotation.y = Math.PI; mast.add(flag);
+      const mast = new THREE.Group(); g.add(mast); box(0.1, 3, 0.1, M('#7a4a24'), B.w - 0.1, 1.5, 0, mast); const fgeo = new THREE.PlaneGeometry(0.7, 0.44, 6, 1); { const fp = fgeo.attributes.position; for (let i = 0; i < fp.count; i++) { const u = (fp.getX(i) + 0.35) / 0.7; fp.setY(i, fp.getY(i) * (1 - (1 - u) * 0.45)); } }   // 船旗：靠桅桿那頭寬、往外越窄（桅桿在右邊，旗子往左飄）
+      const flag = new THREE.Mesh(fgeo, new THREE.MeshLambertMaterial({ map: flagTex(), side: THREE.DoubleSide })); flag.position.set(B.w - 0.1 - 0.37, 2.75, 0.01);   // 不翻面：從前面看「心」字是正的
+        mast.add(flag);
       const stern = new THREE.Group(); g.add(stern); box(0.1, 0.9, 0.1, M('#7a4a24'), 0.05, 0.45, 0, stern); box(0.5, 0.06, 0.06, M('#7a4a24'), 0.2, 0.75, 0, stern);
-      P.boat = { g, mast, flag, stern };
+      P.boat = { g, mast, flag, stern }; solid('同心船', B.x0 - 0.4, B.x1 + B.w + 0.4, WATER_Y - 0.8, -B.y + 3.2, -0.85, 0.85);
       // 水：運河水面（會起伏、有反光）＋前面看得到的水體；有船的關卡後面接到港口和海
       const c0 = canal.c0, c1 = canal.c1 + 1, ww = c1 - c0;
-      const sg = new THREE.PlaneGeometry(ww, 70, Math.ceil(ww * 3), 1); sg.rotateX(-Math.PI / 2); sg.translate((c0 + c1) / 2, WATER_Y, Z_FRONT + 0.6 - 35);
-      const surf = new THREE.Mesh(sg, new THREE.MeshPhongMaterial({ color: S.mix('#4fa9b3', mood.sky[2], 0.18), specular: '#fff4d8', shininess: 70, transparent: true, opacity: 0.9 })); surf.receiveShadow = true; root.add(surf);
-      const front = new THREE.Mesh(new THREE.PlaneGeometry(ww, 3.5), new THREE.MeshLambertMaterial({ map: waterFrontTex, transparent: true, color: S.mix('#ffffff', mood.sky[2], 0.25) })); front.position.set((c0 + c1) / 2, WATER_Y - 1.75, Z_FRONT + 0.6); root.add(front);
-      const foam = new THREE.Mesh(new THREE.PlaneGeometry(ww, 0.05), new THREE.MeshBasicMaterial({ color: '#fff6e4', transparent: true, opacity: 0.7 })); foam.position.set((c0 + c1) / 2, WATER_Y + 0.004, Z_FRONT + 0.6); root.add(foam);
+      const wl = Z_FRONT + 0.6 - (Z_BACK - 16.3), sg = new THREE.PlaneGeometry(ww, wl, Math.ceil(ww * 3), 16); sg.rotateX(-Math.PI / 2); sg.translate((c0 + c1) / 2, WATER_Y, Z_FRONT + 0.6 - wl / 2);   // 運河水面只鋪到碼頭盡頭，後面接海面（兩片疊在一起會互相閃爍）
+      { const pa = sg.attributes.position, col = new Float32Array(pa.count * 3), near = new THREE.Color(waterNear()), far = new THREE.Color(waterFar()), tmp = new THREE.Color();   // 近的地方深藍綠、越遠越映出天空
+        const sxc = Math.max(c0 + 3, Math.min(-20 + mood.sun[0] * (L.W + 40), c1 - 3)), warm = new THREE.Color(mood.dusk > 0.5 ? '#f0a864' : '#fff1c8');   // 太陽那一側的水面映出暖色夕照
+        for (let i = 0; i < pa.count; i++) { const f = Math.min(1, Math.max(0, (Z_FRONT + 0.6 - pa.getZ(i)) / wl)); tmp.copy(near).lerp(far, Math.pow(f, 0.7)); const sunK = Math.exp(-(((pa.getX(i) - sxc) / 7) ** 2)) * (0.2 + 0.45 * mood.dusk) * (0.35 + 0.65 * f); tmp.lerp(warm, sunK); col.set([tmp.r, tmp.g, tmp.b], i * 3); } sg.setAttribute('color', new THREE.BufferAttribute(col, 3)); }
+      const wt = rippleTex.clone(); wt.repeat.set(ww / 6, wl / 6); wt.needsUpdate = true; waterTexs.push(wt);
+      const surf = new THREE.Mesh(sg, new THREE.MeshPhongMaterial({ map: wt, vertexColors: true, specular: mood.dusk > 0.5 ? '#ffcf96' : '#fff4d8', shininess: 28, emissive: new THREE.Color(waterNear()), emissiveIntensity: 0.22 + mood.dusk * 0.2 })); surf.receiveShadow = false; root.add(surf);   // 水面不接影子（夕陽很低，船的影子會拉成好長的深色斜條）
+      const gl2 = rippleTex.clone(); gl2.repeat.set(1, wl / 4); gl2.needsUpdate = true; waterTexs.push(gl2);   // 夕陽在水上的碎金：一條亮紋帶，跟著波紋漂
+      const glit = new THREE.Mesh(new THREE.PlaneGeometry(4.5, wl), new THREE.MeshBasicMaterial({ map: gl2, alphaMap: glowStrip, color: mood.dusk > 0.5 ? '#d8884a' : '#d8cfa8', transparent: true, opacity: 0.22 + mood.dusk * 0.18, depthWrite: false, blending: THREE.AdditiveBlending }));
+      glit.rotation.x = -Math.PI / 2; glit.position.set(Math.max(c0 + 3, Math.min(-20 + mood.sun[0] * (L.W + 40), c1 - 3)), WATER_Y + 0.05, Z_FRONT + 0.6 - wl / 2); root.add(glit);
+      const ft = tex(64, 256, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); const top = S.shade(waterNear(), 0.85); gr.addColorStop(0, top); gr.addColorStop(0.5, S.shade(top, 0.75)); gr.addColorStop(1, S.shade(top, 0.5)); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,0.06)'; for (let y = 24; y < h; y += 30) g.fillRect(0, y, w, 2); });
+      const front = new THREE.Mesh(new THREE.PlaneGeometry(ww, 3.5), new THREE.MeshBasicMaterial({ map: ft })); front.position.set((c0 + c1) / 2, WATER_Y - 1.75, Z_FRONT + 0.6); root.add(front);   // 前面看得到的水體：上緣跟水面同色，不再有一條白線
       P.water = { surf, base: Float32Array.from(sg.attributes.position.array) };
     }
     if (L.gate.length) {   // 柵門：一整排石柱，最下面是兩扇木門；天秤平了整排沉下去
       const c = L.gate[0].c, r0 = Math.min(...L.gate.map((q) => q.r)), r1 = Math.max(...L.gate.map((q) => q.r)), hh = r1 - r0 + 1, g = new THREE.Group(); root.add(g);
-      const tt = stoneTex.clone(); tt.repeat.set(0.25, hh / 4); tt.needsUpdate = true;
+      const tt = stoneTex.clone(); tt.repeat.set(0.25, hh / 8); tt.needsUpdate = true;
       box(0.82, hh, Z_FRONT - Z_BACK, new THREE.MeshLambertMaterial({ map: tt, color: '#f0e2c6' }), c + 0.5, -r1 - 1 + hh / 2, (Z_FRONT + Z_BACK) / 2, g);
       const dz = Z_FRONT + 0.02, wt = woodTex.clone(); wt.repeat.set(1.2, 0.8); wt.needsUpdate = true; box(0.6, 1.9, 0.06, new THREE.MeshLambertMaterial({ map: wt, color: '#9a6a40' }), c + 0.5, -r1 - 1 + 0.95, dz, g);
       for (const yy of [0.5, 1.45]) box(0.62, 0.07, 0.03, M('#3a3330'), c + 0.5, -r1 - 1 + yy, dz + 0.04, g, false); box(0.02, 1.8, 0.03, M('#4a3020'), c + 0.5, -r1 - 1 + 0.92, dz + 0.035, g, false);
@@ -577,7 +605,7 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
         const hook = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.025, 6, 12), rimM); hook.position.set(cxp, yy + 0.16, Z_BACK + 0.5); pg.add(hook); }   // 繩子掛在盤後緣的銅環上
       bake(pg);   // 秤盤十幾塊併成三個網格
       const lx = L.panL[0].x + L.panL.length / 2, rx = L.panR[0].x + L.panR.length / 2, mx = (lx + rx) / 2, my = -7.2, zb = Z_BACK + 0.35;
-      const post = box(0.2, -my - 12, 0.2, M('#8a5a2a'), mx, (my - 12) / 2, zb, root); box(0.6, 0.12, 0.5, M('#6a4422'), mx, -11.94, zb, root);
+      const post = box(0.2, -my - 12, 0.2, M('#8a5a2a'), mx, (my - 12) / 2, zb, root); box(0.6, 0.12, 0.5, M('#6a4422'), mx, -11.94, zb, root); solid('天秤柱', mx - 0.3, mx + 0.3, -12, my + 0.1, zb - 0.25, zb + 0.25);
       const beam = new THREE.Group(); beam.position.set(mx, my, zb + 0.15); root.add(beam); box(rx - lx + 0.2, 0.12, 0.12, M('#c98a3a'), 0, 0, 0, beam); const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.1, 16), pm); hub.rotation.x = Math.PI / 2; hub.position.z = 0.08; beam.add(hub);
       const ropeM = M('#d8c39a'), ropes = [lx, rx].map(() => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1, 5), ropeM); root.add(m); return m; });
       P.scale = { beam, ropes, lx, rx, mx, my, zb: zb + 0.15 }; void post;
@@ -601,12 +629,12 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
   const ink = new THREE.MeshBasicMaterial({ color: '#1f1a1a' }), blush = new THREE.MeshBasicMaterial({ color: '#f4a9b5' }), white = new THREE.MeshBasicMaterial({ color: '#ffffff' }), sweatM = new THREE.MeshBasicMaterial({ color: '#9fd8f2' });
   function makeDoll(col) {
     const root = new THREE.Group(), tilt = new THREE.Group(), g = new THREE.Group(); root.add(tilt); tilt.add(g); const k = 0.8 / 1.42; g.scale.setScalar(k);
-    const body = new THREE.MeshToonMaterial({ color: new THREE.Color(S.mix(col, '#ffffff', 0.42)), gradientMap: toonGrad });
+    const body = new THREE.MeshToonMaterial({ color: new THREE.Color(S.mix(col, '#ffffff', 0.42)), gradientMap: toonGrad, emissive: new THREE.Color(col), emissiveIntensity: 0.1 + mood.dusk * 0.32 });   // 暗的時段人偶自己帶一點座位色的光：顏色還認得出來
     const m = (geo, mat, x, y, z, p = g) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); p.add(o); return o; };
     m(personGeo, body, 0, 0, 0).castShadow = true;
     const ol = m(personGeo, new THREE.MeshBasicMaterial({ color: S.shade(col, 0.5), side: THREE.BackSide }), 0, -0.01, 0); ol.scale.set(1.06, 1.03, 1.06);
     const shine = m(dotGeo, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.55 }), -0.22, 1.27, 0.25); shine.scale.set(0.1, 0.05, 0.06);   // 頭頂反光
-    const legs = [-1, 1].map((sx) => { const hip = new THREE.Group(); hip.position.set(sx * 0.15, 0.2, 0.02); g.add(hip); m(legGeo, new THREE.MeshToonMaterial({ color: S.shade(col, 0.85), gradientMap: toonGrad }), 0, -0.1, 0, hip); return hip; });
+    const legs = [-1, 1].map((sx) => { const hip = new THREE.Group(); hip.position.set(sx * 0.15, 0.2, 0.02); g.add(hip); m(legGeo, new THREE.MeshToonMaterial({ color: S.shade(col, 0.85), gradientMap: toonGrad, emissive: new THREE.Color(col), emissiveIntensity: 0.08 + mood.dusk * 0.25 }), 0, -0.1, 0, hip); return hip; });
     const arms = [-1, 1].map((sx) => { const sh = new THREE.Group(); sh.position.set(sx * 0.33, 0.6, 0); sh.rotation.z = sx * 0.5; g.add(sh); m(limbGeo, body, 0, -0.14, 0, sh); return sh; });
     const face = new THREE.Group(); g.add(face);
     // 臉上成對的東西（眼睛、反光、開心眼、用力眼、腮紅）各併成一個網格：每個人偶少畫好幾次
@@ -620,7 +648,7 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
     const bigSmile = m(bigSmileGeo, ink, 0, 0.9, 0.49, face); bigSmile.rotation.z = Math.PI;
     const oMouth = m(oGeo, ink, 0, 0.88, 0.49, face), line = m(barGeo, ink, 0, 0.91, 0.49, face); line.scale.x = 1.8;
     const sweat = m(sweatGeo, sweatM, -0.42, 1.12, 0.3);
-    const bandM = new THREE.MeshToonMaterial({ color: col, gradientMap: toonGrad });
+    const bandM = new THREE.MeshToonMaterial({ color: col, gradientMap: toonGrad, emissive: new THREE.Color(col), emissiveIntensity: 0.15 + mood.dusk * 0.4 });
     const band = m(bandGeo, bandM, 0, 1.14, 0); band.rotation.x = Math.PI / 2; band.scale.set(1, 1, 0.9);
     const ribbons = [0, 1].map((o) => { const rb = new THREE.Group(); rb.position.set(-0.4, 1.12, -0.2); g.add(rb); m(ribbonGeo, bandM, -0.12, -0.04 - o * 0.05, 0, rb).rotation.z = 1.2 + o * 0.25; return rb; });   // 頭帶後面兩條飄帶
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.46, 24), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.85 })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.015; root.add(ring); blob(root, 0, 0.012, 0.02, 0.7, 0.3);   // 腳下柔和的接觸陰影
@@ -695,7 +723,8 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
     P.boulders.forEach((o, i) => { const b = L.boulders[i]; o.gg.position.set(b.x + b.w / 2, -b.y - b.h / 2, 0); o.rock.rotation.z = -(b.x - (b.x0 ?? b.x)) / (b.w * 0.5) - b.x * 0.0; o.rock.rotation.z = -b.x / (b.w * 0.5); });
     if (P.boat) { const B = L.boat; P.boat.g.position.set(B.x, -B.y, 0); P.boat.mast.visible = B.x < B.x1; P.boat.stern.visible = (B.moving || B.pauseT > 0) && B.x < B.x1;
       const fp = P.boat.flag.geometry.attributes.position; for (let i = 0; i < fp.count; i++) { const x = fp.getX(i); fp.setZ(i, Math.sin(t * 6 + x * 5) * 0.06 * (0.35 - x)); } fp.needsUpdate = true; }
-    if (P.water) { const pa = P.water.surf.geometry.attributes.position, b0 = P.water.base; for (let i = 0; i < pa.count; i++) pa.setY(i, b0[i * 3 + 1] + Math.sin(t * 2 + b0[i * 3] * 1.3) * 0.025); pa.needsUpdate = true; }
+    if (P.water) { const pa = P.water.surf.geometry.attributes.position, b0 = P.water.base; for (let i = 0; i < pa.count; i++) pa.setY(i, b0[i * 3 + 1] + Math.sin(t * 2 + b0[i * 3] * 1.3) * 0.025 + Math.sin(t * 1.3 + b0[i * 3 + 2] * 0.9) * 0.015); pa.needsUpdate = true; }
+    for (const wt of waterTexs) { wt.offset.x = (t * 0.012) % 1; wt.offset.y = (t * 0.03) % 1; }   // 波紋慢慢往前漂
     if (P.gate) { const tgt = G.gateOpen ? -12 : 0; P.gate.y += (tgt - P.gate.y) * 0.08; P.gate.g.position.y = P.gate.y; P.gate.g.visible = P.gate.y > -11.5; }
     if (P.scale) { const S2 = P.scale, diff = (G.balL || 0) - (G.balR || 0), ang = G.gateOpen ? 0 : Math.max(-0.35, Math.min(0.35, diff * 0.12)); S2.ang = (S2.ang || 0) + (ang - (S2.ang || 0)) * 0.12; S2.beam.rotation.z = -S2.ang;
       [S2.lx, S2.rx].forEach((x, i) => { const dx = x - S2.mx, ex = S2.mx + dx * Math.cos(S2.ang), ey = S2.my + dx * Math.sin(-S2.ang), len = ey + 11.78; const rp = S2.ropes[i]; rp.scale.y = Math.max(0.01, len); rp.position.set(ex, -11.78 + len / 2, S2.zb); }); }
