@@ -210,7 +210,7 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
     }
     const ridge = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, W2 + 0.04, 8), M(S.shade(roofCol, 0.8))); ridge.rotation.z = Math.PI / 2; ridge.position.set(0, y0 + rh + 0.06, 0); ridge.castShadow = true; g.add(ridge);
     const ye = rh * (over / half), sh = new THREE.Shape(); sh.moveTo(-d / 2, 0); sh.lineTo(d / 2, 0); sh.lineTo(d / 2, ye); sh.lineTo(0, rh); sh.lineTo(-d / 2, ye); sh.closePath();
-    for (const sx of [-1, 1]) { const m = new THREE.Mesh(new THREE.ShapeGeometry(sh), wallMat); m.rotation.y = Math.PI / 2; m.position.set(sx * w / 2 * 1.0005, y0, 0); g.add(m); }
+    for (const sx of [-1, 1]) { const m = new THREE.Mesh(new THREE.ShapeGeometry(sh), wallMat); m.rotation.y = sx * Math.PI / 2;   /* 12/24 Steven：左邊那片山牆原本背對外面、被剔除，看進去是屋頂底面；改成各自朝外 */ m.position.set(sx * w / 2 * 1.0005, y0, 0); g.add(m); }
   }
   function windowAt(g, x, y, z, ww, wh, o) {   // 窗：凸出的窗框、十字窗格、玻璃、窗台、上方楣石；可選百葉窗、花箱
     const fr = M(o.frame), t = 0.06;
@@ -242,16 +242,20 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
   const solidObj = (tag, o) => { const b = new THREE.Box3().setFromObject(o); solids.push({ tag, b, o }); };
   const OK_PAIRS = new Set(['雨棚|街道物件', '陽台|街道物件', '雨棚|街屋', '陽台|街屋']);   // 刻意相接：雨棚、陽台本來就掛在牆上；雨棚下的矮東西不算撞到
   function overlaps() { const out = []; for (let i = 0; i < solids.length; i++) for (let j = i + 1; j < solids.length; j++) { const A = solids[i], B = solids[j]; if (OK_PAIRS.has(A.tag + '|' + B.tag) || OK_PAIRS.has(B.tag + '|' + A.tag)) continue;
-      const I = A.b.clone().intersect(B.b); if (I.isEmpty()) continue; const sz = I.getSize(new THREE.Vector3()); if (sz.x > 0.02 && sz.y > 0.02 && sz.z > 0.02) out.push(A.tag + '×' + B.tag + ' @x' + I.getCenter(new THREE.Vector3()).x.toFixed(1)); } return out; }
+      const near = A.tag === '街屋' && B.tag === '街屋', I = (near ? A.b.clone().expandByVector(new THREE.Vector3(0.25, 0, 0)) : A.b.clone()).intersect(B.b); if (I.isEmpty()) continue;   /* 街屋之間：屋簷外再留 0.25 才算沒碰到（屋頂檢討會） */ const sz = I.getSize(new THREE.Vector3()); if (sz.x > 0.02 && sz.y > 0.02 && sz.z > 0.02) out.push(A.tag + '×' + B.tag + ' @x' + I.getCenter(new THREE.Vector3()).x.toFixed(1)); } return out; }
 
   function buildTown(root, L, lv, canal) {
     const RT = S.rng(31 + lv), wallCols = ['#f4ead8', '#efe0c4', '#f6eedf', '#e8d6b8', '#f3dcc0', '#eadfca'], roofCols = ['#c4583f', '#b54d3c', '#cf6a48', '#a9493a', '#b8603f'], shutter = ['#5d8aa8', '#6f9a6a', '#8c6a4a', '#5f7f9a', '#9a5a4a'], woods = ['#7a4f2e', '#6b3f28', '#8a5a3a', '#4f6f5a'];
     const ground = -12, zb = Z_BACK - 4.2;
     const dusk = mood.dusk > 0.8, glass = new THREE.MeshLambertMaterial({ color: dusk ? '#ffd98a' : '#4f6478', emissive: dusk ? '#ffb64a' : '#203040', emissiveIntensity: dusk ? 0.6 : 0.25 });
-    const fronts = []; let pvLast = 0; chimneys.length = 0;
+    /* 屋頂檢討會（12/24，建築與物理顧問主導）定的 3D 街屋規則：每棟都是獨棟、兩邊有巷子。
+       ① 窄巷兩側的房子對齊同一條建築線（正面同一個深度），屋簷才不會從斜前方看起來插進隔壁的屋頂；只有隔著空地才前後錯開
+       ② 窄巷寬度 = 兩邊出簷（各 0.18）＋至少 0.5 的通道，兩棟屋簷之間一定留空，所以沒有兩片斜面相接的谷、也不用天溝
+       ③ 每棟左右兩面山牆三角都朝外、看得到，屋簷底面、屋脊兩端收頭完整 */
+    const fronts = []; let pvLast = 0, lineFz = null; chimneys.length = 0;
     for (let x = -12; x < L.W + 12;) {
-      const w = 1.9 + RT() * 1.7, d = 1.8 + RT() * 1.0, floors = RT() < 0.45 ? 2 : 1, FH = 1.55, h = floors * FH + 0.3, z = zb - d / 2 - RT() * 1.4, fz = z + d / 2;
-      if (canal && x + w > canal.c0 - 0.6 && x < canal.c1 + 1.6) { x = canal.c1 + 1.6; continue; }   // 運河上不蓋房子：那裡接到港口和海
+      const w = 1.9 + RT() * 1.7, d = 1.8 + RT() * 1.0, floors = RT() < 0.45 ? 2 : 1, FH = 1.55, h = floors * FH + 0.3, zr = RT(), fz = lineFz != null ? lineFz : zb - zr * 1.4, z = fz - d / 2;
+      if (canal && x + w > canal.c0 - 0.6 && x < canal.c1 + 1.6) { x = canal.c1 + 1.6; lineFz = null; continue; }   // 運河上不蓋房子：那裡接到港口和海
       const g = new THREE.Group(); g.position.set(x + w / 2, ground, z); root.add(g);
       pvLast = (pvLast + 1 + Math.floor(RT() * 3)) % 4; const wcol = wallCols[Math.floor(RT() * 4)], pv = pvLast,   // 隔壁兩棟不用同一種舊牆
       wkey = 'po' + pv + wcol; const wallM = mats[wkey] || (mats[wkey] = new THREE.MeshLambertMaterial({ map: plasterOld[pv], color: wcol }));   // 舊灰泥四種，一面牆一張
@@ -279,7 +283,7 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
       if (floors === 2 && RT() < 0.3) { box(w * 0.5, 0.07, 0.4, M('#d8c39a'), 0, FH + 0.12, d / 2 + 0.2, g); for (let q = 0; q <= 6; q++) box(0.025, 0.32, 0.025, M('#3a2f28'), -w * 0.25 + q * w * 0.5 / 6, FH + 0.32, d / 2 + 0.38, g, false); box(w * 0.5, 0.03, 0.03, M('#3a2f28'), 0, FH + 0.48, d / 2 + 0.38, g, false); solid('陽台', x + w / 4, x + w * 0.75, ground + FH + 0.08, ground + FH + 0.5, fz, fz + 0.42); }   // 小陽台
       solid('街屋', x - 0.18, x + w + 0.18, ground, ground + h + 1.3, z - d / 2 - 0.26, fz + 0.3);   // 牆、屋頂出挑、門階
       fronts.push({ x0: x, x1: x + w, fz });
-      const gap = RT() < 0.4 ? 1.9 + RT() * 0.7 : 0.5 + RT() * 0.5; x += w + gap;   // 有時留一塊小空地（種樹、擺圍籬），其他就是窄巷
+      const open = RT() < 0.4, gap = open ? 1.9 + RT() * 0.7 : (floors === 2 ? 1.3 : 0.9) + RT() * 0.3;   /* 兩層樓旁邊的巷子再寬一點：從斜前方看，高屋的屋簷才不會蓋到隔壁的屋頂 */ x += w + gap; lineFz = open ? null : fz;   // 有時留一塊小空地（種樹、擺圍籬），其他就是窄巷
     }
     // 樹：只種在兩棟之間夠寬的空地，種在立面前面，樹冠不碰屋頂和牆（以前會插進屋頂）
     const trunkM = M('#7a5434'), crownM = M(S.mix('#7fae4a', mood.hill[0], 0.3)), crown2 = M(S.mix('#5f9438', mood.hill[0], 0.3));   // 樹冠改圓滑、不規則的幾團葉子（原本稜角分明的球）
@@ -409,9 +413,15 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
       const hm = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2), i % 2 ? hill2 : hillMat); hm.scale.set(hl.rx, hl.ry, hl.rz); hm.position.set(hl.x, hl.y, hl.z); root.add(hm); }
     const hillY = (x, z) => { let y = ground; for (const h of hills) { const q = 1 - ((x - h.x) / h.rx) ** 2 - ((z - h.z) / h.rz) ** 2; if (q > 0) y = Math.max(y, h.y + h.ry * Math.sqrt(q)); } return y; };
     const RH = S.rng(77), villages = [[-4, -41], [12, -44], [26, -40], [44, -43], [58, -41]];
-    for (const [vx, vz] of villages) for (let k = 0; k < 9; k++) { const hx = vx + (RH() - 0.5) * 7, hz = vz + (RH() - 0.5) * 3, hy = hillY(hx, hz); if (hy < ground + 0.6) continue;
-      const hg = new THREE.Group(); hg.position.set(hx, hy - 0.35, hz); hg.rotation.y = (RH() - 0.5) * 0.4; root.add(hg); const hw = 1.0 + RH() * 0.6, hh = 0.9 + RH() * 0.6; box(hw, hh, 1.0, M(wallCols[k % 6]), 0, hh / 2, 0, hg, false); const rf = gableRoof(hw, 1.0, 0.3, M(roofCols[k % 5])); rf.position.y = hh; rf.castShadow = false; hg.add(rf); }
-    for (let k = 0; k < 26; k++) { const tx = -10 + RH() * 76, tz = -36 - RH() * 10, ty = hillY(tx, tz); if (ty < ground + 0.4) continue; const cy = new THREE.Mesh(new THREE.ConeGeometry(0.35, 1.6, 6), M(S.mix('#4f7f3a', mood.haze, 0.25))); cy.position.set(tx, ty + 0.6, tz); root.add(cy); }   // 柏樹
+    const placed = [];   /* 12/24 協調者驗收：山坡小屋互相穿進去、屋頂尖角從隔壁牆面刺出來 → 每棟記下佔地（含屋簷出挑），跟已經放的重疊就不放；樹也避開 */
+    for (const [vx, vz] of villages) for (let k = 0, n = 0; k < 24 && n < 8; k++) { const hx = vx + (RH() - 0.5) * 9, hz = vz + (RH() - 0.5) * 4, hy = hillY(hx, hz), hw = 1.0 + RH() * 0.6, hh = 0.9 + RH() * 0.6; if (hy < ground + 0.6) continue;
+      const fr = Math.hypot(hw / 2 + 0.3, 0.5 + 0.3); if (placed.some((p) => Math.hypot(p.x - hx, p.z - hz) < p.r + fr + 0.15)) continue; placed.push({ x: hx, z: hz, r: fr }); n++;
+      const hg = new THREE.Group(); hg.position.set(hx, hy - 0.35, hz); hg.rotation.y = (RH() - 0.5) * 0.4; root.add(hg); const wm = M(wallCols[k % 6]), front = RH() < 0.5, rh = 0.42; box(hw, hh, 1.0, wm, 0, hh / 2, 0, hg, false);
+      /* 12/24 Steven：屋頂不要只做一邊。原本矮矮的人字頂從前面只看得到一片、兩端山牆是空的：改成一半山牆朝前（看得到兩片斜面），兩端補上山牆三角 */
+      const span = front ? hw : 1.0, len = front ? 1.0 : hw, rf = gableRoof(len, span, rh, M(roofCols[k % 5])); rf.position.y = hh; rf.castShadow = false; if (front) rf.rotation.y = Math.PI / 2; hg.add(rf);
+      const tri = new THREE.Shape(); tri.moveTo(-span / 2, 0); tri.lineTo(span / 2, 0); tri.lineTo(0, rh - 0.1); tri.closePath(); const tg = new THREE.ShapeGeometry(tri);
+      for (const sd of [-1, 1]) { const t = new THREE.Mesh(tg, wm); t.position.y = hh; if (front) t.position.z = sd * 0.5; else { t.rotation.y = Math.PI / 2; t.position.x = sd * hw / 2; } if (sd < 0) t.rotation.y += Math.PI; hg.add(t); } }
+    for (let k = 0; k < 26; k++) { const tx = -10 + RH() * 76, tz = -36 - RH() * 10, ty = hillY(tx, tz); if (ty < ground + 0.4 || placed.some((p) => Math.hypot(p.x - tx, p.z - tz) < p.r + 0.9)) continue; const cy = new THREE.Mesh(new THREE.ConeGeometry(0.35, 1.6, 6), M(S.mix('#4f7f3a', mood.haze, 0.25))); cy.position.set(tx, ty + 0.6, tz); root.add(cy); }   // 柏樹
     // 山頂燈塔（地標，薪火相傳）
     const lx = L.W * 0.42, lz = -42, lhY = hillY(lx, lz);
     const lh = new THREE.Group(); lh.position.set(lx, lhY - 0.2, lz); lh.scale.setScalar(0.75); root.add(lh);
@@ -712,7 +722,7 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
   // ── 鏡頭：跟 2D 版同一套取景（大家在一起時拉近；散開才拉遠，最遠 9 格高；目標在附近就一起框進來；拿燈的人一定在畫面裡）──
   const NEAR_H = 5.8, FAR_H = 9, PITCH = 0.15;   // 俯角約 9°
   let cam = { x: 10, y: -10, h: NEAR_H, set: false }, locked = null, sunOff = [-12, 20, 16];   // locked：檢查用，把鏡頭釘在某處
-  let offscreen = [];
+  let offscreen = [], BUBS = [];
   function frame(L) {
     const ps = G.players.length ? G.players : [{ x: G.camX, w: 0, y: 8, h: 0.8 }];
     let lo = Infinity, hi = -Infinity, ylo = Infinity, yhi = -Infinity;
@@ -741,7 +751,7 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
     camera.position.set(cam.x, cam.y + Math.sin(PITCH) * d + 0.4, Math.cos(PITCH) * d);
     camera.lookAt(cam.x, cam.y + 0.4, 0); camera.updateMatrixWorld();
     if (built) { built.sun.position.set(cam.x + sunOff[0], cam.y + sunOff[1], sunOff[2]); built.sun.target.position.set(cam.x, cam.y, 0); }
-    offscreen = G.players.filter((p) => { if (p.inDoor) return false; const [x, y] = toScreen(p.x + p.w / 2, -p.y - p.h / 2, 0); return x < 0 || x > W || y < 0 || y > H; });
+    BUBS = []; offscreen = G.players.filter((p) => { if (p.inDoor) return false; const [x, y] = toScreen(p.x + p.w / 2, -p.y - p.h / 2, 0); return x < 0 || x > W || y < 0 || y > H; });
   }
 
   const proj = new THREE.Vector3();
@@ -807,11 +817,11 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
       const call = G.call && G.call.from === l.p.id ? nameOf(G.call.to) + '，回來接燈！' : '', hint = call || (G.hints && G.hints[l.p.id]);
       if (hint) { font(700, fs); const tw = ov.measureText(hint).width + fs * 1.2, bh = fs * 1.6; let bx = Math.max(4 + sL, Math.min(W - tw - 4 - sR, l.x - tw / 2)); let by = Math.max(58, l.y - h - fs * 0.6 - bh); const K = SG.keys; if (K && bx + tw > K.l && by + bh > K.t) { if (K.l - tw - 8 >= 4 + sL) bx = K.l - tw - 8; else by = K.t - bh - 8; }   // 手機橫拿：泡泡不鑽到右手按鍵底下
         ov.fillStyle = '#fffdf6'; ov.strokeStyle = S.shade(l.col, 0.6); ov.lineWidth = 2; rr(ov, bx, by, tw, bh, bh / 2); ov.fill(); ov.stroke(); ov.beginPath(); ov.moveTo(l.x - fs * 0.25, by + bh); ov.lineTo(l.x, by + bh + fs * 0.4); ov.lineTo(l.x + fs * 0.25, by + bh); ov.fill();
-        ov.fillStyle = '#2c2f62'; ov.fillText(hint, bx + tw / 2, by + bh / 2 + 1); font(800, fs); } }
+        ov.fillStyle = '#2c2f62'; ov.fillText(hint, bx + tw / 2, by + bh / 2 + 1); font(800, fs); BUBS.push({ x: bx, y: by, w: tw, h: bh }); } }
     // 箭頭
     const b = Math.sin(t * 5) * fs * 0.3;
     const point = (sx2, sy2, txt, col) => { ov.fillStyle = col; ov.beginPath(); ov.moveTo(sx2 - fs * 0.7, sy2 - fs * 1.4 + b); ov.lineTo(sx2 + fs * 0.7, sy2 - fs * 1.4 + b); ov.lineTo(sx2, sy2 - fs * 0.3 + b); ov.closePath(); ov.fill(); ov.lineWidth = 3; ov.strokeStyle = '#fff'; ov.stroke(); if (!txt) return; font(800, fs); ov.textAlign = 'center'; ov.lineWidth = Math.max(3, fs * 0.25); ov.strokeText(txt, sx2, sy2 - fs * 2 + b); ov.fillText(txt, sx2, sy2 - fs * 2 + b); };
-    const edge = (wx, wy, txt) => { const [lx] = toScreen(wx, wy, Z_FRONT); const right = lx > W, ex = right ? W - fs * 1.2 - sR : fs * 1.2 + sL, ey = Math.max(H * 0.16, 96); ov.fillStyle = '#e8453c'; ov.beginPath(); ov.moveTo(ex + (right ? fs : -fs), ey); ov.lineTo(ex, ey - fs * 0.8); ov.lineTo(ex, ey + fs * 0.8); ov.closePath(); ov.fill(); ov.lineWidth = Math.max(3, fs * 0.22); ov.strokeStyle = '#fff'; font(800, fs); ov.textAlign = right ? 'right' : 'left'; ov.textBaseline = 'middle'; ov.strokeText(txt, ex + (right ? -fs * 0.4 : fs * 0.4), ey); ov.fillText(txt, ex + (right ? -fs * 0.4 : fs * 0.4), ey); ov.textAlign = 'center'; };
+    const edge = (wx, wy, txt) => { const [lx] = toScreen(wx, wy, Z_FRONT); const right = lx > W, ex = right ? W - fs * 1.2 - sR : fs * 1.2 + sL; let ey = Math.max(H * 0.16, 96); { font(800, fs); const tw2 = ov.measureText(txt).width + fs * 1.6, ax0 = right ? ex - tw2 : ex - fs, ax1 = right ? ex + fs : ex + tw2; for (const u of BUBS) if (u.x < ax1 && u.x + u.w > ax0 && u.y < ey + fs && u.y + u.h > ey - fs) { const up = u.y - fs * 1.1; ey = up >= 58 + fs ? up : u.y + u.h + fs * 3.4; } }   /* 箭頭碰到電腦夥伴的提示泡泡：先往上讓到泡泡上面（不碰右上的按鈕），沒位置才讓到泡泡和名字牌下面 */ ov.fillStyle = '#e8453c'; ov.beginPath(); ov.moveTo(ex + (right ? fs : -fs), ey); ov.lineTo(ex, ey - fs * 0.8); ov.lineTo(ex, ey + fs * 0.8); ov.closePath(); ov.fill(); ov.lineWidth = Math.max(3, fs * 0.22); ov.strokeStyle = '#fff'; font(800, fs); ov.textAlign = right ? 'right' : 'left'; ov.textBaseline = 'middle'; ov.strokeText(txt, ex + (right ? -fs * 0.4 : fs * 0.4), ey); ov.fillText(txt, ex + (right ? -fs * 0.4 : fs * 0.4), ey); ov.textAlign = 'center'; };
     const inView = (wx, wy) => { const [x] = toScreen(wx, wy, Z_FRONT); return x >= fs && x <= W - fs; };
     if (G.call) { const q = G.players.find((r) => r.id === G.call.to); if (q) { const [x, y] = toScreen(q.x + q.w / 2, -q.y + 0.9, 0); point(x, y, '', '#e8a93a'); } }
     const leverTodo = L.lever && !L.lever.on && !G.ladderOn;
