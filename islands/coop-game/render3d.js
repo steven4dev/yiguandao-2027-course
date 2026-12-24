@@ -803,7 +803,7 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
       if (isOff(l.p.id)) { ov.font = `${fs}px sans-serif`; ov.fillText('💤', l.x + w / 2 + fs * 0.5, l.y - h); font(800, fs); }
       // 電腦夥伴的提示泡泡；拿燈的人叫夥伴回來接燈
       const call = G.call && G.call.from === l.p.id ? nameOf(G.call.to) + '，回來接燈！' : '', hint = call || (G.hints && G.hints[l.p.id]);
-      if (hint) { font(700, fs); const tw = ov.measureText(hint).width + fs * 1.2, bh = fs * 1.6, bx = Math.max(4 + sL, Math.min(W - tw - 4 - sR, l.x - tw / 2)), by = l.y - h - fs * 0.6 - bh;
+      if (hint) { font(700, fs); const tw = ov.measureText(hint).width + fs * 1.2, bh = fs * 1.6; let bx = Math.max(4 + sL, Math.min(W - tw - 4 - sR, l.x - tw / 2)); let by = Math.max(58, l.y - h - fs * 0.6 - bh); const K = SG.keys; if (K && bx + tw > K.l && by + bh > K.t) { if (K.l - tw - 8 >= 4 + sL) bx = K.l - tw - 8; else by = K.t - bh - 8; }   // 手機橫拿：泡泡不鑽到右手按鍵底下
         ov.fillStyle = '#fffdf6'; ov.strokeStyle = S.shade(l.col, 0.6); ov.lineWidth = 2; rr(ov, bx, by, tw, bh, bh / 2); ov.fill(); ov.stroke(); ov.beginPath(); ov.moveTo(l.x - fs * 0.25, by + bh); ov.lineTo(l.x, by + bh + fs * 0.4); ov.lineTo(l.x + fs * 0.25, by + bh); ov.fill();
         ov.fillStyle = '#2c2f62'; ov.fillText(hint, bx + tw / 2, by + bh / 2 + 1); font(800, fs); } }
     // 箭頭
@@ -814,7 +814,7 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
     if (G.call) { const q = G.players.find((r) => r.id === G.call.to); if (q) { const [x, y] = toScreen(q.x + q.w / 2, -q.y + 0.9, 0); point(x, y, '', '#e8a93a'); } }
     const leverTodo = L.lever && !L.lever.on && !G.ladderOn;
     if (leverTodo) { if (inView(L.lever.x + 0.5, -L.lever.y)) { const [x, y] = toScreen(L.lever.x + 0.5, -L.lever.y - 0.2, Z_FRONT); point(x, y, '踩這裡', '#e8453c'); } else edge(L.lever.x + 0.5, -L.lever.y, '開關在前面'); }
-    else if (!G.doorOpen && L.doorX >= 0 && !inView(L.doorX + 0.5, -Math.max(...L.doorRows))) edge(L.doorX + 0.5, -Math.max(...L.doorRows), '門在前面');
+    else if (!G.doorOpen && L.doorX >= 0 && !(L.boat && L.boat.x < L.boat.x1) && !inView(L.doorX + 0.5, -Math.max(...L.doorRows))) edge(L.doorX + 0.5, -Math.max(...L.doorRows), '門在前面');
     const lp = G.lamp, r1 = L.doorX >= 0 ? Math.max(...L.doorRows) : 0;
     if (!G.doorOpen && L.doorX >= 0 && lp && lp.holder != null && !lp.gone && P_door()) { const [x, y] = toScreen(L.doorX + 0.5, -r1 - 1 + Math.min(2.3, built.props.door.dh) + 0.8, Z_FRONT); point(x, Math.max(fs * 2.6, y), '燈帶來這裡', '#e8a93a'); }
     if (G.doorOpen && L.doorX >= 0) { const [x, y] = toScreen(L.doorX + 2, -r1 + 0.6, Z_FRONT); point(x, y, '大家都進來', '#3aa76d'); }
@@ -822,14 +822,20 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
     for (const bd of L.boulders) { const [x, y] = toScreen(bd.x + bd.w / 2, -bd.y + 0.25, Z_FRONT); const ok = bd.pushers >= bd.need; pill(x, y, `${Math.min(bd.pushers, bd.need)}／${bd.need} 人推`, ok ? '#3aa76d' : '#fff8eae6', ok ? '#fff' : '#3a2a1c'); }
     // 同心船：幾個人上船了
     const B = L.boat; if (B && G.players.length && B.x < B.x1 && !B.moving) { const n = G.players.length, a = B.aboard || 0, full = a >= Math.floor(B.w) && a < n, noLamp = a >= n && !B.lampOn;
-      const txt = noLamp ? '心燈還在岸上：帶上船才開' : full ? `船站滿了！還有 ${n - a} 人：疊到夥伴頭上` : `${a}／${n} 人上船`; const [x, y] = toScreen(B.x + B.w / 2, -B.y + 3.2, 0);
-      if (x > 0 && x < W) pill(Math.max(fs * 6, Math.min(W - fs * 6, x)), y, txt, noLamp || full ? '#e8a93a' : a >= n ? '#3aa76d' : '#fff8eae6', '#3a2410'); }
+      const txt = noLamp ? '心燈還在岸上：帶上船才開' : full ? `船站滿了！還有 ${n - a} 人：疊到夥伴頭上` : `${a}／${n} 人上船`; const [x, y0] = toScreen(B.x + B.w / 2, -B.y + 3.2, 0), y = Math.max(y0, H * 0.16 + fs * 2.4);   // 不跟「門在前面」箭頭、右上按鈕疊在一起
+      if (x > 0 && x < W) pill(Math.max(fs * 6 + sL, Math.min(W - fs * 6 - sR, x)), y, txt, noLamp || full ? '#e8a93a' : a >= n ? '#3aa76d' : '#fff8eae6', '#3a2410'); }
     // 天秤：秤盤上的人數、還要幾個人、站穩的進度
-    if (L.panL.length && L.panR.length) { const l = G.balL || 0, r = G.balR || 0, n = G.players.length;
-      for (const [zone, me, other] of [[L.panL, l, r], [L.panR, r, l]]) { const cxz = zone[0].x + zone.length / 2, [x, y] = toScreen(cxz, -12.6, Z_FRONT);
-        pill(x, y, `秤盤上 ${me} 人`, '#fff8eae6', '#3a2a1c');   // 人數放在秤盤前緣，不壓在人偶臉上
-        if (G.gateOpen) continue; const txt = n <= 1 ? (me + other === 0 ? '站上一個秤盤' : '') : me === 0 && other === 0 ? '站上來' : me < other ? `還要 ${other - me} 人` : me > other ? `多 ${me - other} 人` : '剛好！';
-        if (txt) pill(x, y + fs * 1.4, txt, me < other || (me === 0 && other === 0) ? '#e8a93a' : me > other ? '#d9534f' : '#3aa76d', '#fff'); }
+    if (L.panL.length && L.panR.length) { const l = G.balL || 0, r = G.balR || 0, n = G.players.length, K = SG.keys;
+      const pos = (zone) => { const [x0, y] = toScreen(zone[0].x + zone.length / 2, -12.6, Z_FRONT); return [Math.max(fs * 4 + sL, Math.min(W - fs * 4 - sR, x0)), y]; };
+      const hid = ([x, y]) => K && x + fs * 4 > K.l && y + fs * 2.8 > K.t, PL = pos(L.panL), PR = pos(L.panR);
+      const hintOf = (me, other) => n <= 1 ? (me + other === 0 ? '站上一個秤盤' : '') : me === 0 && other === 0 ? '站上來' : me < other ? `還要 ${other - me} 人` : me > other ? `多 ${me - other} 人` : '剛好！';
+      const colOf = (me, other) => me < other || (me === 0 && other === 0) ? '#e8a93a' : me > other ? '#d9534f' : '#3aa76d';
+      if (hid(PR) || hid(PL)) {   // 手機橫拿：有一邊秤盤被右手按鍵蓋住，兩邊的人數合在看得到的那一邊說
+        const [x, y] = hid(PL) ? PR : PL; pill(x, y, `左邊 ${l} 人・右邊 ${r} 人`, '#fff8eae6', '#3a2a1c');
+        if (!G.gateOpen) { const txt = n <= 1 ? (l + r === 0 ? '站上一個秤盤' : '') : l + r === 0 ? '站上秤盤' : l < r ? `左邊還要 ${r - l} 人` : l > r ? `右邊還要 ${l - r} 人` : '剛好！'; if (txt) pill(x, y + fs * 1.4, txt, l === r && l > 0 ? '#3aa76d' : '#e8a93a', '#fff'); }
+      } else for (const [[x, y], me, other] of [[PL, l, r], [PR, r, l]]) {
+        pill(x, y, `秤盤上 ${me} 人`, '#fff8eae6', '#3a2a1c');   // 人數放在秤盤前緣，不壓在人偶臉上；秤盤在畫面邊邊也不切掉字
+        if (G.gateOpen) continue; const txt = hintOf(me, other); if (txt) pill(x, y + fs * 1.4, txt, colOf(me, other), '#fff'); }
       if (!G.gateOpen && G.balT > 0) { const S2 = built.props.scale, [x, y0] = toScreen(S2.mx, -12.6, Z_FRONT), y = y0 - fs * 0.5, w = u * 2, h = Math.max(10, u * 0.22); pill(x, y - h * 0.4, '站穩…', '#fff8eae6', '#3a2a1c');   // 站穩的進度條放在兩個秤盤中間的牆面上（橫桿在畫面上方看不到）
         ov.fillStyle = '#fff8ea'; rr(ov, x - w / 2, y, w, h, h / 2); ov.fill(); ov.fillStyle = '#e8a93a'; rr(ov, x - w / 2, y, w * Math.min(1, G.balT / 1), h, h / 2); ov.fill(); } }
     // 畫面外的人：邊緣一顆圓頭像＋名字＋往他那邊的箭頭

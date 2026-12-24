@@ -144,8 +144,14 @@ function sidePointer(x, y, t, txt, col) {   // 往右指的箭頭（指著門）
   cx.strokeStyle = '#fff'; cx.lineWidth = Math.max(2, TS * 0.05); cx.stroke();
   cx.font = `800 ${Math.max(13, UT() * 0.34)}px sans-serif`; cx.textAlign = 'right'; cx.lineWidth = Math.max(3, TS * 0.1); cx.strokeText(txt, x - TS * 0.1, y - TS * 0.42); cx.fillStyle = col; cx.fillText(txt, x - TS * 0.1, y - TS * 0.42); cx.textAlign = 'center';
 }
+function edgeY(right, y) {   // 箭頭跟同一邊的「畫面外的人」頭像疊到時，箭頭往下讓開
+  const r = Math.max(20, Math.min(W, H) * 0.045);
+  for (const p of offscreen) { if (p.inDoor) continue; const px = (p.x + p.w / 2 - camL) * TS; if ((px > W) !== right) continue; const py = Math.max(r + 24, Math.min(H - r - 40, (p.y + p.h / 2 - camT) * TS)); if (Math.abs(py - y) < r * 2.2) y = py + r * 2.4; }
+  for (const l of labels) { const ly = l.y - camT * TS; if ((right ? l.x + l.w / 2 > W - TS * 3.2 : l.x - l.w / 2 < TS * 3.2) && Math.abs(ly - y) < TS * 0.8) y = ly + TS * 0.9; }   // 名字牌也讓開
+  return Math.min(H - TS * 1.2, y);
+}
 function edgeArrow(wx, wy, t, txt) {   // 目標在畫面外：在畫面右（左）緣放一個箭頭指過去
-  const [sl, sr] = SAFE(), right = sx(wx) > W, x = right ? W - TS * 0.5 - sr : TS * 0.5 + sl, y = Math.max(TS * 1.5, Math.min(H - TS * 1.2, (wy - camT) * TS)) + camT * TS, b = Math.sin(t * 5) * TS * 0.1 * (right ? 1 : -1);
+  const [sl, sr] = SAFE(), right = sx(wx) > W, x = right ? W - TS * 0.5 - sr : TS * 0.5 + sl, y = edgeY(right, Math.max(TS * 1.5, Math.min(H - TS * 1.2, (wy - camT) * TS))) + camT * TS, b = Math.sin(t * 5) * TS * 0.1 * (right ? 1 : -1);
   cx.fillStyle = '#e8453c'; cx.beginPath(); const d = right ? 1 : -1; cx.moveTo(x + d * TS * 0.3 + b, y); cx.lineTo(x - d * TS * 0.2 + b, y - TS * 0.3); cx.lineTo(x - d * TS * 0.2 + b, y + TS * 0.3); cx.closePath(); cx.fill();
   cx.strokeStyle = '#fff'; cx.lineWidth = Math.max(2, TS * 0.05); cx.stroke();
   cx.font = `800 ${Math.max(13, UT() * 0.34)}px sans-serif`; cx.textAlign = right ? 'right' : 'left'; cx.lineWidth = Math.max(3, TS * 0.1); cx.strokeText(txt, x - d * TS * 0.35, y + TS * 0.1); cx.fillStyle = '#e8453c'; cx.fillText(txt, x - d * TS * 0.35, y + TS * 0.1);
@@ -154,7 +160,7 @@ function drawPointers(L, t) {
   if (G.call) { const q = G.players.find((r) => r.id === G.call.to); if (q) pointer(sx(q.x + q.w / 2), q.y * TS - TS * 0.9, t, '', '#e8a93a'); }
   const off = (wx) => sx(wx) > W - TS * 0.2 || sx(wx) < TS * 0.2;
   if (L.lever && !L.lever.on && !G.ladderOn && off(L.lever.x + 0.5)) edgeArrow(L.lever.x + 0.5, L.lever.y, t, '開關在前面');
-  else if (!G.doorOpen && L.doorX >= 0 && off(L.doorX + 0.5) && !(L.lever && !L.lever.on && !G.ladderOn)) edgeArrow(L.doorX + 0.5, Math.max(...L.doorRows) - 1, t, '門在前面');
+  else if (!G.doorOpen && L.doorX >= 0 && off(L.doorX + 0.5) && !(L.lever && !L.lever.on && !G.ladderOn) && !(L.boat && L.boat.x < L.boat.x1)) edgeArrow(L.doorX + 0.5, Math.max(...L.doorRows) - 1, t, '門在前面');
   if (L.lever && !L.lever.on && !G.ladderOn) pointer(sx(L.lever.x + 0.5), L.lever.y * TS, t, '踩這裡');
   const l = G.lamp;
   if (!G.doorOpen && L.doorX >= 0 && l && l.holder != null && !l.gone) { const r0 = Math.min(...L.doorRows), r1 = Math.max(...L.doorRows); pointer(sx(L.doorX + 0.5), Math.max(camT * TS + TS * 1.25, (r1 + 1) * TS - Math.min(TS * 2.3, (r1 - r0 + 1) * TS - TS * 0.2) - TS * 0.5), t, '燈帶來這裡', '#e8a93a'); }   // 12/24：門上方的城牆上（不壓門樓屋頂、也不擋旁邊的人名）
@@ -206,15 +212,19 @@ function drawGate(L, t) {
     cx.fillStyle = '#3a2a1c'; cx.font = `700 ${TS * 0.45}px sans-serif`; cx.textAlign = 'center'; cx.fillText(String(cnt), x0 + w / 2, y + TS * 0.75);
   }
   if (!G.gateOpen) {   // 秤盤上方的提示：哪一邊還要幾個人（12/24 改善會議：新手看不懂「一樣多」要怎麼站）
-    const l = G.balL || 0, r = G.balR || 0, n = G.players.length;
+    const l = G.balL || 0, r = G.balR || 0, n = G.players.length, K = (view() || {}).keys, m0 = cx.getTransform();
+    const under = (zone) => { if (!K) return false; const kt = (K.t * m0.a - m0.f) / m0.d, kl = (K.l * m0.a - m0.e) / m0.a; return sx(zone[0].x) + zone.length * TS / 2 + TS > kl && 12 * TS + TS * 1.45 > kt; };
+    const hidL = under(pl), hidR = under(pr);   // 手機橫拿：有一邊秤盤被右手按鍵蓋住，提示合在看得到的那一邊
     for (const [zone, me, other] of [[pl, l, r], [pr, r, l]]) {
-      const x0 = sx(zone[0].x), w = zone.length * TS, y = 12 * TS + TS * 0.95;   // 放在秤盤下面的石牆上，不跟頭上的名字疊在一起
-      const txt = n <= 1 ? (me + other === 0 ? '站上一個秤盤' : '') : me === 0 && other === 0 ? '站上來' : me < other ? `還要 ${other - me} 人` : me > other ? `多 ${me - other} 人` : '剛好！';
+      if ((zone === pl && hidL) || (zone === pr && hidR)) continue;
+      const x0 = sx(zone[0].x), w = zone.length * TS; let y = 12 * TS + TS * 0.95;   // 放在秤盤下面的石牆上，不跟頭上的名字疊在一起
+      const one = hidL || hidR, txt = one ? (n <= 1 ? (l + r === 0 ? '站上一個秤盤' : '') : l + r === 0 ? '站上秤盤' : l < r ? `左邊還要 ${r - l} 人` : l > r ? `右邊還要 ${l - r} 人` : '剛好！') : n <= 1 ? (me + other === 0 ? '站上一個秤盤' : '') : me === 0 && other === 0 ? '站上來' : me < other ? `還要 ${other - me} 人` : me > other ? `多 ${me - other} 人` : '剛好！';
       if (!txt) continue;
       cx.font = `800 ${Math.max(13, UT() * 0.36)}px sans-serif`; const tw = cx.measureText(txt).width + TS * 0.5, bh = Math.max(20, TS * 0.5);
-      cx.fillStyle = me < other || (me === 0 && other === 0) ? '#e8a93a' : me > other ? '#d9534f' : '#3aa76d';
-      roundRect(x0 + w / 2 - tw / 2, y, tw, bh, bh / 2); cx.fill(); cx.beginPath(); cx.moveTo(x0 + w / 2 - TS * 0.1, y); cx.lineTo(x0 + w / 2, y - TS * 0.14); cx.lineTo(x0 + w / 2 + TS * 0.1, y); cx.fill();
-      cx.fillStyle = '#fff'; cx.textAlign = 'center'; cx.fillText(txt, x0 + w / 2, y + bh * 0.7);
+      cx.fillStyle = one ? (l === r && l > 0 ? '#3aa76d' : '#e8a93a') : me < other || (me === 0 && other === 0) ? '#e8a93a' : me > other ? '#d9534f' : '#3aa76d';
+      const px = Math.min(x0 + w / 2, (W - SAFE()[1] - 6) - m0.e / m0.a - tw / 2);   // 右邊不切出畫面
+      roundRect(px - tw / 2, y, tw, bh, bh / 2); cx.fill(); cx.beginPath(); cx.moveTo(px - TS * 0.1, y); cx.lineTo(px, y - TS * 0.14); cx.lineTo(px + TS * 0.1, y); cx.fill();
+      cx.fillStyle = '#fff'; cx.textAlign = 'center'; cx.fillText(txt, px, y + bh * 0.7);
     }
   }
   if (!G.gateOpen && G.balT > 0) { cx.fillStyle = '#fff8ea'; roundRect(mx - TS, my - TS * 1.1, TS * 2, TS * 0.3, 6); cx.fill(); cx.fillStyle = '#e8a93a'; roundRect(mx - TS, my - TS * 1.1, TS * 2 * Math.min(1, G.balT / BAL_HOLD), TS * 0.3, 6); cx.fill(); }
@@ -248,8 +258,9 @@ function drawBoat(L) {
   if (n && B.x < B.x1 && !B.moving) {
     const full = a >= Math.floor(B.w) && a < n, noLamp = a >= n && !B.lampOn, txt = noLamp ? '心燈還在岸上：帶上船才開' : full ? `船站滿了！還有 ${n - a} 人：疊到夥伴頭上` : `${a}／${n} 人上船`;
     cx.font = `700 ${UT() * 0.4}px sans-serif`; const tw = cx.measureText(txt).width + TS * 0.6;
-    cx.fillStyle = noLamp ? '#e8a93a' : a >= n ? '#3aa76d' : full ? '#e8a93a' : '#fff8eae6'; roundRect(x + w / 2 - tw / 2, y - TS * 3.7, tw, TS * 0.55, 10); cx.fill();
-    cx.fillStyle = full || noLamp ? '#3a2410' : '#3a2a1c'; cx.fillText(txt, x + w / 2, y - TS * 3.31);
+    cx.fillStyle = noLamp ? '#e8a93a' : a >= n ? '#3aa76d' : full ? '#e8a93a' : '#fff8eae6'; const m = cx.getTransform(), dpr = W ? m.a : 1, topY = (Math.max(64, H * 0.16 + 30) * dpr - m.f) / m.d, py = Math.max(y - TS * 3.7, topY), pxc = Math.max((tw / 2 + 8 + SAFE()[0]) * 1, Math.min(W - tw / 2 - 8 - SAFE()[1], x + w / 2));   // 不鑽到右上按鈕、「門在前面」底下，也不切出畫面
+    roundRect(pxc - tw / 2, py, tw, TS * 0.55, 10); cx.fill();
+    cx.fillStyle = full || noLamp ? '#3a2410' : '#3a2a1c'; cx.fillText(txt, pxc, py + TS * 0.39);
   }
   // 船底的水
 }
@@ -375,7 +386,7 @@ function drawPlayer(p, t) {
   const call = G.call && G.call.from === p.id ? nameOf(G.call.to) + '，回來接燈！' : '';
   const hint = call || (G.hints && G.hints[p.id]);
   if (hint) {
-    cx.font = `700 ${Math.max(13, UT() * 0.34)}px sans-serif`; const tw = cx.measureText(hint).width, bw = tw + TS * 0.5, bh = Math.max(20, TS * 0.55), bx = Math.max(4 + SAFE()[0], Math.min(W - bw - 4 - SAFE()[1], x + w / 2 - bw / 2)), by2 = ny - TS * 0.6 - bh;
+    cx.font = `700 ${Math.max(13, UT() * 0.34)}px sans-serif`; const tw = cx.measureText(hint).width, bw = tw + TS * 0.5, bh = Math.max(20, TS * 0.55); let bx = Math.max(4 + SAFE()[0], Math.min(W - bw - 4 - SAFE()[1], x + w / 2 - bw / 2)); let by2 = ny - TS * 0.6 - bh; { const m = cx.getTransform(), top = (58 * m.a - m.f) / m.d; if (by2 < top) by2 = top; }   // 不鑽到上面一排小按鈕底下 { const K = (view() || {}).keys, m = cx.getTransform(), dpr = m.a || 1; if (K) { const kt = (K.t * dpr - m.f) / m.d, kl = (K.l * dpr - m.e) / m.a, lft = (SAFE()[0] + 4) * dpr / m.a - m.e / m.a; if (bx + bw > kl && by2 + bh > kt) { if (kl - bw - 8 >= lft) bx = kl - bw - 8; else by2 = kt - bh - 8; } } }   // 手機橫拿：泡泡不鑽到右手按鍵底下
     cx.fillStyle = '#fffdf6'; cx.strokeStyle = line; cx.lineWidth = 2; roundRect(bx, by2, bw, bh, bh / 2); cx.fill(); cx.stroke();
     cx.beginPath(); cx.moveTo(mid - TS * 0.1, by2 + bh); cx.lineTo(mid, by2 + bh + TS * 0.16); cx.lineTo(mid + TS * 0.1, by2 + bh); cx.fill();
     cx.fillStyle = '#2c2f62'; cx.textAlign = 'center'; cx.fillText(hint, bx + bw / 2, by2 + bh * 0.68);
