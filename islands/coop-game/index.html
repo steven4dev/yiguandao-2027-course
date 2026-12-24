@@ -142,10 +142,15 @@
   body.phone .gear { height: 44px; min-height: 44px; } body.phone .back { min-height: 44px; } body.phone #bSetX { width: 44px; height: 44px; }
   body.phone #botSeg button, body.phone #lvSeg button { min-width: 44px; min-height: 44px; padding: 0 10px; } body.phone .ghost { min-height: 44px; } body.phone #jName { height: 46px; }
   body.phone.land #lobby .logo { display: none; }
-  body.phone.land #lobby .side { --pw: 78vw; padding: 8px calc(var(--sr) + 16px) calc(var(--sb) + 8px) 4vw; justify-content: center; gap: 6px; }
-  body.phone.land #lobby .back { position: absolute; left: 4vw; top: 6px; }
-  body.phone.land #lobby .mid { flex-direction: row; gap: 18px; margin-top: 18px; } body.phone.land #qr { flex: none; width: min(62vh, 230px); height: min(62vh, 230px); }
-  body.phone.land #lobby .btns { flex-direction: row; justify-content: center; } body.phone.land #lobby .go { width: 220px; height: 54px; } body.phone.land #lobby .gear { margin: 0; }
+  /* 手機橫拿當主畫面（QR 頁）：左欄 QR、右欄場次碼和說明，下面「開始」「設定」對齊右欄；整片壓暗，不露出街景邊界 */
+  body.phone.land #lobby .side { --pw: 100vw; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto 1fr auto; column-gap: 24px; row-gap: 8px; align-items: center; justify-content: center;
+    padding: calc(var(--st) + 6px) calc(var(--sr) + 18px) calc(var(--sb) + 10px) calc(var(--sl) + 18px); background: rgba(58, 42, 28, .62); }
+  body.phone.land #lobby .back { position: static; grid-column: 1 / -1; grid-row: 1; justify-self: start; }
+  body.phone.land #lobby .mid { display: contents; }
+  body.phone.land #qr { grid-column: 1; grid-row: 2 / 4; align-self: center; flex: none; width: min(calc(100vh - 92px), 240px); height: min(calc(100vh - 92px), 240px); }
+  body.phone.land #lobby .info { grid-column: 2; grid-row: 2; align-self: end; text-align: left; align-items: flex-start; }
+  body.phone.land #lobby .btns { grid-column: 2; grid-row: 3; flex-direction: row; justify-content: flex-start; align-items: center; gap: 12px; align-self: start; }
+  body.phone.land #lobby .go { width: min(240px, 100%); height: 54px; } body.phone.land #lobby .gear { margin: 0; }
   /* 手機上按「多人一起玩」：輸入大螢幕上的場次碼（自己的大數字鍵，不跳出系統鍵盤） */
   #join { background: linear-gradient(180deg, #fff8ea, #f3e2bf); display: block; padding: 0; color: var(--brown); }
   #join[hidden] { display: none; }
@@ -529,6 +534,7 @@ let DPR = 1;
    安全區：瀏海、動態島、底下的橫條那幾段（iPhone 橫拿左右各約 62 點）不放按鍵和提示；?safe=62 可以在電腦上模擬 */
 const SAFE = { l: 0, r: 0, t: 0, b: 0 };
 const isPhone = () => QS.get('phone') === '1' || (QS.get('phone') !== '0' && Math.min(innerWidth, innerHeight) <= 500 && touchDev());
+const SUBS = { multi: ['大家掃 QR，用手機當搖桿', '輸入大螢幕上的場次碼加入'] };   // 手機按「多人一起玩」是輸入場次碼，說明跟著換
 function layout() {
   const pr = document.createElement('div'); pr.style.cssText = 'position:fixed;visibility:hidden;left:0;top:0;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)'; document.body.append(pr);
   const cs = getComputedStyle(pr), sim = +QS.get('safe') || 0, land = innerWidth > innerHeight; pr.remove();
@@ -551,7 +557,8 @@ function lobby2D() {   // 2D 的兩頁也畫門前的人偶：第一頁兩隻裝
   for (const e of list) if (!JOIN2.has(e.id)) JOIN2.set(e.id, page === 'lobby' ? t : -9); for (const e of list) e.joinT = JOIN2.get(e.id);
   if (land) { const fw = sb.left > 10 ? sb.left : innerWidth; return { list, xC: Math.max(SAFE.l + 40, fw * (page === 'lobby' ? 0.5 : 0.42)), gy: innerHeight * 0.86, maxW: fw * 0.8, tags: page === 'lobby', empty: page === 'lobby' && !document.body.classList.contains('phone') ? '掃 QR 加入，大家在門前集合' : '' }; }
   if (page === 'lobby') return null;   // 手機直拿當主畫面：QR 那頁整面壓暗，不畫人偶
-  return { list, xC: innerWidth / 2, gy: Math.min(sb.top + innerHeight * 0.1, innerHeight * 0.66), maxW: innerWidth * 0.7, tags: false, empty: '' };
+  const lead = $('#home .lead'), lb = lead && lead.getBoundingClientRect(), top = lb && lb.height ? lb.top : (sb.top + innerHeight * 0.1), feet = top - 10;   // 直拿：人偶站在街上（說明字的正上方），小鎮整排往上移到人偶腳後
+  return { list, xC: innerWidth / 2, gy: feet, townY: feet - innerHeight / 14 * 0.55, maxW: innerWidth * 0.7, tags: false, empty: '' };
 }
 const R = createRenderer(cx, G, { nameOf, colorOf: (id) => { const s = seats.get(id); return s && s.color; }, isOff: (id) => { const s = seats.get(id); return !!s && !s.on; }, view: viewOpt, lobbyDolls: () => lobby2D() });
 /* 3D 畫面（打樣）：網址加 ?3d=1 才開；舊手機（LOW）或開不了 WebGL 就照舊用 2D。玩法、碰撞完全一樣，只換畫面。 */
@@ -567,7 +574,7 @@ if (QS.has('3d') && !LOW) (async () => {
     document.body.classList.add('l3d'); resize();
   } catch (e) { console.warn('3D 開不了，用 2D 畫面', e); document.body.classList.remove('l3d'); R3 = null; if (gc) gc.style.display = 'none'; }
 })();
-function resize() { layout(); DPR = Math.min(LOW ? 1.5 : 2, window.devicePixelRatio || 1); cv.width = innerWidth * DPR; cv.height = innerHeight * DPR; R.resize(innerWidth, innerHeight); if (R3) R3.resize(innerWidth, innerHeight); }
+function resize() { layout(); { const ms = $('#multiSub'); if (ms) ms.textContent = SUBS.multi[isPhone() ? 1 : 0]; } DPR = Math.min(LOW ? 1.5 : 2, window.devicePixelRatio || 1); cv.width = innerWidth * DPR; cv.height = innerHeight * DPR; R.resize(innerWidth, innerHeight); if (R3) R3.resize(innerWidth, innerHeight); }
 addEventListener('resize', resize); resize();
 
 /* 大廳的 3D 場景：門樓前的一段石板街（只拿來畫，不玩） */
@@ -612,7 +619,7 @@ function lobbyScene() {   // 橫的畫面：右邊是按鍵那一條（--pw）�
   const list = [...seats.entries()].slice(0, MAXP).map(([id, s]) => ({ id, color: s.color, name: nameOf(id), on: s.on !== false, link: typeof id === 'number' ? s.link : '' }));
   const o = { empty: '掃 QR 加入，大家在門前集合' };
   if (!land) return [list, Object.assign(o, { empty: '', h: 9, cxR: 3.4, gy: -0.25 })];
-  if (ph) o.empty = '';   // 手機當主畫面：左邊只露出一小段街景，不放提示字
+  if (ph) return [list, { h: 7.5, cxR: 4.5, gy: 0.4, noTags: false }];   // 手機橫拿當主畫面：QR 頁整片壓暗，鏡頭框門樓前一段（不拍到地圖邊的牆和斷掉的地面）   // 手機當主畫面：左邊只露出一小段街景，不放提示字
   const n = Math.max(3, list.length), sI = Math.max(0, 6 - n);   // 投影：人少就站靠門那幾格，鏡頭拉近（後排也看得清人偶）；人多再拉遠
   return [list, Object.assign(o, { h: fit(n * 0.95 + 3.4), shift, gy: 0.4, startI: sI, emptyDx: sI * 0.95 - 0.6 })];
 }

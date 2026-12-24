@@ -381,11 +381,12 @@ function drawPlayer(p, t) {
   if (ps.land > 0.3) { cx.fillStyle = `rgba(230,215,190,${(ps.land * 0.7).toFixed(2)})`; for (const d of [-1, 1]) { cx.beginPath(); cx.arc(mid + d * k * (0.5 + (1 - ps.land) * 0.4), foot - k * 0.08, k * 0.08 * ps.land + 1, 0, 7); cx.fill(); } }
   // 名字：白底膠囊、座位色框
   const nm = nameOf(p.id), ny = p.lamp ? y - TS * 1.3 : y - TS * 0.42;
-  if (nm) { const fs = Math.max(13, UT() * 0.34); cx.font = `800 ${fs}px sans-serif`; const lw = cx.measureText(nm).width + fs * 0.9; labels.push({ nm, col, fs, x: Math.max(lw / 2 + 4 + SAFE()[0], Math.min(W - lw / 2 - 4 - SAFE()[1], mid)), y: ny, w: lw }); }   // 名字牌不切到畫面外
+  const offS = offscreen.includes(p);   // 跑到畫面外的人：名字和泡泡改畫在邊緣頭像旁邊
+  if (nm && !offS) { const fs = Math.max(13, UT() * 0.34); cx.font = `800 ${fs}px sans-serif`; const lw = cx.measureText(nm).width + fs * 0.9; labels.push({ nm, col, fs, x: Math.max(lw / 2 + 4 + SAFE()[0], Math.min(W - lw / 2 - 4 - SAFE()[1], mid)), y: ny, w: lw }); }   // 名字牌不切到畫面外
   // 電腦燈靈頭上的提示泡泡；拿燈的人叫夥伴回來接燈時也冒泡泡
   const call = G.call && G.call.from === p.id ? nameOf(G.call.to) + '，回來接燈！' : '';
   const hint = call || (G.hints && G.hints[p.id]);
-  if (hint) {
+  if (hint && !offS) {
     cx.font = `700 ${Math.max(13, UT() * 0.34)}px sans-serif`; const tw = cx.measureText(hint).width, bw = tw + TS * 0.5, bh = Math.max(20, TS * 0.55); let bx = Math.max(4 + SAFE()[0], Math.min(W - bw - 4 - SAFE()[1], x + w / 2 - bw / 2)); let by2 = ny - TS * 0.6 - bh; { const m = cx.getTransform(), top = (58 * m.a - m.f) / m.d; if (by2 < top) by2 = top; }   /* 不鑽到上面一排小按鈕底下 */ { const K = (view() || {}).keys, m = cx.getTransform(), dpr = m.a || 1; if (K) { const kt = (K.t * dpr - m.f) / m.d, kl = (K.l * dpr - m.e) / m.a, lft = (SAFE()[0] + 4) * dpr / m.a - m.e / m.a; if (bx + bw > kl && by2 + bh > kt) { if (kl - bw - 8 >= lft) bx = kl - bw - 8; else by2 = kt - bh - 8; } } }   // 手機橫拿：泡泡不鑽到右手按鍵底下
     cx.fillStyle = '#fffdf6'; cx.strokeStyle = line; cx.lineWidth = 2; roundRect(bx, by2, bw, bh, bh / 2); cx.fill(); cx.stroke();
     cx.beginPath(); cx.moveTo(mid - TS * 0.1, by2 + bh); cx.lineTo(mid, by2 + bh + TS * 0.16); cx.lineTo(mid + TS * 0.1, by2 + bh); cx.fill();
@@ -423,6 +424,8 @@ function frameCam(L) {
   { const hum = G.players.filter((q) => !String(q.id).startsWith("c")), [svl, svr] = SAFE();   // 人跟電腦夥伴離太遠時（電腦拿著燈先走也一樣），先顧真人（不躲進瀏海、動態島那段）
     if (hum.length) { const mL = svl / TS + 1, mR = svr / TS + 1, hl = Math.min(...hum.map((q) => q.x)), hh = Math.max(...hum.map((q) => q.x + (q.w || 0)));
       if (hh - hl < visW - mL - mR) c = Math.max(hh - visW / 2 + mR, Math.min(hl + visW / 2 - mL, c)); } }
+  { const K = (view() || {}).keys; if (K && G.players.length) { const kR = (W - K.l) / TS + 0.6, hum = G.players.filter((q) => !String(q.id).startsWith('c')), mL = SAFE()[0] / TS + 1;   // 手機橫拿：大家（含電腦夥伴）盡量站在右手按鍵左邊；做不到時真人優先
+    const want = hi - visW / 2 + kR, lim = hum.length ? Math.min(...hum.map((q) => q.x)) + visW / 2 - mL : Infinity; if (c < want) c = Math.min(want, lim); } }
   camC = camC == null ? c : camC + (c - camC) * 0.08;
   camL = Math.max(0, Math.min(L.W - visW, camC - visW / 2));
   if (visW >= L.W) camL = (L.W - visW) / 2;
@@ -435,7 +438,7 @@ function drawOffscreen(t) {   // 不在畫面裡的人：畫面邊緣一顆圓�
   for (const p of offscreen) {
     if (p.inDoor) continue;
     const wx = p.x + p.w / 2, wy = p.y + p.h / 2, px = (wx - camL) * TS, py = (wy - camT) * TS;
-    const [sl, sr] = SAFE(), x = Math.max(r + 24 + sl, Math.min(W - r - 24 - sr, px)), y = Math.max(r + 24, Math.min(H - r - 40, py));
+    const [sl, sr] = SAFE(); let x = Math.max(r + 24 + sl, Math.min(W - r - 24 - sr, px)), y = Math.max(r + 24, Math.min(H - r - 40, py)); { const K = (view() || {}).keys; if (K && x + r > K.l && y + r * 1.9 > K.t) x = K.l - r - 16; }   /* 手機橫拿：頭像和名字不被右手按鍵壓住 */
     const col = colorOf(p.id) || p.color, ang = Math.atan2(py - y, px - x);
     cx.save(); cx.globalAlpha = isOff(p.id) ? 0.5 : 1;
     cx.fillStyle = col; cx.beginPath(); cx.moveTo(x + Math.cos(ang) * (r + 12), y + Math.sin(ang) * (r + 12)); cx.lineTo(x + Math.cos(ang + 0.5) * r, y + Math.sin(ang + 0.5) * r); cx.lineTo(x + Math.cos(ang - 0.5) * r, y + Math.sin(ang - 0.5) * r); cx.fill();
@@ -445,12 +448,15 @@ function drawOffscreen(t) {   // 不在畫面裡的人：畫面邊緣一顆圓�
     cx.fillStyle = '#1f1a1a'; for (const d of [-1, 1]) { cx.beginPath(); cx.ellipse(x + d * k * 0.15, y + r * 0.72 - k * 0.98, k * 0.055, k * 0.08, 0, 0, 7); cx.fill(); }
     if (p.lamp) { cx.fillStyle = '#e8453c'; cx.beginPath(); cx.arc(x + r * 0.75, y - r * 0.7, r * 0.3, 0, 7); cx.fill(); cx.fillStyle = '#ffd98a'; cx.beginPath(); cx.arc(x + r * 0.75, y - r * 0.7, r * 0.15, 0, 7); cx.fill(); }
     const nm = nameOf(p.id); if (nm) { cx.font = `800 ${Math.max(12, r * 0.5)}px sans-serif`; cx.textAlign = 'center'; cx.lineWidth = 4; cx.strokeStyle = '#fff8ea'; cx.strokeText(nm, x, y + r + r * 0.6); cx.fillStyle = shade(col, 0.6); cx.fillText(nm, x, y + r + r * 0.6); }
+    { const call = G.call && G.call.from === p.id ? nameOf(G.call.to) + '，回來接燈！' : '', hint = call || (G.hints && G.hints[p.id]);   // 畫面外的人的提示泡泡：貼在頭像旁邊（左邊放得下就放左邊，不然放上面）
+      if (hint) { const fs = Math.max(13, UT() * 0.34); cx.font = `700 ${fs}px sans-serif`; const tw = cx.measureText(hint).width + fs * 1.2, bh = fs * 1.6; let bx = x - r - 14 - tw, by = y - bh / 2; if (bx < sl + 6) { bx = Math.max(sl + 6, Math.min(W - sr - 6 - tw, x - tw / 2)); by = y - r - 14 - bh; }
+        cx.globalAlpha = 1; cx.fillStyle = '#fffdf6'; cx.strokeStyle = shade(col, 0.6); cx.lineWidth = 2; roundRect(bx, by, tw, bh, bh / 2); cx.fill(); cx.stroke(); cx.fillStyle = '#2c2f62'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(hint, bx + tw / 2, by + bh / 2 + 1); cx.textBaseline = 'alphabetic'; } }
     cx.restore();
   }
 }
 // 2D 的兩頁（12/24 第 5 輪）：門前站著人偶，第二頁是真的加入的人和名字牌（跟 3D 一樣看得出幾個人加入了）
-function drawLobby2D(t) {
-  const LD = lobbyDolls && lobbyDolls(); if (!LD) return;
+function drawLobby2D(t, LD) {
+  if (!LD) return;
   const { list, xC, gy, maxW, tags, empty } = LD, n = list.length, TS0 = TS;
   TS = Math.min(H / 7, maxW / Math.max(3, n * 1.25)); const gap = TS * 1.15;
   cx.save(); cx.translate(0, 0); labels.length = 0;
@@ -463,7 +469,7 @@ function drawLobby2D(t) {
   cx.restore(); TS = TS0;
 }
 function draw(t, phase) {
-  if (phase === 'lobby' || !G.L) { TS = H / 14; camT = 0; camC = null; zoomW = 0; zoomTS = 0; offscreen = []; camL = t * 0.6 % 40; drawSky(camL, t); drawLobby2D(t); return; }
+  if (phase === 'lobby' || !G.L) { TS = H / 14; camT = 0; camC = null; zoomW = 0; zoomTS = 0; offscreen = []; camL = t * 0.6 % 40; const LD = lobbyDolls && lobbyDolls(); if (LD && LD.townY) camT = (10.6 - LD.townY / TS) / 0.6;   /* 直拿：小鎮的地面移到人偶腳下 */ drawSky(camL, t); camT = 0; drawLobby2D(t, LD); return; }
   const L = G.L; frameCam(L);
   drawSky(camL, t);
   cx.save(); cx.translate(0, -camT * TS);

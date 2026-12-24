@@ -731,6 +731,8 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
       if (hum.length) { const vw = wantH2 * asp, mL = (GO.safeL || 0) / W * vw + 1.0, mR = (GO.safeR || 0) / W * vw + 1.0;
         const hl = Math.min(...hum.map((q) => q.x)), hh = Math.max(...hum.map((q) => q.x + (q.w || 0)));
         if (hh - hl < vw - mL - mR) cx = Math.max(hh - vw / 2 + mR, Math.min(hl + vw / 2 - mL, cx)); } }
+    { const K = GO.keys; if (K && G.players.length) { const vw = wantH2 * asp, kR = (W - K.l) / W * vw + 0.6, hum = G.players.filter((q) => !String(q.id).startsWith('c')), mL = (GO.safeL || 0) / W * vw + 1.0;   // 手機橫拿：右手按鍵蓋住畫面右下，大家（含電腦夥伴）盡量站在按鍵左邊；做不到時真人優先
+      const want = hi - vw / 2 + kR, lim = hum.length ? Math.min(...hum.map((q) => q.x)) + vw / 2 - mL : Infinity; if (cx < want) cx = Math.min(want, lim); } }
     const cy = -((ylo + yhi) / 2 - 0.6) - (GO.lift || 0) * wantH2;
     if (!cam.set) { cam = { x: cx, y: cy, h: wantH2, set: true }; }
     if (locked) Object.assign(cam, locked); else { cam.x += (cx - cam.x) * 0.08; cam.y += (cy - cam.y) * 0.08; cam.h += (wantH2 - cam.h) * 0.05; }
@@ -790,7 +792,7 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
     const pill = (x, y, txt, bg, fg, s = fs) => { font(800, s); const w = ov.measureText(txt).width + s * 0.9, h = s * 1.45; ov.fillStyle = bg; rr(ov, x - w / 2, y - h, w, h, h / 2); ov.fill(); ov.fillStyle = fg; ov.textAlign = 'center'; ov.textBaseline = 'middle'; ov.fillText(txt, x, y - h / 2 + 1); return w; };
     // 名字
     const labels = [];
-    for (const p of G.players) { if (p.inDoor) continue; const nm = nameOf(p.id); if (!nm) continue;
+    for (const p of G.players) { if (p.inDoor || offscreen.includes(p)) continue; const nm = nameOf(p.id); if (!nm) continue;   /* 跑到畫面外的人：名字和泡泡改畫在邊緣頭像旁邊 */
       const carry = G.players.some((q) => q !== p && q.ground && q.ground.ref === p);   // 有人站在我頭上：名字移到我旁邊，不要蓋住上面那個人
       if (carry) { const [x, y] = toScreen(p.x + p.w / 2, -(p.y + p.h) - 0.08, Z_FRONT); labels.push({ p, nm, x, y, col: colorOf(p.id) || p.color || '#e8453c', below: true }); continue; }   // 被踩在下面的人：名字放腳下（台子前緣），不會跑到隔壁人偶頭上
       const [x, y] = toScreen(p.x + p.w / 2, -p.y + (p.lamp ? 0.75 : 0.2), 0); labels.push({ p, nm, x, y, col: colorOf(p.id) || p.color || '#e8453c' }); }
@@ -809,7 +811,7 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
     // 箭頭
     const b = Math.sin(t * 5) * fs * 0.3;
     const point = (sx2, sy2, txt, col) => { ov.fillStyle = col; ov.beginPath(); ov.moveTo(sx2 - fs * 0.7, sy2 - fs * 1.4 + b); ov.lineTo(sx2 + fs * 0.7, sy2 - fs * 1.4 + b); ov.lineTo(sx2, sy2 - fs * 0.3 + b); ov.closePath(); ov.fill(); ov.lineWidth = 3; ov.strokeStyle = '#fff'; ov.stroke(); if (!txt) return; font(800, fs); ov.textAlign = 'center'; ov.lineWidth = Math.max(3, fs * 0.25); ov.strokeText(txt, sx2, sy2 - fs * 2 + b); ov.fillText(txt, sx2, sy2 - fs * 2 + b); };
-    const edge = (wx, wy, txt) => { const [lx] = toScreen(wx, wy, Z_FRONT); const right = lx > W, ex = right ? W - fs * 1.2 - sR : fs * 1.2 + sL, ey = H * 0.16; ov.fillStyle = '#e8453c'; ov.beginPath(); ov.moveTo(ex + (right ? fs : -fs), ey); ov.lineTo(ex, ey - fs * 0.8); ov.lineTo(ex, ey + fs * 0.8); ov.closePath(); ov.fill(); ov.lineWidth = Math.max(3, fs * 0.22); ov.strokeStyle = '#fff'; font(800, fs); ov.textAlign = right ? 'right' : 'left'; ov.textBaseline = 'middle'; ov.strokeText(txt, ex + (right ? -fs * 0.4 : fs * 0.4), ey); ov.fillText(txt, ex + (right ? -fs * 0.4 : fs * 0.4), ey); ov.textAlign = 'center'; };
+    const edge = (wx, wy, txt) => { const [lx] = toScreen(wx, wy, Z_FRONT); const right = lx > W, ex = right ? W - fs * 1.2 - sR : fs * 1.2 + sL, ey = Math.max(H * 0.16, 96); ov.fillStyle = '#e8453c'; ov.beginPath(); ov.moveTo(ex + (right ? fs : -fs), ey); ov.lineTo(ex, ey - fs * 0.8); ov.lineTo(ex, ey + fs * 0.8); ov.closePath(); ov.fill(); ov.lineWidth = Math.max(3, fs * 0.22); ov.strokeStyle = '#fff'; font(800, fs); ov.textAlign = right ? 'right' : 'left'; ov.textBaseline = 'middle'; ov.strokeText(txt, ex + (right ? -fs * 0.4 : fs * 0.4), ey); ov.fillText(txt, ex + (right ? -fs * 0.4 : fs * 0.4), ey); ov.textAlign = 'center'; };
     const inView = (wx, wy) => { const [x] = toScreen(wx, wy, Z_FRONT); return x >= fs && x <= W - fs; };
     if (G.call) { const q = G.players.find((r) => r.id === G.call.to); if (q) { const [x, y] = toScreen(q.x + q.w / 2, -q.y + 0.9, 0); point(x, y, '', '#e8a93a'); } }
     const leverTodo = L.lever && !L.lever.on && !G.ladderOn;
@@ -840,7 +842,7 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
         ov.fillStyle = '#fff8ea'; rr(ov, x - w / 2, y, w, h, h / 2); ov.fill(); ov.fillStyle = '#e8a93a'; rr(ov, x - w / 2, y, w * Math.min(1, G.balT / 1), h, h / 2); ov.fill(); } }
     // 畫面外的人：邊緣一顆圓頭像＋名字＋往他那邊的箭頭
     const rad = Math.max(22, Math.min(W, H) * 0.05), placed = [];
-    for (const p of offscreen) { const [px, py] = toScreen(p.x + p.w / 2, -p.y - p.h / 2, 0), x = Math.max(rad + 24 + sL, Math.min(W - rad - 24 - sR, px)); let y = Math.max(rad + 24, Math.min(H - rad * 2.2, py));
+    for (const p of offscreen) { const [px, py] = toScreen(p.x + p.w / 2, -p.y - p.h / 2, 0); let x = Math.max(rad + 24 + sL, Math.min(W - rad - 24 - sR, px)), y = Math.max(rad + 24, Math.min(H - rad * 2.2, py)); { const K = SG.keys; if (K && x + rad > K.l && y + rad * 1.9 > K.t) x = K.l - rad - 16; }   /* 手機橫拿：頭像和名字不被右手按鍵壓住 */
       while (placed.some((q) => Math.abs(q[0] - x) < rad * 2.4 && Math.abs(q[1] - y) < rad * 3)) y -= rad * 3; placed.push([x, y]);   // 同一邊好幾個人：頭像往上疊，不要蓋在一起
       const col = colorOf(p.id) || p.color || '#e8453c', ang = Math.atan2(py - y, px - x);
       ov.save(); ov.globalAlpha = isOff(p.id) ? 0.5 : 1; ov.fillStyle = col; ov.beginPath(); ov.moveTo(x + Math.cos(ang) * (rad + 12), y + Math.sin(ang) * (rad + 12)); ov.lineTo(x + Math.cos(ang + 0.5) * rad, y + Math.sin(ang + 0.5) * rad); ov.lineTo(x + Math.cos(ang - 0.5) * rad, y + Math.sin(ang - 0.5) * rad); ov.fill();
@@ -848,6 +850,9 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
       const kk = rad * 1.05, fy = y + rad * 0.72; ov.beginPath(); PERSON_PROFILE.forEach(([r, yy], i) => { const X = x + r * kk, Y = fy - yy * kk; i ? ov.lineTo(X, Y) : ov.moveTo(X, Y); }); for (let i = PERSON_PROFILE.length - 1; i >= 0; i--) { const [r, yy] = PERSON_PROFILE[i]; ov.lineTo(x - r * kk, fy - yy * kk); } ov.closePath(); ov.fillStyle = S.mix(col, '#ffffff', 0.45); ov.fill(); ov.lineWidth = 2; ov.strokeStyle = S.shade(col, 0.55); ov.stroke();
       ov.fillStyle = col; ov.fillRect(x - kk * 0.45, fy - kk * 1.19, kk * 0.9, kk * 0.1); ov.fillStyle = '#1f1a1a'; for (const dd of [-1, 1]) { ov.beginPath(); ov.ellipse(x + dd * kk * 0.15, fy - kk * 0.98, kk * 0.055, kk * 0.08, 0, 0, 7); ov.fill(); }
       if (p.lamp) { ov.fillStyle = '#e8453c'; ov.beginPath(); ov.arc(x + rad * 0.75, y - rad * 0.7, rad * 0.3, 0, 7); ov.fill(); ov.fillStyle = '#ffd98a'; ov.beginPath(); ov.arc(x + rad * 0.75, y - rad * 0.7, rad * 0.15, 0, 7); ov.fill(); }
+      { const call = G.call && G.call.from === p.id ? nameOf(G.call.to) + '，回來接燈！' : '', hint = call || (G.hints && G.hints[p.id]);   // 畫面外的人的提示泡泡：貼在頭像旁邊（左邊放得下就放左邊，不然放上面）
+        if (hint) { font(700, fs); const tw = ov.measureText(hint).width + fs * 1.2, bh = fs * 1.6; let bx = x - rad - 14 - tw, by = y - bh / 2; if (bx < sL + 6) { bx = Math.max(sL + 6, Math.min(W - sR - 6 - tw, x - tw / 2)); by = y - rad - 14 - bh; }
+          ov.globalAlpha = 1; ov.fillStyle = '#fffdf6'; ov.strokeStyle = S.shade(col, 0.6); ov.lineWidth = 2; rr(ov, bx, by, tw, bh, bh / 2); ov.fill(); ov.stroke(); ov.fillStyle = '#2c2f62'; ov.textAlign = 'center'; ov.textBaseline = 'middle'; ov.fillText(hint, bx + tw / 2, by + bh / 2 + 1); } }
       const nm = nameOf(p.id); if (nm) { font(800, Math.max(12, rad * 0.5)); ov.textAlign = 'center'; ov.lineWidth = 4; ov.strokeStyle = '#fff8ea'; ov.strokeText(nm, x, y + rad * 1.6); ov.fillStyle = S.shade(col, 0.6); ov.fillText(nm, x, y + rad * 1.6); }
       ov.restore(); }
     if (!G.players.length) { font(700, fs * 1.2); ov.fillStyle = '#3a2a1c'; ov.textAlign = 'center'; ov.fillText('還沒有人加入：手機掃大廳的 QR，或按鍵盤方向鍵', W / 2, H * 0.4); }
