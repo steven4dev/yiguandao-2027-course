@@ -62,6 +62,13 @@ export const SYNC_RULES = {
     if (typeof a.fog === 'string' && typeof b.fog === 'string' && a.fog.length === b.fog.length && a.fog.length < 4000) { try { const x = atob(a.fog), y = atob(b.fog); let s = ''; for (let i = 0; i < x.length; i++) s += String.fromCharCode(x.charCodeAt(i) | y.charCodeAt(i)); r.fog = btoa(s); } catch (e) { r.fog = A.fog; } } else r.fog = A.fog || B.fog;
     return r;
   } },
+  // 執禮之路（上執禮口令）：每章背過的遍數取聯集，終章最佳時間取短的；自稱、音效、選到哪一章只留在手機上
+  'islands-zhili': { ok: (o) => isObj(o) && o.v === 1, strip: ({ g, snd, mus, ch, lv, ...o }) => o, merge(a, b) {
+    const r = { ...a, v: 1, prog: {} }, bits = (o, i) => (isObj(o.prog) ? num(o.prog[i]) || 0 : 0) & 7;
+    for (let i = 1; i <= 7; i++) { const v = bits(a, i) | bits(b, i); if (v) r.prog[i] = v; }
+    const t = [a.best, b.best].map(num).filter((v) => v != null && v > 0); r.best = t.length ? Math.min(...t) : null;
+    r.plays = maxN(a.plays, b.plays) || 0; const c = [a.rc, b.rc].map(num).filter((v) => v != null); r.rc = c.length ? Math.min(...c) : null; return r;
+  } },
   // 自己寫過的瓶中信、祈福卡（本來就是公開貼出去的內容）：用時間戳記去重，留最近 20 封
   'islands-mybottles': { ok: (o) => Array.isArray(o), merge(a, b) {
     const by = new Map(); for (const x of [...a, ...b]) if (isObj(x) && num(x.ts) != null && !by.has(x.ts)) by.set(x.ts, x);
