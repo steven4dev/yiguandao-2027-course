@@ -3,7 +3,7 @@
    座標以「格」為單位，y 往下為正。每關 14 格高。
    按鍵位元：1 左、2 右、4 跳、8 動作（拿燈、傳燈、放燈） */
 
-export const VER = 'v261224.1';
+export const VER = 'v261224.13';
 export const MAXP = 6;
 export const BTN = { L: 1, R: 2, J: 4, A: 8 };
 export const PHYS = { g: 40, run: 6, jumpH: 2.5, lampJumpH: 1.3, maxFall: 22, pw: 0.8, ph: 0.8, reach: 3.2, pushSpeed: 2.2, boatSpeed: 2.6 };
@@ -123,6 +123,7 @@ const EPS = 1e-6;   // 小數誤差：只差 0.000001 格的「重疊」不算�
 const overlap = (a, b) => a.x < b.x + b.w - EPS && a.x + a.w > b.x + EPS && a.y < b.y + b.h - EPS && a.y + a.h > b.y + EPS;
 const jumpV = (h) => Math.sqrt(2 * PHYS.g * h);
 export const needToPush = (n) => (n <= 1 ? 1 : Math.max(2, Math.ceil(n / 2)));
+export const BAL_HOLD = 1.0;   // 天秤要平穩幾秒門才開（12/24 改善會議：1.5 → 1.0，6 個人時才不會一晃就重來）
 export const balanced = (l, r, n) => (n <= 1 ? l + r === 1 : l === r && l >= 1);
 
 /* 把地圖字串讀成關卡資料（依人數決定「1」台階在不在） */
@@ -176,7 +177,8 @@ export function createGame(opt = {}) {
   G.startLevel = (i) => {
     G.level = clamp(i, 0, LEVELS.length - 1); G.n = Math.max(1, G.players.length);
     G.L = parseLevel(LEVELS[G.level], G.n);
-    G.doorOpen = false; G.gateOpen = false; G.balT = 0; G.call = null; G.ladderOn = G.n <= 1 && G.L.ladder.length > 0;   // 一個人玩：繩梯一開始就放好 G.clearT = 0; G.phase = 'play'; G.t = 0;
+    G.doorOpen = false; G.gateOpen = false; G.balT = 0; G.call = null; G.ladderOn = G.n <= 1 && G.L.ladder.length > 0;   // 一個人玩：繩梯一開始就放好
+    G.clearT = 0; G.phase = 'play'; G.t = 0;   // 12/24：這一句原本接在上一行的註解後面被吃掉，過完第一關會每一格都再跳一關
     G.players.forEach((p, k) => { p.lamp = false; placeAtCheck(p, k); }); G.stats = {};
     resetLamp(); G.camX = G.players.length ? avgX() : G.L.spawn.x + 6; G.camX = clampCam(G.camX);
     emit('level', { i: G.level });
@@ -211,27 +213,30 @@ export function createGame(opt = {}) {
     if (L.boat && L.boat !== self) {
       const B = L.boat; out.push({ x: B.x, y: B.y, w: B.w, h: B.h, kind: 'boat', ref: B });
       // 船頭的桅杆：船到岸以前擋住，跑太快也不會衝下水；船開了船尾也升起欄杆
-      if (B.x < B.x1) out.push({ x: B.x + B.w - 0.12, y: B.y - 6, w: 0.12, h: 6, kind: 'rail', ref: B });
-      if ((B.moving || B.pauseT > 0) && B.x < B.x1) out.push({ x: B.x, y: B.y - 6, w: 0.12, h: 6, kind: 'rail', ref: B });
+      if (B.x < B.x1) out.push({ x: B.x + B.w - 0.12, y: B.y - 6, w: 0.12, h: 6, kind: 'rail', ref: B });   // 欄杆只擋左右，頂上不能站（moveY、腳下判定都不算欄杆）
+      if ((B.moving || B.pauseT > 0 || (B.x > B.x0 + 0.05 && !B.ashore)) && B.x < B.x1) out.push({ x: B.x, y: B.y - 6, w: 0.12, h: 6, kind: 'rail', ref: B });   // 船離岸後船尾欄杆一直在（12/24：新手在船尾退一步就掉水）；只有真的有人還站在岸上才放下來讓他跳上船
     }
     if (self && self.id !== undefined) for (const q of G.players) if (q !== self) out.push({ x: q.x, y: q.y, w: q.w, h: q.h, kind: 'player', ref: q });
     return out;
   }
   // 只擋「移動前沒重疊、移動後才撞上」的東西；本來就卡在一起的不硬推（不會被推到天上）
+  // 12/24 建築與物理顧問：原本「這一步之前就已經重疊的牆就不擋」，被別人推進牆裡 0.001 格的人就能直接走進石牆。
+  // 改成重疊不到 0.06 格的（擦到邊）照樣擋；真的整個卡在裡面才放他出來。
+  const deep = (a, b) => Math.min(a.x + a.w - b.x, b.x + b.w - a.x, a.y + a.h - b.y, b.y + b.h - a.y) > 0.06;
   function moveX(a, dx) {
     if (!dx) return null; const before = { x: a.x, y: a.y, w: a.w, h: a.h }; a.x += dx; let hit = null;
-    for (const s of solidsNear(a, a)) if (overlap(a, s) && !overlap(before, s)) { if (dx > 0) { if (s.x - a.w < a.x) a.x = s.x - a.w; } else if (s.x + s.w > a.x) a.x = s.x + s.w; hit = s; }
+    for (const s of solidsNear(a, a)) if (overlap(a, s) && !deep(before, s)) { if (dx > 0) { if (s.x - a.w < a.x) a.x = s.x - a.w; } else if (s.x + s.w > a.x) a.x = s.x + s.w; hit = s; }
     return hit;
   }
   function moveY(a, dy) {
     if (!dy) return null; const before = { x: a.x, y: a.y, w: a.w, h: a.h }; a.y += dy; let hit = null;
-    for (const s of solidsNear(a, a)) if (overlap(a, s) && !overlap(before, s)) { if (dy > 0) { if (s.y - a.h < a.y) a.y = s.y - a.h; } else if (s.y + s.h > a.y) a.y = s.y + s.h; hit = s; }
+    for (const s of solidsNear(a, a)) if (s.kind !== 'rail' && overlap(a, s) && !deep(before, s)) { if (dy > 0) { if (s.y - a.h < a.y) a.y = s.y - a.h; } else if (s.y + s.h > a.y) a.y = s.y + s.h; hit = s; }
     return hit;
   }
   function groundUnder(a) {   // 腳下踩著什麼（離 0.02 格內）
     const probe = { x: a.x + 0.02, y: a.y + a.h, w: a.w - 0.04, h: 0.04 };
     let best = null;
-    for (const s of solidsNear(a, a)) if (overlap(probe, s) && Math.abs(s.y - (a.y + a.h)) < 0.05) { if (!best || s.kind !== 'tile') best = s; }
+    for (const s of solidsNear(a, a)) if (s.kind !== 'rail' && overlap(probe, s) && Math.abs(s.y - (a.y + a.h)) < 0.05) { if (!best || s.kind !== 'tile') best = s; }
     return best;
   }
   const avgX = () => G.players.reduce((s, p) => s + p.x + p.w / 2, 0) / Math.max(1, G.players.length);
@@ -268,6 +273,13 @@ export function createGame(opt = {}) {
     if (l && l.holder == null && !l.gone && Math.hypot(l.x + l.w / 2 - (p.x + p.w / 2), l.y + l.h / 2 - (p.y + p.h / 2)) < 1.3) { p.lamp = true; l.holder = p.id; emit('pick', { id: p.id }); }
   }
 
+  // 動作鍵現在按下去會做什麼（給手機搖桿和觸控鍵換大圖示用）：pass 傳燈、call 叫人回來接、pick 拿燈、none 沒事
+  G.actionOf = (p) => {
+    if (!p) return 'none';
+    if (p.lamp) return G.players.some((q) => q !== p && Math.hypot(q.x - p.x, q.y - p.y) <= PHYS.reach) ? 'pass' : 'call';
+    const l = G.lamp;
+    return l && l.holder == null && !l.gone && Math.hypot(l.x + l.w / 2 - (p.x + p.w / 2), l.y + l.h / 2 - (p.y + p.h / 2)) < 1.3 ? 'pick' : 'none';
+  };
   function respawnAll() {
     G.deaths++; emit('fall', { all: true });
     if (G.lamp.holder != null) { const h = G.players.find((q) => q.id === G.lamp.holder); if (h) h.lamp = false; }
@@ -306,12 +318,18 @@ export function createGame(opt = {}) {
     }
     // ── 同心船：全員都在船上（站在船上或疊在船上的人頭上）才開 ──
     if (L.boat) {
-      const B = L.boat, onBoat = (p, depth = 0) => { if (depth > 8 || !p.ground) return false; if (p.ground.kind === 'boat') return true; return p.ground.kind === 'player' && onBoat(p.ground.ref, depth + 1); };
-      const all = n > 0 && G.players.every((p) => onBoat(p)); B.aboard = G.players.filter((p) => onBoat(p)).length;
+      const B = L.boat, overDeck = (p) => p.x + p.w / 2 > B.x && p.x + p.w / 2 < B.x + B.w && p.y + p.h <= B.y + 0.05 && p.y + p.h > B.y - 4, onBoat = (p, depth = 0) => { if (depth > 8) return false; if (!p.ground) return !!p.wasAboard && overDeck(p);   // 本來在船上、跳起來還在船的上方，也算在船上（船不會一跳就停）
+         if (p.ground.kind === 'boat') return true; return p.ground.kind === 'player' && onBoat(p.ground.ref, depth + 1); };
+      const flags = G.players.map((p) => onBoat(p)); G.players.forEach((p, i) => { p.wasAboard = flags[i]; }); const lp = G.lamp, lampOn = !lp || lp.gone || (lp.holder != null ? flags[G.players.findIndex((q) => q.id === lp.holder)] : lp.x + lp.w / 2 > B.x && lp.x + lp.w / 2 < B.x + B.w && Math.abs(lp.y + lp.h - B.y) < 0.6);
+      B.ashore = G.players.some((p, i) => !flags[i] && p.ground && p.ground.kind === 'tile' && p.x + p.w <= B.x + 0.05);
+      B.lampOn = !!lampOn;   // 12/24 改善會議：心燈也要上船，船才開（大家都上船卻把燈留在岸上，到對岸就開不了門）
+      const all = n > 0 && flags.every(Boolean) && B.lampOn; B.all = all; B.aboard = flags.filter(Boolean).length;
       const before = B.x;
       if (B.pauseT > 0) B.pauseT -= dt;
       if (all && B.x < B.x1 && !(B.pauseT > 0)) { B.x = Math.min(B.x1, B.x + PHYS.boatSpeed * dt); if (!B.moving) emit('boat'); B.moving = true; } else B.moving = false;
       B.dx = B.x - before;
+      // 船尾欄杆跟著船往前，會碰到站在船尾的人：把他往船裡推，不讓欄杆從人身上穿過去（人不會被留在水面上）
+      if (B.dx > 0) for (const p of G.players) if (p.wasAboard && p.x < B.x + 0.12 && p.x + p.w > B.x - 0.6) p.x = B.x + 0.13;
     }
 
     // ── 小燈靈：從最底下的開始動（被踩的人先動，站在頭上的跟著被載走） ──
@@ -394,7 +412,7 @@ export function createGame(opt = {}) {
     if (L.panL.length && !G.gateOpen) {
       const on = (zone) => G.players.filter((p) => p.ground && zone.some((z) => p.x + p.w / 2 >= z.x && p.x + p.w / 2 <= z.x + 1 && Math.abs(p.y + p.h - (z.y + 1)) < 0.1)).length;
       G.balL = on(L.panL); G.balR = on(L.panR);
-      if (balanced(G.balL, G.balR, n)) { G.balT += dt; if (G.balT >= 1.5) { G.gateOpen = true; emit('gate'); } } else G.balT = Math.max(0, G.balT - dt);   // 有人晃一下下不會整個歸零，慢慢退回去
+      if (balanced(G.balL, G.balR, n)) { G.balT += dt; if (G.balT >= BAL_HOLD) { G.gateOpen = true; emit('gate'); } } else G.balT = Math.max(0, G.balT - dt);   // 有人晃一下下不會整個歸零，慢慢退回去
     }
     // 掉下去
     const fallen = G.players.filter((p) => p.y > L.H + 1.5);

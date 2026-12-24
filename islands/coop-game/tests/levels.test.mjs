@@ -3,13 +3,13 @@
    每一關、1～6 個人，用簡單的電腦小燈靈照「合作」的方法玩，檢查每關都過得去、
    也檢查一個人自己不能偷吃步（第一關沒繩梯跳不上牆、第三關拿燈跳不上兩格、第四關天秤不平門不開⋯） */
 import assert from 'node:assert/strict';
-import { createGame, LEVELS, BTN, MAXP, needToPush } from '../coop.js';
+import { createGame, LEVELS, BTN, MAXP, needToPush, BAL_HOLD } from '../coop.js';
 
 let fails = 0;
 const check = (name, fn) => { try { fn(); console.log('✓', name); } catch (e) { fails++; console.log('✗', name, '\n ', String(e.stack || e).split('\n').slice(0, 4).join('\n  ')); } };
 const DT = 1 / 60;
 
-function newGame(n, level) {
+export function newGame(n, level) {
   const G = createGame({ viewW: 24.9 });
   for (let i = 0; i < n; i++) G.addPlayer(i, '#fff', 'P' + i);
   G.startLevel(level); G.events.length = 0; if (globalThis.__coopHook) globalThis.__coopHook(G); return G;
@@ -17,7 +17,7 @@ function newGame(n, level) {
 const cx = (p) => p.x + p.w / 2;
 
 /* 電腦小燈靈的小動作 */
-function bot(G) {
+export function bot(G) {
   const mem = new Map();
   const M = (p) => { if (!mem.has(p.id)) mem.set(p.id, { stuck: 0, lastX: p.x, jt: 0, aT: 0 }); return mem.get(p.id); };
   const out = new Map();
@@ -64,7 +64,7 @@ function relayRight(G, B) {
   }
 }
 
-const STRAT = {
+export const STRAT = {
   ladder(G, B) {
     if (fetchLamp(G, B)) return;
     const n = G.players.length;
@@ -96,14 +96,21 @@ const STRAT = {
   balance(G, B) {
     if (fetchLamp(G, B)) return;
     if (!G.gateOpen) {
-      const n = G.players.length, k = n === 1 ? 1 : Math.floor(n / 2);
-      const sorted = [...G.players].sort((a, b) => a.x - b.x), mid = sorted.slice(k, n - k);
-      sorted.forEach((p, idx) => {
-        const i = idx < k ? idx : idx >= n - k ? k + (idx - (n - k)) : 2 * k;
-        if (i < k) B.walkTo(p, 6.6 + i * 0.9, 0.12);
-        else if (i < 2 * k) B.walkTo(p, 13.6 + (i - k) * 0.9, 0.12);
-        else B.walkTo(p, 10.6 + mid.indexOf(p) * 0.9, 0.12);
-      });
+      // 12/24 起畫面和手機會告訴每個人該站哪邊（「還要 1 人」「你這邊太重」），模擬玩家照提示：一開始各自認定一邊，被擠開或亂跑了會回到自己那邊
+      const L = G.L, n = G.players.length, m = B.mem || (B.mem = { goal: {}, slot: {} });
+      const lx = L.panL[0].x, rx = L.panR[0].x;
+      const l = G.balL || 0, r = G.balR || 0, even = l === r && l > 0;
+      if (!m.init || (!even && G.t - m.at > 3)) {   // 照現在站的位置分左右；不平就每 3 秒重新看一次提示、重新分（人會看畫面調整，不會一直換）
+        m.init = true; m.at = G.t; const k = n === 1 ? 1 : Math.floor(n / 2), sorted = [...G.players].sort((a, b) => a.x - b.x);
+        let li = 0, ri = 0, mi = 0;
+        sorted.forEach((p, i) => { const g = i < k ? 'L' : i >= n - k ? 'R' : 'M'; m.goal[p.id] = g; m.slot[p.id] = g === 'L' ? li++ : g === 'R' ? ri++ : mi++; });
+      }
+      for (const p of G.players) {
+        const g = m.goal[p.id], i = m.slot[p.id] || 0;
+        if (g === 'L') B.walkTo(p, lx + 3.3 - i * 0.95, 0.12);
+        else if (g === 'R') B.walkTo(p, rx + 0.5 + i * 0.95, 0.12);
+        else B.walkTo(p, (lx + L.panL.length + rx) / 2 + i * 0.9, 0.12);
+      }
       return;
     }
     relayRight(G, B);
@@ -182,12 +189,12 @@ check('第三關：拿著心燈跳不上兩格高的台階', () => {
   for (let t = 0; t < 300; t++) { G.setInput(0, BTN.R | ((t % 30) < 15 ? BTN.J : 0)); G.step(DT); }
   assert.ok(p.x > 11.5, '沒拿燈跳得上 2 格');
 });
-check('第四關：天秤不平門不開；平了站 1.5 秒才開', () => {
+check(`第四關：天秤不平門不開；平了站 ${BAL_HOLD} 秒才開`, () => {
   const G = newGame(3, 3), [a, b, c] = G.players;
   a.x = 6.5; b.x = 7.5; c.x = 13.5;   // 左 2 右 1
   for (let t = 0; t < 200; t++) G.step(DT);
   assert.equal(G.gateOpen, false);
-  b.x = 11.2; for (let t = 0; t < 60; t++) G.step(DT); assert.equal(G.gateOpen, false, '還沒滿 1.5 秒');   // 左 1 右 1，b 站在中間不算
+  b.x = 11.2; for (let t = 0; t < Math.round(BAL_HOLD / DT) - 10; t++) G.step(DT); assert.equal(G.gateOpen, false, '還沒滿 ' + BAL_HOLD + ' 秒');   // 左 1 右 1，b 站在中間不算
   for (let t = 0; t < 40; t++) G.step(DT); assert.equal(G.gateOpen, true);
 });
 check('第五關：有人沒上船，船不開；有人掉下水被拉回船上，船停一下再走', () => {
@@ -195,7 +202,9 @@ check('第五關：有人沒上船，船不開；有人掉下水被拉回船上�
   a.x = bt.x + 1; a.y = bt.y - a.h; for (let t = 0; t < 120; t++) G.step(DT);
   assert.equal(bt.x, bt.x0, '只有一個人上船不該開');
   b.x = bt.x + 3; b.y = bt.y - b.h; for (let t = 0; t < 120; t++) G.step(DT);
-  assert.ok(bt.x > bt.x0, '兩個人都上船就開');
+  assert.equal(bt.x, bt.x0, '心燈還在岸上不該開');
+  b.lamp = true; G.lamp.holder = b.id; for (let t = 0; t < 120; t++) G.step(DT);
+  assert.ok(bt.x > bt.x0, '兩個人和心燈都上船就開');
   const x1 = bt.x; a.y = 30; G.step(DT);
   assert.ok(G.events.some((e) => e.k === 'fall' && e.rescue), '要有「拉回船上」');
   assert.ok(a.x >= bt.x - 0.1 && a.x <= bt.x + bt.w, '掉下去的人回到船的上方');
