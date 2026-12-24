@@ -581,17 +581,16 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
       P.boat = { g, mast, flag, stern }; solid('同心船', B.x0 - 0.4, B.x1 + B.w + 0.4, WATER_Y - 0.8, -B.y + 3.2, -0.85, 0.85);
       // 水：運河水面（會起伏、有反光）＋前面看得到的水體；有船的關卡後面接到港口和海
       const c0 = canal.c0, c1 = canal.c1 + 1, ww = c1 - c0;
-      const wl = Z_FRONT + 0.6 - (Z_BACK - 16.3), sg = new THREE.PlaneGeometry(ww, wl, Math.ceil(ww * 3), 16); sg.rotateX(-Math.PI / 2); sg.translate((c0 + c1) / 2, WATER_Y, Z_FRONT + 0.6 - wl / 2);   // 運河水面只鋪到碼頭盡頭，後面接海面（兩片疊在一起會互相閃爍）
+      const ZN = Z_FRONT + 8, wl0 = Z_FRONT + 0.6 - (Z_BACK - 16.3), wl = ZN - (Z_BACK - 16.3), sg = new THREE.PlaneGeometry(ww, wl, Math.ceil(ww * 3), 20); sg.rotateX(-Math.PI / 2); sg.translate((c0 + c1) / 2, WATER_Y, ZN - wl / 2);   // 水面一路鋪到鏡頭前面，畫面下緣不再接一塊平的色帶   // 運河水面只鋪到碼頭盡頭，後面接海面（兩片疊在一起會互相閃爍）
       { const pa = sg.attributes.position, col = new Float32Array(pa.count * 3), near = new THREE.Color(waterNear()), far = new THREE.Color(waterFar()), tmp = new THREE.Color();   // 近的地方深藍綠、越遠越映出天空
         const sxc = Math.max(c0 + 3, Math.min(-20 + mood.sun[0] * (L.W + 40), c1 - 3)), warm = new THREE.Color(mood.dusk > 0.5 ? '#f0a864' : '#fff1c8');   // 太陽那一側的水面映出暖色夕照
-        for (let i = 0; i < pa.count; i++) { const f = Math.min(1, Math.max(0, (Z_FRONT + 0.6 - pa.getZ(i)) / wl)); tmp.copy(near).lerp(far, Math.pow(f, 0.7)); const sunK = Math.exp(-(((pa.getX(i) - sxc) / 7) ** 2)) * (0.2 + 0.45 * mood.dusk) * (0.35 + 0.65 * f); tmp.lerp(warm, sunK); col.set([tmp.r, tmp.g, tmp.b], i * 3); } sg.setAttribute('color', new THREE.BufferAttribute(col, 3)); }
+        for (let i = 0; i < pa.count; i++) { const f = Math.min(1, Math.max(0, (Z_FRONT + 0.6 - pa.getZ(i)) / wl0)); tmp.copy(near).lerp(far, Math.pow(f, 0.7)); const sunK = Math.exp(-(((pa.getX(i) - sxc) / 7) ** 2)) * (0.2 + 0.45 * mood.dusk) * (0.35 + 0.65 * f); tmp.lerp(warm, sunK); col.set([tmp.r, tmp.g, tmp.b], i * 3); } sg.setAttribute('color', new THREE.BufferAttribute(col, 3)); }
       const wt = rippleTex.clone(); wt.repeat.set(ww / 6, wl / 6); wt.needsUpdate = true; waterTexs.push(wt);
       const surf = new THREE.Mesh(sg, new THREE.MeshPhongMaterial({ map: wt, vertexColors: true, specular: mood.dusk > 0.5 ? '#ffcf96' : '#fff4d8', shininess: 28, emissive: new THREE.Color(waterNear()), emissiveIntensity: 0.22 + mood.dusk * 0.2 })); surf.receiveShadow = false; root.add(surf);   // 水面不接影子（夕陽很低，船的影子會拉成好長的深色斜條）
       const gl2 = rippleTex.clone(); gl2.repeat.set(1, wl / 4); gl2.needsUpdate = true; waterTexs.push(gl2);   // 夕陽在水上的碎金：一條亮紋帶，跟著波紋漂
       const glit = new THREE.Mesh(new THREE.PlaneGeometry(4.5, wl), new THREE.MeshBasicMaterial({ map: gl2, alphaMap: glowStrip, color: mood.dusk > 0.5 ? '#d8884a' : '#d8cfa8', transparent: true, opacity: 0.22 + mood.dusk * 0.18, depthWrite: false, blending: THREE.AdditiveBlending }));
-      glit.rotation.x = -Math.PI / 2; glit.position.set(Math.max(c0 + 3, Math.min(-20 + mood.sun[0] * (L.W + 40), c1 - 3)), WATER_Y + 0.05, Z_FRONT + 0.6 - wl / 2); root.add(glit);
-      const ft = tex(64, 256, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); const top = S.shade(waterNear(), 0.85); gr.addColorStop(0, top); gr.addColorStop(0.5, S.shade(top, 0.75)); gr.addColorStop(1, S.shade(top, 0.5)); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,0.06)'; for (let y = 24; y < h; y += 30) g.fillRect(0, y, w, 2); });
-      const front = new THREE.Mesh(new THREE.PlaneGeometry(ww, 3.5), new THREE.MeshBasicMaterial({ map: ft })); front.position.set((c0 + c1) / 2, WATER_Y - 1.75, Z_FRONT + 0.6); root.add(front);   // 前面看得到的水體：上緣跟水面同色，不再有一條白線
+      glit.rotation.x = -Math.PI / 2; glit.position.set(Math.max(c0 + 3, Math.min(-20 + mood.sun[0] * (L.W + 40), c1 - 3)), WATER_Y + 0.05, ZN - wl / 2); root.add(glit);
+      // 原本前面一片直立的水體在畫面下緣接出一條硬邊；水面已經鋪到鏡頭前面，看不到水體的切面，拿掉
       P.water = { surf, base: Float32Array.from(sg.attributes.position.array) };
     }
     if (L.gate.length) {   // 柵門：一整排石柱，最下面是兩扇木門；天秤平了整排沉下去
@@ -770,6 +769,9 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
       const carry = G.players.some((q) => q !== p && q.ground && q.ground.ref === p);   // 有人站在我頭上：名字移到我旁邊，不要蓋住上面那個人
       if (carry) { const [x, y] = toScreen(p.x + p.w / 2, -(p.y + p.h) - 0.08, Z_FRONT); labels.push({ p, nm, x, y, col: colorOf(p.id) || p.color || '#e8453c', below: true }); continue; }   // 被踩在下面的人：名字放腳下（台子前緣），不會跑到隔壁人偶頭上
       const [x, y] = toScreen(p.x + p.w / 2, -p.y + (p.lamp ? 0.75 : 0.2), 0); labels.push({ p, nm, x, y, col: colorOf(p.id) || p.color || '#e8453c' }); }
+    const PB = built.props.boat; if (PB && PB.mast.visible) { const fb = new THREE.Box3().setFromObject(PB.flag), c = [[fb.min.x, fb.max.y], [fb.max.x, fb.max.y], [fb.min.x, fb.min.y], [fb.max.x, fb.min.y]].map(([x, y]) => toScreen(x, y, fb.max.z));   // 船頭旗子：名字牌碰到旗子就放腳下（船緣前面），不蓋住「心」字
+      const fx0 = Math.min(...c.map((q) => q[0])), fx1 = Math.max(...c.map((q) => q[0])), fy0 = Math.min(...c.map((q) => q[1])), fy1 = Math.max(...c.map((q) => q[1]));
+      font(800, fs); for (const l of labels) { if (l.below) continue; const w = ov.measureText(l.nm).width + fs * 0.9, h = fs * 1.45; if (l.x + w / 2 > fx0 - 4 && l.x - w / 2 < fx1 + 4 && l.y > fy0 - 4 && l.y - h < fy1 + 4) { const p = l.p, [x, y] = toScreen(p.x + p.w / 2, -(p.y + p.h) - 0.08, Z_FRONT); l.x = x; l.y = y; l.below = true; } } }
     labels.sort((a, b) => b.y - a.y); for (let i = 1; i < labels.length; i++) { const b = labels[i]; if (b.below) continue; for (let k = 0; k < 6 && labels.slice(0, i).some((a) => Math.abs(a.x - b.x) < fs * 3.2 && Math.abs(a.y - b.y) < fs * 1.4); k++) b.y -= fs * 1.5; }   // 名字牌互相錯開：跟前面每一個比，不只隔壁
     font(800, fs); ov.textAlign = 'center'; ov.textBaseline = 'middle';
     for (const l of labels) { const w = ov.measureText(l.nm).width + fs * 0.9, h = fs * 1.45; if (l.below) l.y += h; ov.fillStyle = '#ffffffee'; rr(ov, l.x - w / 2, l.y - h, w, h, h / 2); ov.fill(); ov.lineWidth = Math.max(2, fs * 0.14); ov.strokeStyle = l.col; ov.stroke(); ov.fillStyle = '#3a2a1c'; ov.fillText(l.nm, l.x, l.y - h / 2 + 1);
