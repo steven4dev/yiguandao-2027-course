@@ -1,4 +1,4 @@
-/* 同心島・燈燈相傳｜畫面（主畫面用；也能在 Node 用 @napi-rs/canvas 算預覽圖）
+/* 同心島・薪火相傳｜畫面（主畫面用；也能在 Node 用 @napi-rs/canvas 算預覽圖）
    createRenderer(ctx, G, { nameOf, colorOf, isOff }) → { resize(W, H), draw(t) }
    v261224.2：場景照 Steven 選的 B「斜俯視的暖色石板小鎮」（細節在 scene.js）：地形斜投影（看得到正面、頂面、側面）、背景暖色天空和紅瓦小屋；人和機關站在頂面中間，腳下有影子；
    人偶配色照荒誕派對，角色換成群島的豆子人偶（正面輪廓跟全真島學員同一條），
@@ -8,7 +8,8 @@ import { BAL_HOLD } from './coop.js';
 // 12/24 手機效能工程師：舊手機（Android 回報記憶體 2GB 以下或 2 核以下；iPhone 不回報，不會自動切）自動用省電畫質，背景快取只做 1 倍；網址加 ?low=1 也可以強制
 const NAV = typeof navigator !== 'undefined' ? navigator : {};
 export const LOW = (NAV.deviceMemory > 0 && NAV.deviceMemory <= 2) || (NAV.hardwareConcurrency > 0 && NAV.hardwareConcurrency <= 2) || (typeof location !== 'undefined' && /[?&]low=1/.test(location.search));
-export function createRenderer(cx, G, { nameOf = () => '', colorOf = () => null, isOff = () => false } = {}) {
+export function createRenderer(cx, G, { nameOf = () => '', colorOf = () => null, isOff = () => false, view = () => ({}) } = {}) {
+  const SAFE = () => { const v = view() || {}; return [v.safeL || 0, v.safeR || 0]; };   // 手機橫拿：瀏海、動態島那兩側不放提示
 let W = 0, H = 0, TS = 40, visW = 24, camT = 0, zoomW = 0;   // TS：一格幾像素；visW：畫面看得到幾格寬；camT：畫面最上面是第幾列
 
 // 場景照 Steven 選的 B：斜斜往下看的暖色石板小鎮（RO 的精神，畫面全部原創）。v261224.2 起細節都在 scene.js：
@@ -144,7 +145,7 @@ function sidePointer(x, y, t, txt, col) {   // 往右指的箭頭（指著門）
   cx.font = `800 ${Math.max(13, UT() * 0.34)}px sans-serif`; cx.textAlign = 'right'; cx.lineWidth = Math.max(3, TS * 0.1); cx.strokeText(txt, x - TS * 0.1, y - TS * 0.42); cx.fillStyle = col; cx.fillText(txt, x - TS * 0.1, y - TS * 0.42); cx.textAlign = 'center';
 }
 function edgeArrow(wx, wy, t, txt) {   // 目標在畫面外：在畫面右（左）緣放一個箭頭指過去
-  const right = sx(wx) > W, x = right ? W - TS * 0.5 : TS * 0.5, y = Math.max(TS * 1.5, Math.min(H - TS * 1.2, (wy - camT) * TS)) + camT * TS, b = Math.sin(t * 5) * TS * 0.1 * (right ? 1 : -1);
+  const [sl, sr] = SAFE(), right = sx(wx) > W, x = right ? W - TS * 0.5 - sr : TS * 0.5 + sl, y = Math.max(TS * 1.5, Math.min(H - TS * 1.2, (wy - camT) * TS)) + camT * TS, b = Math.sin(t * 5) * TS * 0.1 * (right ? 1 : -1);
   cx.fillStyle = '#e8453c'; cx.beginPath(); const d = right ? 1 : -1; cx.moveTo(x + d * TS * 0.3 + b, y); cx.lineTo(x - d * TS * 0.2 + b, y - TS * 0.3); cx.lineTo(x - d * TS * 0.2 + b, y + TS * 0.3); cx.closePath(); cx.fill();
   cx.strokeStyle = '#fff'; cx.lineWidth = Math.max(2, TS * 0.05); cx.stroke();
   cx.font = `800 ${Math.max(13, UT() * 0.34)}px sans-serif`; cx.textAlign = right ? 'right' : 'left'; cx.lineWidth = Math.max(3, TS * 0.1); cx.strokeText(txt, x - d * TS * 0.35, y + TS * 0.1); cx.fillStyle = '#e8453c'; cx.fillText(txt, x - d * TS * 0.35, y + TS * 0.1);
@@ -374,7 +375,7 @@ function drawPlayer(p, t) {
   const call = G.call && G.call.from === p.id ? nameOf(G.call.to) + '，回來接燈！' : '';
   const hint = call || (G.hints && G.hints[p.id]);
   if (hint) {
-    cx.font = `700 ${Math.max(13, UT() * 0.34)}px sans-serif`; const tw = cx.measureText(hint).width, bw = tw + TS * 0.5, bh = Math.max(20, TS * 0.55), bx = Math.max(4, Math.min(W - bw - 4, x + w / 2 - bw / 2)), by2 = ny - TS * 0.6 - bh;
+    cx.font = `700 ${Math.max(13, UT() * 0.34)}px sans-serif`; const tw = cx.measureText(hint).width, bw = tw + TS * 0.5, bh = Math.max(20, TS * 0.55), bx = Math.max(4 + SAFE()[0], Math.min(W - bw - 4 - SAFE()[1], x + w / 2 - bw / 2)), by2 = ny - TS * 0.6 - bh;
     cx.fillStyle = '#fffdf6'; cx.strokeStyle = line; cx.lineWidth = 2; roundRect(bx, by2, bw, bh, bh / 2); cx.fill(); cx.stroke();
     cx.beginPath(); cx.moveTo(mid - TS * 0.1, by2 + bh); cx.lineTo(mid, by2 + bh + TS * 0.16); cx.lineTo(mid + TS * 0.1, by2 + bh); cx.fill();
     cx.fillStyle = '#2c2f62'; cx.textAlign = 'center'; cx.fillText(hint, bx + bw / 2, by2 + bh * 0.68);
@@ -419,7 +420,7 @@ function drawOffscreen(t) {   // 不在畫面裡的人：畫面邊緣一顆圓�
   for (const p of offscreen) {
     if (p.inDoor) continue;
     const wx = p.x + p.w / 2, wy = p.y + p.h / 2, px = (wx - camL) * TS, py = (wy - camT) * TS;
-    const x = Math.max(r + 24, Math.min(W - r - 24, px)), y = Math.max(r + 24, Math.min(H - r - 40, py));
+    const [sl, sr] = SAFE(), x = Math.max(r + 24 + sl, Math.min(W - r - 24 - sr, px)), y = Math.max(r + 24, Math.min(H - r - 40, py));
     const col = colorOf(p.id) || p.color, ang = Math.atan2(py - y, px - x);
     cx.save(); cx.globalAlpha = isOff(p.id) ? 0.5 : 1;
     cx.fillStyle = col; cx.beginPath(); cx.moveTo(x + Math.cos(ang) * (r + 12), y + Math.sin(ang) * (r + 12)); cx.lineTo(x + Math.cos(ang + 0.5) * r, y + Math.sin(ang + 0.5) * r); cx.lineTo(x + Math.cos(ang - 0.5) * r, y + Math.sin(ang - 0.5) * r); cx.fill();

@@ -1,4 +1,4 @@
-# 同心島・燈燈相傳 配對伺服器（coop-room）
+# 同心島・薪火相傳 配對伺服器（coop-room）
 
 Cloudflare Worker + Durable Objects。一場＝一個 Durable Object（名字是 4 位數場次碼），用 WebSocket 連線。
 部署後的網址是 `https://coop-room.yiguandao2027.workers.dev`（跟 omg-room、fahui-room 各自獨立）。
