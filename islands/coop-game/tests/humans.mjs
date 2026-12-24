@@ -22,6 +22,7 @@ function rng(seed) { let s = seed >>> 0 || 1; return () => ((s = (s * 1664525 + 
 export function humanize(G, who, seed) {
   const R = rng(seed), raw = G.setInput.bind(G), st = new Map();
   const S = (id) => st.get(id) || (st.set(id, { q: [], prev: 0, wanderT: 0, wDir: 0, jMiss: 0, hogT: 0, hadLamp: false }), st.get(id));
+  for (const [id, P] of Object.entries(who)) { const p = G.players.find((q) => String(q.id) === String(id)); if (p) p.__lead = P.delay; }   // 手慢半拍的人會提早按（模擬玩家用預測的位置）
   G.setInput = (id, bits) => {
     const P = who[id]; if (!P) return raw(id, bits);
     const s = S(id), p = G.players.find((q) => q.id === id);
@@ -55,7 +56,7 @@ export function playGroup(g, lv, runs, maxSec = 180) {
     const seed = 1000 * lv + 37 * k + g.who.length;
     let r;
     if (g.bots) {
-      // 真人用 bots.test 的「照提示玩」，電腦用 bot.js；只有真人的手有毛病
+      // 真人用 solo.mjs 的指揮法，電腦用 bot.js（只聽指揮）；只有真人的手有毛病
       const orig = globalThis.__coopHook; globalThis.__coopHook = (G) => humanize(G, { h1: PERSONA[g.who[0]] }, seed);
       r = run(lv, 1, g.bots, k % 2 === 0, maxSec); globalThis.__coopHook = orig;
     } else {

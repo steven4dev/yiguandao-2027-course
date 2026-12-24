@@ -188,14 +188,16 @@ check('第一關：有人站在壓板上繩梯才放下；人一走就收起來'
   a.x = 18.2; for (let t = 0; t < 20; t++) G.step(DT);
   assert.equal(G.ladderOn, false, '離開壓板繩梯要收起來');
 });
-check('掉進水裡：全隊回到上一盞點亮的路燈（第二關）', () => {
+check('拿燈的人掉進水裡：全隊回到上一盞點亮的路燈；沒拿燈的人掉下去自己回路燈（第二關）', () => {
   const G = newGame(3, 1), [a, b, c] = G.players, C = G.L.checks[0];
   a.x = 16.5; a.y = 11.2; b.x = 16; b.y = 11.2; c.x = 20; c.y = 11.2; c.lamp = true; G.lamp.holder = c.id; G.lamp.taken = true; G.step(DT);
   assert.ok(C.lit, '拿燈的人走過路燈要點亮');
   b.x = 13; b.y = 16; G.step(DT); G.step(DT);
-  assert.ok(G.events.some((e) => e.k === 'fall' && e.all), '要全隊重來');
+  assert.ok(G.events.some((e) => e.k === 'fall' && e.alone), '沒拿燈的人自己回路燈'); assert.ok(Math.abs(b.x - C.x) < 3 && Math.abs(c.x - 20) < 0.5, '其他人不動');
+  c.x = 13; c.y = 16; G.step(DT); G.step(DT);
+  assert.ok(G.events.some((e) => e.k === 'fall' && e.all), '拿燈的人掉下去要全隊重來');
   for (const p of G.players) assert.ok(Math.abs(p.x - C.x) < 3, '每個人都在路燈旁邊：' + p.x.toFixed(1));
-  assert.equal(G.deaths, 1);
+  assert.equal(G.deaths, 2);
 });
 check('第三關：心燈在同一個人手上 15 秒會熄、全隊回路燈；傳出去就重新算', () => {
   const G = newGame(2, 2), [a, b] = G.players;

@@ -6,10 +6,13 @@ import { BTN, PHYS } from '../coop.js';
 const DT = 1 / 60;
 export const cx = (p) => p.x + p.w / 2;
 const feet = (p) => p.y + p.h;
+/* 像真人的模擬玩家手會慢半拍（humans.mjs 設 G.__lead）；真人會看著畫面「提早」按，所以用預測的位置來決定什麼時候跳、什麼時候停 */
+const lead = (p) => (p.__lead || 0);
+const px = (p) => cx(p) + (p.vx || 0) * lead(p);
 
 /* 腳前面是不是水溝（往下一直到最底都沒有地） */
 export function pitAhead(G, p, dir = 1, look = 0.35) {
-  const c = Math.floor(dir > 0 ? p.x + p.w + look : p.x - look), r0 = Math.floor(feet(p) + 0.05);
+  const o = (p.vx || 0) * lead(p), c = Math.floor(dir > 0 ? p.x + o + p.w + look : p.x + o - look), r0 = Math.floor(feet(p) + 0.05);
   for (let r = r0; r < G.L.H; r++) if (G.solidAt(c, r)) return false;
   return true;
 }
@@ -22,7 +25,7 @@ export function smart(G, B, p, dir = 1) {
   if (m.stuck > 0.08) { m.jt = 0.35; m.stuck = 0; }
 }
 export function go(G, B, p, x, tol = 0.15) {   // 走到 x（往右時會跳水溝、跳台階；往左一樣）
-  const d = x - cx(p); if (Math.abs(d) <= tol) return true;
+  const d = x - px(p); if (Math.abs(x - cx(p)) <= tol || Math.abs(d) <= tol) return Math.abs(x - cx(p)) <= tol + 0.05;
   smart(G, B, p, d > 0 ? 1 : -1); return false;
 }
 /* 跳到某一根石柱上：在地上就起跳，空中對準目標（過頭就往回拉），jh 秒按住跳（短跳、長跳） */
@@ -30,11 +33,11 @@ export function hop(G, B, p, tx, jh = 0.3) {
   const m = B.M(p);
   if (p.ground) { if (Math.abs(cx(p) - tx) < 0.3) { m.hopJ = 0; m.hopTx = null; return true; } if (!m.hopping) { m.hopping = true; m.hopJ = jh; m.hopTx = tx; B.press(p, BTN.J | (tx > cx(p) ? BTN.R : BTN.L)); return false; } m.hopping = false; m.hopTx = null; return false; }
   m.hopping = true; if (m.hopTx != null) tx = m.hopTx; if (m.hopJ > 0) { B.press(p, BTN.J); m.hopJ -= DT; }
-  const d = tx - cx(p); if (d > 0.1) B.press(p, BTN.R); else if (d < -0.1) B.press(p, BTN.L);
+  const d = tx - px(p); if (d > 0.1) B.press(p, BTN.R); else if (d < -0.1) B.press(p, BTN.L);
   return false;
 }
 export function walk(G, B, p, x, tol = 0.15) {   // 只走不跳（當墊腳、站壓板的人）
-  const d = x - cx(p); if (Math.abs(d) <= tol) return true; B.press(p, d > 0 ? BTN.R : BTN.L); return false;
+  const d = x - px(p); if (Math.abs(x - cx(p)) <= tol || Math.abs(d) <= tol) return Math.abs(x - cx(p)) <= tol + 0.05; B.press(p, d > 0 ? BTN.R : BTN.L); return false;
 }
 export function getLamp(G, B) {
   const l = G.lamp; if (l.holder != null || l.gone) return null;
@@ -167,7 +170,7 @@ export const NEW = {
     const n = G.players.length; if (n === 1) { relay(G, B); return; }
     const h = holderOf(G), mm = B.mem || (B.mem = {});
     const onHi = (p) => cx(p) > 38.7 && cx(p) < 39.9 && feet(p) < 9.3 && p.ground;    // 高石柱（37 欄，頂 9）
-    const onLo = (p) => cx(p) > 36.8 && cx(p) < 38.2 && feet(p) < 11.3 && feet(p) > 10.7 && p.ground;   // 矮石柱（35 欄，頂 11）
+    const onLo = (p) => cx(p) > 36.8 && cx(p) < 39.0 && feet(p) < 11.3 && feet(p) > 10.7 && p.ground;   // 水裡的石台（37、38 欄，頂 11）
     const across = (p) => cx(p) > 42.6 || (cx(p) > 41.8 && feet(p) > 11.5);
     const onTop = (p) => feet(p) <= 4.1;
     // 一個人過水：岸邊 → 矮石柱 → 高石柱 → 對岸（空中照起跳時定的目標）
