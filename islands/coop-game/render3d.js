@@ -523,19 +523,37 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
       const dh = Math.min(2.3, r1 - r0 + 1 - 0.2), dw = 0.74, zf = Z_FRONT + 0.1;
       const frame = new THREE.Mesh(new THREE.ExtrudeGeometry(archShape(dw + 0.18, dh + 0.1), { depth: 0.1, bevelEnabled: false }), M('#e6d3ab')); frame.position.set(x + 0.5, base, zf - 0.04); g.add(frame);
       box(0.16, 0.2, 0.14, M('#d8c39a'), x + 0.5, base + dh + 0.08, zf + 0.07, g);   // 拱心石
-      const glowIn = new THREE.Mesh(new THREE.ShapeGeometry(archShape(dw, dh), 16), new THREE.MeshBasicMaterial({ color: '#ffcf7a' })); glowIn.position.set(x + 0.5, base, zf + 0.065); glowIn.visible = false; g.add(glowIn);   // 門開了：裡面透出暖光
-      const leaf = new THREE.Group(); leaf.position.set(x + 0.5, base, zf + 0.08); g.add(leaf);
-      const wt = woodTex.clone(); wt.repeat.set(1.6, 0.55); wt.needsUpdate = true;
-      leaf.add(new THREE.Mesh(new THREE.ShapeGeometry(archShape(dw, dh), 16), new THREE.MeshLambertMaterial({ map: wt, color: '#a07048', side: THREE.DoubleSide })));
-      for (const yy of [0.32, dh * 0.5, dh - 0.55]) { box(dw - 0.04, 0.06, 0.03, M('#3a3330'), 0, yy, 0.02, leaf, false); for (const k of [-1, 1]) { const st = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 4), M('#5a5450')); st.position.set(k * 0.18, yy, 0.04); leaf.add(st); } }
-      box(0.02, dh - 0.4, 0.025, M('#4a3020'), 0, (dh - 0.4) / 2 + 0.05, 0.015, leaf, false);   // 兩扇門中間的縫
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.014, 6, 14), M('#c9a14a')); ring.position.set(0.12, dh * 0.42, 0.05); leaf.add(ring); const rp = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.02, 10), M('#8a6a3a')); rp.rotation.x = Math.PI / 2; rp.position.set(0.12, dh * 0.42 + 0.07, 0.04); leaf.add(rp);
+      // 門裡面（門開了才看得到）：拱形通道往裡走，兩邊牆由亮到暗、地上石板往遠處縮、盡頭透出暖光
+      const inTex = tex(256, 512, (c, w, h) => { const vx = w / 2, vy = h * 0.62, fw = w * 0.34, fh = h * 0.44;
+        c.fillStyle = '#2e1e14'; c.fillRect(0, 0, w, h);
+        const wall = (sx) => { const gr = c.createLinearGradient(sx < 0 ? 0 : w, 0, vx + sx * fw / 2, 0); gr.addColorStop(0, '#5a3e2a'); gr.addColorStop(1, '#a8784a'); c.fillStyle = gr; c.beginPath(); c.moveTo(sx < 0 ? 0 : w, 0); c.lineTo(vx + sx * fw / 2, vy - fh); c.lineTo(vx + sx * fw / 2, vy); c.lineTo(sx < 0 ? 0 : w, h); c.closePath(); c.fill(); };
+        wall(-1); wall(1);
+        const fl = c.createLinearGradient(0, h, 0, vy); fl.addColorStop(0, '#6b4a30'); fl.addColorStop(1, '#d9a866'); c.fillStyle = fl; c.beginPath(); c.moveTo(0, h); c.lineTo(vx - fw / 2, vy); c.lineTo(vx + fw / 2, vy); c.lineTo(w, h); c.closePath(); c.fill();
+        c.strokeStyle = 'rgba(40,24,14,0.35)'; c.lineWidth = 2; for (let k = 1; k < 7; k++) { const f = Math.pow(k / 7, 1.6), y = h - (h - vy) * f, hx = (w / 2) * (1 - f) + (fw / 2) * f; c.beginPath(); c.moveTo(vx - hx, y); c.lineTo(vx + hx, y); c.stroke(); }
+        const ce = c.createLinearGradient(0, 0, 0, vy - fh); ce.addColorStop(0, '#3a281a'); ce.addColorStop(1, '#8a6040'); c.fillStyle = ce; c.beginPath(); c.moveTo(0, 0); c.lineTo(w, 0); c.lineTo(vx + fw / 2, vy - fh); c.lineTo(vx - fw / 2, vy - fh); c.closePath(); c.fill();
+        const gl = c.createRadialGradient(vx, vy - fh * 0.45, 4, vx, vy - fh * 0.45, fh * 0.9); gl.addColorStop(0, '#fff6dc'); gl.addColorStop(0.45, '#ffd98a'); gl.addColorStop(1, 'rgba(255,200,110,0)');
+        c.fillStyle = '#ffe2a2'; c.beginPath(); c.moveTo(vx - fw / 2, vy); c.lineTo(vx - fw / 2, vy - fh + fw / 2); c.arc(vx, vy - fh + fw / 2, fw / 2, Math.PI, 0); c.lineTo(vx + fw / 2, vy); c.closePath(); c.fill();
+        c.fillStyle = gl; c.fillRect(0, 0, w, h); });
+      const ig = new THREE.ShapeGeometry(archShape(dw, dh), 16); { const pa = ig.attributes.position, uv = ig.attributes.uv; for (let k = 0; k < pa.count; k++) uv.setXY(k, (pa.getX(k) + dw / 2) / dw, pa.getY(k) / dh); }
+      const glowIn = new THREE.Group(); glowIn.visible = false; g.add(glowIn);
+      const inner = new THREE.Mesh(ig, new THREE.MeshBasicMaterial({ map: inTex })); inner.position.set(x + 0.5, base, zf + 0.065); glowIn.add(inner);
+      const spill = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.3), new THREE.MeshBasicMaterial({ map: glowTex, color: '#ffc870', transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));   // 門裡的光灑到門前石板
+      spill.rotation.x = -Math.PI / 2; spill.position.set(x + 0.5, base + 0.02, zf - 0.25); glowIn.add(spill);
+      // 兩扇木門：各自從門框兩邊的鉸鏈往外開（開了還看得到門扇）
+      const halfShape = (w, h, sx) => { const s2 = new THREE.Shape(), r = w; s2.moveTo(0, 0); s2.lineTo(0, h - r); s2.absarc(sx * r, h - r, r, sx > 0 ? Math.PI : 0, Math.PI / 2, sx > 0); s2.lineTo(sx * r, 0); s2.closePath(); return s2; };
+      const wt = woodTex.clone(); wt.repeat.set(1.6, 0.55); wt.needsUpdate = true; const leafM = new THREE.MeshLambertMaterial({ map: wt, color: '#a07048', side: THREE.DoubleSide });
+      const leaves = [-1, 1].map((sx) => { const hg = new THREE.Group(); hg.position.set(x + 0.5 + sx * dw / 2, base, zf + 0.08); g.add(hg); const lf = new THREE.Group(); hg.add(lf);
+        const sh = halfShape(dw / 2, dh, -sx); lf.add(new THREE.Mesh(new THREE.ShapeGeometry(sh, 10), leafM));
+        for (const yy of [0.32, dh * 0.5, dh - 0.55]) { box(dw / 2 - 0.04, 0.06, 0.03, M('#3a3330'), -sx * dw / 4, yy, 0.02, lf, false); const st = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 4), M('#5a5450')); st.position.set(-sx * 0.19, yy, 0.04); lf.add(st); }
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.014, 6, 14), M('#c9a14a')); ring.position.set(-sx * (dw / 2 - 0.08), dh * 0.42, 0.05); lf.add(ring);
+        return hg; });
+      const leaf = { set visible(v) { for (const l of leaves) l.userData.shut = v; } }; leaves.forEach((l) => { l.userData.shut = true; l.userData.ang = 0; l.userData.sx = l.position.x < x + 0.5 ? -1 : 1; });
       box(dw + 0.3, 0.08, 0.3, M('#c9a879'), x + 0.5, base + 0.04, zf + 0.12, g);   // 門檻石（中間磨低一點）
       const cg = new THREE.Group(); cg.position.set(x + 0.5, base + dh + 0.18, Z_FRONT + 0.32); g.add(cg); tiledRoof(cg, 0.86, 0.36, 0.22, '#b54d3c', M('#d8c39a'), 0);
       const ln = lantern(g, x - 0.12, base + dh + 0.05, Z_FRONT + 0.22, 0.8, true);
       if (mood.dusk > 0.3) addGlow(ln, 0, 0.1, 0, 1.4, 0.6);
       g.updateMatrixWorld(true); solidObj('門樓', g);
-      P.door = { g, leaf, glowIn, base, dh };
+      P.door = { g, leaf, leaves, glowIn, base, dh };
     }
     if (L.lever) {   // 開關：石座＋黃銅拉桿，踩下去拉桿倒向另一邊、座上的小燈亮起來
       const g = new THREE.Group(); g.position.set(L.lever.x + 0.5, -L.lever.y - 1, 0); root.add(g);
@@ -727,7 +745,7 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
     frame(L);
     const P = built.props;
     // 機關狀態
-    if (P.door) { P.door.leaf.visible = !G.doorOpen; P.door.glowIn.visible = !!G.doorOpen; }
+    if (P.door) { P.door.leaf.visible = !G.doorOpen; P.door.glowIn.visible = !!G.doorOpen; swing(P.door); }
     if (P.lever) { const on = L.lever.on; P.lever.arm.rotation.z = on ? -0.7 : 0.7; P.lever.bulb.material = on ? P.lever.bulbOn : P.lever.bulbOff; P.lever.halo.visible = on; }
     if (P.ladder) { const on = G.ladderOn; P.ladder.crates.forEach((m) => (m.visible = on)); P.ladder.ghosts.forEach((m) => (m.visible = !on)); P.ladder.roll.visible = !on; }
     P.boulders.forEach((o, i) => { const b = L.boulders[i]; o.gg.position.set(b.x + b.w / 2, -b.y - b.h / 2, 0); o.rock.rotation.z = -(b.x - (b.x0 ?? b.x)) / (b.w * 0.5) - b.x * 0.0; o.rock.rotation.z = -b.x / (b.w * 0.5); });
@@ -822,26 +840,27 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
   }
 
   // ── 大廳（12/24 Steven 選「一起改」）：門樓前的石板街，加入的人在門前排隊、剛加入的跳一下打招呼 ──
+  function swing(D) { for (const l of D.leaves) { const u = l.userData, tg = u.shut ? 0 : 1.5; u.ang += (tg - u.ang) * 0.12; l.rotation.y = u.sx < 0 ? -u.ang : u.ang; } }   // 門扇往外慢慢打開（約 85°，門裡看得到）
   function ambient(t) {
     for (const sp of built.smoke) { const u = sp.userData, f = (t * 0.12 + u.ph) % 1; sp.position.set(u.x + f * 1.1 + Math.sin(t + u.ph * 6) * 0.06, u.y - 0.05 + f * 2.2, u.z); sp.scale.setScalar(0.6 + f * 2); sp.material.opacity = 0.7 * Math.min(1, f * 6) * (1 - f); }
     for (const b of built.birds) { const u = b.userData, a = t * u.sp + u.ph; b.position.set(u.cx + Math.cos(a) * u.r, u.cy + Math.sin(a * 2.3) * 0.4, u.cz + Math.sin(a) * u.r * 0.4); b.scale.y = 0.4 + Math.abs(Math.sin(t * 6 + u.ph)) * 0.9; b.rotation.y = -a; }
   }
   function lobby(L, t, list, opt = {}) {
     if (!built || built.L !== L) { build(L, 2); built.lob = new Map(); cam.set = false; }   // 午後的光、燈籠串：燈燈相傳的氣氛
-    const P = built.props, asp = W / H, h = 6.2, vw = h * asp, home = L.lampHome, left = home.x - 0.75 - 5 * 1.05;
-    // 鏡頭：說明卡在上面，人偶排在畫面下緣（最左邊留給第 6 個人）；寬螢幕右邊露出門樓，4:3 平板看得到心燈
-    cam = { x: left - 0.4 + vw * 0.46 + Math.sin(t * 0.08) * 0.2, y: -12 + 0.43 * h - 0.4, h, set: true };
+    const P = built.props, asp = W / H, h = Math.max(6.2, 9.4 / asp), vw = h * asp, home = L.lampHome, gap = 0.95, left = home.x - 0.7 - 5 * gap, right = L.doorX + 1.9;
+    // 鏡頭：說明卡在上面，人偶排在畫面下緣；6 個人的位置、心燈和門樓一起框進來（4:3 平板也看得到門開）
+    cam = { x: (left - 0.5 + right) / 2 + Math.sin(t * 0.08) * Math.max(0, (vw - (right - left + 0.5)) / 2 - 0.3) * 0.5, y: -12 + 0.43 * h - 0.4, h, set: true };
     const fov = camera.fov * Math.PI / 180, d = cam.h / 2 / Math.tan(fov / 2);
     camera.position.set(cam.x, cam.y + Math.sin(PITCH) * d + 0.4, Math.cos(PITCH) * d); camera.lookAt(cam.x, cam.y + 0.4, 0); camera.updateMatrixWorld();
     built.sun.position.set(cam.x + sunOff[0], cam.y + sunOff[1], sunOff[2]); built.sun.target.position.set(cam.x, cam.y, 0);
     const any = list.length > 0;
-    if (P.door) { P.door.leaf.visible = !any; P.door.glowIn.visible = any; }   // 有人加入門就開、透出暖光
+    if (P.door) { P.door.leaf.visible = !any; P.door.glowIn.visible = any; swing(P.door); }   // 有人加入門就開、看得到門裡的通道和灑出來的光
     if (P.lamp) { P.lamp.visible = true; P.lamp.position.set(home.x + 0.35, -home.y - 0.7 + Math.sin(t * 2) * 0.04, 0.05); }
     // 人偶：照加入的順序從左往右排、面向門樓（跟卡片上的名牌同一個順序）；剛加入的跳一下，之後每幾秒輪流小跳
     const seen = new Set(), lay = [];
     list.forEach((e, i) => {
       seen.add(e.id); let st = built.lob.get(e.id); if (!st) { st = { joinT: t, d: makeDoll(e.color) }; built.root.add(st.d); built.lob.set(e.id, st); }
-      const x = left + i * 1.05, a = t - st.joinT, idle = (t * 0.25 + i * 0.37) % 1;
+      const x = left + i * gap, a = t - st.joinT, idle = (t * 0.25 + i * 0.37) % 1;
       const hop = a < 0.6 ? Math.sin(a / 0.6 * Math.PI) * 1.1 : idle < 0.08 ? Math.sin(idle / 0.08 * Math.PI) * 0.35 : 0, vy = a < 0.6 ? -Math.cos(a / 0.6 * Math.PI) * 6 : 0;
       const p = { id: e.id, x: x - 0.4, y: 12 - 0.8 - hop, w: 0.8, h: 0.8, vy, ground: hop > 0.01 ? null : { kind: 'ground' }, face: 1, dx: 0 };
       st.d.position.set(x, -12 + hop, 0); st.d.rotation.y = 0.35; poseDoll(st.d, p, t); st.d.userData.ring.visible = hop < 0.01;
@@ -858,7 +877,7 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
     for (const l of lay) { const [x, y] = toScreen(l.x, -12 + 0.95 + l.hop, 0), nm = l.e.name || '', w = ov.measureText(nm).width + fs * 0.9, hh = fs * 1.45;
       ov.fillStyle = '#ffffffee'; rr(ov, x - w / 2, y - hh, w, hh, hh / 2); ov.fill(); ov.lineWidth = Math.max(2, fs * 0.14); ov.strokeStyle = l.e.color; ov.stroke(); ov.fillStyle = '#3a2a1c'; ov.fillText(nm, x, y - hh / 2 + 1);
       if (l.e.on === false) ov.fillText('💤', x + w / 2 + fs * 0.5, y - hh); }
-    if (!any && opt.empty) { const [x, y] = toScreen(home.x - 2.2, -12 + 1.1, 0); ov.font = `700 ${fs}px sans-serif`; const w = ov.measureText(opt.empty).width + fs * 1.2, hh = fs * 1.6;
+    if (!any && opt.empty) { const [x, y] = toScreen(left + 2.4, -12 + 1.1, 0); ov.font = `700 ${fs}px sans-serif`; const w = ov.measureText(opt.empty).width + fs * 1.2, hh = fs * 1.6;
       ov.fillStyle = '#fffdf6ee'; rr(ov, x - w / 2, y - hh, w, hh, hh / 2); ov.fill(); ov.strokeStyle = '#c9a46e'; ov.lineWidth = 2; ov.stroke(); ov.fillStyle = '#6b3d1c'; ov.fillText(opt.empty, x, y - hh / 2 + 1); }
   }
   const P_door = () => !!(built && built.props.door);

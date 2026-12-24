@@ -88,14 +88,14 @@
   body.l3d .panel { justify-content: flex-start; align-items: flex-start; padding: 3vh 3vw; background: none; }
   body.l3d .card { max-width: min(76vw, 1460px); gap: 2.4vw; background: #fffaf0eb; border-radius: 26px; padding: 2.4vh 2.2vw; box-shadow: 0 10px 40px #6b4a2030; }
   body.l3d #qr { width: min(30vh, 20vw); height: min(30vh, 20vw); }
-  body.l3d .qrbox { box-shadow: 0 4px 16px #6b4a2022; width: min-content; } body.l3d .qrbox .sub { word-break: break-all; }   /* 網址可以斷行，卡片寬度跟著 QR，右邊說明不會被擠窄 */
+  body.l3d .qrbox { box-shadow: 0 4px 16px #6b4a2022; width: min-content; } body.l3d .qrbox .sub { word-break: keep-all; overflow-wrap: normal; }   /* 網址可以斷行，卡片寬度跟著 QR，右邊說明不會被擠窄 */
   body.l3d #seats { margin: .6em 0; min-height: 0; } body.l3d .how { margin: .6em 0; } body.l3d #kbd { margin-top: .4em; }
   /* 3D 大廳的字和按鍵跟著畫面高度縮放：720p 的投影電腦和 1080p 卡片都只佔上面六成，下緣留給人偶 */
   body.l3d .how { font-size: 2.2vh; } body.l3d .sub { font-size: 1.7vh; } body.l3d #kbd { font-size: 1.45vh; } body.l3d #note { font-size: 1.8vh; }
   body.l3d .seat { font-size: 2vh; padding: .5vh 1.2vh .5vh .5vh; } body.l3d .seat i { width: 2.8vh; height: 2.8vh; }
   body.l3d .botrow { font-size: 1.9vh; } body.l3d #botSeg button { font-size: 1.7vh; min-height: 3.4vh; padding: .4vh 1.3vh; }
   body.l3d .big { height: 5.6vh; font-size: 2.6vh; padding: 0 3.2vh; } body.l3d .ghost { height: 4.2vh; font-size: 1.7vh; padding: 0 1.7vh; }
-  @media (max-aspect-ratio: 155/100) { body.l3d .card { max-width: 100%; } body.l3d #qr { width: min(26vh, 24vw); height: min(26vh, 24vw); } body.l3d h1 { font-size: min(5vh, 4.4vw); } }
+  @media (max-aspect-ratio: 155/100) { body.l3d .card { max-width: calc(100% - 156px); }   /* 右上三顆按鈕不壓到卡片角 */ body.l3d #qr { width: min(26vh, 24vw); height: min(26vh, 24vw); } body.l3d h1 { font-size: min(5vh, 4.4vw); } }
   @media (max-aspect-ratio: 1/1) { .card { grid-template-columns: 1fr; text-align: center; } #seats, .row { justify-content: center; } #qr { width: 40vw; height: 40vw; } }
   @media (max-aspect-ratio: 1/1) { body.l3d .card { grid-template-columns: 1fr; } body.l3d #qr { width: 36vw; height: 36vw; } }
 </style>
@@ -194,8 +194,9 @@ const NET = createScreenNet({ base: BASE,
   onError: (c) => { $('#note').textContent = c === 'replaced' ? '另一台裝置接手了這一場的主畫面。' : c === 'bad_key' ? '這一場的主畫面鑰匙不對，按「換一個場次碼」重開。' : '連線出了問題：' + c; },
 });
 const padUrl = (code) => new URL('pad.html?c=' + code + (QS.get('mp') ? '&mp=' + encodeURIComponent(QS.get('mp')) : ''), location.href).href;
+const urlHTML = (u) => esc(u).replace(/([/-])/g, '$1<wbr>');   // 網址只在 / 或 - 後面斷行，照著打不會打錯
 function drawQR(code) {
-  $('#code').textContent = code; $('#padUrl').textContent = new URL('pad.html', location.href).href.replace(/^https?:\/\//, '');
+  $('#code').textContent = code; $('#padUrl').innerHTML = urlHTML(new URL('pad.html', location.href).href.replace(/^https?:\/\//, ''));
   const el = $('#qr'); if (!window.qrcode) { el.textContent = ''; return; }
   const q = window.qrcode(0, 'M'); q.addData(padUrl(code)); q.make();
   const n = q.getModuleCount(); let d = '';
@@ -395,10 +396,7 @@ addEventListener('resize', resize); resize();
 
 /* 大廳的 3D 場景：門樓前的一段石板街（只拿來畫，不玩） */
 const LOBBY_L = parseLevel({ key: 'lobby', name: '大廳', map: [
-  '########################################', '#......................................#', '#......................................#', '#......................................#',
-  '#......................................#', '#......................................#', '#......................................#', '#.............................DEEEEEEE.#',
-  '#.............................DEEEEEEE.#', '#.............................DEEEEEEE.#', '#.............................DEEEEEEE.#', '#..........................K..DEEEEEEE.#',
-  '########################################', '########################################'] }, 1);
+  '########################################', '#......................................#', '#......................................#', '#......................................#', '#......................................#', '#......................................#', '#......................................#', '#......................................#', '#......................................#', '#......................................#', '#............................DEEEEEEEE.#', '#...........................KDEEEEEEEE.#', '########################################', '########################################'] }, 1);   // 門樓兩格高（約 3.8 公尺），心燈就在門前
 /* 實機量測：網址加 ?fps=1，左上角顯示每秒幾格、最慢一格幾毫秒、2D 還是 3D；3D 再加三角形和繪製次數。
    3D 連續 6 秒低於每秒 24 格就自動改回 2D（舊平板不會卡到不能玩）。 */
 const FPS = { on: QS.has('fps'), n: 0, worst: 0, t0: performance.now(), slow: 0, el: null, last: '' };
