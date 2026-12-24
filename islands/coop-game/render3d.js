@@ -410,7 +410,11 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
     const hillY = (x, z) => { let y = ground; for (const h of hills) { const q = 1 - ((x - h.x) / h.rx) ** 2 - ((z - h.z) / h.rz) ** 2; if (q > 0) y = Math.max(y, h.y + h.ry * Math.sqrt(q)); } return y; };
     const RH = S.rng(77), villages = [[-4, -41], [12, -44], [26, -40], [44, -43], [58, -41]];
     for (const [vx, vz] of villages) for (let k = 0; k < 9; k++) { const hx = vx + (RH() - 0.5) * 7, hz = vz + (RH() - 0.5) * 3, hy = hillY(hx, hz); if (hy < ground + 0.6) continue;
-      const hg = new THREE.Group(); hg.position.set(hx, hy - 0.35, hz); hg.rotation.y = (RH() - 0.5) * 0.4; root.add(hg); const hw = 1.0 + RH() * 0.6, hh = 0.9 + RH() * 0.6; box(hw, hh, 1.0, M(wallCols[k % 6]), 0, hh / 2, 0, hg, false); const rf = gableRoof(hw, 1.0, 0.3, M(roofCols[k % 5])); rf.position.y = hh; rf.castShadow = false; hg.add(rf); }
+      const hg = new THREE.Group(); hg.position.set(hx, hy - 0.35, hz); hg.rotation.y = (RH() - 0.5) * 0.4; root.add(hg); const hw = 1.0 + RH() * 0.6, hh = 0.9 + RH() * 0.6; const wm = M(wallCols[k % 6]), front = RH() < 0.5, rh = 0.42; box(hw, hh, 1.0, wm, 0, hh / 2, 0, hg, false);
+      /* 12/24 Steven：屋頂不要只做一邊。原本矮矮的人字頂從前面只看得到一片、兩端山牆是空的：改成一半山牆朝前（看得到兩片斜面），兩端補上山牆三角 */
+      const span = front ? hw : 1.0, len = front ? 1.0 : hw, rf = gableRoof(len, span, rh, M(roofCols[k % 5])); rf.position.y = hh; rf.castShadow = false; if (front) rf.rotation.y = Math.PI / 2; hg.add(rf);
+      const tri = new THREE.Shape(); tri.moveTo(-span / 2, 0); tri.lineTo(span / 2, 0); tri.lineTo(0, rh - 0.1); tri.closePath(); const tg = new THREE.ShapeGeometry(tri);
+      for (const sd of [-1, 1]) { const t = new THREE.Mesh(tg, wm); t.position.y = hh; if (front) t.position.z = sd * 0.5; else { t.rotation.y = Math.PI / 2; t.position.x = sd * hw / 2; } if (sd < 0) t.rotation.y += Math.PI; hg.add(t); } }
     for (let k = 0; k < 26; k++) { const tx = -10 + RH() * 76, tz = -36 - RH() * 10, ty = hillY(tx, tz); if (ty < ground + 0.4) continue; const cy = new THREE.Mesh(new THREE.ConeGeometry(0.35, 1.6, 6), M(S.mix('#4f7f3a', mood.haze, 0.25))); cy.position.set(tx, ty + 0.6, tz); root.add(cy); }   // 柏樹
     // 山頂燈塔（地標，薪火相傳）
     const lx = L.W * 0.42, lz = -42, lhY = hillY(lx, lz);

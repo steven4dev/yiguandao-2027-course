@@ -66,7 +66,11 @@ export function paintFar(g, K, P, m) {   // 畫布寬 P 格、高 11 格；地�
     for (const dx of [-W, 0, W]) {
       const X = x + dx; g.fillStyle = shade(walls[i & 3], 0.86); quad(g, [X + s, y - s * 0.75, X + s * 1.25, y - s * 0.95, X + s * 1.25, y - s * 0.2, X + s, y]); g.fill();
       g.fillStyle = walls[i & 3]; g.fillRect(X, y - s * 0.75, s, s * 0.75);
-      g.fillStyle = roofs[(i >> 1) & 3]; quad(g, [X - s * 0.08, y - s * 0.75, X + s * 1.08, y - s * 0.75, X + s * 1.3, y - s * 1.12, X + s * 0.16, y - s * 1.12]); g.fill();
+      { const rc = roofs[(i >> 1) & 3], e = y - s * 0.75, rx = X + s * 0.125, ry = e - s * 0.42;   // 人字屋頂（12/24 Steven：屋頂不要只做一邊）：前坡＋右邊山牆三角＋山牆上緣兩邊的屋簷
+        g.fillStyle = shade(walls[i & 3], 0.8); quad(g, [X + s, e, X + s * 1.25, e - s * 0.2, X + s * 1.125, ry]); g.fill();
+        g.strokeStyle = shade(rc, 0.72); g.lineWidth = Math.max(1, s * 0.07); g.beginPath(); g.moveTo(X + s * 1.125, ry); g.lineTo(X + s * 1.3, e - s * 0.17); g.stroke();
+        g.fillStyle = rc; quad(g, [X - s * 0.08, e + s * 0.03, X + s * 1.08, e + s * 0.03, X + s * 1.08 + s * 0.125, ry, rx - s * 0.08, ry]); g.fill();
+        g.fillStyle = shade(rc, 0.65); g.fillRect(rx - s * 0.08, ry - s * 0.03, s * 1.16, s * 0.05); }
       g.fillStyle = 'rgba(80,50,30,0.55)'; g.fillRect(X + s * 0.2, y - s * 0.5, s * 0.16, s * 0.2); g.fillRect(X + s * 0.6, y - s * 0.5, s * 0.16, s * 0.2);
       if (m.dusk > 0.3 && r() < m.dusk * 0.8) { g.fillStyle = '#ffd27a'; g.fillRect(X + s * 0.2, y - s * 0.5, s * 0.16, s * 0.2); }
     }
@@ -156,7 +160,7 @@ function house(g, x, gy, w, K, m, r) {
   // 屋簷陰影
   const eg = g.createLinearGradient(0, top, 0, top + K * 0.28); eg.addColorStop(0, 'rgba(70,40,20,0.3)'); eg.addColorStop(1, 'rgba(70,40,20,0)'); g.fillStyle = eg; g.fillRect(x, top, w, K * 0.28);
   // 屋頂
-  if (gable) gableRoof(g, x, top, w, K, roof, dx, dy, chim, r); else sideRoof(g, x, top, w, K, roof, dx, dy, chim, r);
+  if (gable) gableRoof(g, x, top, w, K, roof, dx, dy, chim, r); else sideRoof(g, x, top, w, K, roof, dx, dy, chim, r, wall);
   return chim;
 }
 function windowBox(g, cx0, y, K, shutCol, m, box, r) {
@@ -210,23 +214,30 @@ function roofTiles(g, x0, y0, x1, y1, dxr, dyr, K, roof) {
     g.fillStyle = shade(roof, 1.08); for (let sx0 = xa + (k % 2) * K * 0.1; sx0 < xb - K * 0.05; sx0 += K * 0.2) g.fillRect(sx0, y - h * 0.9, K * 0.03, h * 0.75);
   }
 }
-function sideRoof(g, x, top, w, K, roof, dx, dy, chim, r) {
-  const rh = K * 0.95, ov = K * 0.14;
-  roofTiles(g, x - ov, top + K * 0.02, x + w + ov, top - rh, dx, dy, K, roof);
-  g.fillStyle = shade(roof, 0.7); quad(g, [x + w + ov, top + K * 0.02, x + w + ov + dx, top - rh, x + w + ov + dx, top - rh + K * 0.08, x + w + ov, top + K * 0.1]); g.fill();
-  g.fillStyle = shade(roof, 0.6); g.fillRect(x - ov + dx, top - rh - K * 0.05, w + ov * 2, K * 0.07);   // 屋脊
+function sideRoof(g, x, top, w, K, roof, dx, dy, chim, r, wall) {
+  // 人字屋頂、屋脊在房子深度的一半（12/24 Steven：屋頂不要只做一邊）：看得到前坡、右邊山牆三角和山牆上緣兩邊的屋簷；後坡在屋脊後面本來就看不到
+  const rh = K * 0.95, ov = K * 0.14, hx = dx / 2;
+  g.fillStyle = shade(wall, 0.74); quad(g, [x + w, top, x + w + dx, top - dy, x + w + hx, top - rh]); g.fill();   // 右邊山牆三角
+  g.fillStyle = shade(roof, 0.62); quad(g, [x + w + hx, top - rh - K * 0.05, x + w + dx + ov * 0.6, top - dy + K * 0.04, x + w + dx + ov * 0.6, top - dy + K * 0.12, x + w + hx, top - rh + K * 0.05]); g.fill();   // 後坡的屋簷邊
+  roofTiles(g, x - ov, top + K * 0.02, x + w + ov, top - rh, hx, dy, K, roof);
+  g.fillStyle = shade(roof, 0.7); quad(g, [x + w + ov, top + K * 0.02, x + w + ov + hx, top - rh, x + w + ov + hx, top - rh + K * 0.08, x + w + ov, top + K * 0.1]); g.fill();   // 前坡的屋簷邊
+  g.fillStyle = shade(roof, 0.6); g.fillRect(x - ov + hx, top - rh - K * 0.05, w + ov * 2, K * 0.07);   // 屋脊
   g.fillStyle = shade(roof, 0.55); g.fillRect(x - ov, top - K * 0.02, w + ov * 2, K * 0.07);   // 簷口
-  if (r() < 0.75) { const cx0 = x + w * (0.2 + r() * 0.6) + dx * 0.6, cy0 = top - rh * 0.65; chimney(g, cx0, cy0, K); chim.push([cx0 + K * 0.1, cy0 - K * 0.55]); }
-  if (r() < 0.35) { const cx0 = x + w * 0.5 + dx * 0.4; g.fillStyle = '#f2e8d6'; g.fillRect(cx0 - K * 0.2, top - rh * 0.55, K * 0.4, K * 0.32); g.fillStyle = '#7fa2bb'; g.fillRect(cx0 - K * 0.12, top - rh * 0.5, K * 0.24, K * 0.22); g.fillStyle = shade(roof, 0.8); quad(g, [cx0 - K * 0.28, top - rh * 0.55, cx0 + K * 0.28, top - rh * 0.55, cx0, top - rh * 0.55 - K * 0.24]); g.fill(); }   // 老虎窗
+  if (r() < 0.75) { const cx0 = x + w * (0.2 + r() * 0.6) + hx * 0.6, cy0 = top - rh * 0.65; chimney(g, cx0, cy0, K); chim.push([cx0 + K * 0.1, cy0 - K * 0.55]); }
+  if (r() < 0.35) { const cx0 = x + w * 0.5 + hx * 0.4; g.fillStyle = '#f2e8d6'; g.fillRect(cx0 - K * 0.2, top - rh * 0.55, K * 0.4, K * 0.32); g.fillStyle = '#7fa2bb'; g.fillRect(cx0 - K * 0.12, top - rh * 0.5, K * 0.24, K * 0.22); g.fillStyle = shade(roof, 0.8); quad(g, [cx0 - K * 0.28, top - rh * 0.55, cx0 + K * 0.28, top - rh * 0.55, cx0, top - rh * 0.55 - K * 0.24]); g.fill(); }   // 老虎窗
 }
 function gableRoof(g, x, top, w, K, roof, dx, dy, chim, r) {
   const rh = K * (0.75 + w / K * 0.18), ov = K * 0.14, cx0 = x + w / 2, wall = '#f2e6d0';
   // 山牆三角（跟牆同色）＋圓窗
   g.fillStyle = wall; quad(g, [x, top, x + w, top, cx0, top - rh * 0.92]); g.fill();
   g.fillStyle = '#7fa2bb'; g.beginPath(); g.arc(cx0, top - rh * 0.4, K * 0.13, 0, 7); g.fill(); g.strokeStyle = '#f7f2e6'; g.lineWidth = K * 0.04; g.stroke();
+  // 左邊斜屋面（12/24 Steven：屋頂不要只做一邊）：往後退，在山牆左上方露出一條，朝太陽比較亮
+  g.fillStyle = shade(roof, 1.04); quad(g, [x - ov, top + K * 0.04, cx0, top - rh, cx0 + dx, top - rh - dy, x - ov + dx, top + K * 0.04 - dy]); g.fill();
+  g.strokeStyle = shade(roof, 0.82); g.lineWidth = Math.max(1, K * 0.022); for (let k = 1; k < 5; k++) { const t = k / 5; g.beginPath(); g.moveTo(x - ov + (cx0 - x + ov) * t, top + K * 0.04 - (rh + K * 0.04) * t); g.lineTo(x - ov + (cx0 - x + ov) * t + dx, top + K * 0.04 - (rh + K * 0.04) * t - dy); g.stroke(); }
   // 斜屋面往後退（右邊）
   g.fillStyle = shade(roof, 0.85); quad(g, [cx0, top - rh, x + w + ov, top + K * 0.04, x + w + ov + dx, top + K * 0.04 - dy, cx0 + dx, top - rh - dy]); g.fill();
   g.strokeStyle = shade(roof, 0.7); g.lineWidth = Math.max(1, K * 0.025); for (let k = 1; k < 6; k++) { const t = k / 6; g.beginPath(); g.moveTo(cx0 + (x + w + ov - cx0) * t, top - rh + (rh + K * 0.04) * t); g.lineTo(cx0 + (x + w + ov - cx0) * t + dx, top - rh + (rh + K * 0.04) * t - dy); g.stroke(); }
+  g.strokeStyle = shade(roof, 0.6); g.lineWidth = K * 0.08; g.beginPath(); g.moveTo(cx0, top - rh); g.lineTo(cx0 + dx, top - rh - dy); g.stroke();   // 屋脊往後
   // 前緣封簷板
   g.strokeStyle = shade(roof, 0.6); g.lineWidth = K * 0.1; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - ov, top + K * 0.06); g.lineTo(cx0, top - rh); g.lineTo(x + w + ov, top + K * 0.06); g.stroke(); g.lineCap = 'butt';
   if (r() < 0.6) { const c0 = cx0 + w * 0.22 + dx * 0.5, c1 = top - rh * 0.5 - dy * 0.5; chimney(g, c0, c1, K); chim.push([c0 + K * 0.1, c1 - K * 0.55]); }
