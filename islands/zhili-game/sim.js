@@ -29,6 +29,17 @@ function fairSlots(k, n, xs, w, r) {
   return best[Math.floor(r() * best.length)];
 }
 
+// 接句子（燈會飄）：算一個跑者照順序全部點到要幾秒，只留跟固定基準差不多的排列
+function flowCost(place, n, w, v) {
+  const loop = Math.max(n * 2.15, w + 1.2), off = (i) => i * loop / n + 1.5; let t = 0, x = 0;
+  for (const i of place) { for (let k = 0; k < 900; k++) { const d = mod(off(i) - v * t, loop), lx = d - .6; if (d > 1.8 && d < w - .5 && Math.abs(lx - x) <= .3 + RUN * k / 30) { x = lx; break; } t += 1 / 30; } t += .4; }
+  return t + (w - x) / RUN;
+}
+function fairFlow(k, n, w, v, r) {
+  const base = rng(90001 + k * 31 + n * 7), all = Array.from({ length: n }, (_, i) => i), c = []; for (let i = 0; i < 81; i++) c.push(flowCost(shuffle(all, base).slice(0, k), n, w, v)); c.sort((a, b) => a - b); const T = c[34];
+  let best = null, bd = 9; for (let i = 0; i < 60; i++) { const p = shuffle(all, r).slice(0, k), d = Math.abs(flowCost(p, n, w, v) - T); if (d < bd) { bd = d; best = p; } if (d < .12) break; } return best;
+}
+
 // ───────── 關卡 ─────────
 // 走廊的寫法：f 平地、u 升降、g 缺口、mh 左右移動的踏板、mv 上下移動的踏板、c 會沉下去的石板、o 單向平台、e 地上的雜念、a 空中的雜念、s 彈起的荷葉、w 風
 const COR = {
@@ -38,33 +49,33 @@ const COR = {
     [['f', 3], ['g', 2.2], ['f', 2.2], ['g', 2.4], ['f', 4]],
   ],
   2: [
-    [['f', 2], ['u', .8], ['f', 1.6], ['u', .8], ['f', 1.6], ['u', .8], ['f', 5], ['e', 3.6, 1.9], ['g', 2.8], ['u', -1.6], ['f', 2.4], ['u', -.8], ['f', 2.4]],
-    [['f', 2.4], ['g', 6.6], ['mh', 1.9, .4, 4.3, 300, .1], ['f', 5], ['e', 3.6, 2.1], ['f', 1.6]],
-    [['f', 1.8], ['g', 7.4], ['o', 1.4, 1.2, .9], ['o', 1.4, 4.6, 1.7], ['f', 1.8], ['u', .8], ['f', 5.2], ['e', 3.8, 2.4], ['u', -.8], ['f', 2]],
+    [['f', 2], ['u', .8], ['f', 1.6], ['u', .8], ['f', 1.6], ['u', .8], ['f', 5], ['e', 3.6, 1.9], ['E', 3.6, 2.6], ['g', 2.8], ['u', -1.6], ['f', 2.4], ['u', -.8], ['f', 2.4]],
+    [['f', 2.4], ['g', 6.6], ['mh', 1.9, .4, 4.3, 300, .1], ['f', 5], ['e', 3.6, 2.1], ['A', 3, 1.6, 2.2, 1.6], ['f', 1.6]],
+    [['f', 1.8], ['g', 7.4], ['o', 1.4, 1.2, .9], ['o', 1.4, 4.6, 1.7], ['f', 1.8], ['u', .8], ['f', 5.2], ['e', 3.8, 2.4], ['E', 3.8, 1.6], ['u', -.8], ['f', 2]],
     [['f', 2], ['u', .9], ['f', 1.6], ['g', 5.8], ['mv', 1.9, 1.95, 2, 260, -.6], ['u', -.9], ['f', 4.6], ['e', 3.4, 2.2], ['f', 1.4]],
     [['f', 2], ['g', 5.6], ['c', 2, 1.5, .5, .6, .2], ['f', 5.6], ['e', 4, 2.4], ['e', 4, 1.6], ['f', 1.4]],
   ],
   3: [
     [['f', 2], ['g', 10.6], ['o', 1.5, 1.5, .5], ['o', 1.5, 4.7, 1.2], ['o', 1.5, 7.8, .4], ['a', 3.1, 2.2, 1.6, 1.5], ['f', 3.4]],
-    [['f', 2], ['g', 6.2], ['mv', 1.7, 2.25, 1.8, 230, -.4], ['f', 4.6], ['e', 3.4, 2.4], ['u', .9], ['f', 2], ['u', -.9], ['f', 1.6]],
+    [['f', 2], ['g', 6.2], ['mv', 1.7, 2.25, 1.8, 230, -.4], ['f', 4.6], ['e', 3.4, 2.4], ['A', 2.6, 1.7, 2.3, 1.2], ['u', .9], ['f', 2], ['u', -.9], ['f', 1.6]],
     [['f', 1.8], ['g', 9.4], ['c', 3, 1.4, 1.7, .9, .2], ['f', 4.8], ['a', 2.4, 1.2, 2.6, 1.4], ['f', 1.6]],
-    [['f', 2], ['s', 1.2], ['g', 6.4], ['o', 2.4, 2, 3.1], ['f', 5], ['e', 3.4, 2.6], ['f', 1.4]],
+    [['f', 2], ['s', 1.2], ['g', 6.4], ['o', 2.4, 2, 3.1], ['f', 5], ['e', 3.4, 2.6], ['E', 3.4, 1.9], ['f', 1.4]],
   ],
   4: [
     [['f', 2.2], ['g', 8.4], ['mh', 1.9, .4, 6, 330, .2], ['a', 4.2, 3.0, 1.2, 1.4], ['f', 2.6], ['w', 5, -20], ['f', 5], ['g', 2.2], ['f', 2.4]],
-    [['f', 1.8], ['s', 1.2], ['g', 9.8], ['mh', 2.1, 2.4, 5.6, 300, 2.5], ['f', 5.2], ['e', 3.8, 2.8], ['f', 1.4]],
+    [['f', 1.8], ['s', 1.2], ['g', 9.8], ['mh', 2.1, 2.4, 5.6, 300, 2.5], ['f', 5.2], ['e', 3.8, 2.8], ['A', 3, 1.8, 2.1, 1.8], ['f', 1.4]],
     [['f', 2], ['g', 10.4], ['c', 2, 1.4, 1.4, .9, .3], ['mv', 1.8, 6.7, 2.2, 220, -.3], ['f', 5], ['e', 3.6, 2.6], ['f', 1.4]],
-    [['f', 2], ['w', 8.4, -16], ['g', 8.4], ['o', 1.6, 1.4, .5], ['o', 1.6, 4.9, .9], ['f', 5], ['e', 3.6, 3], ['f', 1.4]],
+    [['f', 2], ['w', 8.4, -16], ['g', 8.4], ['o', 1.6, 1.4, .5], ['o', 1.6, 4.9, .9], ['f', 5], ['e', 3.6, 3], ['E', 3.6, 2.2], ['f', 1.4]],
     [['f', 2], ['u', .9], ['f', 1.6], ['g', 7.6], ['mh', 1.8, .4, 5.3, 250, .6], ['u', -.9], ['f', 5], ['e', 3.4, 2.8], ['f', 1.4]],
   ],
   5: [
-    [['f', 2], ['g', 12.6], ['c', 5, 1.5, 1.05, .5, .1], ['f', 3]],
+    [['f', 2], ['g', 12.6], ['c', 5, 1.5, 1.05, .5, .1], ['A', 5.6, 2, 2.3, 2.6], ['f', 3]],
     [['f', 2], ['g', 11.4], ['c', 2, 1.4, 1.5, .8, .2], ['mh', 1.7, 6.2, 9.2, 230, .6], ['a', 3.6, 1.8, 2.4, 1.6], ['f', 3]],
-    [['f', 2], ['g', 13], ['c', 2, 1.4, 1.6, .9, .3], ['mv', 1.6, 6.8, 2, 200, -.2], ['c', 1, 1.5, 0, 9.9, .4], ['f', 4.8], ['e', 3.4, 2.8], ['f', 1.4]],
+    [['f', 2], ['g', 13], ['c', 2, 1.4, 1.6, .9, .3], ['mv', 1.6, 6.8, 2, 200, -.2], ['c', 1, 1.5, 0, 9.9, .4], ['f', 4.8], ['e', 3.4, 2.8], ['A', 2.6, 1.8, 2.2, 1.4], ['f', 1.4]],
   ],
   6: [
     [['f', 2], ['u', .8], ['f', 1.4], ['u', .8], ['f', 4.6], ['e', 3.4, 2.8], ['g', 7.2], ['mh', 1.8, .4, 5, 260, 1.4], ['u', -1.6], ['f', 3]],
-    [['f', 1.8], ['s', 1.2], ['g', 8.6], ['c', 2, 1.5, 1.4, 2.8, 2.4], ['w', 6, 14], ['f', 6], ['e', 4.4, 2.8], ['f', 1.6]],
+    [['f', 1.8], ['s', 1.2], ['g', 8.6], ['c', 2, 1.5, 1.4, 2.8, 2.4], ['w', 6, 14], ['f', 6], ['e', 4.4, 2.8], ['E', 4.4, 2], ['f', 1.6]],
     [['f', 2], ['g', 8.2], ['o', 1.4, 1.3, .6], ['mv', 1.7, 4.9, 2.1, 210, -.2], ['f', 4.6], ['e', 3.4, 3], ['f', 1.4]],
     [['f', 2.4], ['g', 2.6], ['f', 4.6], ['e', 3.2, 2.4], ['f', 1.4]],
     [['f', 6]],
@@ -72,25 +83,30 @@ const COR = {
 };
 
 export function buildCourse({ ch = 1, hint = 0, seed = 1, gender = 'qian' }) {
-  const r = rng(seed * 7919 + ch * 131 + 17), L = { ch, hint, seed, gender, segs: [], items: [], arenas: [], nFoe: 0, nCr: 0, goal: 0 };
+  // hard：「自己來」和終章的地形比較兇：雜念更快更多、石板沉得快、風一陣一陣
+  const hard = hint === 0 ? 1 : 0, r = rng(seed * 7919 + ch * 131 + 17), L = { ch, hint, hard, crFall: hard ? CR_HARD : CR_FALL, seed, gender, segs: [], items: [], arenas: [], nFoe: 0, nCr: 0, goal: 0 };
   let X = 0, sect = 1, corN = 0;
   const seg = (o) => { const s = { i: L.segs.length, x0: X, x1: X, biome: sect, solids: [], movers: [], foes: [], crs: [], springs: [], winds: [], arena: null, ...o }; L.segs.push(s); return s; };
   const item = (label, kind) => { L.items.push({ sect, label, kind }); return L.items.length - 1; };
   function cor(k) {
     const list = COR[sect], ops = list[(k ?? corN++) % list.length], s = seg({ kind: 'cor' }); let x = X, h = 0, lastF = null, gx = 0, gw = 0;
     for (const o of ops) {
-      const [op, a, b, c, d, e] = o;
+      if (o[0] === 'E' || o[0] === 'A') { if (!hard) continue; o0(o); continue; }
+      o0(o);
+    }
+    function o0(o) {
+      const [op0, a, b, c, d, e] = o, op = op0.toLowerCase(), sp = hard ? 1.35 : 1;
       if (op === 'f') { if (lastF && lastF.x1 === x && lastF.y1 === h) { lastF.x1 += a; } else { lastF = { x0: x, x1: x + a, y1: h, t: 'g' }; s.solids.push(lastF); } x += a; }
       else if (op === 'u') h = Math.round((h + a) * 100) / 100;
       else if (op === 'g') { gx = x; gw = a; x += a; lastF = null; (s.gaps ||= []).push({ x0: gx, x1: x }); }
-      else if (op === 'mh') s.movers.push({ ax: 'x', x: gx + b, w: a, y: e, amp: c - b, per: d });
-      else if (op === 'mv') s.movers.push({ ax: 'y', x: gx + b, w: a, y: e, amp: c, per: d });
+      else if (op === 'mh') s.movers.push({ ax: 'x', x: gx + b, w: a - hard * .25, y: e, amp: c - b, per: Math.round(d / (hard ? 1.15 : 1)) });
+      else if (op === 'mv') s.movers.push({ ax: 'y', x: gx + b, w: a - hard * .2, y: e, amp: c, per: Math.round(d / (hard ? 1.15 : 1)) });
       else if (op === 'c') { for (let i = 0; i < a; i++) s.crs.push({ id: L.nCr++, x0: gx + d + i * (b + c), x1: gx + d + i * (b + c) + b, y1: e }); }
       else if (op === 'o') s.solids.push({ x0: gx + b, x1: gx + b + a, y1: c, t: 'o' });
-      else if (op === 'e') { const n = s.foes.filter((f) => f.on === lastF).length; s.foes.push({ id: L.nFoe++, on: lastF, x0: x - a - .3, amp: a, y: h, per: Math.round(2 * a / b * HZ), ph: n ? .5 : 0 }); }
-      else if (op === 'a') { const bx = gw && x === gx + gw ? gx : x - 4; s.foes.push({ id: L.nFoe++, x0: bx + a, amp: d, y: c, per: Math.round(2 * d / b * HZ), ph: 0, air: 1 }); }
+      else if (op === 'e') { const n = s.foes.filter((f) => f.on === lastF).length; s.foes.push({ id: L.nFoe++, on: lastF, x0: x - a - .3, amp: a, y: h, per: Math.round(2 * a / (b * sp) * HZ), ph: n ? .5 : 0 }); }
+      else if (op === 'a') { const bx = gw && x === gx + gw ? gx : x - 4; s.foes.push({ id: L.nFoe++, x0: bx + a, amp: d, y: c, per: Math.round(2 * d / (b * sp) * HZ), ph: op0 === 'A' ? .5 : 0, air: 1 }); }
       else if (op === 's') { s.springs.push({ x0: x - a - .1, x1: x - .1, y: h }); }
-      else if (op === 'w') s.winds.push({ x0: x, x1: x + a, ax: b });
+      else if (op === 'w') s.winds.push({ x0: x, x1: x + a, ax: b * (hard ? 1.25 : 1), per: hard ? 260 : 0 });
     }
     s.x1 = X = x; return s;
   }
@@ -109,17 +125,20 @@ export function buildCourse({ ch = 1, hint = 0, seed = 1, gender = 'qian' }) {
     A.lamps.forEach((l, i) => { l.dx = slot(i); l.y = (h[i] || 0) + LAMP_UP; });
     if (A.mode === 'lift') { A.lamps.forEach((l, i) => { l.y = 4.2; s.movers.push({ ax: 'y', x: X + l.dx - .75, w: 1.5, y: .15, amp: 1.55, per: 300, ph: (i * 3 % 5) / 5 }); }); }
     if (A.mode === 'flow') { A.loop = Math.max(n * 2.15, w + 1.2); A.v = o.v || 1.7; A.lamps.forEach((l, i) => { l.dx = i * A.loop / n + 1.5; }); }
+    if (hard && !o.foe && !o.hs && !o.cmd && (A.mode === 'flow' || A.kind === 'sort' || A.kind === 'pair' || A.kind === 'period')) o.foe = [2.2, w - 4, 2 + sect * .1];
     if (o.foe) s.foes.push({ id: L.nFoe++, x0: X + o.foe[0], amp: o.foe[1], y: o.foe[3] || 0, per: Math.round(2 * o.foe[1] / o.foe[2] * HZ), ph: 0, air: o.foe[3] ? 1 : 0 });
     s.x1 = X = X + w; return A;
   }
   // 照順序點：want＝要點的（順序），extra＝干擾；燈的位置隨機但路程相同
   function pick(want, extra, o = {}) {
     const all = want.length + extra.length, w = o.w || AW, xs = []; for (let i = 0; i < all; i++) xs.push(all === 1 ? w / 2 : 1.3 + i * (w - 2.6) / (all - 1));
-    const place = (o.mode === 'flow') ? shuffle(xs.map((_, i) => i), r).slice(0, want.length) : fairSlots(want.length, all, xs, w, r);
+    const place = (o.mode === 'flow') ? fairFlow(want.length, all, w, o.v || 1.7, r) : fairSlots(want.length, all, xs, w, r);
     const lamps = new Array(all).fill(null), ex = shuffle(extra, r); place.forEach((p, k) => { lamps[p] = { id: want[k] }; }); let e = 0; for (let i = 0; i < all; i++) if (!lamps[i]) lamps[i] = { id: ex[e++] };
     const A = arena({ kind: 'pick', lamps, steps: want.map((id) => ({ want: id, item: item(text(id), o.cat || 'name') })), ...o });
     if (A.mode === 'shuffle') {   // 先亮出來、收捲軸、交換：交換次數固定
-      const sw = [], pos = lamps.map((_, i) => i); let last = ''; for (let k = 0; k < (o.swaps || 4); k++) { let i, j, key; do { i = Math.floor(r() * all); j = Math.floor(r() * all); key = Math.min(i, j) + '-' + Math.max(i, j); } while (i === j || key === last); last = key; const li = pos.indexOf(i), lj = pos.indexOf(j); pos[li] = j; pos[lj] = i; sw.push([li, lj]); }
+      let sw, best = null, bd = 99; const mid = xs.map((x) => x), goal = (all === 4 ? 2.6 : 2) * (mid[1] - mid[0]);   // 換完以後的總路程也要差不多
+      for (let tryN = 0; tryN < 40; tryN++) { const q = [], pos = lamps.map((_, i) => i); let lst = ''; for (let k = 0; k < (o.swaps || 4); k++) { let i, j, key; do { i = Math.floor(r() * all); j = Math.floor(r() * all); key = Math.min(i, j) + '-' + Math.max(i, j); } while (i === j || key === lst); lst = key; const li = pos.indexOf(i), lj = pos.indexOf(j); pos[li] = j; pos[lj] = i; q.push([li, lj]); } const at = want.map((id) => xs[pos[lamps.findIndex((l) => l.id === id)]]); let c = 0; for (let k = 1; k < at.length; k++) c += Math.abs(at[k] - at[k - 1]); c += (w - at[at.length - 1]) * .5; const d = Math.abs(c - goal * (want.length - 1) * .75 - w * .25); if (d < bd) { bd = d; best = q; } if (d < .9) break; }
+      sw = best;
       A.swaps = sw; A.tShow = 210 + all * 30; A.tRoll = 48; A.tSwap = o.tSwap || 66; A.tOpen = A.tShow + A.tRoll + A.tSwap * sw.length;
     }
     return A;
@@ -186,6 +205,8 @@ export function buildCourse({ ch = 1, hint = 0, seed = 1, gender = 'qian' }) {
   sect = Math.min(sect, 6); const e = seg({ kind: 'end' }); e.solids.push({ x0: X, x1: X + 14, y1: 0, t: 'g' }); L.goal = X + 6.5; e.x1 = X = X + 14; L.len = X;
   return L;
 }
+// 首頁用：一小段平地，照章節換景色
+export function homeCourse(ch) { const x = 26, sg = (i, x0, x1, kind) => ({ i, x0, x1, biome: Math.min(ch, 6), kind, home: 1, solids: [{ x0, x1, y1: 0, t: 'g' }], movers: [], foes: [], crs: [], springs: [], winds: [], arena: null }); return { ch, hint: 0, seed: 1, gender: 'qian', segs: [sg(0, 0, x, 'cor')], items: [], arenas: [], nFoe: 0, nCr: 0, goal: 1e9, len: x }; }
 export const cn = (n) => ({ 1: '一', 3: '三', 5: '五', 10: '十', 100: '一百' }[n] || String(n));
 
 // ───────── 狀態 ─────────
@@ -211,8 +232,8 @@ export function lampPos(A, a, i, c) {
   }
   return { x: A.x0 + l.dx, y: l.y, on: true };
 }
-export const CR_SHAKE = 50, CR_FALL = 120, CR_BACK = 330;
-const crOn = (v) => v < CR_FALL;   // 石板計時：0 沒踩、1.. 晃、CR_FALL 起沉下去、CR_BACK 回來
+export const CR_FALL = 120, CR_HARD = 82, CR_BACK = 330;
+export const gusting = (w, c) => !w.per || c % w.per < w.per * .55;   // 一陣一陣的風   // 石板計時：0 沒踩、1.. 晃、CR_FALL 起沉下去、CR_BACK 回來
 
 const _m = { x: 0, y: 0 }, _m2 = { x: 0, y: 0 }, _f = { x: 0, y: 0 };
 export function step(L, S, inp) {
@@ -223,7 +244,7 @@ export function step(L, S, inp) {
   if (S.segT[si] < 0) { S.segT[si] = S.t; ev.push(['seg', si]); }
   const a = Math.max(0, si - 1), b = Math.min(L.segs.length - 1, si + 1);
   // 會沉的石板計時
-  for (let i = a; i <= b; i++) for (const c of L.segs[i].crs) { const v = S.cr[c.id]; if (v > 0) { S.cr[c.id] = v + 1; if (v + 1 >= CR_BACK) S.cr[c.id] = 0; else if (v + 1 === CR_FALL) ev.push(['crumble', c.id]); } }
+  for (let i = a; i <= b; i++) for (const c of L.segs[i].crs) { const v = S.cr[c.id]; if (v > 0) { S.cr[c.id] = v + 1; if (v + 1 >= CR_BACK) S.cr[c.id] = 0; else if (v + 1 === L.crFall) ev.push(['crumble', c.id]); } }
   const press = (inp & 4) && !p.jh; p.jh = (inp & 4) ? 1 : 0;
   if (p.fall > 0) {   // 掉下去：雲把人送回最後站穩的地方
     p.fall--; p.vx = p.vy = 0; if (p.fall === 0) { p.x = p.sx; p.y = p.sy; p.on = 1; p.inv = 60; p.mv = p.cr = -1; ev.push(['back']); } p.buf = 0; return S;
@@ -234,7 +255,7 @@ export function step(L, S, inp) {
   if (p.coy > 0) p.coy--; if (p.inv > 0) p.inv--; if (p.drop > 0) p.drop--;
   let dir = ((inp & 2) ? 1 : 0) - ((inp & 1) ? 1 : 0);
   if (p.stun > 0) { p.stun--; dir = 0; }
-  let wind = 0; for (let i = a; i <= b; i++) for (const w of L.segs[i].winds) if (p.x > w.x0 && p.x < w.x1) wind += w.ax;
+  let wind = 0; for (let i = a; i <= b; i++) for (const w of L.segs[i].winds) if (p.x > w.x0 && p.x < w.x1 && gusting(w, segClock(S, i))) wind += w.ax;
   if (dir) { p.face = dir; const ac = p.on ? ACC : AIR; const t = dir * RUN; if (p.vx * dir < RUN) { p.vx += dir * ac * DT * (p.on && p.vx * dir < 0 ? 1.7 : 1); if (p.vx * dir > RUN) p.vx = t; } }
   else { const f = (p.on ? FRI : AIR * .55) * DT * (p.stun > 0 ? .35 : 1); p.vx = Math.abs(p.vx) <= f ? 0 : p.vx - (p.vx > 0 ? f : -f); }
   if (wind) { p.vx += wind * DT * (p.on ? .55 : 1); if (p.vx < -RUN * 1.15) p.vx = -RUN * 1.15; if (p.vx > RUN * 1.3) p.vx = RUN * 1.3; } else if (Math.abs(p.vx) > RUN && !p.stun) p.vx -= (p.vx > 0 ? 1 : -1) * AIR * DT * .5;
@@ -258,7 +279,7 @@ export function step(L, S, inp) {
   for (let i = a; i <= b; i++) {
     const s = L.segs[i];
     for (const o of s.solids) if (over(o.x0, o.x1)) { if (tryTop(o.y1, o.t === 'o')) { land = o.y1; lm = lc = -1; ow = o.t === 'o' ? 1 : 0; if (o.t === 'g') p.safe = o; } }
-    for (const c of s.crs) if (crOn(S.cr[c.id]) && over(c.x0, c.x1) && tryTop(c.y1, 1)) { land = c.y1; lc = c.id; lm = -1; ow = 0; p.safe = null; }
+    for (const c of s.crs) if (S.cr[c.id] < L.crFall && over(c.x0, c.x1) && tryTop(c.y1, 1)) { land = c.y1; lc = c.id; lm = -1; ow = 0; p.safe = null; }
     for (let j = 0; j < s.movers.length; j++) { const m = s.movers[j], c = segClock(S, i); moverPos(m, c, _m); moverPos(m, Math.max(0, c - 1), _m2); if (!over(_m.x, _m.x + m.w) || p.drop > 0) continue; if ((p.vy <= _m.y - _m2.y + .001 || p.on) && py >= _m2.y - .08 && ny <= _m.y + (p.on ? .05 : 0) && (land === null || _m.y > land)) { land = _m.y; lm = j; lms = i; lc = -1; ow = 1; p.safe = null; } }
   }
   if (land !== null) { if (!p.on) ev.push(['land', p.vy]); p.y = land; p.vy = 0; p.on = 1; p.mv = lm; p.mvs = lms; p.cr = lc; p.ow = ow; if (lc >= 0 && S.cr[lc] === 0) { S.cr[lc] = 1; ev.push(['shake', lc]); }
