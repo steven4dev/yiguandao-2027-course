@@ -84,7 +84,20 @@
   #rot { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); z-index: 6; background: #2c2f62e6; color: #fff; padding: 8px 16px; border-radius: 16px; font-size: 14px; display: none; pointer-events: none; }
   @media (orientation: portrait) { body.playing #rot { display: block; } }
   .seat em.here { background: #ffe1d6; color: #9a3a1a; }
+  /* 3D 大廳：說明卡收在上面，下緣露出門樓前的石板街，加入的人偶在那裡排隊（卡片不再整片蓋滿畫面） */
+  body.l3d .panel { justify-content: flex-start; align-items: flex-start; padding: 3vh 3vw; background: none; }
+  body.l3d .card { max-width: min(76vw, 1460px); gap: 2.4vw; background: #fffaf0eb; border-radius: 26px; padding: 2.4vh 2.2vw; box-shadow: 0 10px 40px #6b4a2030; }
+  body.l3d #qr { width: min(30vh, 20vw); height: min(30vh, 20vw); }
+  body.l3d .qrbox { box-shadow: 0 4px 16px #6b4a2022; width: min-content; } body.l3d .qrbox .sub { word-break: break-all; }   /* 網址可以斷行，卡片寬度跟著 QR，右邊說明不會被擠窄 */
+  body.l3d #seats { margin: .6em 0; min-height: 0; } body.l3d .how { margin: .6em 0; } body.l3d #kbd { margin-top: .4em; }
+  /* 3D 大廳的字和按鍵跟著畫面高度縮放：720p 的投影電腦和 1080p 卡片都只佔上面六成，下緣留給人偶 */
+  body.l3d .how { font-size: 2.2vh; } body.l3d .sub { font-size: 1.7vh; } body.l3d #kbd { font-size: 1.45vh; } body.l3d #note { font-size: 1.8vh; }
+  body.l3d .seat { font-size: 2vh; padding: .5vh 1.2vh .5vh .5vh; } body.l3d .seat i { width: 2.8vh; height: 2.8vh; }
+  body.l3d .botrow { font-size: 1.9vh; } body.l3d #botSeg button { font-size: 1.7vh; min-height: 3.4vh; padding: .4vh 1.3vh; }
+  body.l3d .big { height: 5.6vh; font-size: 2.6vh; padding: 0 3.2vh; } body.l3d .ghost { height: 4.2vh; font-size: 1.7vh; padding: 0 1.7vh; }
+  @media (max-aspect-ratio: 155/100) { body.l3d .card { max-width: 100%; } body.l3d #qr { width: min(26vh, 24vw); height: min(26vh, 24vw); } body.l3d h1 { font-size: min(5vh, 4.4vw); } }
   @media (max-aspect-ratio: 1/1) { .card { grid-template-columns: 1fr; text-align: center; } #seats, .row { justify-content: center; } #qr { width: 40vw; height: 40vw; } }
+  @media (max-aspect-ratio: 1/1) { body.l3d .card { grid-template-columns: 1fr; } body.l3d #qr { width: 36vw; height: 36vw; } }
 </style>
 </head>
 <body>
@@ -118,7 +131,7 @@
 
 <script src="../../game/qrcode.js"></script>
 <script type="module">
-import { createGame, LEVELS, COLORS, COLOR_NAMES, BTN, MAXP, VER } from './coop.js';
+import { createGame, LEVELS, COLORS, COLOR_NAMES, BTN, MAXP, VER, parseLevel } from './coop.js';
 import { createScreenNet, serverBase } from './net.js';
 import { createRenderer, LOW } from './render.js';
 import { createTouchPad } from './stick.js';
@@ -373,13 +386,19 @@ if (QS.has('3d') && !LOW) (async () => {
     gc = document.createElement('canvas'); gc.id = 'gl'; gc.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;display:none'; cv.before(gc);
     cv.style.position = 'fixed'; cv.style.inset = '0'; cv.style.zIndex = '1';
     R3 = createRenderer3D(THREE, gc, cx, G, { nameOf, colorOf: (id) => { const s = seats.get(id); return s && s.color; }, isOff: (id) => { const s = seats.get(id); return !!s && !s.on; } });
-    gc.addEventListener('webglcontextlost', () => { R3 = null; gc.style.display = 'none'; });   // 顯示卡撐不住：馬上退回 2D
-    resize();
-  } catch (e) { console.warn('3D 開不了，用 2D 畫面', e); R3 = null; if (gc) gc.style.display = 'none'; }
+    gc.addEventListener('webglcontextlost', () => { R3 = null; gc.style.display = 'none'; document.body.classList.remove('l3d'); });   // 顯示卡撐不住：馬上退回 2D
+    document.body.classList.add('l3d'); resize();
+  } catch (e) { console.warn('3D 開不了，用 2D 畫面', e); document.body.classList.remove('l3d'); R3 = null; if (gc) gc.style.display = 'none'; }
 })();
 function resize() { DPR = Math.min(LOW ? 1.5 : 2, window.devicePixelRatio || 1); cv.width = innerWidth * DPR; cv.height = innerHeight * DPR; R.resize(innerWidth, innerHeight); if (R3) R3.resize(innerWidth, innerHeight); }
 addEventListener('resize', resize); resize();
 
+/* 大廳的 3D 場景：門樓前的一段石板街（只拿來畫，不玩） */
+const LOBBY_L = parseLevel({ key: 'lobby', name: '大廳', map: [
+  '########################################', '#......................................#', '#......................................#', '#......................................#',
+  '#......................................#', '#......................................#', '#......................................#', '#.............................DEEEEEEE.#',
+  '#.............................DEEEEEEE.#', '#.............................DEEEEEEE.#', '#.............................DEEEEEEE.#', '#..........................K..DEEEEEEE.#',
+  '########################################', '########################################'] }, 1);
 /* 實機量測：網址加 ?fps=1，左上角顯示每秒幾格、最慢一格幾毫秒、2D 還是 3D；3D 再加三角形和繪製次數。
    3D 連續 6 秒低於每秒 24 格就自動改回 2D（舊平板不會卡到不能玩）。 */
 const FPS = { on: QS.has('fps'), n: 0, worst: 0, t0: performance.now(), slow: 0, el: null, last: '' };
@@ -387,7 +406,7 @@ if (FPS.on) { FPS.el = document.createElement('div'); FPS.el.style.cssText = 'po
 function meter(now, ms, playing) {
   FPS.n++; FPS.worst = Math.max(FPS.worst, ms); if (now - FPS.t0 < 1000) return;
   const fps = FPS.n * 1000 / (now - FPS.t0);
-  if (R3 && playing) { FPS.slow = fps < 24 ? FPS.slow + 1 : 0; if (FPS.slow >= 6) { R3 = null; if (gc) gc.style.display = 'none'; FPS.last = '3D 太吃力，已改回 2D'; console.warn(FPS.last); } }
+  if (R3 && playing) { FPS.slow = fps < 24 ? FPS.slow + 1 : 0; if (FPS.slow >= 6) { R3 = null; if (gc) gc.style.display = 'none'; document.body.classList.remove('l3d'); FPS.last = '3D 太吃力，已改回 2D'; console.warn(FPS.last); } }
   if (FPS.el) { const st = R3 && R3.stats ? R3.stats() : null; FPS.el.textContent = `${R3 && playing ? '3D' : '2D'}  ${fps.toFixed(0)} fps  最慢 ${FPS.worst.toFixed(0)} ms` + (st ? `\n三角形 ${(st.triangles / 1000).toFixed(0)}k  繪製 ${st.calls} 次` : '') + `\n${innerWidth}×${innerHeight} ×${DPR}` + (FPS.last ? `\n${FPS.last}` : ''); }
   FPS.n = 0; FPS.worst = 0; FPS.t0 = now;
 }
@@ -400,6 +419,7 @@ function frame(now) {
   cx.setTransform(DPR, 0, 0, DPR, 0, 0);
   if (phase !== 'lobby' && G.L) { acc += dt; while (acc >= 1 / 60) { HELP.step(1 / 60); G.step(1 / 60); acc -= 1 / 60; } handleEvents(); }
   if (R3 && phase !== 'lobby' && G.L) { gc.style.display = ''; R3.draw(t, phase); }
+  else if (R3 && R3.lobby && phase === 'lobby') { gc.style.display = ''; R3.lobby(LOBBY_L, t, [...seats.entries()].slice(0, MAXP).map(([id, s]) => ({ id, color: s.color, name: nameOf(id), on: s.on !== false })), { empty: '掃 QR 加入，大家在門前集合' }); }   // 大廳也用 3D：門樓前集合
   else { if (gc) gc.style.display = 'none'; R.draw(t, phase); }
 }
 requestAnimationFrame(frame);

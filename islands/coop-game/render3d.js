@@ -735,8 +735,7 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
       const fp = P.boat.flag.geometry.attributes.position; for (let i = 0; i < fp.count; i++) { const x = fp.getX(i); fp.setZ(i, Math.sin(t * 6 + x * 5) * 0.06 * (0.35 - x)); } fp.needsUpdate = true; }
     if (P.water) { const pa = P.water.surf.geometry.attributes.position, b0 = P.water.base; for (let i = 0; i < pa.count; i++) pa.setY(i, b0[i * 3 + 1] + Math.sin(t * 2 + b0[i * 3] * 1.3) * 0.025 + Math.sin(t * 1.3 + b0[i * 3 + 2] * 0.9) * 0.015); pa.needsUpdate = true; }
     for (const wt of waterTexs) { wt.offset.x = (t * 0.012) % 1; wt.offset.y = (t * 0.03) % 1; }   // 波紋慢慢往前漂
-    for (const sp of built.smoke) { const u = sp.userData, f = (t * 0.12 + u.ph) % 1; sp.position.set(u.x + f * 1.1 + Math.sin(t + u.ph * 6) * 0.06, u.y - 0.05 + f * 2.2, u.z); sp.scale.setScalar(0.6 + f * 2); sp.material.opacity = 0.7 * Math.min(1, f * 6) * (1 - f); }   // 炊煙往上飄、慢慢散開
-    for (const b of built.birds) { const u = b.userData, a = t * u.sp + u.ph; b.position.set(u.cx + Math.cos(a) * u.r, u.cy + Math.sin(a * 2.3) * 0.4, u.cz + Math.sin(a) * u.r * 0.4); b.scale.y = 0.4 + Math.abs(Math.sin(t * 6 + u.ph)) * 0.9; b.rotation.y = -a; }
+    ambient(t);
     if (P.gate) { const tgt = G.gateOpen ? -12 : 0; P.gate.y += (tgt - P.gate.y) * 0.08; P.gate.g.position.y = P.gate.y; P.gate.g.visible = P.gate.y > -11.5; }
     if (P.scale) { const S2 = P.scale, diff = (G.balL || 0) - (G.balR || 0), ang = G.gateOpen ? 0 : Math.max(-0.35, Math.min(0.35, diff * 0.12)); S2.ang = (S2.ang || 0) + (ang - (S2.ang || 0)) * 0.12; S2.beam.rotation.z = -S2.ang;
       [S2.lx, S2.rx].forEach((x, i) => { const dx = x - S2.mx, ex = S2.mx + dx * Math.cos(S2.ang), ey = S2.my + dx * Math.sin(-S2.ang), len = ey + 11.78; const rp = S2.ropes[i]; rp.scale.y = Math.max(0.01, len); rp.position.set(ex, -11.78 + len / 2, S2.zb); }); }
@@ -821,6 +820,47 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
       ov.restore(); }
     if (!G.players.length) { font(700, fs * 1.2); ov.fillStyle = '#3a2a1c'; ov.textAlign = 'center'; ov.fillText('還沒有人加入：手機掃大廳的 QR，或按鍵盤方向鍵', W / 2, H * 0.4); }
   }
+
+  // ── 大廳（12/24 Steven 選「一起改」）：門樓前的石板街，加入的人在門前排隊、剛加入的跳一下打招呼 ──
+  function ambient(t) {
+    for (const sp of built.smoke) { const u = sp.userData, f = (t * 0.12 + u.ph) % 1; sp.position.set(u.x + f * 1.1 + Math.sin(t + u.ph * 6) * 0.06, u.y - 0.05 + f * 2.2, u.z); sp.scale.setScalar(0.6 + f * 2); sp.material.opacity = 0.7 * Math.min(1, f * 6) * (1 - f); }
+    for (const b of built.birds) { const u = b.userData, a = t * u.sp + u.ph; b.position.set(u.cx + Math.cos(a) * u.r, u.cy + Math.sin(a * 2.3) * 0.4, u.cz + Math.sin(a) * u.r * 0.4); b.scale.y = 0.4 + Math.abs(Math.sin(t * 6 + u.ph)) * 0.9; b.rotation.y = -a; }
+  }
+  function lobby(L, t, list, opt = {}) {
+    if (!built || built.L !== L) { build(L, 2); built.lob = new Map(); cam.set = false; }   // 午後的光、燈籠串：燈燈相傳的氣氛
+    const P = built.props, asp = W / H, h = 6.2, vw = h * asp, home = L.lampHome, left = home.x - 0.75 - 5 * 1.05;
+    // 鏡頭：說明卡在上面，人偶排在畫面下緣（最左邊留給第 6 個人）；寬螢幕右邊露出門樓，4:3 平板看得到心燈
+    cam = { x: left - 0.4 + vw * 0.46 + Math.sin(t * 0.08) * 0.2, y: -12 + 0.43 * h - 0.4, h, set: true };
+    const fov = camera.fov * Math.PI / 180, d = cam.h / 2 / Math.tan(fov / 2);
+    camera.position.set(cam.x, cam.y + Math.sin(PITCH) * d + 0.4, Math.cos(PITCH) * d); camera.lookAt(cam.x, cam.y + 0.4, 0); camera.updateMatrixWorld();
+    built.sun.position.set(cam.x + sunOff[0], cam.y + sunOff[1], sunOff[2]); built.sun.target.position.set(cam.x, cam.y, 0);
+    const any = list.length > 0;
+    if (P.door) { P.door.leaf.visible = !any; P.door.glowIn.visible = any; }   // 有人加入門就開、透出暖光
+    if (P.lamp) { P.lamp.visible = true; P.lamp.position.set(home.x + 0.35, -home.y - 0.7 + Math.sin(t * 2) * 0.04, 0.05); }
+    // 人偶：照加入的順序從左往右排、面向門樓（跟卡片上的名牌同一個順序）；剛加入的跳一下，之後每幾秒輪流小跳
+    const seen = new Set(), lay = [];
+    list.forEach((e, i) => {
+      seen.add(e.id); let st = built.lob.get(e.id); if (!st) { st = { joinT: t, d: makeDoll(e.color) }; built.root.add(st.d); built.lob.set(e.id, st); }
+      const x = left + i * 1.05, a = t - st.joinT, idle = (t * 0.25 + i * 0.37) % 1;
+      const hop = a < 0.6 ? Math.sin(a / 0.6 * Math.PI) * 1.1 : idle < 0.08 ? Math.sin(idle / 0.08 * Math.PI) * 0.35 : 0, vy = a < 0.6 ? -Math.cos(a / 0.6 * Math.PI) * 6 : 0;
+      const p = { id: e.id, x: x - 0.4, y: 12 - 0.8 - hop, w: 0.8, h: 0.8, vy, ground: hop > 0.01 ? null : { kind: 'ground' }, face: 1, dx: 0 };
+      st.d.position.set(x, -12 + hop, 0); st.d.rotation.y = 0.35; poseDoll(st.d, p, t); st.d.userData.ring.visible = hop < 0.01;
+      const off = e.on === false; if (st.d.userData.off !== off) { st.d.userData.off = off; st.d.traverse((o) => { if (o.material && 'opacity' in o.material && o !== st.d.userData.ring && !o.userData.blob) { o.material.transparent = off || o.material.transparent; o.material.opacity = off ? 0.4 : 1; } }); }
+      lay.push({ e, x, hop });
+    });
+    for (const [id, st] of built.lob) if (!seen.has(id)) { built.root.remove(st.d); built.lob.delete(id); }
+    ambient(t);
+    R.render(scene, camera);
+    if (!ov) return;
+    ov.clearRect(0, 0, W, H);
+    const fs = Math.max(13, H / 8 * 0.3);
+    ov.font = `800 ${fs}px sans-serif`; ov.textAlign = 'center'; ov.textBaseline = 'middle';
+    for (const l of lay) { const [x, y] = toScreen(l.x, -12 + 0.95 + l.hop, 0), nm = l.e.name || '', w = ov.measureText(nm).width + fs * 0.9, hh = fs * 1.45;
+      ov.fillStyle = '#ffffffee'; rr(ov, x - w / 2, y - hh, w, hh, hh / 2); ov.fill(); ov.lineWidth = Math.max(2, fs * 0.14); ov.strokeStyle = l.e.color; ov.stroke(); ov.fillStyle = '#3a2a1c'; ov.fillText(nm, x, y - hh / 2 + 1);
+      if (l.e.on === false) ov.fillText('💤', x + w / 2 + fs * 0.5, y - hh); }
+    if (!any && opt.empty) { const [x, y] = toScreen(home.x - 2.2, -12 + 1.1, 0); ov.font = `700 ${fs}px sans-serif`; const w = ov.measureText(opt.empty).width + fs * 1.2, hh = fs * 1.6;
+      ov.fillStyle = '#fffdf6ee'; rr(ov, x - w / 2, y - hh, w, hh, hh / 2); ov.fill(); ov.strokeStyle = '#c9a46e'; ov.lineWidth = 2; ov.stroke(); ov.fillStyle = '#6b3d1c'; ov.fillText(opt.empty, x, y - hh / 2 + 1); }
+  }
   const P_door = () => !!(built && built.props.door);
 
   function stats() {   // 三角面數、繪製次數（估效能用）
@@ -828,7 +868,7 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
   }
   return {
     resize(w, h) { W = w; H = h; camera.aspect = w / h; camera.updateProjectionMatrix(); R.setSize(w, h, false); },   // 疊字的 2D 畫布由呼叫端管大小和縮放
-    draw, stats, scene, camera, get cam() { return cam; }, lock(c) { locked = c; },
+    draw, lobby, stats, scene, camera, get cam() { return cam; }, lock(c) { locked = c; },
   };
 }
 
