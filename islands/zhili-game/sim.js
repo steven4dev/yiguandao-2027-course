@@ -200,7 +200,7 @@ export function buildCourse({ ch = 1, hint = 0, seed = 1, gender = 'qian' }) {
       pick(['qi', 'zuoyi', last, 'jugong'], [rest(['zao_end', 'wu_end', 'wan_end'], [last])[Math.floor(r() * 2)]], { cat: 'cmd', cmd: 1, endPer: per[2] });
     },
   };
-  if (ch >= 1 && ch <= 6) { sect = ch; C[ch](false); }
+  if (ch >= 1 && ch <= 6) { sect = ch; if (ch > 1) { const g = seg({ kind: 'cor' }); g.solids.push({ x0: X, x1: X + 4, y1: 0, t: 'g' }); g.x1 = X = X + 4; } C[ch](false); }   // 起點先站在一小段平地上
   else for (sect = 1; sect <= 6; sect++) { corN = 0; C[sect](true); }
   sect = Math.min(sect, 6); const e = seg({ kind: 'end' }); e.solids.push({ x0: X, x1: X + 14, y1: 0, t: 'g' }); L.goal = X + 6.5; e.x1 = X = X + 14; L.len = X;
   return L;

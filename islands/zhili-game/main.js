@@ -23,10 +23,11 @@ let R; const low = Q.has('low') || (navigator.deviceMemory && navigator.deviceMe
 if (Q.has('safe')) document.body.classList.add('safe');
 await Promise.all([document.fonts.load('900 40px ZhiliSong', '明明上帝'), document.fonts.load('40px ZhiliUI', '執禮')]).catch(() => {});
 try { R = createRenderer(THREE, $('#cv'), { low, keep: Q.has('keep') }); } catch (e) { $('#load').innerHTML = '<div><b>執禮之路</b><span>這個瀏覽器開不了 3D 畫面，請更新系統或換一台手機</span></div>'; throw e; }
+$('#cv').addEventListener('webglcontextlost', (e) => { e.preventDefault(); panel('畫面中斷了', '<p>手機把畫面收回去了，重新整理就好。背過的進度都還在。</p>', [['重新整理', () => location.reload()]], { noX: 1 }); });
 let vw = 0, vh = 0, port = false, G = null, mode = 'home', q = 1;
 function layout() {
   vw = innerWidth; vh = innerHeight; port = vh > vw * 1.08; document.body.classList.toggle('port', port); const cs = getComputedStyle(document.body), st = parseFloat(cs.getPropertyValue('--st')) || (() => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;top:0;height:env(safe-area-inset-top,0px)'; document.body.append(d); const v = d.offsetHeight; d.remove(); return v; })();
-  let w = vw, h = vh; if (port && mode === 'play') { const top = st + 54; h = Math.round(Math.min(vw * 1.02, (vh - top) * .62)); document.body.style.setProperty('--gt', top + 'px'); document.body.style.setProperty('--gh', h + 'px'); } else { document.body.style.setProperty('--gt', '0px'); document.body.style.setProperty('--gh', vh + 'px'); }
+  let w = vw, h = vh; if (port && mode === 'play') { const top = st + 54; const sb = parseFloat(cs.getPropertyValue('--sb')) || (() => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;bottom:0;height:env(safe-area-inset-bottom,0px)'; document.body.append(d); const v = d.offsetHeight; d.remove(); return v; })(); h = Math.round(Math.max(200, Math.min(vw * 1.02, (vh - top) * .62, vh - top - sb - 196))); document.body.style.setProperty('--jz', Math.round(Math.max(84, Math.min(112, vh - top - h - sb - 90))) + 'px'); document.body.style.setProperty('--gt', top + 'px'); document.body.style.setProperty('--gh', h + 'px'); } else { document.body.style.setProperty('--gt', '0px'); document.body.style.setProperty('--gh', vh + 'px'); }
   R.resize(w, h, Math.min(devicePixelRatio || 1, low ? 1.25 : 2) * q); R.snap();
 }
 addEventListener('resize', layout); addEventListener('orientationchange', () => setTimeout(layout, 250));
@@ -134,7 +135,7 @@ function askHTML() {
   if (A.kind === 'sort') { const w = A.steps[Math.min(st.step, 2)]; return `<span class="big">${w.show}</span>　幾叩首？<br>${h === 2 ? `<b>${text(w.want)}</b>` : dots}`; }
   if (A.kind === 'pair') { const w = A.steps[Math.min(st.step, 3)]; return `<span class="big">${w.show}</span>　後面接什麼？<br>${h === 2 ? `<b>${text(w.want)}</b>` : dots}`; }
   const lead = A.mode === 'shuffle' ? (c < A.tShow ? '記住位置' : c < A.tOpen ? '看好換到哪裡' : '照順序點亮') : A.cmd ? '照口令順序點亮' : A.mode === 'flow' ? '照句子順序接起來' : '照順序點亮';
-  if (h === 2) return `${A.steps.map((x, i) => (i < st.step ? `<s>${text(x.want)}</s>` : i === st.step ? `<b>${text(x.want)}</b>` : keyed(x.want))).join('　')}${A.mode === 'shuffle' ? `<br><span class="sub">${lead}</span>` : ''}`;
+  if (h === 2) return `${A.steps.map((x, i) => (i < st.step ? `<s>${text(x.want)}</s>` : i === st.step ? `<b>${text(x.want)}</b>` : `<i class="nw">${keyed(x.want)}</i>`)).slice(Math.max(0, Math.min(st.step - 1, A.steps.length - 4))).slice(0, 4).join('　')}${A.mode === 'shuffle' ? `<br><span class="sub">${lead}</span>` : ''}`;
   if (h === 1) { const g = GRP.find(([l]) => A.steps.some((x) => l.includes(x.want))); const m = A.cmd ? lead : g ? `<b>${MNEMO[g[1]]}</b>` : /^v/.test(A.steps[0].want) ? `<b>${chars(A.steps.find((x) => chars(x.want).some((z) => z.key))?.want || 'v4b').filter((z) => z.key).map((z) => z.ch).join('')}</b>` : lead; return `${m}<br>${dots}`; }
   return `${lead}<br>${dots}`;
 }
@@ -177,7 +178,7 @@ function frame(now) {
     }
     if (G.over && now - G.over > 1700 && !G.shown) { G.shown = 1; result(); }
     if (S.fin >= 0) { G.px = S.p.x; G.py = S.p.y; } R.draw(S, S.fin >= 0 || G.pause ? 1 : G.acc * HZ, rd, { px: G.px, py: G.py }); hud();
-  } else if (H) { const a = vw / vh; H.bow = Math.max(0, H.bow - rd); R.draw(H.S, 1, rd, { env: save.ch === 7 ? 'dusk' : 0, home: port ? { x: H.S.p.x, H: 9, cy: .3, ry: .12 } : { x: H.S.p.x + (a > 1.9 ? 1.2 : .4), H: 6.4, cy: a > 1.9 ? 1.1 : 1.5, ry: .12 }, pose: H.bow > 0 ? 'bow' : 'idle' }); }
+  } else if (H) { const a = vw / vh; H.bow = Math.max(0, H.bow - rd); R.draw(H.S, 1, rd, { env: save.ch === 7 ? 'dusk' : 0, home: port ? { x: H.S.p.x, H: 9, cy: .3, ry: .12 } : { x: H.S.p.x + (a > 1.9 ? 1.2 : .4), H: 5.9, cy: a > 1.9 ? 1.05 : 1.45, ry: .12 }, pose: H.bow > 0 ? 'bow' : 'idle' }); }
   // 跑不動就自動降低解析度
   fT += dt; if (++fN >= 90) { const f = fN / fT; if (f < 42 && q > .5 && !document.hidden) { if (++slow >= 2) { q = Math.max(.5, q - .2); slow = 0; layout(); } } else slow = 0; fT = fN = 0; }
 }
