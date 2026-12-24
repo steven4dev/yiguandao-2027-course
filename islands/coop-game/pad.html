@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#7a5434">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>同心島・搖桿</title>
-<meta property="og:title" content="同心島・燈燈相傳｜手機搖桿">
+<meta property="og:title" content="同心島・薪火相傳｜手機搖桿">
 <meta property="og:description" content="掃主畫面的 QR，手機就是搖桿，大家一起把心燈送到門口。">
 <style>
   :root { --c: #ff8f6b; --bg: #e6d2ad; --ink: #3a2a1c; --stone: #d9bd92; --edge: #a98458; --deep: #8f6c45; }
@@ -88,6 +88,16 @@
     #turn { display: block !important; }
   }
   #turn { display: none; position: absolute; left: 0; right: 0; bottom: calc(6vh + env(safe-area-inset-bottom)); text-align: center; font-size: 13px; opacity: .65; pointer-events: none; }
+  /* 12/24：走、跳、傳燈的說明從主畫面搬到這裡，加入後第一次顯示，圈出三個位置，按「知道了」收起來（之後右上角 ? 可以再看） */
+  #help { position: fixed; inset: 0; z-index: 20; background: #2a1d14b8; color: #fff8ea; display: none; }
+  #help.on { display: block; }
+  #help .t { position: absolute; left: 50%; top: calc(env(safe-area-inset-top) + 18px); transform: translateX(-50%); font-size: 20px; font-weight: 900; letter-spacing: .1em; }
+  #help .tip { position: absolute; left: 50%; top: calc(env(safe-area-inset-top) + 52px); transform: translateX(-50%); font-size: 14px; opacity: .9; width: max-content; max-width: 90vw; text-align: center; }
+  #help .c { position: absolute; background: #fffaf0; color: #3a2a1c; border-radius: 16px; padding: 10px 14px; font-size: 15px; line-height: 1.5; box-shadow: 0 6px 18px #0006; max-width: 44vw; }
+  #help .c b { color: #a5521d; font-size: 17px; display: block; }
+  #help .ring { position: absolute; border: 3px dashed #ffd98a; border-radius: 50%; pointer-events: none; }
+  #help .ok { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 16px); transform: translateX(-50%); border: 0; border-radius: 999px; background: #e8a93a; color: #3a2410; font-weight: 900; font-size: 18px; min-height: 48px; padding: 0 30px; box-shadow: 0 4px 0 #b97a1c; }
+  #helpBtn { border: 0; background: #fff3; color: inherit; width: 34px; height: 34px; border-radius: 50%; font-weight: 900; font-size: 17px; }
 </style>
 </head>
 <body>
@@ -101,7 +111,7 @@
 </div>
 
 <div id="pad" aria-label="搖桿">
-  <div id="bar"><span id="dot"></span><span id="who">玩家</span><span id="link">連線中</span><button id="snd" aria-label="按鍵聲音開關">🔈</button></div>
+  <div id="bar"><span id="dot"></span><span id="who">玩家</span><span id="link">連線中</span><button id="helpBtn" aria-label="怎麼玩">?</button><button id="snd" aria-label="按鍵聲音開關">🔈</button></div>
   <div id="msg"></div>
   <button id="start">開始</button>
   <div id="zone" aria-label="左手搖桿區：按住往左右滑"><div id="ghost"><span>◀</span><i></i><span>▶</span></div><div id="ghostTip">左手按住，往左右滑</div></div>
@@ -111,6 +121,7 @@
   <div id="turn">手機橫拿比較好按</div>
   <button id="leave">離開</button>
 </div>
+<div id="help" aria-label="怎麼玩"></div>
 <div id="flash">
 </div>
 <div id="ver"></div>
@@ -167,7 +178,7 @@ function called(ms) {   // 被叫、接到燈、掉下去：畫面邊框閃一�
 const padEl = $('#pad');
 let lastDir = 0;
 const TP = createTouchPad({ root: padEl, zone: $('#zone'), base: $('#sBase'), knob: $('#sKnob'), keys,
-  isEnabled: (e) => { if (e.target.closest('#start,#leave,#snd')) return false; actx(); return true; },
+  isEnabled: (e) => { if (e.target.closest('#start,#leave,#snd,#helpBtn,#help')) return false; actx(); return true; },
   onPress: feedback, onStick: (on) => padEl.classList.toggle('stick', on),
   onBits: (b) => { padBits = b; const d = b & BTN.L ? -1 : b & BTN.R ? 1 : 0; if (d && d !== lastDir && lastDir) tone(d < 0 ? 392 : 440, 0, 0.035, 'square', 0.02); lastDir = d; $('#zone').classList.toggle('used', true); sendBits(); } });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { TP.clear(); kbBits = 0; sendBits(); } else keepAwake(); });
@@ -195,6 +206,7 @@ async function go() {
       $('#join').style.display = 'none'; padEl.classList.add('on'); $('#leave').style.display = 'block';
       setColor(m.seat); $('#who').textContent = (m.name || ('玩家 ' + (m.seat + 1))) + '・' + COLOR_NAMES[m.seat % COLOR_NAMES.length];
       showMsg(m.screen ? '' : '主畫面還沒打開'); keepAwake();
+      let seen = false; try { seen = localStorage.getItem('coop-help') === '1'; } catch (e) {} if (!seen) setTimeout(showHelp, 300);
     },
     onLink: (l) => { const el = $('#link'); el.className = l === 'p2p' ? 'p2p' : l === 'ws' ? 'ws' : ''; el.textContent = l === 'p2p' ? '直連' : l === 'ws' ? '經伺服器' : '連線中'; },
     onScreen: (on) => showMsg(on ? '' : '主畫面斷線了，等它回來…'),
@@ -211,6 +223,24 @@ async function go() {
     onError: (c) => { padEl.classList.remove('on'); $('#join').style.display = 'flex'; $('#go').disabled = false; $('#err').textContent = ERR[c] || '連線出了問題，請再試一次'; net && net.close(); net = null; },
   });
 }
+function showHelp() {   // 圈出搖桿區、跳、拿燈傳燈三個位置
+  const r = (sel) => $(sel).getBoundingClientRect(), g = r('#ghost'), j = r('#bJ'), a = r('#bA'), W = innerWidth;
+  const ring = (b, p) => `<div class="ring" style="left:${b.left - p}px;top:${b.top - p}px;width:${b.width + p * 2}px;height:${b.height + p * 2}px"></div>`;
+  const h = $('#help');
+  const port = innerHeight > innerWidth;   // 直拿：按鍵擠在下半，說明放到圈圈上方、下方，不互相蓋住
+  const cW = port ? `left:${Math.max(8, g.left)}px;bottom:${innerHeight - g.top + 14}px` : `left:${Math.min(W * 0.5, g.right + 16)}px;top:${Math.max(90, g.top + 4)}px`;
+  const cJ = port ? `right:${Math.max(8, W - j.right)}px;top:${j.bottom + 14}px` : `right:${W - j.left + 18}px;top:${j.top + j.height * 0.45}px`;
+  const cA = port ? `right:${Math.max(8, W - a.right)}px;bottom:${innerHeight - a.top + 12}px` : `right:${W - a.left + 18}px;top:${Math.max(90, a.top - 6)}px`;
+  h.innerHTML = `<div class="t">怎麼玩</div><div class="tip">站到夥伴頭上就能疊高高；全員進門才算過關</div>
+    ${ring(g, 10)}<div class="c" style="${cW}"><b>走</b>左手按住這一區<br>往左、往右滑</div>
+    ${ring(j, 8)}<div class="c" style="${cJ}"><b>跳</b>按大顆的</div>
+    ${ring(a, 8)}<div class="c" style="${cA}"><b>拿燈・傳燈</b>走到燈或夥伴旁邊按<br>（鍵上的圖會跟著變）</div>
+    <button class="ok" id="helpOk">知道了</button>`;
+  h.classList.add('on');
+  $('#helpOk').addEventListener('click', () => { h.classList.remove('on'); try { localStorage.setItem('coop-help', '1'); } catch (e) {} });
+}
+addEventListener('resize', () => { if ($('#help').classList.contains('on')) showHelp(); });
+$('#helpBtn').addEventListener('click', (e) => { e.stopPropagation(); showHelp(); });
 $('#go').addEventListener('click', go);
 if (codeIn.value.length === 4) go();   // 掃 QR 進來：直接變成搖桿（暱稱之後也能不填）
 codeIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') nameIn.focus(); });

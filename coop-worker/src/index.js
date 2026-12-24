@@ -1,4 +1,4 @@
-/* 同心島・燈燈相傳 配對伺服器（Cloudflare Worker + Durable Objects）。流程都在 room.js */
+/* 同心島・薪火相傳 配對伺服器（Cloudflare Worker + Durable Objects）。流程都在 room.js */
 import { DurableObject } from 'cloudflare:workers';
 import { RoomBase, handleFetch } from './room.js';
 
