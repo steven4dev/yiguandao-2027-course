@@ -380,9 +380,22 @@ if (QS.has('3d') && !LOW) (async () => {
 function resize() { DPR = Math.min(LOW ? 1.5 : 2, window.devicePixelRatio || 1); cv.width = innerWidth * DPR; cv.height = innerHeight * DPR; R.resize(innerWidth, innerHeight); if (R3) R3.resize(innerWidth, innerHeight); }
 addEventListener('resize', resize); resize();
 
+/* 實機量測：網址加 ?fps=1，左上角顯示每秒幾格、最慢一格幾毫秒、2D 還是 3D；3D 再加三角形和繪製次數。
+   3D 連續 6 秒低於每秒 24 格就自動改回 2D（舊平板不會卡到不能玩）。 */
+const FPS = { on: QS.has('fps'), n: 0, worst: 0, t0: performance.now(), slow: 0, el: null, last: '' };
+if (FPS.on) { FPS.el = document.createElement('div'); FPS.el.style.cssText = 'position:fixed;left:8px;top:8px;z-index:9;background:#000a;color:#fff;font:700 14px/1.4 monospace;padding:6px 10px;border-radius:8px;pointer-events:none;white-space:pre'; document.body.append(FPS.el); }
+function meter(now, ms, playing) {
+  FPS.n++; FPS.worst = Math.max(FPS.worst, ms); if (now - FPS.t0 < 1000) return;
+  const fps = FPS.n * 1000 / (now - FPS.t0);
+  if (R3 && playing) { FPS.slow = fps < 24 ? FPS.slow + 1 : 0; if (FPS.slow >= 6) { R3 = null; if (gc) gc.style.display = 'none'; FPS.last = '3D 太吃力，已改回 2D'; console.warn(FPS.last); } }
+  if (FPS.el) { const st = R3 && R3.stats ? R3.stats() : null; FPS.el.textContent = `${R3 && playing ? '3D' : '2D'}  ${fps.toFixed(0)} fps  最慢 ${FPS.worst.toFixed(0)} ms` + (st ? `\n三角形 ${(st.triangles / 1000).toFixed(0)}k  繪製 ${st.calls} 次` : '') + `\n${innerWidth}×${innerHeight} ×${DPR}` + (FPS.last ? `\n${FPS.last}` : ''); }
+  FPS.n = 0; FPS.worst = 0; FPS.t0 = now;
+}
+
 let last = performance.now(), acc = 0;
 function frame(now) {
   requestAnimationFrame(frame);
+  meter(now, now - last, phase !== 'lobby' && !!G.L);
   const dt = Math.min(0.1, (now - last) / 1000); last = now; const t = now / 1000;
   cx.setTransform(DPR, 0, 0, DPR, 0, 0);
   if (phase !== 'lobby' && G.L) { acc += dt; while (acc >= 1 / 60) { HELP.step(1 / 60); G.step(1 / 60); acc -= 1 / 60; } handleEvents(); }
