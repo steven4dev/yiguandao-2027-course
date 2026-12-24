@@ -4,6 +4,7 @@
    也檢查一個人自己不能偷吃步（第一關沒繩梯跳不上牆、第三關拿燈跳不上兩格、第四關天秤不平門不開⋯） */
 import assert from 'node:assert/strict';
 import { createGame, LEVELS, BTN, MAXP, needToPush, BAL_HOLD } from '../coop.js';
+import { NEW } from './strat.mjs';
 
 let fails = 0;
 const check = (name, fn) => { try { fn(); console.log('✓', name); } catch (e) { fails++; console.log('✗', name, '\n ', String(e.stack || e).split('\n').slice(0, 4).join('\n  ')); } };
@@ -134,6 +135,8 @@ export const STRAT = {
   },
 };
 
+Object.assign(STRAT, NEW);   // 12/25 打樣：第一～四關換成新關卡
+
 export function play(n, level, maxSec = 150, trace) {
   const G = newGame(n, level), B = bot(G), strat = STRAT[LEVELS[level].key];
   for (let t = 0; t < maxSec / DT; t++) {
@@ -161,15 +164,77 @@ for (let lv = 0; lv < LEVELS.length; lv++) {
   });
 }
 
-check('過關時頒小獎：第二關有人傳燈、有人推石頭', () => {
+check('過關時頒小獎：第二關有人推石頭', () => {
   const r = play(4, 1, 150), e = r.G.events.find((x) => x.k === 'clear');
   assert.ok(r.ok && e, '要過關'); const t = (e.awards || []).map((a) => a.title);
-  assert.ok(t.includes('傳燈王') && t.includes('大力士'), '小獎：' + t.join('、'));
+  assert.ok(t.includes('大力士'), '小獎：' + t.join('、'));
 });
-check('第一關：兩個人時，沒踩開關前一個人自己跳不上牆', () => {
-  const G = newGame(2, 0), p = G.players[1];
-  for (let t = 0; t < 600; t++) { G.setInput(1, BTN.R | ((t % 40) < 20 ? BTN.J : 0)); G.setInput(0, 0); G.step(DT); }
-  assert.ok(p.y > 10, '不該上到牆頂'); assert.equal(G.ladderOn, false);
+check('第一關：3 格高的平台一個人跳不上去；站在上面的人按「動作」可以拉他上來', () => {
+  const G = newGame(2, 0), [a, b] = G.players;
+  a.x = 12.5; a.y = 11.2; b.x = 11; b.y = 11.2;
+  for (let t = 0; t < 300; t++) { G.setInput(0, BTN.R | ((t % 40) < 20 ? BTN.J : 0)); G.step(DT); }
+  G.setInput(0, 0); for (let t = 0; t < 60; t++) G.step(DT);
+  assert.ok(a.y > 10, '一個人不該跳上 3 格高的平台：' + a.x.toFixed(2) + ',' + a.y.toFixed(2));
+  G.setInput(0, 0); a.x = 14.0; a.y = 11.2; b.x = 15.1; b.y = 8.2; for (let t = 0; t < 30; t++) G.step(DT);
+  assert.equal(G.actionOf(b), 'pull', '上面的人動作鍵要變成「拉一把」');
+  G.setInput(1, BTN.A); G.step(DT); G.setInput(1, 0); for (let t = 0; t < 40; t++) G.step(DT);
+  assert.ok(a.y + a.h < 9.1 && a.ground, '被拉上平台：' + a.x.toFixed(2) + ',' + a.y.toFixed(2));
+  assert.ok(G.events.some((e) => e.k === 'pull'));
+});
+check('第一關：有人站在壓板上繩梯才放下；人一走就收起來', () => {
+  const G = newGame(2, 0), [a, b] = G.players;
+  a.x = 21.1; a.y = 8.2; b.x = 17; b.y = 8.2; for (let t = 0; t < 20; t++) G.step(DT);
+  assert.equal(G.ladderOn, true, '站上壓板要放下繩梯');
+  a.x = 18.2; for (let t = 0; t < 20; t++) G.step(DT);
+  assert.equal(G.ladderOn, false, '離開壓板繩梯要收起來');
+});
+check('掉進水裡：全隊回到上一盞點亮的路燈（第二關）', () => {
+  const G = newGame(3, 1), [a, b, c] = G.players, C = G.L.checks[0];
+  a.x = 16.5; a.y = 11.2; b.x = 16; b.y = 11.2; c.x = 20; c.y = 11.2; c.lamp = true; G.lamp.holder = c.id; G.lamp.taken = true; G.step(DT);
+  assert.ok(C.lit, '拿燈的人走過路燈要點亮');
+  b.x = 13; b.y = 16; G.step(DT); G.step(DT);
+  assert.ok(G.events.some((e) => e.k === 'fall' && e.all), '要全隊重來');
+  for (const p of G.players) assert.ok(Math.abs(p.x - C.x) < 3, '每個人都在路燈旁邊：' + p.x.toFixed(1));
+  assert.equal(G.deaths, 1);
+});
+check('第三關：心燈在同一個人手上 15 秒會熄、全隊回路燈；傳出去就重新算', () => {
+  const G = newGame(2, 2), [a, b] = G.players;
+  a.lamp = true; G.lamp.holder = a.id; G.lamp.taken = true;
+  for (let t = 0; t < 14 / DT; t++) G.step(DT);
+  assert.equal(G.lampOuts, 0, '14 秒還沒熄');
+  b.x = a.x + 1; b.y = a.y; G.setInput(0, BTN.A); G.step(DT); G.setInput(0, 0);
+  assert.equal(b.lamp, true);
+  for (let t = 0; t < 10 / DT; t++) G.step(DT); assert.equal(G.lampOuts, 0, '傳出去後重新算');
+  for (let t = 0; t < 6 / DT; t++) G.step(DT); assert.equal(G.lampOuts, 1, '超過 15 秒要熄');
+  assert.ok(G.events.some((e) => e.k === 'lampout'));
+});
+check('第四關：壓板門有人站才開，人一走就關；4 人以上第三扇門要兩塊壓板同時有人站', () => {
+  const G = newGame(2, 3), [a, b] = G.players;
+  a.x = 8.1; a.y = 11.2; b.x = 3; for (let t = 0; t < 10; t++) G.step(DT);
+  assert.equal(G.pg.X, true, '站上壓板門要開');
+  a.x = 6; for (let t = 0; t < 10; t++) G.step(DT); assert.equal(G.pg.X, false, '離開壓板門要關');
+  const G4 = newGame(4, 3); assert.equal(G4.L.gateNeed.Z, 'zw');
+  const [p, q, r2, s2] = G4.players; r2.x = 44.6; r2.y = 11.2; s2.x = 37.5; s2.y = 11.2; G4.camX = 42; p.x = 41.1; p.y = 11.2; for (let t = 0; t < 10; t++) G4.step(DT); assert.equal(G4.pg.Z, false, '只站一塊不開');
+  q.x = 43.1; q.y = 11.2; for (let t = 0; t < 10; t++) G4.step(DT); assert.equal(G4.pg.Z, true, '兩塊都站才開');
+});
+check('第二關：踩過壓板後門還開 5 秒', () => {
+  const G = newGame(2, 1), [a] = G.players;
+  a.x = 18.1; a.y = 11.2; for (let t = 0; t < 10; t++) G.step(DT); assert.equal(G.pg.X, true);
+  a.x = 16.5; for (let t = 0; t < 4.5 / DT; t++) G.step(DT); assert.equal(G.pg.X, true, '4.5 秒還開著');
+  for (let t = 0; t < 1 / DT; t++) G.step(DT); assert.equal(G.pg.X, false, '5 秒後關');
+});
+check('提示：卡住 40 秒才出現，有進展就收起來；關掉提示就不出', () => {
+  const G = newGame(2, 0);
+  for (let t = 0; t < 39 / DT; t++) G.step(DT); assert.equal(G.hint, null, '40 秒前沒有提示');
+  for (let t = 0; t < 2 / DT; t++) G.step(DT); assert.ok(G.hint && /心燈/.test(G.hint.text), '40 秒後提示：' + (G.hint && G.hint.text));
+  const p = G.players[0]; p.x = G.lamp.x - 0.1; p.y = 11.2; G.setInput(0, BTN.A); G.step(DT); G.setInput(0, 0); assert.equal(G.hint, null, '拿起燈提示收起來');
+  const H = newGame(2, 0); H.hintsOn = false; for (let t = 0; t < 50 / DT; t++) H.step(DT); assert.equal(H.hint, null);
+});
+check('同心印：過關時有三個（時間內、沒人掉下去、找到蓮花）', () => {
+  const r = play(2, 0, 150), e = r.G.events.find((x) => x.k === 'clear');
+  assert.ok(r.ok && e && e.seals.length === 3, '要過關、有三個印');
+  assert.equal(e.seals[0].ok, true, '模擬玩家很快，時間印要拿到'); assert.equal(e.seals[2].ok, false, '沒去拿蓮花');
+  const G = newGame(2, 0), l = G.L.lotus, p = G.players[0]; p.x = l.x; p.y = l.y; G.step(DT); assert.equal(l.got, true, '碰到蓮花就拿到');
 });
 check('第二關：石頭一個人推不動（2 人以上要 2 人以上一起推）', () => {
   for (const n of [2, 4, 6]) {
@@ -182,23 +247,23 @@ check('第二關：石頭一個人推不動（2 人以上要 2 人以上一起�
 });
 check('第三關：拿著心燈跳不上兩格高的台階', () => {
   const G = newGame(2, 2), p = G.players[0];
-  p.x = 9.5; p.y = 11.2; p.lamp = true; G.lamp.holder = p.id;
+  p.x = 7.4; p.y = 11.2; p.lamp = true; G.lamp.holder = p.id;
   for (let t = 0; t < 300; t++) { G.setInput(0, BTN.R | ((t % 30) < 15 ? BTN.J : 0)); G.step(DT); }
-  assert.ok(p.x + p.w <= 11.01, '拿燈不該跳上 2 格');
+  assert.ok(p.x + p.w <= 9.01, '拿燈不該跳上 2 格');
   p.lamp = false; G.lamp.holder = null;
   for (let t = 0; t < 300; t++) { G.setInput(0, BTN.R | ((t % 30) < 15 ? BTN.J : 0)); G.step(DT); }
-  assert.ok(p.x > 11.5, '沒拿燈跳得上 2 格');
+  assert.ok(p.x > 9.5, '沒拿燈跳得上 2 格');
 });
-check(`第四關：天秤不平門不開；平了站 ${BAL_HOLD} 秒才開`, () => {
-  const G = newGame(3, 3), [a, b, c] = G.players;
+check(`第五關：天秤不平門不開；平了站 ${BAL_HOLD} 秒才開`, () => {
+  const G = newGame(3, 4), [a, b, c] = G.players;
   a.x = 6.5; b.x = 7.5; c.x = 13.5;   // 左 2 右 1
   for (let t = 0; t < 200; t++) G.step(DT);
   assert.equal(G.gateOpen, false);
   b.x = 11.2; for (let t = 0; t < Math.round(BAL_HOLD / DT) - 10; t++) G.step(DT); assert.equal(G.gateOpen, false, '還沒滿 ' + BAL_HOLD + ' 秒');   // 左 1 右 1，b 站在中間不算
   for (let t = 0; t < 40; t++) G.step(DT); assert.equal(G.gateOpen, true);
 });
-check('第五關：有人沒上船，船不開；有人掉下水被拉回船上，船停一下再走', () => {
-  const G = newGame(2, 4), bt = G.L.boat, [a, b] = G.players;
+check('第六關：有人沒上船，船不開；有人掉下水被拉回船上，船停一下再走', () => {
+  const G = newGame(2, 5), bt = G.L.boat, [a, b] = G.players;
   a.x = bt.x + 1; a.y = bt.y - a.h; for (let t = 0; t < 120; t++) G.step(DT);
   assert.equal(bt.x, bt.x0, '只有一個人上船不該開');
   b.x = bt.x + 3; b.y = bt.y - b.h; for (let t = 0; t < 120; t++) G.step(DT);
@@ -220,8 +285,8 @@ check('傳燈：3 格內傳給夥伴；附近沒人時燈留在手上', () => {
   G.setInput(1, BTN.A); G.step(DT); G.setInput(1, 0);
   assert.equal(b.lamp, true, '附近沒人，燈不會掉'); assert.equal(G.lamp.holder, 1); assert.ok(G.events.some((e) => e.k === 'nopass'));
 });
-check('五關都過完：最後出現「全部過關」', () => {
-  const G = newGame(2, 4); G.doorOpen = true;
+check('六關都過完：最後出現「全部過關」', () => {
+  const G = newGame(2, 5); G.doorOpen = true;
   G.players.forEach((p, i) => { p.x = G.L.doorX + 1.05 + i * 0.85; p.y = 11.2; }); G.camX = G.L.W - G.viewW / 2;
   G.step(DT); assert.equal(G.phase, 'clear');
   for (let t = 0; t < 4 / DT; t++) G.step(DT);
