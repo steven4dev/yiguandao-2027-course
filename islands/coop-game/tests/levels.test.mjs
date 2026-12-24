@@ -9,7 +9,7 @@ let fails = 0;
 const check = (name, fn) => { try { fn(); console.log('✓', name); } catch (e) { fails++; console.log('✗', name, '\n ', String(e.stack || e).split('\n').slice(0, 4).join('\n  ')); } };
 const DT = 1 / 60;
 
-function newGame(n, level) {
+export function newGame(n, level) {
   const G = createGame({ viewW: 24.9 });
   for (let i = 0; i < n; i++) G.addPlayer(i, '#fff', 'P' + i);
   G.startLevel(level); G.events.length = 0; if (globalThis.__coopHook) globalThis.__coopHook(G); return G;
@@ -17,7 +17,7 @@ function newGame(n, level) {
 const cx = (p) => p.x + p.w / 2;
 
 /* 電腦小燈靈的小動作 */
-function bot(G) {
+export function bot(G) {
   const mem = new Map();
   const M = (p) => { if (!mem.has(p.id)) mem.set(p.id, { stuck: 0, lastX: p.x, jt: 0, aT: 0 }); return mem.get(p.id); };
   const out = new Map();
@@ -64,7 +64,7 @@ function relayRight(G, B) {
   }
 }
 
-const STRAT = {
+export const STRAT = {
   ladder(G, B) {
     if (fetchLamp(G, B)) return;
     const n = G.players.length;

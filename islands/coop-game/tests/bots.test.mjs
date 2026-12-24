@@ -80,6 +80,20 @@ check('電腦燈靈頭上有提示（第一關當墊腳時）', () => {
   const H = createHelpers(G); for (let t = 0; t < 600; t++) { H.step(DT); G.step(DT); }
   assert.match(G.hints.b1 || '', /頭上|跳上牆/);
 });
+// 12/24：同一局從第一關連續玩到第五關（主畫面也是一局用同一組電腦燈靈；原本每關各開一局抓不到換關的錯）
+for (const [nh, nb] of [[1, 1], [1, 2], [1, 3], [2, 1]]) check(`${nh} 真人＋${nb} 電腦：同一局連續玩完五關，每次換關都重新開始`, () => {
+  const G = createGame({ viewW: 24.9 });
+  for (let i = 0; i < nh; i++) G.addPlayer('h' + (i + 1), '#fff');
+  for (let i = 0; i < nb; i++) { const p = G.addPlayer('b' + (i + 1), '#fff'); p.bot = true; }
+  G.startLevel(0); const H = createHelpers(G), hu = human(G);
+  for (let lv = 0; lv < LEVELS.length; lv++) {
+    assert.ok(G.level === lv && G.phase === 'play' && G.clearT === 0 && G.t < 0.05, `第 ${lv + 1} 關開始時：level ${G.level + 1}、phase ${G.phase}、clearT ${G.clearT.toFixed(2)}、t ${G.t.toFixed(2)}`);
+    let ok = false; for (let t = 0; t < 180 / DT; t++) { for (const p of G.players) if (!p.bot) hu(p, 0, false); H.step(DT); G.step(DT); if (G.phase !== 'play') { ok = true; break; } }
+    assert.ok(ok, `第 ${lv + 1} 關沒過｜${where(G)}`);
+    while (G.phase === 'clear') G.step(DT);
+  }
+  assert.equal(G.phase, 'done');
+});
 console.log(fails ? `\n${fails} 項失敗` : '\n全部通過');
 process.exit(fails ? 1 : 0);
 }

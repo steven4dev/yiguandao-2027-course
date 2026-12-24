@@ -4,7 +4,7 @@
    執行：node islands/coop-game/tests/humans.mjs   （COOP_RUNS=次數，預設每組每關 12 次） */
 process.env.COOP_NOAUTO = '1';
 const { LEVELS, BTN } = await import('../coop.js');
-const { play } = await import('./levels.test.mjs');
+const { play, newGame, bot, STRAT } = await import('./levels.test.mjs');
 const { run } = await import('./bots.test.mjs');
 const DT = 1 / 60;
 
@@ -82,4 +82,27 @@ if (process.argv[1] && process.argv[1].endsWith('humans.mjs')) {
       console.log(`- ${LEVELS[lv].name}：過關 ${Math.round(s.rate * 100)}%、${s.med == null ? '—' : '中位 ' + s.med.toFixed(0) + ' 秒'}、平均掉下去 ${s.falls.toFixed(1)} 次、燈掉 ${s.drops.toFixed(1)} 次`);
     }
   }
+  // 12/24：上面是每關各開一局；這裡同一局從第一關連續玩到第五關（換關有沒有重設、會不會自己跳關）
+  console.log('## 整場連續玩（同一局第一關到第五關）');
+  for (const g of GROUPS.filter((x) => !x.bots)) {
+    const runs = []; let bad = 0;
+    for (let k = 0; k < Math.max(4, RUNS / 2); k++) {
+      const seed = 7000 + 37 * k + g.who.length, who = Object.fromEntries(g.who.map((nm, i) => [i, PERSONA[nm]]));
+      globalThis.__coopHook = (G) => humanize(G, who, seed);
+      const r = playFlow(g.who.length); globalThis.__coopHook = null; runs.push(r); if (r.skip) bad++;
+    }
+    const done = runs.filter((r) => r.done), t = done.map((r) => r.sec).sort((a, b) => a - b), med = t.length ? t[Math.floor(t.length / 2)] : null;
+    console.log(`- ${g.name}：五關全部過完 ${done.length}/${runs.length} 局、${med == null ? '—' : '中位 ' + (med / 60).toFixed(1) + ' 分鐘'}、換關沒重設或自己跳關 ${bad} 次`);
+  }
+}
+export function playFlow(n, maxSec = 180) {
+  const G = newGame(n, 0); let sec = 0, skip = false;
+  for (let lv = 0; lv < LEVELS.length; lv++) {
+    if (G.level !== lv || G.phase !== 'play' || G.clearT !== 0 || G.t > 0.05) { skip = true; break; }
+    const B = bot(G), strat = STRAT[LEVELS[lv].key]; let ok = false;
+    for (let k = 0; k < maxSec / DT; k++) { B.begin(); strat(G, B); B.end(); G.step(DT); sec += DT; if (G.phase !== 'play') { ok = true; break; } }
+    if (!ok) return { done: false, sec, skip, at: lv };
+    while (G.phase === 'clear') { G.step(DT); sec += DT; }
+  }
+  return { done: G.phase === 'done' && !skip, sec, skip };
 }
