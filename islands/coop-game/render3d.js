@@ -156,10 +156,6 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
       if (!at(c + 1, r)) quad(side, [c + 1, y - 1, Z_FRONT], [c + 1, y - 1, Z_BACK], [c + 1, y, Z_BACK], [c + 1, y, Z_FRONT], [Z_BACK, y - 1, Z_FRONT, y]);
       if (!at(c - 1, r)) quad(side, [c, y - 1, Z_BACK], [c, y - 1, Z_FRONT], [c, y, Z_FRONT], [c, y, Z_BACK], [Z_BACK, y - 1, Z_FRONT, y]);
     }
-    // 12/25 驗收：關卡兩端外面再接一段地面和石牆，鏡頭拉到邊上時不會看到場景外的空白
-    for (const [a, b] of [[-16, 0], [L.W, L.W + 16]]) { for (let r = 12; r < 18; r++) quad(front, [a, -r - 1, Z_FRONT], [b, -r - 1, Z_FRONT], [b, -r, Z_FRONT], [a, -r, Z_FRONT], [a, -r - 1, b, -r]);
-      quad(top, [a, -12, Z_FRONT], [b, -12, Z_FRONT], [b, -12, Z_BACK], [a, -12, Z_BACK], [a, Z_BACK, b, Z_FRONT]); }
-    for (let r = 14; r < 18; r++) quad(front, [0, -r - 1, Z_FRONT], [L.W, -r - 1, Z_FRONT], [L.W, -r, Z_FRONT], [0, -r, Z_FRONT], [0, -r - 1, L.W, -r]);
     const mk = (qs, map, uvAxis) => {
       const pos = [], uv = [], idx = []; let n = 0;
       for (const [a, b, c, d, u] of qs) { pos.push(...a, ...b, ...c, ...d); const [u0, v0, u1, v1] = u; uv.push(u0, v0, u1, v0, u1, v1, u0, v1); idx.push(n, n + 1, n + 2, n, n + 2, n + 3); n += 4; }
@@ -579,53 +575,9 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
       g.updateMatrixWorld(true); solidObj('開關', g);
       P.lever = { g, arm, bulb, bulbOn, bulbOff, halo };
     }
-    P.checks = [];
-    if (L.def.allRespawn) for (const ck of L.checks) { const lt = new THREE.Group(); lt.position.set(ck.x + 0.5, -ck.y - 1, -0.6); root.add(lt);   // 存檔點：鐵製路燈；拿燈的人走過去才亮（12/25：一關可以有好幾盞）
-      box(0.24, 0.16, 0.24, M('#3e3328'), 0, 0.08, 0, lt); box(0.07, 1.8, 0.07, M('#3e3328'), 0, 0.98, 0, lt); const onM = new THREE.MeshBasicMaterial({ color: '#ffd27a' }), offM = M('#7d7466'); const gl = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.12, 0.34, 6), offM); gl.position.y = 2.05; lt.add(gl); const cp = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.2, 6), M('#3e3328')); cp.position.y = 2.32; lt.add(cp);
-      const halo = addGlow(lt, 0, 2.05, 0.05, 2.2, 0.65); halo.visible = false; lt.updateMatrixWorld(true); solidObj('存檔路燈', lt); P.checks.push({ ck, gl, onM, offM, halo }); }
-    // 壓板：彩色石板（顏色跟門上的圓牌一樣），沒人踩時凸起來，踩下去沉下去、亮起來
-    const PCOL = { x: '#e8453c', y: '#3a7fb8', z: '#3aa76d', w: '#9a5ec0', v: '#c98a3a' };
-    P.plates = [...L.plates.map((z) => ({ z, k: z.k })), ...L.ladderPlate.map((z) => ({ z, k: 'v' }))].map(({ z, k }) => {
-      const g = new THREE.Group(); g.position.set(z.x + 0.5, -z.y - 1, -0.05); root.add(g);
-      box(0.96, 0.05, 0.86, M('#5a4a3c'), 0, 0.025, 0, g, false);
-      const mat = new THREE.MeshLambertMaterial({ color: PCOL[k], emissive: new THREE.Color(PCOL[k]), emissiveIntensity: 0.15 });
-      const slab = box(0.84, 1, 0.76, mat, 0, 0.5, 0, g, false); slab.scale.y = 0.2; slab.position.y = 0.05 + 0.1;
-      const halo = addGlow(g, 0, 0.25, 0.3, 1.5, 0.55); halo.material = halo.material.clone(); halo.material.color = new THREE.Color(PCOL[k]); halo.visible = false;
-      return { z, k, slab, mat, halo };
-    });
-    // 壓板門：石柱＋木門（鐵條、跟壓板同色的圓牌），打開時沉進地裡
-    P.pgates = [];
-    { const groups = {}; for (const q of L.pgates) (groups[q.c + ':' + q.k] ||= { c: q.c, k: q.k, rs: [] }).rs.push(q.r);
-      for (const gr of Object.values(groups)) {
-        const r0 = Math.min(...gr.rs), r1 = Math.max(...gr.rs), hh = r1 - r0 + 1, base = -r1 - 1, c = gr.c, dep = Z_FRONT - Z_BACK;
-        const posts = new THREE.Group(); root.add(posts);
-        const tt = stoneTex.clone(); tt.repeat.set(0.1, hh / 8); tt.needsUpdate = true; const sm = new THREE.MeshLambertMaterial({ map: tt, color: '#e8d8bc' });
-        for (const dx of [0.06, 0.94]) box(0.14, hh + (r0 > 1 ? 0.3 : 0), dep + 0.1, sm, c + dx, base + (hh + (r0 > 1 ? 0.3 : 0)) / 2, (Z_FRONT + Z_BACK) / 2, posts);
-        if (r0 > 1) box(1.2, 0.24, dep + 0.2, M('#8a7a66'), c + 0.5, base + hh + 0.3, (Z_FRONT + Z_BACK) / 2, posts);   // 門楣
-        const g = new THREE.Group(); root.add(g);
-        const wt = woodTex.clone(); wt.repeat.set(0.8, hh / 2); wt.needsUpdate = true;
-        box(0.74, hh, dep - 0.1, new THREE.MeshLambertMaterial({ map: wt, color: '#9a6a3e' }), c + 0.5, base + hh / 2, (Z_FRONT + Z_BACK) / 2, g);
-        for (let yy = 0.3; yy < hh - 0.1; yy += 0.9) box(0.76, 0.07, 0.03, M('#3a3330'), c + 0.5, base + yy, Z_FRONT - 0.03, g, false);
-        const need = (L.gateNeed && L.gateNeed[gr.k]) || gr.k.toLowerCase(), cols = [...need].map((k) => PCOL[k] || '#c98a3a'), my = hh >= 4 ? base + 1.5 : base + hh / 2;
-        cols.forEach((col, i) => { const yy = my + (i - (cols.length - 1) / 2) * 0.5; const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.04, 20), M('#fff8ea')); rim.rotation.x = Math.PI / 2; rim.position.set(c + 0.5, yy, Z_FRONT - 0.02); g.add(rim); const dot = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.05, 20), new THREE.MeshBasicMaterial({ color: col })); dot.rotation.x = Math.PI / 2; dot.position.set(c + 0.5, yy, Z_FRONT); g.add(dot); });
-        posts.updateMatrixWorld(true); P.pgates.push({ k: gr.k, g, hh, y: 0 });
-      } }
-    // 同心印：一朵蓮花（花瓣、蓮葉、花心），慢慢轉；拿到就不見
-    if (L.lotus) { const g = new THREE.Group(); g.position.set(L.lotus.x + 0.5, -L.lotus.y - 0.75, 0); root.add(g);
-      const leaf = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.03, 18), M('#4f9a5a')); g.add(leaf);
-      for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2, pe = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), M(i % 2 ? '#f2a2bf' : '#f7b8cf')); pe.scale.set(0.8, 1.7, 0.55); pe.position.set(Math.cos(a) * 0.14, 0.17, Math.sin(a) * 0.14); pe.rotation.set(Math.sin(a) * 0.55, 0, -Math.cos(a) * 0.55); g.add(pe); }
-      const core = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), new THREE.MeshBasicMaterial({ color: '#ffd36a' })); core.position.y = 0.2; g.add(core);
-      const halo = addGlow(g, 0, 0.2, 0.2, 1.4, 0.6); halo.material = halo.material.clone(); halo.material.color = new THREE.Color('#ffc6dc');
-      P.lotus = { g }; }
-    // 水溝：一般關卡的水溝裡也有水（溝壁、水面、前面看得到的水體）
-    if (!L.boat) { const runs = []; for (let c = 0; c < L.W; c++) if (!at(c, 12)) { const r = runs[runs.length - 1]; if (r && r[1] === c - 1) r[1] = c; else runs.push([c, c]); }
-      for (const [a, b] of runs) { const w = b - a + 1, dep = Z_FRONT - Z_BACK, mx = a + w / 2;
-        box(w, 0.7, 0.06, M('#4a3f36'), mx, -12.35, Z_BACK + 0.03, root, false);   // 後面的溝壁
-        const wt = rippleTex.clone(); wt.repeat.set(w / 3, dep / 3); wt.needsUpdate = true; waterTexs.push(wt);
-        const wm = new THREE.MeshPhongMaterial({ map: wt, color: waterNear(), specular: '#fff4d8', shininess: 28, emissive: new THREE.Color(waterNear()), emissiveIntensity: 0.25 });
-        box(w, 2, dep, wm, mx, -12.62 - 1, (Z_FRONT + Z_BACK) / 2, root, false);
-      } }
-
+    if (L.check && L.check !== L.spawn && L.def.allRespawn) { const lt = new THREE.Group(); lt.position.set(L.check.x + 0.5, -L.check.y - 1, -0.6); root.add(lt);   // 存檔點：鐵製路燈（跟 2D 一樣只有全員重來的關卡才有）
+      box(0.24, 0.16, 0.24, M('#3e3328'), 0, 0.08, 0, lt); box(0.07, 1.8, 0.07, M('#3e3328'), 0, 0.98, 0, lt); const gl = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.12, 0.34, 6), new THREE.MeshBasicMaterial({ color: '#ffd27a' })); gl.position.y = 2.05; lt.add(gl); const cp = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.2, 6), M('#3e3328')); cp.position.y = 2.32; lt.add(cp);
+      addGlow(lt, 0, 2.05, 0.05, 2.2, 0.65); lt.updateMatrixWorld(true); solidObj('存檔路燈', lt); }
     if (L.ladder.length) {   // 繩梯：還沒放下時收在牆頂的木箱裡、地上淡淡虛線框；放下來變成木箱台階（跟 2D 一樣）
       const g = new THREE.Group(); root.add(g); P.ladder = { g, crates: [], ghosts: [] };
       const xs = L.ladder.map((q) => q.c), cx = Math.max(...xs), cw = cx + 1; let topR = 1; while (topR < L.H && !at(cw, topR)) topR++;
@@ -814,10 +766,6 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
     // 機關狀態
     if (P.door) { P.door.leaf.visible = !G.doorOpen; P.door.glowIn.visible = !!G.doorOpen; swing(P.door); }
     if (P.lever) { const on = L.lever.on; P.lever.arm.rotation.z = on ? -0.7 : 0.7; P.lever.bulb.material = on ? P.lever.bulbOn : P.lever.bulbOff; P.lever.halo.visible = on; }
-    for (const c of P.checks || []) { c.gl.material = c.ck.lit ? c.onM : c.offM; c.halo.visible = !!c.ck.lit; }
-    for (const pl of P.plates || []) { const on = pl.k === 'v' ? G.ladderOn : pl.z.on, h = on ? 0.06 : 0.2; pl.slab.scale.y += (h - pl.slab.scale.y) * 0.3; pl.slab.position.y = 0.05 + pl.slab.scale.y / 2; pl.mat.emissiveIntensity = on ? 0.6 : 0.15 + 0.08 * Math.sin(t * 3); pl.halo.visible = on; }
-    for (const pg of P.pgates || []) { const tgt = G.pg && G.pg[pg.k] ? -(pg.hh + 0.1) : 0; pg.y += (tgt - pg.y) * 0.15; pg.g.position.y = pg.y; pg.g.visible = pg.y > -0.35; }   // 門板一沉下去就整個收起來（門板上的圓牌不會透出地面）
-    if (P.lotus) { P.lotus.g.visible = !L.lotus.got; P.lotus.g.rotation.y = t * 0.6; P.lotus.g.position.y = -L.lotus.y - 0.75 + Math.sin(t * 2.2) * 0.05; }
     if (P.ladder) { const on = G.ladderOn; P.ladder.crates.forEach((m) => (m.visible = on)); P.ladder.ghosts.forEach((m) => (m.visible = !on)); P.ladder.roll.visible = !on; }
     P.boulders.forEach((o, i) => { const b = L.boulders[i]; o.gg.position.set(b.x + b.w / 2, -b.y - b.h / 2, 0); o.rock.rotation.z = -(b.x - (b.x0 ?? b.x)) / (b.w * 0.5) - b.x * 0.0; o.rock.rotation.z = -b.x / (b.w * 0.5); });
     if (P.boat) { const B = L.boat; P.boat.g.position.set(B.x, -B.y, 0); P.boat.mast.visible = B.x < B.x1; P.boat.stern.visible = (B.moving || B.pauseT > 0) && B.x < B.x1;
@@ -882,10 +830,6 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
     const lp = G.lamp, r1 = L.doorX >= 0 ? Math.max(...L.doorRows) : 0;
     if (!G.doorOpen && L.doorX >= 0 && lp && lp.holder != null && !lp.gone && P_door()) { const [x, y] = toScreen(L.doorX + 0.5, -r1 - 1 + Math.min(2.3, built.props.door.dh) + 0.8, Z_FRONT); point(x, Math.max(fs * 2.6, y), '燈帶來這裡', '#e8a93a'); }
     if (G.doorOpen && L.doorX >= 0) { const [x, y] = toScreen(L.doorX + 2, -r1 + 0.6, Z_FRONT); point(x, y, '大家都進來', '#3aa76d'); }
-    { const l = G.lamp, D = L.def; let k = 0; if (l && !l.gone && !L.solo) { if (l.holder != null && D.lampHand) k = l.handT / D.lampHand; else if (l.holder == null && l.taken && D.lampGround) k = l.groundT / D.lampGround; }   // 第三關：燈在手上（或地上）的時間，燈外面一圈，快熄時閃
-      if (k > 0) { const lpos = built.props.lamp.position, [x, y] = toScreen(lpos.x, lpos.y + 0.15, lpos.z), r = u * 0.48, warn = k > 0.75;
-        ov.lineWidth = Math.max(3, u * 0.08); ov.strokeStyle = 'rgba(40,30,20,0.35)'; ov.beginPath(); ov.arc(x, y, r, 0, 7); ov.stroke();
-        if (!warn || Math.sin(t * 16) > -0.2) { ov.strokeStyle = warn ? '#e8453c' : '#ffd27a'; ov.beginPath(); ov.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - Math.min(1, k))); ov.stroke(); } } }
     // 推石頭：幾個人一起推
     for (const bd of L.boulders) { const [x, y] = toScreen(bd.x + bd.w / 2, -bd.y + 0.25, Z_FRONT); const ok = bd.pushers >= bd.need; pill(x, y, `${Math.min(bd.pushers, bd.need)}／${bd.need} 人推`, ok ? '#3aa76d' : '#fff8eae6', ok ? '#fff' : '#3a2a1c'); }
     // 同心船：幾個人上船了
@@ -975,7 +919,7 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
   }
   return {
     resize(w, h) { W = w; H = h; camera.aspect = w / h; camera.updateProjectionMatrix(); R.setSize(w, h, false); },   // 疊字的 2D 畫布由呼叫端管大小和縮放
-    draw, lobby, stats, scene, camera, get cam() { return cam; }, lock(c) { locked = c; }, snap() { cam.set = false; },
+    draw, lobby, stats, scene, camera, get cam() { return cam; }, lock(c) { locked = c; },
   };
 }
 

@@ -22,14 +22,12 @@ function rng(seed) { let s = seed >>> 0 || 1; return () => ((s = (s * 1664525 + 
 export function humanize(G, who, seed) {
   const R = rng(seed), raw = G.setInput.bind(G), st = new Map();
   const S = (id) => st.get(id) || (st.set(id, { q: [], prev: 0, wanderT: 0, wDir: 0, jMiss: 0, hogT: 0, hadLamp: false }), st.get(id));
-  for (const [id, P] of Object.entries(who)) { const p = G.players.find((q) => String(q.id) === String(id)); if (p) p.__lead = P.delay; }   // 手慢半拍的人會提早按（模擬玩家用預測的位置）
   G.setInput = (id, bits) => {
     const P = who[id]; if (!P) return raw(id, bits);
     const s = S(id), p = G.players.find((q) => q.id === id);
     s.q.push(bits); const lag = Math.round(P.delay / DT); let b = s.q.length > lag ? s.q.shift() : 0;
     // 跳：新按下去的那一下，有機率沒按到（這一下整個不算）
-    if ((b & BTN.J) && !(s.rawPrev & BTN.J) && s.jMiss <= 0 && R() < P.missJ) s.jMiss = 0.25;   // 12/25：用「想按的」判斷新按下去（之前沒按到的那一下又被當成新的一下，連續好幾秒都跳不起來）
-    s.rawPrev = b;
+    if ((b & BTN.J) && !(s.prev & BTN.J) && R() < P.missJ) s.jMiss = 0.25;
     if (s.jMiss > 0) { s.jMiss -= DT; b &= ~BTN.J; }
     // 亂跑：一陣子往隨便一邊跑
     if (s.wanderT <= 0 && R() < P.wander * DT) { s.wanderT = 0.4 + R() * 1.2; s.wDir = R() < 0.5 ? BTN.L : BTN.R; }
@@ -57,7 +55,7 @@ export function playGroup(g, lv, runs, maxSec = 180) {
     const seed = 1000 * lv + 37 * k + g.who.length;
     let r;
     if (g.bots) {
-      // 真人用 solo.mjs 的指揮法，電腦用 bot.js（只聽指揮）；只有真人的手有毛病
+      // 真人用 bots.test 的「照提示玩」，電腦用 bot.js；只有真人的手有毛病
       const orig = globalThis.__coopHook; globalThis.__coopHook = (G) => humanize(G, { h1: PERSONA[g.who[0]] }, seed);
       r = run(lv, 1, g.bots, k % 2 === 0, maxSec); globalThis.__coopHook = orig;
     } else {

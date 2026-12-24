@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#7a5434">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>同心島・搖桿（試玩版）</title>
+<meta property="og:title" content="同心島・薪火相傳｜手機搖桿">
+<meta property="og:description" content="掃主畫面的 QR，手機就是搖桿，大家一起把心燈送到門口。">
+<style>
+  /* 手機上點兩下不要放大網頁（Steven 12/24）：iOS Safari 不理 user-scalable=no，要靠 touch-action: manipulation 關掉點兩下放大；搖桿區自己設 none */
+  html, body, * { touch-action: manipulation; }
+  :root { --c: #ff8f6b; --bg: #e6d2ad; --ink: #3a2a1c; --stone: #d9bd92; --edge: #a98458; --deep: #8f6c45; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: linear-gradient(180deg, #f1e4c8, #dcc39b) fixed; color: var(--ink); font-family: -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; overflow: hidden; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  button { font: inherit; color: inherit; }
+  /* 加入畫面 */
+  #join { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; }
+  #join h1 { margin: 0; font-size: 24px; letter-spacing: .1em; }
+  #join p { margin: 0; opacity: .8; font-size: 15px; line-height: 1.6; }
+  #join input { width: min(320px, 80vw); height: 52px; border-radius: 14px; border: 3px solid var(--edge); background: #fff8ea; color: var(--ink); font-size: 22px; text-align: center; outline: none; }
+  #join input#code { font-size: 30px; letter-spacing: .4em; }
+  #join input:focus { border-color: #e8a93a; }
+  #go { min-width: 200px; height: 54px; border-radius: 27px; border: 0; background: #e8a93a; color: #fff; box-shadow: 0 5px 0 #b57a1e; font-size: 20px; font-weight: 700; }
+  #go:disabled { opacity: .5; }
+  #err { color: #c0473a; min-height: 1.4em; font-size: 15px; }
+  /* 搖桿：石板小鎮風（12/24 UX／操作設計師＋美術總監：原本深紫底配灰圓鈕，跟主畫面的石頭小鎮不搭） */
+  #pad { position: fixed; inset: 0; display: none; touch-action: none;
+    background: repeating-linear-gradient(0deg, transparent 0 46px, #b0917033 46px 49px), linear-gradient(180deg, #f1e4c8, #d6b98d); }
+  #pad.on { display: block; }
+  #bar { position: absolute; left: 0; right: 0; top: 0; height: calc(48px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 12px 0; display: flex; align-items: center; gap: 10px; font-size: 15px;
+    background: linear-gradient(180deg, #8a5f3a, #6e4a2c); color: #fff3dc; box-shadow: 0 3px 0 #4e3420; }
+  #dot { width: 24px; height: 24px; border-radius: 50%; background: var(--c); border: 3px solid #fff3dc; flex: none; }
+  #who { font-weight: 800; }
+  #link { margin-left: auto; font-size: 12px; padding: 4px 10px; border-radius: 12px; background: #00000030; }
+  #link.p2p { background: #3aa76d; color: #fff; } #link.ws { background: #d69a2e; color: #fff; }
+  #snd { background: #00000030; border: 0; border-radius: 12px; height: 28px; min-width: 34px; font-size: 15px; }
+  #msg { position: absolute; left: 50%; top: calc(60px + env(safe-area-inset-top)); transform: translateX(-50%); text-align: center; font-size: 18px; font-weight: 800; line-height: 1.45; max-width: 78%; pointer-events: none;
+    background: #fff8ea; color: var(--ink); border: 3px solid var(--edge); border-radius: 16px; padding: 8px 16px; box-shadow: 0 4px 0 #b8996e; }
+  #msg:empty { display: none; }
+  #msg.pop { animation: pop .35s ease-out; }
+  @keyframes pop { 0% { transform: translateX(-50%) scale(1.12); } 100% { transform: translateX(-50%) scale(1); } }
+  #start { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); min-width: 190px; height: 68px; border-radius: 34px; border: 0; background: #e8a93a; color: #fff; font-size: 24px; font-weight: 800; box-shadow: 0 6px 0 #b57a1e; display: none; z-index: 3; }
+  /* 石頭按鍵：外圈石框、內圈座位色、按下去往下沉＋一圈光往外擴 */
+  .btn { position: absolute; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #5a3f28; font-weight: 800;
+    background: radial-gradient(circle at 38% 30%, #fbf2de, #e3cca4 55%, #cfb084); border: 4px solid var(--edge);
+    box-shadow: inset 0 -7px 0 #c3a47a, 0 7px 0 var(--deep), 0 10px 14px #6e4a2c55; transition: transform .06s, box-shadow .06s; }
+  .btn::after { content: ''; position: absolute; inset: 9%; border-radius: 50%; border: 4px solid var(--c); opacity: .85; }
+  .btn.down { transform: translateY(6px); box-shadow: inset 0 -2px 0 #c3a47a, 0 1px 0 var(--deep), 0 2px 5px #6e4a2c55; background: radial-gradient(circle at 40% 35%, #fff, var(--c) 75%); color: #fff; }
+  .btn.down::after { border-color: #fff; }
+  .btn svg { width: 48%; height: 48%; fill: currentColor; position: relative; z-index: 1; }
+  .btn .lb { font-size: 13px; position: relative; z-index: 1; margin-top: 2px; letter-spacing: .05em; }
+  .rip { position: absolute; border-radius: 50%; border: 5px solid var(--c); pointer-events: none; animation: rip .4s ease-out forwards; }
+  @keyframes rip { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(1.45); } }
+  /* 左手：浮動搖桿（左半邊哪裡按下去哪裡就是中心）。平常在左下角放一個淡淡的示意 */
+  #zone { position: absolute; left: 0; top: calc(56px + env(safe-area-inset-top)); bottom: 0; width: 50%; }
+  #ghost { position: absolute; left: calc(9vw + env(safe-area-inset-left)); bottom: calc(10vh + env(safe-area-inset-bottom)); width: 128px; height: 128px; border-radius: 50%; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; box-sizing: border-box; color: #8f6c45; font-size: 22px;
+    background: radial-gradient(circle, #00000000 52%, #a9845833 53%, #a9845855 70%, #00000000 71%); border: 3px dashed #a9845888; pointer-events: none; }
+  #ghost i { width: 54px; height: 54px; border-radius: 50%; background: radial-gradient(circle at 38% 30%, #fbf2de, #e3cca4 60%, #cfb084); border: 3px solid var(--edge); box-shadow: 0 4px 0 var(--deep); }
+  #ghostTip { position: absolute; left: calc(9vw + env(safe-area-inset-left)); bottom: calc(10vh + 140px + env(safe-area-inset-bottom)); width: 128px; text-align: center; font-size: 13px; font-weight: 700; color: #5a3f28; pointer-events: none; }
+  #zone.used #ghostTip { display: none; }
+  #pad.stick #ghost { opacity: 0; }
+  #sBase, #sKnob { position: absolute; transform: translate(-50%, -50%); pointer-events: none; display: none; }
+  #sBase.on, #sKnob.on { display: flex; }
+  #sBase { width: 132px; height: 132px; border-radius: 50%; align-items: center; justify-content: space-between; padding: 0 12px; box-sizing: border-box; font-size: 22px; color: #8f6c45;
+    background: radial-gradient(circle, #f1e4c8cc 50%, #c9a879cc 51%, #b8996ecc 68%, #a98458cc 69%); border: 4px solid var(--edge); box-shadow: 0 6px 0 var(--deep); }
+  #sKnob { width: 66px; height: 66px; border-radius: 50%; background: radial-gradient(circle at 40% 32%, #fff, var(--c) 72%); border: 4px solid #fff; box-shadow: 0 5px 0 var(--deep), 0 0 0 4px var(--c); transition: transform .05s; }
+  #sKnob.l, #sKnob.r { transform: translate(-50%, -50%) scale(1.06); }
+  /* 右手：一顆大的「跳」在右下，動作鍵排在它左上方的弧線上（手遊的技能鍵排法） */
+  #bJ { width: min(34vw, 40vh, 190px); height: min(34vw, 40vh, 190px); right: calc(5vw + env(safe-area-inset-right)); bottom: calc(8vh + env(safe-area-inset-bottom)); font-size: 26px; }
+  #bJ .lb { font-size: 18px; }
+  #bA { width: min(24vw, 29vh, 134px); height: min(24vw, 29vh, 134px); right: calc(5vw + min(34vw, 40vh, 190px) * 1.0 + env(safe-area-inset-right)); bottom: calc(8vh + min(34vw, 40vh, 190px) * 0.8 + env(safe-area-inset-bottom)); }
+  #bA svg { width: 62%; height: 62%; }
+  #bA.s-none svg { opacity: .45; } #bA.s-none .lb { opacity: .6; }
+  #bA.s-pick, #bA.s-pass, #bA.s-pull { animation: glow 1s ease-in-out infinite; }
+  @keyframes glow { 50% { box-shadow: inset 0 -7px 0 #c3a47a, 0 7px 0 var(--deep), 0 0 0 7px #ffd98a, 0 10px 18px #e8a93a88; } }
+  /* 被叫的時候：整個畫面邊框閃座位色（iPhone 的 Safari 不會震動，用看的和聽的） */
+  #flash { position: fixed; inset: 0; pointer-events: none; border: 0 solid var(--c); opacity: 0; z-index: 5; }
+  #flash.on { animation: flash .9s ease-out; }
+  @keyframes flash { 0%, 40% { opacity: 1; border-width: 14px; } 100% { opacity: 0; border-width: 0; } }
+  #leave { position: absolute; right: 12px; bottom: calc(8px + env(safe-area-inset-bottom)); font-size: 12px; background: none; border: 0; opacity: .55; padding: 6px; display: none; color: var(--ink); }
+  #ver { position: fixed; left: 8px; bottom: calc(4px + env(safe-area-inset-bottom)); font-size: 10px; opacity: .4; }
+  @media (orientation: portrait) {
+    #zone { top: 45%; width: 55%; }
+    #ghost { left: calc(7vw + env(safe-area-inset-left)); bottom: calc(18vh + env(safe-area-inset-bottom)); }
+    #ghostTip { left: calc(7vw + env(safe-area-inset-left)); bottom: calc(18vh + 140px + env(safe-area-inset-bottom)); }
+    #bJ { bottom: calc(18vh + env(safe-area-inset-bottom)); width: min(36vw, 26vh, 170px); height: min(36vw, 26vh, 170px); }
+    #bA { right: calc(5vw + env(safe-area-inset-right)); bottom: calc(18vh + min(36vw, 26vh, 170px) + 26px + env(safe-area-inset-bottom)); width: min(26vw, 20vh, 120px); height: min(26vw, 20vh, 120px); }
+    #turn { display: block !important; }
+  }
+  #turn { display: none; position: absolute; left: 0; right: 0; bottom: calc(6vh + env(safe-area-inset-bottom)); text-align: center; font-size: 13px; opacity: .65; pointer-events: none; }
+  /* 12/24：走、跳、傳燈的說明從主畫面搬到這裡，加入後第一次顯示，圈出三個位置，按「知道了」收起來（之後右上角 ? 可以再看） */
+  #help { position: fixed; inset: 0; z-index: 20; background: #2a1d14b8; color: #fff8ea; display: none; }
+  #help.on { display: block; }
+  #help .t { position: absolute; left: 50%; top: calc(env(safe-area-inset-top) + 18px); transform: translateX(-50%); font-size: 20px; font-weight: 900; letter-spacing: .1em; }
+  #help .tip { position: absolute; left: 50%; top: calc(env(safe-area-inset-top) + 52px); transform: translateX(-50%); font-size: 14px; opacity: .9; width: max-content; max-width: 90vw; text-align: center; }
+  #help .c { position: absolute; background: #fffaf0; color: #3a2a1c; border-radius: 16px; padding: 10px 14px; font-size: 15px; line-height: 1.5; box-shadow: 0 6px 18px #0006; max-width: 44vw; }
+  #help .c b { color: #a5521d; font-size: 17px; display: block; }
+  #help .ring { position: absolute; border: 3px dashed #ffd98a; border-radius: 50%; pointer-events: none; }
+  #help .ok { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 16px); transform: translateX(-50%); border: 0; border-radius: 999px; background: #e8a93a; color: #3a2410; font-weight: 900; font-size: 18px; min-height: 48px; padding: 0 30px; box-shadow: 0 4px 0 #b97a1c; }
+  #helpBtn { border: 0; background: #fff3; color: inherit; width: 34px; height: 34px; border-radius: 50%; font-weight: 900; font-size: 17px; }
+</style>
+</head>
+<body>
+<div id="join">
+  <h1>同心島・手機搖桿</h1>
+  <p>輸入主畫面上的 4 位數場次碼</p>
+  <input id="code" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="0000" aria-label="場次碼">
+  <input id="name" maxlength="8" autocomplete="nickname" placeholder="暱稱（可不填）" aria-label="暱稱">
+  <button id="go">加入</button>
+  <div id="err" role="alert"></div>
+</div>
+
+<div id="pad" aria-label="搖桿">
+  <div id="bar"><span id="dot"></span><span id="who">玩家</span><span id="link">連線中</span><button id="helpBtn" aria-label="怎麼玩">?</button><button id="snd" aria-label="按鍵聲音開關">🔈</button></div>
+  <div id="msg"></div>
+  <button id="start">開始</button>
+  <div id="zone" aria-label="左手搖桿區：按住往左右滑"><div id="ghost"><span>◀</span><i></i><span>▶</span></div><div id="ghostTip">左手按住，往左右滑</div></div>
+  <div id="sBase"><span>◀</span><span>▶</span></div><div id="sKnob"></div>
+  <div class="btn s-none" id="bA" aria-label="動作：拿燈、傳燈"><svg viewBox="0 0 48 48" id="aIco"></svg><span class="lb" id="aLb">拿燈</span></div>
+  <div class="btn" id="bJ" aria-label="跳"><svg viewBox="0 0 24 24"><path d="M12 3 4 12h5v4h6v-4h5z"/><rect x="7" y="18" width="10" height="2.6" rx="1.3"/></svg><span class="lb">跳</span></div>
+  <div id="turn">手機橫拿比較好按</div>
+  <button id="leave">離開</button>
+</div>
+<div id="help" aria-label="怎麼玩"></div>
+<div id="flash">
+</div>
+<div id="ver"></div>
+
+<script type="module">
+import { createPadNet, serverBase } from './net.js';
+import { BTN, COLORS, COLOR_NAMES, VER } from './coop.js';
+import { createTouchPad } from './stick.js';
+const $ = (s) => document.querySelector(s);
+const QS = new URLSearchParams(location.search);
+const BASE = serverBase(QS);
+$('#ver').textContent = '試玩版 ' + VER;
+let net = null, bits = 0, wake = null;
+const codeIn = $('#code'), nameIn = $('#name');
+codeIn.value = (QS.get('c') || '').replace(/\D/g, '').slice(0, 4);
+try { nameIn.value = localStorage.getItem('coop-name') || ''; } catch (e) {}
+codeIn.addEventListener('input', () => { codeIn.value = codeIn.value.replace(/\D/g, '').slice(0, 4); });
+if (codeIn.value.length !== 4) codeIn.focus();
+
+/* 按鍵（12/24 手遊配置）：左半邊浮動搖桿走左右，右手大顆「跳」＋旁邊的動作鍵；多指同時按（邊走邊跳）。共用 stick.js */
+const keys = [['#bA', BTN.A], ['#bJ', BTN.J]].map(([sel, b]) => ({ el: $(sel), b }));
+let kbBits = 0, padBits = 0;
+/* 按下去的回饋：往下沉＋一圈光＋輕輕一聲「喀」（iPhone 的 Safari 不支援震動，所以不能只靠震動） */
+let ac = null, sndOn = true; try { sndOn = localStorage.getItem('coop-pad-snd') !== '0'; } catch (e) {}
+const actx = () => { if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (A) try { ac = new A(); } catch (e) {} } if (ac && ac.state === 'suspended') ac.resume(); return ac; };
+function tone(f, t0, dur, type = 'triangle', vol = 0.1) { const a = sndOn && actx(); if (!a) return; const o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, a.currentTime + t0); g.gain.linearRampToValueAtTime(vol, a.currentTime + t0 + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + t0 + dur); o.connect(g).connect(a.destination); o.start(a.currentTime + t0); o.stop(a.currentTime + t0 + dur + 0.03); }
+const KEYF = { [BTN.L]: 392, [BTN.R]: 440, [BTN.J]: 587, [BTN.A]: 523 };
+function feedback(k) {
+  if (k.stick) { tone(330, 0, 0.04, 'square', 0.025); return; }   // 搖桿按下去：很輕的一聲
+  const r = document.createElement('div'); r.className = 'rip'; const bb = k.el.getBoundingClientRect(), pb = padEl.getBoundingClientRect();
+  Object.assign(r.style, { left: bb.left - pb.left + 'px', top: bb.top - pb.top + 'px', width: bb.width + 'px', height: bb.height + 'px' }); padEl.appendChild(r); setTimeout(() => r.remove(), 450);
+  tone(KEYF[k.b] || 500, 0, 0.05, 'square', 0.035);
+  if (navigator.vibrate) try { navigator.vibrate(8); } catch (e) {}
+}
+function sendBits() { const b = padBits | kbBits; if (b !== bits) { bits = b; net && net.setKeys(b); } }
+$('#snd').textContent = sndOn ? '🔈' : '🔇';
+$('#snd').addEventListener('click', (e) => { sndOn = !sndOn; try { localStorage.setItem('coop-pad-snd', sndOn ? '1' : '0'); } catch (x) {} $('#snd').textContent = sndOn ? '🔈' : '🔇'; if (sndOn) tone(660, 0, 0.08); e.stopPropagation(); });
+/* 動作鍵的大圖示：跟著「現在按下去會怎樣」換（主畫面告訴手機） */
+const LAMP = '<path d="M20 6h8v3h-8z"/><path d="M15 12c0-2 4-3 9-3s9 1 9 3v18c0 2-4 3-9 3s-9-1-9-3z" fill="#e8453c"/><ellipse cx="24" cy="21" rx="5" ry="7" fill="#ffd98a"/><path d="M20 33h8v3h-8z"/><path d="M15 15h18M15 27h18" stroke="#8f2c22" stroke-width="1.6" fill="none"/>';
+const ACT = {
+  none: { lb: '拿燈', svg: LAMP.replace('#e8453c', '#b8996e').replace('#ffd98a', '#e3cca4') },
+  pick: { lb: '拿燈', svg: LAMP + '<path d="M36 44V34m-5 4 5-5 5 5" stroke="#3aa76d" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>' },
+  pass: { lb: '傳燈', svg: LAMP + '<path d="M34 38c6 0 9-4 9-10m-4 3 4-4 4 4" stroke="#3a7fb8" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>' },
+  call: { lb: '叫人', svg: LAMP + '<path d="M37 16c3 2 3 8 0 10M41 12c5 4 5 14 0 18" stroke="#d69a2e" stroke-width="3" fill="none" stroke-linecap="round"/>' },
+  pull: { lb: '拉一把', svg: '<path d="M8 9h32" stroke="#8f6c45" stroke-width="4" stroke-linecap="round"/><path d="M24 42V17m-9 9 9-9 9 9" stroke="#3aa76d" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>' },   // 12/25：站在高處、下面有人：按下去把他拉上來
+};
+let actNow = '';
+function setAct(a) { if (!ACT[a] || a === actNow) return; actNow = a; const bA = $('#bA'); bA.className = bA.className.replace(/\bs-\w+/g, '').trim() + ' s-' + a; $('#aIco').innerHTML = ACT[a].svg; $('#aLb').textContent = ACT[a].lb; bA.setAttribute('aria-label', '動作：' + ACT[a].lb); }
+setAct('none');
+function called(ms) {   // 被叫、接到燈、掉下去：畫面邊框閃一下＋一聲（震動只當加分，iPhone 不會震）
+  const f = $('#flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
+  if (ms >= 150) { tone(784, 0, 0.12, 'triangle', 0.12); tone(988, 0.12, 0.16, 'triangle', 0.12); tone(784, 0.28, 0.14, 'triangle', 0.1); } else tone(880, 0, 0.1, 'triangle', 0.08);
+  if (navigator.vibrate) try { navigator.vibrate(ms ? [ms] : [30, 40, 30]); } catch (e) {}
+}
+const padEl = $('#pad');
+let lastDir = 0;
+const TP = createTouchPad({ root: padEl, zone: $('#zone'), base: $('#sBase'), knob: $('#sKnob'), keys,
+  isEnabled: (e) => { if (e.target.closest('#start,#leave,#snd,#helpBtn,#help')) return false; actx(); return true; },
+  onPress: feedback, onStick: (on) => padEl.classList.toggle('stick', on),
+  onBits: (b) => { padBits = b; const d = b & BTN.L ? -1 : b & BTN.R ? 1 : 0; if (d && d !== lastDir && lastDir) tone(d < 0 ? 392 : 440, 0, 0.035, 'square', 0.02); lastDir = d; $('#zone').classList.toggle('used', true); sendBits(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { TP.clear(); kbBits = 0; sendBits(); } else keepAwake(); });
+// 電腦測試：鍵盤也能當搖桿
+const KB = { ArrowLeft: BTN.L, a: BTN.L, ArrowRight: BTN.R, d: BTN.R, ArrowUp: BTN.J, w: BTN.J, ' ': BTN.J, x: BTN.A, s: BTN.A };
+addEventListener('keydown', (e) => { const b = KB[e.key]; if (!b || !net) return; kbBits |= b; sendBits(); e.preventDefault(); });
+addEventListener('keyup', (e) => { const b = KB[e.key]; if (!b) return; kbBits &= ~b; sendBits(); });
+
+async function keepAwake() { try { if ('wakeLock' in navigator && !document.hidden) wake = await navigator.wakeLock.request('screen'); } catch (e) {} }
+
+const ERR = { full: '這一場已經滿了（最多 6 支手機）', kicked: '主畫面把你移出這一場了', no_room: '找不到這一場，請再確認場次碼', bad_code: '場次碼是 4 位數字' };
+function setColor(seat) { const c = COLORS[((seat % COLORS.length) + COLORS.length) % COLORS.length]; document.documentElement.style.setProperty('--c', c); }
+function showMsg(t) { const m = $('#msg'); if (m.textContent === (t || '')) return; m.textContent = t || ''; m.classList.remove('pop'); void m.offsetWidth; if (t) m.classList.add('pop'); }
+
+async function go() {
+  const code = codeIn.value.trim(), name = nameIn.value.trim().slice(0, 8);
+  if (!/^\d{4}$/.test(code)) { $('#err').textContent = ERR.bad_code; return; }
+  try { localStorage.setItem('coop-name', name); } catch (e) {}
+  $('#go').disabled = true; $('#err').textContent = '連線中…';
+  const info = await fetch(BASE + '/api/room/' + code).then((r) => r.json()).catch(() => null);
+  if (!info || !info.ok) { $('#go').disabled = false; $('#err').textContent = info ? ERR.no_room : '連不上伺服器，請確認網路'; return; }
+  history.replaceState(null, '', '?c=' + code + (QS.get('mp') ? '&mp=' + encodeURIComponent(QS.get('mp')) : ''));
+  net = createPadNet({ base: BASE, code, name,
+    onHello: (m) => {
+      $('#join').style.display = 'none'; padEl.classList.add('on'); $('#leave').style.display = 'block';
+      setColor(m.seat); $('#who').textContent = (m.name || ('玩家 ' + (m.seat + 1))) + '・' + COLOR_NAMES[m.seat % COLOR_NAMES.length];
+      showMsg(m.screen ? '' : '主畫面還沒打開'); keepAwake();
+      let seen = false; try { seen = localStorage.getItem('coop-help') === '1'; } catch (e) {} if (!seen) setTimeout(showHelp, 300);
+    },
+    onLink: (l) => { const el = $('#link'); el.className = l === 'p2p' ? 'p2p' : l === 'ws' ? 'ws' : ''; el.textContent = l === 'p2p' ? '直連' : l === 'ws' ? '經伺服器' : '連線中'; },
+    onScreen: (on) => showMsg(on ? '' : '主畫面斷線了，等它回來…'),
+    onMsg: (m) => {
+      if (!m || typeof m !== 'object') return;
+      if (m.k === 'phase') {
+        $('#start').style.display = m.phase === 'lobby' || m.phase === 'done' ? 'block' : 'none';
+        $('#start').textContent = m.phase === 'done' ? '再玩一次' : '開始';
+        showMsg(m.phase === 'lobby' ? '人到齊了就按開始（誰按都可以）' : m.phase === 'done' ? '全部過關了！' : (m.title || ''));
+      } else if (m.k === 'buzz') called(m.ms || 0);
+      else if (m.k === 'act') setAct(m.a);
+      else if (m.k === 'say') showMsg(String(m.t || '').slice(0, 60));
+    },
+    onError: (c) => { padEl.classList.remove('on'); $('#join').style.display = 'flex'; $('#go').disabled = false; $('#err').textContent = ERR[c] || '連線出了問題，請再試一次'; net && net.close(); net = null; },
+  });
+}
+function showHelp() {   // 圈出搖桿區、跳、拿燈傳燈三個位置
+  const r = (sel) => $(sel).getBoundingClientRect(), g = r('#ghost'), j = r('#bJ'), a = r('#bA'), W = innerWidth;
+  const ring = (b, p) => `<div class="ring" style="left:${b.left - p}px;top:${b.top - p}px;width:${b.width + p * 2}px;height:${b.height + p * 2}px"></div>`;
+  const h = $('#help');
+  const port = innerHeight > innerWidth;   // 直拿：按鍵擠在下半，說明放到圈圈上方、下方，不互相蓋住
+  const cW = port ? `left:${Math.max(8, g.left)}px;bottom:${innerHeight - g.top + 14}px` : `left:${Math.min(W * 0.5, g.right + 16)}px;top:${Math.max(90, g.top + 4)}px`;
+  const cJ = port ? `right:${Math.max(8, W - j.right)}px;top:${j.bottom + 14}px` : `right:${W - j.left + 18}px;top:${j.top + j.height * 0.45}px`;
+  const cA = port ? `right:${Math.max(8, W - a.right)}px;bottom:${innerHeight - a.top + 12}px` : `right:${W - a.left + 18}px;top:${Math.max(90, a.top - 6)}px`;
+  h.innerHTML = `<div class="t">怎麼玩</div><div class="tip">站到夥伴頭上就能疊高高；全員進門才算過關</div>
+    ${ring(g, 10)}<div class="c" style="${cW}"><b>走</b>左手按住這一區<br>往左、往右滑</div>
+    ${ring(j, 8)}<div class="c" style="${cJ}"><b>跳</b>按大顆的</div>
+    ${ring(a, 8)}<div class="c" style="${cA}"><b>拿燈・傳燈</b>走到燈或夥伴旁邊按<br>（鍵上的圖會跟著變）</div>
+    <button class="ok" id="helpOk">知道了</button>`;
+  h.classList.add('on');
+  $('#helpOk').addEventListener('click', () => { h.classList.remove('on'); try { localStorage.setItem('coop-help', '1'); } catch (e) {} });
+}
+addEventListener('resize', () => { if ($('#help').classList.contains('on')) showHelp(); });
+$('#helpBtn').addEventListener('click', (e) => { e.stopPropagation(); showHelp(); });
+$('#go').addEventListener('click', go);
+if (codeIn.value.length === 4) go();   // 掃 QR 進來：直接變成搖桿（暱稱之後也能不填）
+codeIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') nameIn.focus(); });
+nameIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+$('#start').addEventListener('click', () => net && net.act('start'));
+$('#leave').addEventListener('click', () => { if (!net) return; net.leave(); net = null; padEl.classList.remove('on'); $('#join').style.display = 'flex'; $('#go').disabled = false; $('#err').textContent = '已離開'; });
+</script>
+</body>
+</html>
