@@ -8,7 +8,7 @@ import { BAL_HOLD } from './coop.js';
 // 12/24 手機效能工程師：舊手機（Android 回報記憶體 2GB 以下或 2 核以下；iPhone 不回報，不會自動切）自動用省電畫質，背景快取只做 1 倍；網址加 ?low=1 也可以強制
 const NAV = typeof navigator !== 'undefined' ? navigator : {};
 export const LOW = (NAV.deviceMemory > 0 && NAV.deviceMemory <= 2) || (NAV.hardwareConcurrency > 0 && NAV.hardwareConcurrency <= 2) || (typeof location !== 'undefined' && /[?&]low=1/.test(location.search));
-export function createRenderer(cx, G, { nameOf = () => '', colorOf = () => null, isOff = () => false, view = () => ({}) } = {}) {
+export function createRenderer(cx, G, { nameOf = () => '', colorOf = () => null, isOff = () => false, view = () => ({}), lobbyDolls = null } = {}) {
   const SAFE = () => { const v = view() || {}; return [v.safeL || 0, v.safeR || 0]; };   // 手機橫拿：瀏海、動態島那兩側不放提示
 let W = 0, H = 0, TS = 40, visW = 24, camT = 0, zoomW = 0;   // TS：一格幾像素；visW：畫面看得到幾格寬；camT：畫面最上面是第幾列
 
@@ -370,7 +370,7 @@ function drawPlayer(p, t) {
   if (ps.land > 0.3) { cx.fillStyle = `rgba(230,215,190,${(ps.land * 0.7).toFixed(2)})`; for (const d of [-1, 1]) { cx.beginPath(); cx.arc(mid + d * k * (0.5 + (1 - ps.land) * 0.4), foot - k * 0.08, k * 0.08 * ps.land + 1, 0, 7); cx.fill(); } }
   // 名字：白底膠囊、座位色框
   const nm = nameOf(p.id), ny = p.lamp ? y - TS * 1.3 : y - TS * 0.42;
-  if (nm) { const fs = Math.max(13, UT() * 0.34); cx.font = `800 ${fs}px sans-serif`; labels.push({ nm, col, fs, x: mid, y: ny, w: cx.measureText(nm).width + fs * 0.9 }); }
+  if (nm) { const fs = Math.max(13, UT() * 0.34); cx.font = `800 ${fs}px sans-serif`; const lw = cx.measureText(nm).width + fs * 0.9; labels.push({ nm, col, fs, x: Math.max(lw / 2 + 4 + SAFE()[0], Math.min(W - lw / 2 - 4 - SAFE()[1], mid)), y: ny, w: lw }); }   // 名字牌不切到畫面外
   // 電腦燈靈頭上的提示泡泡；拿燈的人叫夥伴回來接燈時也冒泡泡
   const call = G.call && G.call.from === p.id ? nameOf(G.call.to) + '，回來接燈！' : '';
   const hint = call || (G.hints && G.hints[p.id]);
@@ -437,8 +437,22 @@ function drawOffscreen(t) {   // 不在畫面裡的人：畫面邊緣一顆圓�
     cx.restore();
   }
 }
+// 2D 的兩頁（12/24 第 5 輪）：門前站著人偶，第二頁是真的加入的人和名字牌（跟 3D 一樣看得出幾個人加入了）
+function drawLobby2D(t) {
+  const LD = lobbyDolls && lobbyDolls(); if (!LD) return;
+  const { list, xC, gy, maxW, tags, empty } = LD, n = list.length, TS0 = TS;
+  TS = Math.min(H / 7, maxW / Math.max(3, n * 1.25)); const gap = TS * 1.15;
+  cx.save(); cx.translate(0, 0); labels.length = 0;
+  list.forEach((e, i) => { const sxp = xC + (i - (n - 1) / 2) * gap, a = t - (e.joinT ?? -9), idle = (t * 0.25 + i * 0.37) % 1;
+    const hop = a < 0.6 ? Math.sin(a / 0.6 * Math.PI) * 1.1 : idle < 0.08 ? Math.sin(idle / 0.08 * Math.PI) * 0.35 : 0;
+    drawPlayer({ id: e.id, color: e.color, x: camL + sxp / TS - 0.4, y: gy / TS - 0.8 - hop, w: 0.8, h: 0.8, dx: 0, vx: 0, vy: 0, ground: hop > 0.01 ? null : { kind: 'ground' }, face: 1, lamp: false }, t); });
+  if (tags) drawLabels(); labels.length = 0;
+  if (!n && empty) { const fs = Math.max(14, H * 0.03); cx.font = `700 ${fs}px sans-serif`; const w = cx.measureText(empty).width + fs * 1.2, hh = fs * 1.6;
+    cx.fillStyle = '#fffdf6ee'; roundRect(xC - w / 2, gy - hh, w, hh, hh / 2); cx.fill(); cx.strokeStyle = '#c9a46e'; cx.lineWidth = 2; cx.stroke(); cx.fillStyle = '#6b3d1c'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(empty, xC, gy - hh / 2 + 1); cx.textBaseline = 'alphabetic'; }
+  cx.restore(); TS = TS0;
+}
 function draw(t, phase) {
-  if (phase === 'lobby' || !G.L) { TS = H / 14; camT = 0; camC = null; zoomW = 0; zoomTS = 0; offscreen = []; camL = t * 0.6 % 40; drawSky(camL, t); return; }
+  if (phase === 'lobby' || !G.L) { TS = H / 14; camT = 0; camC = null; zoomW = 0; zoomTS = 0; offscreen = []; camL = t * 0.6 % 40; drawSky(camL, t); drawLobby2D(t); return; }
   const L = G.L; frameCam(L);
   drawSky(camL, t);
   cx.save(); cx.translate(0, -camT * TS);

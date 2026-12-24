@@ -535,7 +535,18 @@ function layout() {
 const portraitPhone = () => document.body.classList.contains('phone') && innerHeight > innerWidth;
 /* 鏡頭：手機橫拿自己玩（有觸控按鍵）時把人偶抬到按鍵上方、稍微拉遠；兩側安全區不放提示 */
 const viewOpt = () => { const ph = document.body.classList.contains('phone'), keys = $('#touch').classList.contains('on'); return Object.assign({ safeL: SAFE.l, safeR: SAFE.r }, ph && keys && innerWidth > innerHeight ? { lift: 0.13, zoom: 1.15 } : {}); };
-const R = createRenderer(cx, G, { nameOf, colorOf: (id) => { const s = seats.get(id); return s && s.color; }, isOff: (id) => { const s = seats.get(id); return !!s && !s.on; }, view: viewOpt });
+const JOIN2 = new Map();   // 2D 大廳：每個人第一次出現的時間（剛加入的跳一下）
+function lobby2D() {   // 2D 的兩頁也畫門前的人偶：第一頁兩隻裝飾，第二頁是真的加入的人
+  if (!page || page === 'join') return null;
+  const land = innerWidth / innerHeight > 1.1, side = document.querySelector(page === 'lobby' ? '#lobby .side' : '#home .side'); if (!side) return null;
+  const sb = side.getBoundingClientRect(), t = performance.now() / 1000;
+  let list = page === 'lobby' ? [...seats.entries()].slice(0, MAXP).map(([id, s]) => ({ id, color: s.color, on: s.on !== false })) : DECO;
+  for (const e of list) if (!JOIN2.has(e.id)) JOIN2.set(e.id, page === 'lobby' ? t : -9); for (const e of list) e.joinT = JOIN2.get(e.id);
+  if (land) { const fw = sb.left > 10 ? sb.left : innerWidth; return { list, xC: Math.max(SAFE.l + 40, fw * (page === 'lobby' ? 0.5 : 0.42)), gy: innerHeight * 0.86, maxW: fw * 0.8, tags: page === 'lobby', empty: page === 'lobby' && !document.body.classList.contains('phone') ? '掃 QR 加入，大家在門前集合' : '' }; }
+  if (page === 'lobby') return null;   // 手機直拿當主畫面：QR 那頁整面壓暗，不畫人偶
+  return { list, xC: innerWidth / 2, gy: Math.min(sb.top + innerHeight * 0.1, innerHeight * 0.66), maxW: innerWidth * 0.7, tags: false, empty: '' };
+}
+const R = createRenderer(cx, G, { nameOf, colorOf: (id) => { const s = seats.get(id); return s && s.color; }, isOff: (id) => { const s = seats.get(id); return !!s && !s.on; }, view: viewOpt, lobbyDolls: () => lobby2D() });
 /* 3D 畫面（打樣）：網址加 ?3d=1 才開；舊手機（LOW）或開不了 WebGL 就照舊用 2D。玩法、碰撞完全一樣，只換畫面。 */
 let R3 = null, gc = null;
 if (QS.has('3d') && !LOW) (async () => {
