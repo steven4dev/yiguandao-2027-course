@@ -85,7 +85,7 @@ export const NEW = {
   ladder(G, B) {
     if (getLamp(G, B)) return;
     const n = G.players.length; if (n === 1) { relay(G, B); return; }
-    if (G.players.some((p) => cx(p) < 9.2)) { const left = crossPit(G, B, G.players, 6.3, 9.2); for (const p of G.players) if (cx(p) >= 9.2) go(G, B, p, 10.5 + G.players.indexOf(p) * 0.9, 0.4); if (left) return; }
+    if (G.players.some((p) => cx(p) < 10.2)) { const left = crossPit(G, B, G.players, 7.3, 10.2); for (const p of G.players) if (cx(p) >= 10.2) go(G, B, p, 11.5 + G.players.indexOf(p) * 0.9, 0.4); if (left) return; }
     const below = G.players.filter((p) => feet(p) > 9.5 && cx(p) < 17.2), mid = G.players.filter((p) => feet(p) <= 9.5 && feet(p) > 6.5), top = G.players.filter((p) => feet(p) <= 6.5);
     const h = holderOf(G);
     if (below.length) {   // 第一段：上平台（踩墊腳的頭上去、燈傳上去、最後一人被拉上去）

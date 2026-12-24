@@ -41,8 +41,8 @@ check('「站這裡」：走到你按的位置站著不動', () => {
   assert.ok(Math.abs(cx(b) - 14.4) < 0.3, '它要站到 14.4：' + cx(b).toFixed(2));
 });
 check('「跟我來」：你跳過水溝，它也跳過來', () => {
-  const { G, H, h, b } = setup(0, (G, h, b) => { h.x = 10.5; b.x = 5; G.camX = 12; });
-  tick(G, H, 300); assert.ok(cx(b) > 9.2 && G.deaths === 0, '它要跳過水溝：' + cx(b).toFixed(2) + ' 摔' + G.deaths);
+  const { G, H, h, b } = setup(0, (G, h, b) => { h.x = 11.5; b.x = 6; G.camX = 13; });
+  tick(G, H, 300); assert.ok(cx(b) > 10.2 && G.deaths === 0, '它要跳過水溝：' + cx(b).toFixed(2) + ' 摔' + G.deaths);
 });
 check('「接燈」：它拿著燈就走過來交給你；你拿著燈它就過來等你傳', () => {
   const { G, H, h, b } = setup(4, (G, h, b) => { h.x = 10; b.x = 4; b.lamp = true; G.lamp.holder = 'b1'; G.lamp.taken = true; });

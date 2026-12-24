@@ -156,6 +156,10 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
       if (!at(c + 1, r)) quad(side, [c + 1, y - 1, Z_FRONT], [c + 1, y - 1, Z_BACK], [c + 1, y, Z_BACK], [c + 1, y, Z_FRONT], [Z_BACK, y - 1, Z_FRONT, y]);
       if (!at(c - 1, r)) quad(side, [c, y - 1, Z_BACK], [c, y - 1, Z_FRONT], [c, y, Z_FRONT], [c, y, Z_BACK], [Z_BACK, y - 1, Z_FRONT, y]);
     }
+    // 12/25 驗收：關卡兩端外面再接一段地面和石牆，鏡頭拉到邊上時不會看到場景外的空白
+    for (const [a, b] of [[-16, 0], [L.W, L.W + 16]]) { for (let r = 12; r < 18; r++) quad(front, [a, -r - 1, Z_FRONT], [b, -r - 1, Z_FRONT], [b, -r, Z_FRONT], [a, -r, Z_FRONT], [a, -r - 1, b, -r]);
+      quad(top, [a, -12, Z_FRONT], [b, -12, Z_FRONT], [b, -12, Z_BACK], [a, -12, Z_BACK], [a, Z_BACK, b, Z_FRONT]); }
+    for (let r = 14; r < 18; r++) quad(front, [0, -r - 1, Z_FRONT], [L.W, -r - 1, Z_FRONT], [L.W, -r, Z_FRONT], [0, -r, Z_FRONT], [0, -r - 1, L.W, -r]);
     const mk = (qs, map, uvAxis) => {
       const pos = [], uv = [], idx = []; let n = 0;
       for (const [a, b, c, d, u] of qs) { pos.push(...a, ...b, ...c, ...d); const [u0, v0, u1, v1] = u; uv.push(u0, v0, u1, v0, u1, v1, u0, v1); idx.push(n, n + 1, n + 2, n, n + 2, n + 3); n += 4; }

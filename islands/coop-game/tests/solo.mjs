@@ -25,7 +25,7 @@ const SOLO = {
   ladder(G, B, H, h, b, st, bs) {
     const S = st.s || 0;
     if (S === 0) { if (lampFirst(G, B, h)) return; st.s = 1; return; }
-    if (S === 1) { if (cx(h) < 6.3) { walk(G, B, h, 6.4, 0.1); return; } if (cx(h) < 9.4 || !h.ground) { smart(G, B, h); return; } if (bs.some((q) => cx(q) < 9.3)) { walk(G, B, h, 11.5, 0.3); return; } st.s = 2; return; }
+    if (S === 1) { if (cx(h) < 7.3) { walk(G, B, h, 7.4, 0.1); return; } if (cx(h) < 10.4 || !h.ground) { smart(G, B, h); return; } if (bs.some((q) => cx(q) < 9.3)) { walk(G, B, h, 12.5, 0.3); return; } st.s = 2; return; }
     if (S === 2) {   // 把燈給它，叫它站在牆邊
       if (h.lamp) { if (Math.hypot(b.x - h.x, b.y - h.y) < PHYS.reach - 0.1) B.tapA(h); return; }
       if (!st.cmd2) { if (walk(G, B, h, 16.6, 0.1)) { H.command('stay', h.id); st.cmd2 = 1; } return; }

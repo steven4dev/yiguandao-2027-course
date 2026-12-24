@@ -298,15 +298,18 @@ function drawCheck(L, t) {   // 存檔點：鐵製路燈。拿燈的人走過去
 }
 // 壓板：每一組一個顏色，門上掛同樣顏色的牌子，看得出哪塊壓板開哪扇門（12/25 關卡檢討會）
 const PLATE_COL = { x: '#e8453c', y: '#3a7fb8', z: '#3aa76d', w: '#9a5ec0', v: '#c98a3a' };
-function plateSlab(z, on, col, t) {   // 石座上嵌一塊彩色壓板：沒人踩時凸起來、微微發亮；踩下去沉下去、整塊亮起來
-  const x = sx(z.x), y = (z.y + 1) * TS, d = on ? TS * 0.06 : TS * 0.2, dx = TS * DX * 0.35, dy = TS * DY * 0.35;
-  if (!on) glow(x + TS / 2, y - TS * 0.1, TS * (0.75 + 0.08 * Math.sin(t * 3)), col + '55');
-  cx.fillStyle = '#5a4a3c'; cx.fillRect(x + TS * 0.02, y - TS * 0.06, TS * 0.96, TS * 0.06);   // 石座
-  cx.fillStyle = shade(col, 0.6); cx.beginPath(); cx.moveTo(x + TS * 0.92, y - d); cx.lineTo(x + TS * 0.92 + dx, y - d - dy); cx.lineTo(x + TS * 0.92 + dx, y - dy); cx.lineTo(x + TS * 0.92, y); cx.fill();   // 側面
-  cx.fillStyle = mix(col, '#ffffff', on ? 0.45 : 0.18); cx.beginPath(); cx.moveTo(x + TS * 0.08, y - d); cx.lineTo(x + TS * 0.92, y - d); cx.lineTo(x + TS * 0.92 + dx, y - d - dy); cx.lineTo(x + TS * 0.08 + dx, y - d - dy); cx.fill();   // 頂面
-  cx.fillStyle = col; cx.fillRect(x + TS * 0.08, y - d, TS * 0.84, d);
-  cx.strokeStyle = '#ffffffcc'; cx.lineWidth = Math.max(1.5, TS * 0.03); cx.strokeRect(x + TS * 0.08, y - d, TS * 0.84, d);
-  if (on) glow(x + TS / 2, y - TS * 0.2, TS * 0.9, col + 'aa');
+function plateSlab(z, on, col, t) {   // 石座上嵌一塊彩色壓板：沒人踩時凸起來、會呼吸發亮；踩下去沉下去、整塊亮起來（12/25 驗收：加高、加深、加框，人站上去也看得到）
+  const x = sx(z.x), y = (z.y + 1) * TS, d = on ? TS * 0.08 : TS * 0.3, dx = TS * DX * 0.4, dy = TS * DY * 0.4, ol = Math.max(2, TS * 0.045), x0 = x - TS * 0.06, w = TS * 1.12;
+  glow(x + TS / 2, y - TS * 0.15, TS * (on ? 1.1 : 0.8 + 0.1 * Math.sin(t * 3)), col + (on ? 'cc' : '66'));
+  cx.fillStyle = '#3e3328'; cx.fillRect(x0 - TS * 0.04, y - TS * 0.07, w + TS * 0.08, TS * 0.09);   // 石座
+  cx.fillStyle = shade(col, 0.55); cx.beginPath(); cx.moveTo(x0 + w, y - d); cx.lineTo(x0 + w + dx, y - d - dy); cx.lineTo(x0 + w + dx, y - dy); cx.lineTo(x0 + w, y); cx.closePath(); cx.fill();   // 側面
+  cx.fillStyle = on ? mix(col, '#ffffff', 0.5) : mix(col, '#ffffff', 0.12); cx.beginPath(); cx.moveTo(x0, y - d); cx.lineTo(x0 + w, y - d); cx.lineTo(x0 + w + dx, y - d - dy); cx.lineTo(x0 + dx, y - d - dy); cx.closePath(); cx.fill();   // 頂面
+  cx.fillStyle = on ? mix(col, '#ffffff', 0.25) : shade(col, 0.85); cx.fillRect(x0, y - d, w, d);   // 正面
+  cx.strokeStyle = '#2b1d14'; cx.lineWidth = ol; cx.lineJoin = 'round';
+  cx.beginPath(); cx.moveTo(x0, y); cx.lineTo(x0, y - d); cx.lineTo(x0 + dx, y - d - dy); cx.lineTo(x0 + w + dx, y - d - dy); cx.lineTo(x0 + w + dx, y - dy); cx.lineTo(x0 + w, y); cx.closePath(); cx.stroke();
+  cx.beginPath(); cx.moveTo(x0, y - d); cx.lineTo(x0 + w, y - d); cx.lineTo(x0 + w + dx, y - d - dy); cx.moveTo(x0 + w, y - d); cx.lineTo(x0 + w, y); cx.stroke();
+  if (!on) { cx.fillStyle = '#fff8'; cx.fillRect(x0 + w * 0.3, y - d * 0.62, w * 0.4, Math.max(2, TS * 0.05)); }   // 凸起時的亮紋
+  else { cx.strokeStyle = '#fff'; cx.lineWidth = Math.max(2, TS * 0.04); cx.beginPath(); cx.moveTo(x0 + w * 0.3, y - TS * 0.04); cx.lineTo(x0 + w * 0.45, y - TS * 0.02); cx.lineTo(x0 + w * 0.7, y - TS * 0.07); cx.stroke(); }   // 踩下去：一個小勾
 }
 function drawPlates(L, t) {
   for (const z of L.plates) plateSlab(z, z.on, PLATE_COL[z.k] || '#c98a3a', t);

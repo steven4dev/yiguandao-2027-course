@@ -30,6 +30,8 @@
   #tools button { width: 44px; height: 44px; border-radius: 22px; border: 0; background: #fff8eadd; font-size: 20px; }
   /* 12/25 關卡檢討會：卡關 40 秒才出一句提示（設定裡可以關）；一個人玩時叫電腦夥伴的三顆指令鍵 */
   #hintBox { position: fixed; left: 50%; top: calc(var(--st, 0px) + 58px); transform: translateX(-50%); z-index: 4; max-width: min(72vw, 640px); background: #fff8eaf2; color: #3a2a1c; border: 2px solid #e8a93a; border-radius: 16px; padding: 8px 16px 8px 14px; font-size: min(3vh, 18px); font-weight: 700; line-height: 1.5; box-shadow: 0 4px 14px #0002; pointer-events: none; opacity: 0; transition: opacity .4s; }
+  body.cmds #hintBox { top: calc(var(--st, 0px) + 74px); }   /* 有指令鍵時往下讓開 */
+  #banner .tip.goal { font-size: min(4.6vh, 30px); font-weight: 800; color: #3a2410; padding: 10px 22px; border: 2px solid #e8a93a; }   /* 開頭的目標：跟關名一樣大 */
   #hintBox.on { opacity: 1; } #hintBox b { color: #c2701a; margin-right: 6px; }
   #cmdBar { position: fixed; left: 50%; top: calc(var(--st, 0px) + 10px); transform: translateX(-50%); z-index: 4; display: none; gap: 6px; padding: 4px; border-radius: 16px; background: #3a24104d; }
   body.playing.cmds #cmdBar { display: flex; }
@@ -503,7 +505,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) audio
 
 /* ───── 事件：音效、橫幅、手機震動 ───── */
 let bannerT = 0;
-function banner(w, t, tip, sec = 4) { $('#bnW').textContent = w || ''; $('#bnT').textContent = t || ''; $('#bnTip').textContent = tip || ''; $('#bnTip').style.display = tip ? '' : 'none'; $('#banner').classList.add('on'); clearTimeout(bannerT); bannerT = setTimeout(() => $('#banner').classList.remove('on'), sec * 1000); }
+function banner(w, t, tip, sec = 4) { $('#bnTip').classList.remove('goal'); $('#bnW').textContent = w || ''; $('#bnT').textContent = t || ''; $('#bnTip').textContent = tip || ''; $('#bnTip').style.display = tip ? '' : 'none'; $('#banner').classList.add('on'); clearTimeout(bannerT); bannerT = setTimeout(() => $('#banner').classList.remove('on'), sec * 1000); }
 function sealLine(seals) {   // 過關橫幅下面：這關拿到幾個同心印（時間內、沒人掉下去、找到蓮花）
   if (!seals || !seals.length) return; const got = seals.filter((x) => x.ok).length, el = document.createElement('div');
   el.style.marginTop = '8px'; el.innerHTML = '同心印 ' + got + '／' + seals.length + '　' + seals.map((x) => `<span class="seal${x.ok ? '' : ' no'}">${esc(x.title)}</span>`).join('');
@@ -512,7 +514,7 @@ function sealLine(seals) {   // 過關橫幅下面：這關拿到幾個同心印
 const buzz = (id, ms) => { if (typeof id === 'number') NET.toPad(id, { k: 'buzz', ms }); };
 function handleEvents() {
   for (const e of G.events.splice(0)) {
-    if (e.k === 'level') { const d = LEVELS[e.i]; audio.music(e.i); banner(d.word, d.name, d.goal || d.tip, 5); showHint(''); if (HELP.reset) HELP.reset(); for (const b of document.querySelectorAll('#cmdBar button')) b.classList.toggle('on', b.dataset.c === 'follow'); $('#hudLv').textContent = d.name; toPads(); }   // 12/25：開頭只講目標，不講解法
+    if (e.k === 'level') { const d = LEVELS[e.i]; audio.music(e.i); banner(d.word, d.name, d.goal || d.tip, 5); $('#bnTip').classList.add('goal'); showHint(''); if (HELP.reset) HELP.reset(); for (const b of document.querySelectorAll('#cmdBar button')) b.classList.toggle('on', b.dataset.c === 'follow'); $('#hudLv').textContent = d.name; toPads(); }   // 12/25：開頭只講目標，不講解法
     else if (e.k === 'hint') showHint(e.text);
     else if (e.k === 'lampout') { audio.fall(); banner('', '心燈熄了，大家回到路燈重來', '', 2.5); for (const id of seats.keys()) buzz(id, 120); }
     else if (e.k === 'lit') { audio.pick(); banner('', '路燈點亮了：掉下去會從這裡重來', '', 2); }
