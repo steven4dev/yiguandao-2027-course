@@ -96,6 +96,7 @@ export function buildCourse({ ch = 1, hint = 0, seed = 1, gender = 'qian' }) {
   }
   // 題目場地
   function arena(o) {
+    const pv = L.segs[L.segs.length - 1]; if (pv && pv.kind === 'arena') { const g = seg({ kind: 'cor' }); g.solids.push({ x0: X, x1: X + 3, y1: 0, t: 'g' }); g.x1 = X = X + 3; }   // 兩座燈架中間空一小段路
     const w = o.w || AW, s = seg({ kind: 'arena' }), A = { i: L.arenas.length, seg: s.i, x0: X, x1: X + w, w, mode: 'static', lamps: [], steps: [], ...o }; s.arena = A; L.arenas.push(A);
     const n = A.lamps.length, h = o.hs || [];
     const slot = (i) => n === 1 ? w / 2 : 1.3 + i * (w - 2.6) / (n - 1);
@@ -201,7 +202,7 @@ export function foePos(f, c, o = { x: 0, y: 0 }) { const u = c + f.ph * f.per; o
 // 心燈位置與狀態：{x, y, on(可以點), slot}
 export function lampPos(A, a, i, c) {
   const l = A.lamps[i];
-  if (A.mode === 'flow') { const d = mod(l.dx - A.v * c * DT, A.loop); return { x: A.x0 - .6 + d, y: l.y, on: d > 1.0 && d < A.w + .2, d }; }
+  if (A.mode === 'flow') { const d = mod(l.dx - A.v * c * DT, A.loop); return { x: A.x0 - .6 + d, y: l.y, on: d > 1.5 && d < A.w - .3, d }; }
   if (A.mode === 'shuffle') {
     let sx = l.dx, sz = 0; const base = A.tShow + A.tRoll, k = c - base, pos = A.lamps.map((_, j) => j);
     if (k >= 0) { const n = Math.floor(k / A.tSwap); for (let q = 0; q < Math.min(n, A.swaps.length); q++) { const [u, v] = A.swaps[q]; const w = pos[u]; pos[u] = pos[v]; pos[v] = w; }
