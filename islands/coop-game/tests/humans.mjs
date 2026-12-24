@@ -28,7 +28,8 @@ export function humanize(G, who, seed) {
     const s = S(id), p = G.players.find((q) => q.id === id);
     s.q.push(bits); const lag = Math.round(P.delay / DT); let b = s.q.length > lag ? s.q.shift() : 0;
     // 跳：新按下去的那一下，有機率沒按到（這一下整個不算）
-    if ((b & BTN.J) && !(s.prev & BTN.J) && R() < P.missJ) s.jMiss = 0.25;
+    if ((b & BTN.J) && !(s.rawPrev & BTN.J) && s.jMiss <= 0 && R() < P.missJ) s.jMiss = 0.25;   // 12/25：用「想按的」判斷新按下去（之前沒按到的那一下又被當成新的一下，連續好幾秒都跳不起來）
+    s.rawPrev = b;
     if (s.jMiss > 0) { s.jMiss -= DT; b &= ~BTN.J; }
     // 亂跑：一陣子往隨便一邊跑
     if (s.wanderT <= 0 && R() < P.wander * DT) { s.wanderT = 0.4 + R() * 1.2; s.wDir = R() < 0.5 ? BTN.L : BTN.R; }

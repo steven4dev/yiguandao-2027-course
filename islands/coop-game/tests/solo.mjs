@@ -28,11 +28,11 @@ const SOLO = {
     if (S === 1) { if (cx(h) < 6.3) { walk(G, B, h, 6.4, 0.1); return; } if (cx(h) < 9.4 || !h.ground) { smart(G, B, h); return; } if (bs.some((q) => cx(q) < 9.3)) { walk(G, B, h, 11.5, 0.3); return; } st.s = 2; return; }
     if (S === 2) {   // 把燈給它，叫它站在牆邊
       if (h.lamp) { if (Math.hypot(b.x - h.x, b.y - h.y) < PHYS.reach - 0.1) B.tapA(h); return; }
-      if (!st.cmd2) { if (walk(G, B, h, 14.6, 0.1)) { H.command('stay', h.id); st.cmd2 = 1; } return; }
-      go(G, B, h, 12.4, 0.2); if (bs.some((q) => Math.abs(cx(q) - 14.6) < 0.2 && q.ground)) st.s = 3; return;   // 往回走（被它擋住就跳過它），讓它走到牆邊
+      if (!st.cmd2) { if (walk(G, B, h, 16.6, 0.1)) { H.command('stay', h.id); st.cmd2 = 1; } return; }
+      go(G, B, h, 14.4, 0.2); if (bs.some((q) => Math.abs(cx(q) - 16.6) < 0.2 && q.ground)) st.s = 3; return;   // 往回走（被它擋住就跳過它），讓它走到牆邊
     }
-    if (S === 3) { if (!h.lamp && b && b.lamp && feet(b) <= 9.3 && !st.c3) { H.command('catch', h.id); st.c3 = 1; } if (feet(h) > 9.3 || !h.ground) { if (cx(h) < 13.4 && h.ground && feet(h) > 11.5) { walk(G, B, h, 13.5, 0.1); return; } smart(G, B, h); return; } if (!h.lamp) { walk(G, B, h, 15.5, 0.15); return; } H.command('follow', h.id); st.s = 4; return; }
-    if (S === 4) { walk(G, B, h, 15.45, 0.1); if (bs.some((q) => feet(q) > 9.3)) { const pt = G.pullTargetOf(h); if (pt && pt.q.bot) B.tapA(h); return; } st.s = 5; return; }
+    if (S === 3) { if (!h.lamp && b && b.lamp && feet(b) <= 9.3 && !st.c3) { H.command('catch', h.id); st.c3 = 1; } if (feet(h) > 9.3 || !h.ground) { if (cx(h) < 15.4 && h.ground && feet(h) > 11.5) { walk(G, B, h, 15.5, 0.1); return; } smart(G, B, h); return; } if (!h.lamp) { walk(G, B, h, 17.5, 0.15); return; } H.command('follow', h.id); st.s = 4; return; }
+    if (S === 4) { walk(G, B, h, 17.45, 0.1); if (bs.some((q) => feet(q) > 9.3)) { const pt = G.pullTargetOf(h); if (pt && pt.q.bot) B.tapA(h); return; } st.s = 5; return; }
     if (S === 5) { if (!st.cmd5) { if (walk(G, B, h, 21.5, 0.1)) { H.command('stay', h.id); st.cmd5 = 1; } return; } if (!G.ladderOn) { go(G, B, h, 23.4, 0.3); return; } if (feet(h) > 6.3 || !h.ground) { smart(G, B, h); return; } st.s = 6; return; }
     if (S === 6) { if (!st.cmd6) { if (walk(G, B, h, 28.45, 0.1)) { H.command('follow', h.id); st.cmd6 = 1; } return; } walk(G, B, h, 28.45, 0.1); if (bs.some((q) => feet(q) > 6.3)) { const pt = G.pullTargetOf(h); if (pt && pt.q.bot) B.tapA(h); return; } st.s = 7; return; }
     smart(G, B, h);

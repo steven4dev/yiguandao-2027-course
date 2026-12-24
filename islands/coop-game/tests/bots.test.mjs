@@ -53,7 +53,7 @@ check('「接燈」：它拿著燈就走過來交給你；你拿著燈它就過�
   G.setInput('h1', BTN.A); H.step(DT); G.step(DT); assert.equal(b.lamp, true, '你按傳燈它接得到');
 });
 check('你在它下面跳，它會拉你一把', () => {
-  const { G, H, h, b } = setup(0, (G, h, b) => { b.x = 15.1; b.y = 8.2; h.x = 14.0; h.y = 11.2; G.camX = 14; });
+  const { G, H, h, b } = setup(0, (G, h, b) => { b.x = 17.1; b.y = 8.2; h.x = 16.0; h.y = 11.2; G.camX = 16; });
   for (let t = 0; t < 120; t++) { G.setInput('h1', (t % 30) < 10 ? BTN.J : 0); H.step(DT); G.step(DT); }
   assert.ok(h.y + h.h < 9.1, '要被拉上平台：' + h.y.toFixed(2));
 });

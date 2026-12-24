@@ -31,7 +31,7 @@ export function go(G, B, p, x, tol = 0.15) {   // 走到 x（往右時會跳水�
 /* 跳到某一根石柱上：在地上就起跳，空中對準目標（過頭就往回拉），jh 秒按住跳（短跳、長跳） */
 export function hop(G, B, p, tx, jh = 0.3) {
   const m = B.M(p);
-  if (p.ground) { if (Math.abs(cx(p) - tx) < 0.3) { m.hopJ = 0; m.hopTx = null; return true; } if (!m.hopping) { m.hopping = true; m.hopJ = jh; m.hopTx = tx; B.press(p, BTN.J | (tx > cx(p) ? BTN.R : BTN.L)); return false; } m.hopping = false; m.hopTx = null; return false; }
+  if (p.ground) { if (Math.abs(cx(p) - tx) < 0.3) { m.hopJ = 0; m.hopTx = null; return true; } if (!m.hopping) { m.hopping = true; m.hopW = 0; m.hopJ = jh; m.hopTx = tx; B.press(p, BTN.J | (tx > cx(p) ? BTN.R : BTN.L)); return false; } m.hopW = (m.hopW || 0) + DT; if (m.hopW < 0.12 + (p.__lead || 0)) { B.press(p, BTN.J | (tx > cx(p) ? BTN.R : BTN.L)); return false; } m.hopping = false; m.hopTx = null; return false; }   // 手慢半拍的人：按住等跳起來，不要一按一放
   m.hopping = true; if (m.hopTx != null) tx = m.hopTx; if (m.hopJ > 0) { B.press(p, BTN.J); m.hopJ -= DT; }
   const d = tx - px(p); if (d > 0.1) B.press(p, BTN.R); else if (d < -0.1) B.press(p, BTN.L);
   return false;
@@ -49,7 +49,7 @@ const holderOf = (G) => G.players.find((p) => p.lamp) || null;
 /* 排隊跳水溝：一次一個人跳（前一個人跳過去了下一個才跳），沒輪到的人在 waitX 左邊排隊；拿燈的人最後跳 */
 export function crossPit(G, B, list, waitX, doneX) {
   const todo = list.filter((p) => cx(p) < doneX).sort((a, b) => b.x - a.x);
-  todo.forEach((p, i) => { if (i === 0) { if (p.ground && cx(p) > waitX - 0.4 || !p.ground) smart(G, B, p); else go(G, B, p, waitX, 0.15); } else go(G, B, p, waitX - 0.9 * i - 0.5, 0.2); });
+  todo.forEach((p, i) => { if (i === 0) smart(G, B, p); else go(G, B, p, waitX - 0.9 * i - 0.5, 0.2); });   // 排第一個的人直接跑過去跳（之前先停在溝邊，手慢的人會走過頭又退回來、倒退著起跳）
   return todo.length;
 }
 
@@ -70,12 +70,14 @@ export function relay(G, B, list = G.players, stopX = 1e9) {
     const hy = h ? (h.ground ? h.y : (m.gyH ?? h.y)) : 0; if (h && h.ground) m.gyH = h.y;
     if (h && p.ground && p.y < hy - 1.5 && cx(p) > cx(h) && cx(p) - cx(h) < 3) continue;   // 已經比拿燈的人高一階：站著等接燈
     if (cx(p) >= stopX) continue;
+    if (h && cx(p) - cx(h) > 3.2 && p.ground) { go(G, B, p, cx(h) + 1.6, 0.4); continue; }   // 跑太前面了：回來等拿燈的人（真人看到燈沒跟上來會回頭）
     smart(G, B, p);
   }
 }
 /* 拉一把：上面的人走到邊上，對下面的人按「動作」 */
 function puller(G, B, p, target, edgeX, side = -1) {
-  if (go(G, B, p, edgeX, 0.12) && p.ground && G.pullTargetOf(p) && G.pullTargetOf(p).q === target) B.tapA(p);
+  const t = p.ground && G.pullTargetOf(p); if (t && t.q === target) { B.tapA(p); return; }   // 拉得到就拉（手慢的人不用站到剛剛好的位置）
+  go(G, B, p, edgeX, 0.12 + (p.__lead || 0) * 0.5);
 }
 
 export const NEW = {
@@ -84,30 +86,30 @@ export const NEW = {
     if (getLamp(G, B)) return;
     const n = G.players.length; if (n === 1) { relay(G, B); return; }
     if (G.players.some((p) => cx(p) < 9.2)) { const left = crossPit(G, B, G.players, 6.3, 9.2); for (const p of G.players) if (cx(p) >= 9.2) go(G, B, p, 10.5 + G.players.indexOf(p) * 0.9, 0.4); if (left) return; }
-    const below = G.players.filter((p) => feet(p) > 9.5 && cx(p) < 15.2), mid = G.players.filter((p) => feet(p) <= 9.5 && feet(p) > 6.5), top = G.players.filter((p) => feet(p) <= 6.5);
+    const below = G.players.filter((p) => feet(p) > 9.5 && cx(p) < 17.2), mid = G.players.filter((p) => feet(p) <= 9.5 && feet(p) > 6.5), top = G.players.filter((p) => feet(p) <= 6.5);
     const h = holderOf(G);
     if (below.length) {   // 第一段：上平台（踩墊腳的頭上去、燈傳上去、最後一人被拉上去）
       const bh = below.find((p) => p.lamp);
       const mm = B.mem || (B.mem = {});
       if (!mm.base || !below.includes(mm.base) || (bh && mm.base !== bh) || (mm.base.ground && mm.base.ground.kind === 'player')) mm.base = bh || [...below].sort((a, b) => (!!(a.ground && a.ground.kind === 'player') - !!(b.ground && b.ground.kind === 'player')) || (b.x - a.x))[0];
       const base = mm.base;   // 墊腳的人選定就不換
-      const atWall = walk(G, B, base, 14.6, 0.12);
+      const atWall = walk(G, B, base, 16.6, 0.12);
       const onHead = below.some((q) => q.ground && q.ground.kind === 'player' && q.ground.ref === base);
       const recv = mid.filter((q) => !q.lamp && q.ground && q.ground.kind === 'tile').sort((a, b) => a.x - b.x)[0];
       const crowd = below.some((q) => q !== base && Math.hypot(q.x - base.x, q.y - base.y) <= PHYS.reach && q.y < base.y - 0.3);
       if (bh && recv && !onHead && !crowd && Math.hypot(recv.x - base.x, recv.y - base.y) <= PHYS.reach && base.ground) B.tapA(base);
       for (const q of mid) {
-        if (bh && q === recv) go(G, B, q, 15.45, 0.1);
-        else if (below.length === 1 && !bh && q === (recv || mid[0])) puller(G, B, q, base, 15.45);
-        else go(G, B, q, 17.5 + mid.indexOf(q) * 0.9, 0.3);
+        if (bh && q === recv) go(G, B, q, 17.45, 0.1);
+        else if (below.length === 1 && !bh && q === (recv || mid[0])) puller(G, B, q, base, 17.45);
+        else go(G, B, q, 19.5 + mid.indexOf(q) * 0.9, 0.3);
       }
       const climbers = below.filter((q) => q !== base);
       const busy = climbers.find((q) => !q.ground || q.ground.kind === 'player');
       climbers.forEach((q, i) => {
-        if (busy && q !== busy) { go(G, B, q, 12.6 - i * 0.6, 0.3); return; }
-        if (!atWall) { go(G, B, q, 12.4, 0.3); return; }
+        if (busy && q !== busy) { go(G, B, q, 14.6 - i * 0.6, 0.3); return; }
+        if (!atWall) { go(G, B, q, 14.4, 0.3); return; }
         if (q.ground && q.ground.kind === 'player') { smart(G, B, q); return; }
-        if (cx(q) < 13.3) go(G, B, q, 13.4, 0.1); else smart(G, B, q);
+        if (cx(q) < 15.3) go(G, B, q, 15.4, 0.1); else smart(G, B, q);
       });
       return;
     }
@@ -115,9 +117,9 @@ export const NEW = {
       const keeper = mid.length === 1 && !mid[0].lamp ? mid[0] : (mid.filter((p) => !p.lamp).sort((a, b) => a.x - b.x)[0] || null);
       const others = G.players.filter((p) => p !== keeper);
       if (keeper && others.every((q) => feet(q) <= 6.5)) {   // 大家都上去了：踩壓板的人走到牆邊，上面的人拉他
-        go(G, B, keeper, 27.4, 0.1);
+        go(G, B, keeper, 27.4, 0.1 + (keeper.__lead || 0) * 0.4);
         const pu = [...top].sort((a, b) => a.x - b.x)[0];
-        if (Math.abs(cx(keeper) - 27.4) < 0.3 && keeper.ground) puller(G, B, pu, keeper, 28.45); else go(G, B, pu, 29.5, 0.3);
+        if (Math.abs(cx(keeper) - 27.4) < 0.3 + (keeper.__lead || 0) && keeper.ground) puller(G, B, pu, keeper, 28.45); else go(G, B, pu, 29.5, 0.3);   // 手慢的人站不到剛剛好的位置：差不多就拉
         for (const q of top) if (q !== pu) go(G, B, q, 32 + top.indexOf(q), 0.3);
         return;
       }
@@ -177,7 +179,7 @@ export const NEW = {
     const water = (p, stopHi = false) => {
       const m = B.M(p); if (!p.ground && m.hopTx != null) return hop(G, B, p, m.hopTx);
       if (across(p)) return true; if (onHi(p)) return stopHi ? true : hop(G, B, p, 43.2, 0.2); if (onLo(p)) return hop(G, B, p, 39.45, 0.4);
-      if (cx(p) < 34.6) { smart(G, B, p); return false; } if (cx(p) < 35.3) { walk(G, B, p, 35.5, 0.1); return false; } return hop(G, B, p, 37.5, 0.18);
+      smart(G, B, p); return false;   // 12/25：石台前那格不是水了，走過去跳一階就上石台
     };
     if (G.respawned !== mm.seenDeaths) { mm.seenDeaths = G.respawned; mm.ws = 0; }
     if (!mm.ws && h && (cx(h) > 20.5 && onTop(h) || cx(h) > 24.5) && cx(h) < 36) { mm.ws = 1; mm.H = h; mm.C = G.players.filter((p) => p !== h).sort((a, b) => b.x - a.x)[0]; }
@@ -186,7 +188,7 @@ export const NEW = {
       water(C, true);
       const hh = G.players.find((p) => p.lamp) || H; mm.H = hh;   // 等的時候燈可能傳給旁邊的人
       if (cx(hh) < 33.8) go(G, B, hh, 33.8, 0.3);
-      if (G.lamp.handT > 11) { const q = rest.find((p) => p !== hh && Math.hypot(p.x - hh.x, p.y - hh.y) < PHYS.reach - 0.1); if (q) B.tapA(hh); }
+      if (G.lamp.handT > 15) { const q = rest.find((p) => p !== hh && Math.hypot(p.x - hh.x, p.y - hh.y) < PHYS.reach - 0.1); if (q) B.tapA(hh); }
       rest.forEach((p, i) => { if (p === hh) return; if (cx(p) < 31) go(G, B, p, 32.6 - i * 0.9, 0.3); else walk(G, B, p, 32.6 - i * 0.9, 0.2); });
       if (onHi(C)) mm.ws = 2;
       return;
@@ -214,7 +216,7 @@ export const NEW = {
       for (const p of G.players) if (across(p)) { if (G.doorOpen && p.x >= G.L.doorX + 1) walk(G, B, p, G.L.doorX + 1.6 + G.players.indexOf(p) * 0.4, 0.2); else if (p.lamp || G.doorOpen) smart(G, B, p); else walk(G, B, p, 45 + G.players.indexOf(p) * 0.7, 0.3); }
       return;
     }
-    if (h && G.lamp.handT > 12) {   // 快熄了：傳給旁邊的人
+    if (h && G.lamp.handT > 16) {   // 快熄了：傳給旁邊的人
       const q = G.players.filter((p) => p !== h).sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y))[0];
       if (q && Math.hypot(q.x - h.x, q.y - h.y) < PHYS.reach - 0.1) { B.tapA(h); return; }
       if (q) go(G, B, q, cx(h) + 0.9, 0.3);

@@ -265,9 +265,10 @@ function drawBoat(L) {
   // 船底的水
 }
 function drawWater(L, t) {   // 水面在船身一半的高度：船有吃水、船底泡在水裡（12/24 模型合理性：原本船底貼著水面）
-  if (!L.boat) return;
-  let c0 = L.W, c1 = -1; for (let c = 0; c < L.W; c++) if (!L.solid[12] || !L.solid[12][c]) { c0 = Math.min(c0, c); c1 = Math.max(c1, c); }
-  if (c1 < 0) return;
+  const runs = []; for (let c = 0; c < L.W; c++) if (!L.solid[12] || !L.solid[12][c]) { const r = runs[runs.length - 1]; if (r && r[1] === c - 1) r[1] = c; else runs.push([c, c]); }
+  if (!L.boat) { for (const [a, b] of runs) ditch(L, t, a, b); return; }   // 12/25：一般關卡的水溝也畫水（之前只有船那一關有水，水溝看起來像黑洞）
+  if (!runs.length) return;
+  const c0 = runs[0][0], c1 = runs[runs.length - 1][1];
   const x0 = sx(c0), x1 = sx(c1 + 1), sy0 = 12.42 * TS;
   const wg = cx.createLinearGradient(0, sy0, 0, sy0 + TS * 2.5); wg.addColorStop(0, S.mix('#5fb4bc', mood.sky[2], 0.25) + 'e6'); wg.addColorStop(1, '#2f7f8cf2');
   cx.fillStyle = wg; cx.fillRect(x0, sy0, x1 - x0, H + 30 * TS);
@@ -275,13 +276,84 @@ function drawWater(L, t) {   // 水面在船身一半的高度：船有吃水、
   for (let x = x0; x < x1; x += TS) { const o = Math.sin(t * 2 + x / TS) * TS * 0.06; cx.fillRect(x, sy0 + TS * 0.2 + o, Math.min(TS * 0.6, x1 - x), 2); }
   const B = L.boat; if (B) { const bx = sx(B.x), bw = B.w * TS; cx.fillStyle = 'rgba(30,70,80,0.25)'; cx.beginPath(); cx.ellipse(bx + bw / 2, sy0 + TS * 0.12, bw * 0.6, TS * 0.12, 0, 0, 7); cx.fill(); }
 }
-function drawCheck(L) {   // 存檔點：一盞鐵製路燈
-  if (!L.check || L.check === L.spawn || !L.def.allRespawn) return;
-  const x = sx(L.check.x + 0.5), y = (L.check.y + 1) * TS;
-  cx.fillStyle = '#3e3328'; cx.fillRect(x - TS * 0.12, y - TS * 0.18, TS * 0.24, TS * 0.18); cx.fillRect(x - TS * 0.04, y - TS * 1.9, TS * 0.08, TS * 1.75);
-  cx.fillStyle = '#ffd27a'; cx.beginPath(); cx.moveTo(x - TS * 0.16, y - TS * 2.2); cx.lineTo(x + TS * 0.16, y - TS * 2.2); cx.lineTo(x + TS * 0.12, y - TS * 1.85); cx.lineTo(x - TS * 0.12, y - TS * 1.85); cx.fill();
-  cx.fillStyle = '#3e3328'; cx.beginPath(); cx.moveTo(x - TS * 0.22, y - TS * 2.2); cx.lineTo(x + TS * 0.22, y - TS * 2.2); cx.lineTo(x, y - TS * 2.4); cx.fill();
-  glow(x, y - TS * 2, TS * 1.3, '#ffe39a99');
+function ditch(L, t, a, b) {   // 水溝：石砌的兩岸、水面低一點、水面上有光紋
+  const x0 = sx(a), x1 = sx(b + 1), sy0 = 12.55 * TS;
+  const wg = cx.createLinearGradient(0, sy0, 0, sy0 + TS * 1.6); wg.addColorStop(0, S.mix('#5fb4bc', mood.sky[2], 0.25) + 'f0'); wg.addColorStop(1, '#2a6f7af8');
+  { const dg = cx.createLinearGradient(0, 12 * TS, 0, sy0); dg.addColorStop(0, '#7a6a58'); dg.addColorStop(1, '#3e342c'); cx.fillStyle = dg; cx.fillRect(x0, 12 * TS, x1 - x0, TS * 2.5); }   // 溝壁：上面亮、往下暗
+  cx.fillStyle = wg; cx.fillRect(x0, sy0, x1 - x0, TS * 2);
+  cx.fillStyle = 'rgba(255,240,210,0.55)'; cx.fillRect(x0, sy0, x1 - x0, Math.max(1.5, TS * 0.03));
+  for (let x = x0; x < x1; x += TS * 0.7) { const o = Math.sin(t * 2.4 + x / TS * 1.7) * TS * 0.05; cx.fillRect(x + TS * 0.1, sy0 + TS * 0.22 + o, Math.min(TS * 0.36, x1 - x - TS * 0.1), 2); }
+  cx.fillStyle = 'rgba(40,30,20,0.35)'; cx.fillRect(x0, 12 * TS, Math.max(2, TS * 0.08), TS * 2); cx.fillRect(x1 - Math.max(2, TS * 0.08), 12 * TS, Math.max(2, TS * 0.08), TS * 2);   // 兩岸石壁的陰影
+}
+function drawCheck(L, t) {   // 存檔點：鐵製路燈。拿燈的人走過去才點亮；沒點亮的是暗的
+  const list = L.checks.length ? L.checks : [];
+  if (!L.def.allRespawn) return;
+  for (const c of list) {
+    const x = sx(c.x + 0.5), y = (c.y + 1) * TS, on = c.lit;
+    cx.fillStyle = '#3e3328'; cx.fillRect(x - TS * 0.12, y - TS * 0.18, TS * 0.24, TS * 0.18); cx.fillRect(x - TS * 0.04, y - TS * 1.9, TS * 0.08, TS * 1.75);
+    cx.fillStyle = on ? '#ffd27a' : '#7d7466'; cx.beginPath(); cx.moveTo(x - TS * 0.16, y - TS * 2.2); cx.lineTo(x + TS * 0.16, y - TS * 2.2); cx.lineTo(x + TS * 0.12, y - TS * 1.85); cx.lineTo(x - TS * 0.12, y - TS * 1.85); cx.fill();
+    cx.fillStyle = '#3e3328'; cx.beginPath(); cx.moveTo(x - TS * 0.22, y - TS * 2.2); cx.lineTo(x + TS * 0.22, y - TS * 2.2); cx.lineTo(x, y - TS * 2.4); cx.fill();
+    if (on) glow(x, y - TS * 2, TS * 1.3, '#ffe39a99');
+  }
+}
+// 壓板：每一組一個顏色，門上掛同樣顏色的牌子，看得出哪塊壓板開哪扇門（12/25 關卡檢討會）
+const PLATE_COL = { x: '#e8453c', y: '#3a7fb8', z: '#3aa76d', w: '#9a5ec0', v: '#c98a3a' };
+function plateSlab(z, on, col, t) {   // 石座上嵌一塊彩色壓板：沒人踩時凸起來、微微發亮；踩下去沉下去、整塊亮起來
+  const x = sx(z.x), y = (z.y + 1) * TS, d = on ? TS * 0.06 : TS * 0.2, dx = TS * DX * 0.35, dy = TS * DY * 0.35;
+  if (!on) glow(x + TS / 2, y - TS * 0.1, TS * (0.75 + 0.08 * Math.sin(t * 3)), col + '55');
+  cx.fillStyle = '#5a4a3c'; cx.fillRect(x + TS * 0.02, y - TS * 0.06, TS * 0.96, TS * 0.06);   // 石座
+  cx.fillStyle = shade(col, 0.6); cx.beginPath(); cx.moveTo(x + TS * 0.92, y - d); cx.lineTo(x + TS * 0.92 + dx, y - d - dy); cx.lineTo(x + TS * 0.92 + dx, y - dy); cx.lineTo(x + TS * 0.92, y); cx.fill();   // 側面
+  cx.fillStyle = mix(col, '#ffffff', on ? 0.45 : 0.18); cx.beginPath(); cx.moveTo(x + TS * 0.08, y - d); cx.lineTo(x + TS * 0.92, y - d); cx.lineTo(x + TS * 0.92 + dx, y - d - dy); cx.lineTo(x + TS * 0.08 + dx, y - d - dy); cx.fill();   // 頂面
+  cx.fillStyle = col; cx.fillRect(x + TS * 0.08, y - d, TS * 0.84, d);
+  cx.strokeStyle = '#ffffffcc'; cx.lineWidth = Math.max(1.5, TS * 0.03); cx.strokeRect(x + TS * 0.08, y - d, TS * 0.84, d);
+  if (on) glow(x + TS / 2, y - TS * 0.2, TS * 0.9, col + 'aa');
+}
+function drawPlates(L, t) {
+  for (const z of L.plates) plateSlab(z, z.on, PLATE_COL[z.k] || '#c98a3a', t);
+  for (const z of L.ladderPlate) plateSlab(z, G.ladderOn, PLATE_COL.v, t);
+}
+function drawPGates(L, t) {   // 壓板門：石框木門＋鐵條，門中間掛跟壓板同色的圓牌；打開時門板升進門楣，只剩門框
+  const groups = {}; for (const g of L.pgates) (groups[g.c + ':' + g.k] ||= { c: g.c, k: g.k, rs: [] }).rs.push(g.r);
+  for (const gr of Object.values(groups)) {
+    const r0 = Math.min(...gr.rs), r1 = Math.max(...gr.rs), x = sx(gr.c), y0 = r0 * TS, y1 = (r1 + 1) * TS, open = !!G.pg[gr.k];
+    const need = (L.gateNeed && L.gateNeed[gr.k]) || gr.k.toLowerCase(), cols = [...need].map((k) => PLATE_COL[k] || '#c98a3a');
+    const fw = TS * 0.16, dx = TS * DX * 0.5, dy = TS * DY * 0.5;
+    const top = r0 <= 1 ? y0 : y0 - TS * 0.25;
+    cx.fillStyle = '#8a7a66'; cx.fillRect(x - TS * 0.04, top, fw, y1 - top); cx.fillRect(x + TS * 0.88, top, fw, y1 - top);   // 兩根石柱
+    cx.fillStyle = '#a89780'; cx.beginPath(); cx.moveTo(x + TS * 0.88 + fw, top); cx.lineTo(x + TS * 0.88 + fw + dx, top - dy); cx.lineTo(x + TS * 0.88 + fw + dx, y1 - dy); cx.lineTo(x + TS * 0.88 + fw, y1); cx.fill();
+    if (r0 > 1) { cx.fillStyle = '#6f604f'; cx.fillRect(x - TS * 0.1, top - TS * 0.18, TS * 1.22, TS * 0.22); }   // 門楣
+    const hh = open ? Math.min(TS * 0.45, y1 - y0) : y1 - y0;   // 打開：門板收到上面只剩一截
+    cx.fillStyle = '#9a6a3e'; cx.fillRect(x + TS * 0.12, y0, TS * 0.76, hh);
+    cx.fillStyle = 'rgba(60,35,20,0.35)'; for (const k of [0.36, 0.62]) cx.fillRect(x + TS * (0.12 + 0.76 * k), y0, Math.max(1, TS * 0.025), hh);   // 木板縫
+    cx.fillStyle = '#4a3a30'; for (let y = y0 + TS * 0.3; y < y0 + hh - TS * 0.1; y += TS * 0.9) cx.fillRect(x + TS * 0.12, y, TS * 0.76, Math.max(2, TS * 0.07));   // 鐵條
+    cx.fillStyle = '#4a3a30'; cx.fillRect(x + TS * 0.12, y0 + hh - Math.max(2, TS * 0.06), TS * 0.76, Math.max(2, TS * 0.06));
+    if (!open) {   // 門中間的圓牌：要哪幾種顏色的壓板一起踩
+      const my = r1 - r0 >= 3 ? y1 - TS * 1.5 : (y0 + y1) / 2, n = cols.length;
+      cols.forEach((col, i) => { const cy0 = my + (i - (n - 1) / 2) * TS * 0.5; cx.fillStyle = '#fff8ea'; cx.beginPath(); cx.arc(x + TS / 2, cy0, TS * 0.24, 0, 7); cx.fill(); cx.fillStyle = col; cx.beginPath(); cx.arc(x + TS / 2, cy0, TS * 0.18, 0, 7); cx.fill(); });
+    }
+    const hold = G.pgT && G.pgT[gr.k];   // 放開後門還開幾秒：門楣上的小計時條
+    if (open && hold > 0 && L.def.gateHold) { const by = Math.max(top - TS * 0.55, camT * TS + TS * 0.3); cx.fillStyle = '#fff8ea'; roundRect(x - TS * 0.25, by, TS * 1.5, TS * 0.2, 4); cx.fill(); cx.fillStyle = '#e8a93a'; roundRect(x - TS * 0.25, by, TS * 1.5 * Math.min(1, hold / L.def.gateHold), TS * 0.2, 4); cx.fill(); }
+  }
+}
+function drawLotus(L, t) {   // 同心印：藏在不好拿的地方的一朵蓮花，拿到就變成一圈光散掉
+  const o = L.lotus; if (!o || o.got) return;
+  const x = sx(o.x + 0.5), y = (o.y + 0.62) * TS + Math.sin(t * 2.2) * TS * 0.05, r = TS * 0.32;
+  glow(x, y, TS * 0.9, '#ffd0e0aa');
+  cx.fillStyle = '#4f9a5a'; cx.beginPath(); cx.ellipse(x, y + r * 0.55, r * 1.05, r * 0.25, 0, 0, 7); cx.fill();
+  for (const [a, k, c] of [[-1.05, 0.85, '#f2a2bf'], [1.05, 0.85, '#f2a2bf'], [-0.55, 1, '#f7b8cf'], [0.55, 1, '#f7b8cf'], [0, 1.1, '#fcd3e2']]) {
+    cx.save(); cx.translate(x, y + r * 0.45); cx.rotate(a * 0.55); cx.fillStyle = c; cx.beginPath(); cx.ellipse(0, -r * 0.5 * k, r * 0.28, r * 0.58 * k, 0, 0, 7); cx.fill(); cx.restore();
+  }
+  cx.fillStyle = '#ffd36a'; cx.beginPath(); cx.arc(x, y + r * 0.32, r * 0.16, 0, 7); cx.fill();
+}
+function drawLampTimer(L, t) {   // 第三關：燈在手上（或放在地上）的時間，用燈外面的一圈表示；快熄的時候閃
+  const l = G.lamp, D = L.def; if (!l || l.gone || L.solo) return;
+  let k = 0; if (l.holder != null && D.lampHand) k = l.handT / D.lampHand; else if (l.holder == null && l.taken && D.lampGround) k = l.groundT / D.lampGround;
+  if (k <= 0) return;
+  const h = l.holder != null ? G.players.find((p) => p.id === l.holder) : null;
+  const x = h ? sx(h.x + h.w / 2) : sx(l.x + l.w / 2), y = h ? (h.y - 0.55) * TS : (l.y + l.h / 2) * TS, r = TS * 0.5;
+  const warn = k > 0.75, on = !warn || Math.sin(t * 16) > -0.2;
+  cx.lineWidth = Math.max(2.5, TS * 0.08); cx.strokeStyle = 'rgba(40,30,20,0.35)'; cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.stroke();
+  if (on) { cx.strokeStyle = warn ? '#e8453c' : '#ffd27a'; cx.beginPath(); cx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - Math.min(1, k)), false); cx.stroke(); }
 }
 function drawLamp(t) {
   const l = G.lamp; if (!l || l.gone) return;
@@ -475,13 +547,13 @@ function draw(t, phase) {
   cx.save(); cx.translate(0, -camT * TS);
   drawTiles(L); drawLadder(L);
   cx.translate(0, -TS * DY * 0.5);   // 人和機關站在台階頂面的中間深度（只往上抬，不往右偏，貼著牆時才不會畫進牆裡）
-  drawCheck(L); drawDoor(L, t); drawLever(L); drawGate(L, t); drawBoulders(L); drawBoat(L); drawWater(L, t); drawShadows(L);
+  drawCheck(L, t); drawDoor(L, t); drawLever(L); drawPlates(L, t); drawPGates(L, t); drawGate(L, t); drawBoulders(L); drawBoat(L); drawWater(L, t); drawLotus(L, t); drawShadows(L);
   labels.length = 0;
   for (const p of G.players) drawPlayer(p, t);
-  drawLamp(t); drawLabels(); drawPointers(L, t);
+  drawLamp(t); drawLampTimer(L, t); drawLabels(); drawPointers(L, t);
   cx.restore();
   drawOffscreen(t);
   if (!G.players.length) { cx.fillStyle = '#3a2a1c'; cx.font = `700 ${TS * 0.6}px sans-serif`; cx.textAlign = 'center'; cx.fillText('還沒有人加入：手機掃大廳的 QR，或按鍵盤方向鍵', W / 2, H * 0.4); }
 }
-return { cam: () => ({ camL, camT, TS, DX, DY }), resize(w, h) { if (h !== H) tileFor = null; W = w; H = h; TS = H / 14; }, draw, get TS() { return TS; }, view: () => ({ w: visW, h: H / TS }), doll: 1, nameK: 0.3 };
+return { cam: () => ({ camL, camT, TS, DX, DY }), snap() { camC = null; zoomTS = 0; }, resize(w, h) { if (h !== H) tileFor = null; W = w; H = h; TS = H / 14; }, draw, get TS() { return TS; }, view: () => ({ w: visW, h: H / TS }), doll: 1, nameK: 0.3 };
 }

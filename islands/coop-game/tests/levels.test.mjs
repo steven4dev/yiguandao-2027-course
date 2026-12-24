@@ -171,11 +171,11 @@ check('過關時頒小獎：第二關有人推石頭', () => {
 });
 check('第一關：3 格高的平台一個人跳不上去；站在上面的人按「動作」可以拉他上來', () => {
   const G = newGame(2, 0), [a, b] = G.players;
-  a.x = 12.5; a.y = 11.2; b.x = 11; b.y = 11.2;
+  a.x = 14.5; a.y = 11.2; b.x = 13; b.y = 11.2;
   for (let t = 0; t < 300; t++) { G.setInput(0, BTN.R | ((t % 40) < 20 ? BTN.J : 0)); G.step(DT); }
   G.setInput(0, 0); for (let t = 0; t < 60; t++) G.step(DT);
   assert.ok(a.y > 10, '一個人不該跳上 3 格高的平台：' + a.x.toFixed(2) + ',' + a.y.toFixed(2));
-  G.setInput(0, 0); a.x = 14.0; a.y = 11.2; b.x = 15.1; b.y = 8.2; for (let t = 0; t < 30; t++) G.step(DT);
+  G.setInput(0, 0); a.x = 16.0; a.y = 11.2; b.x = 17.1; b.y = 8.2; for (let t = 0; t < 30; t++) G.step(DT);
   assert.equal(G.actionOf(b), 'pull', '上面的人動作鍵要變成「拉一把」');
   G.setInput(1, BTN.A); G.step(DT); G.setInput(1, 0); for (let t = 0; t < 40; t++) G.step(DT);
   assert.ok(a.y + a.h < 9.1 && a.ground, '被拉上平台：' + a.x.toFixed(2) + ',' + a.y.toFixed(2));
@@ -199,15 +199,15 @@ check('拿燈的人掉進水裡：全隊回到上一盞點亮的路燈；沒拿�
   for (const p of G.players) assert.ok(Math.abs(p.x - C.x) < 3, '每個人都在路燈旁邊：' + p.x.toFixed(1));
   assert.equal(G.deaths, 2);
 });
-check('第三關：心燈在同一個人手上 15 秒會熄、全隊回路燈；傳出去就重新算', () => {
+check('第三關：心燈在同一個人手上 20 秒會熄、全隊回路燈；傳出去就重新算', () => {
   const G = newGame(2, 2), [a, b] = G.players;
   a.lamp = true; G.lamp.holder = a.id; G.lamp.taken = true;
-  for (let t = 0; t < 14 / DT; t++) G.step(DT);
-  assert.equal(G.lampOuts, 0, '14 秒還沒熄');
+  for (let t = 0; t < 19 / DT; t++) G.step(DT);
+  assert.equal(G.lampOuts, 0, '19 秒還沒熄');
   b.x = a.x + 1; b.y = a.y; G.setInput(0, BTN.A); G.step(DT); G.setInput(0, 0);
   assert.equal(b.lamp, true);
-  for (let t = 0; t < 10 / DT; t++) G.step(DT); assert.equal(G.lampOuts, 0, '傳出去後重新算');
-  for (let t = 0; t < 6 / DT; t++) G.step(DT); assert.equal(G.lampOuts, 1, '超過 15 秒要熄');
+  for (let t = 0; t < 15 / DT; t++) G.step(DT); assert.equal(G.lampOuts, 0, '傳出去後重新算');
+  for (let t = 0; t < 6 / DT; t++) G.step(DT); assert.equal(G.lampOuts, 1, '超過 20 秒要熄');
   assert.ok(G.events.some((e) => e.k === 'lampout'));
 });
 check('第四關：壓板門有人站才開，人一走就關；4 人以上第三扇門要兩塊壓板同時有人站', () => {
