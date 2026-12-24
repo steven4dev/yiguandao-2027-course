@@ -78,10 +78,10 @@ export function paintFar(g, K, P, m) {   // 畫布寬 P 格、高 11 格；地�
   let bx = 0, by = 1e9; for (let x = K * 12; x < K * 18; x += K / 8) if (hy(x) < by) { by = hy(x); bx = x; }
   for (const dx of [-W, 0, W]) lighthouse(g, bx + dx, by + K * 0.1, K * 1.05, m);
   hazeOver(g, W, 11 * K, m.haze, 0.22);
-  if (m.dusk > 0) glowAt(g, bx, by - K * 4.3, K * 2.2, `rgba(255,214,130,${0.5 * m.dusk + 0.15})`);
+  if (m.dusk > 0) glowAt(g, bx, by - K * 3.0, K * 2.0, `rgba(255,214,130,${0.5 * m.dusk + 0.15})`);
 }
 function lighthouse(g, x, y, K, m) {
-  const h = K * 3.6, bw = K * 0.75, tw = K * 0.5;
+  const h = K * 2.5, bw = K * 0.62, tw = K * 0.42;   // 12/24：跟山上的房子比例對齊（約三層樓高的屋子三倍）
   g.fillStyle = '#e9e2d2'; quad(g, [x - bw / 2, y, x + bw / 2, y, x + tw / 2, y - h, x - tw / 2, y - h]); g.fill();
   g.fillStyle = '#cfc5b0'; quad(g, [x + bw * 0.1, y, x + bw / 2, y, x + tw / 2, y - h, x + tw * 0.1, y - h]); g.fill();
   g.fillStyle = '#b9553f'; for (const t of [0.3, 0.62]) { const w0 = bw + (tw - bw) * t; g.fillRect(x - w0 / 2, y - h * t - K * 0.12, w0, K * 0.24); }
@@ -327,6 +327,81 @@ export function paintTerrain(g, L, K, m, solidAt) {
       if (!at(e + 1, r)) { g.fillStyle = 'rgba(70,45,25,0.45)'; g.fillRect(x1 - Math.max(1.5, K * 0.03), y, Math.max(1.5, K * 0.03), K); }
       c = e + 1;
     }
+  }
+  // 大片石牆的細節（12/24 場景美術師：第三關下半部一整片空牆）：
+  // 離頂面越深越暗（有層次）、每隔幾格一根壁柱、腰線石；牆上散落小窗、壁龕、壁燈、排水口、布旗、垂藤
+  const depth = (c, r) => { let d = 0; while (r - d - 1 >= 0 && at(c, r - d - 1)) d++; return d; };
+  const R2 = rng(91 + L.W * 7 + L.H);
+  for (let r = 1; r < L.H; r++) for (let c = 0; c < L.W; c++) {
+    if (!at(c, r)) continue; const d = depth(c, r); if (d < 1) continue;
+    const a0 = Math.min(0.3, (d - 1) * 0.07), a1 = Math.min(0.3, d * 0.07);
+    const og = g.createLinearGradient(0, r * K, 0, r * K + K); og.addColorStop(0, `rgba(70,45,22,${a0})`); og.addColorStop(1, `rgba(70,45,22,${a1})`);
+    g.fillStyle = og; g.fillRect(c * K, r * K, K + 0.5, K + 0.5);
+  }
+  const inner = (c, r) => at(c, r) && at(c - 1, r) && at(c + 1, r) && at(c, r + 1) && at(c, r - 1);
+  const used = new Set(), mark = (c, r) => used.add(c + ',' + r), free = (c, r) => !used.has(c + ',' + r);
+  // 壁柱：一段牆夠寬（≥7 格）就每 6 格立一根，從頂下來到底
+  for (let c = 3; c < L.W - 3; c += 6) for (let r = 2; r < L.H; r++) {
+    if (!(inner(c, r) && depth(c, r) === 1)) continue;
+    let e = r; while (e + 1 < L.H && at(c, e + 1) && at(c - 1, e + 1) && at(c + 1, e + 1)) e++;
+    if (e - r < 1) continue;
+    const x = c * K + K * 0.28, w = K * 0.44, y0 = r * K, y1 = (e + 1) * K;
+    g.fillStyle = 'rgba(70,45,25,0.22)'; g.fillRect(x + w, y0, K * 0.05, y1 - y0);
+    g.fillStyle = '#d6bc94'; g.fillRect(x, y0, w, y1 - y0); g.fillStyle = 'rgba(255,245,220,0.35)'; g.fillRect(x, y0, Math.max(1, K * 0.03), y1 - y0);
+    g.fillStyle = 'rgba(120,90,60,0.4)'; for (let y = y0 + K * 0.5; y < y1; y += K * 0.5) g.fillRect(x, y, w, Math.max(1, K * 0.02));
+    for (let q = r; q <= e; q++) mark(c, q);
+    break;
+  }
+  // 腰線石：深一層的地方拉一條橫向的突出石帶
+  for (let r = 2; r < L.H; r++) { let c = 0; while (c < L.W) { if (!(at(c, r) && depth(c, r) === 2)) { c++; continue; } let e = c; while (e + 1 < L.W && at(e + 1, r) && depth(e + 1, r) === 2) e++; if (e - c >= 3) { const y = r * K + K * 0.02; g.fillStyle = 'rgba(70,45,25,0.3)'; g.fillRect(c * K, y + K * 0.1, (e - c + 1) * K, K * 0.04); g.fillStyle = '#e0c9a0'; g.fillRect(c * K, y, (e - c + 1) * K, K * 0.1); g.fillStyle = 'rgba(255,248,225,0.5)'; g.fillRect(c * K, y, (e - c + 1) * K, Math.max(1, K * 0.02)); } c = e + 1; } }
+  const feat = (c, r, kind) => {
+    const x = c * K, y = r * K;
+    if (kind === 0) {   // 有鐵條的小窗，裡面透一點暖光
+      const wx = x + K * 0.28, wy = y + K * 0.18, ww = K * 0.44, wh = K * 0.58;
+      g.fillStyle = '#e3cfa6'; rr(g, wx - K * 0.06, wy - K * 0.06, ww + K * 0.12, wh + K * 0.14, K * 0.2); g.fill();
+      const wg = g.createLinearGradient(0, wy, 0, wy + wh); wg.addColorStop(0, '#3b2a22'); wg.addColorStop(1, '#6e4a2e'); g.fillStyle = wg; g.beginPath(); g.moveTo(wx, wy + wh); g.lineTo(wx, wy + ww / 2); g.arc(wx + ww / 2, wy + ww / 2, ww / 2, Math.PI, 0); g.lineTo(wx + ww, wy + wh); g.closePath(); g.fill();
+      g.fillStyle = 'rgba(255,200,110,0.35)'; g.fillRect(wx + ww * 0.15, wy + wh * 0.55, ww * 0.7, wh * 0.4);
+      g.fillStyle = '#2a2420'; for (const k of [0.33, 0.66]) g.fillRect(wx + ww * k - K * 0.015, wy + K * 0.04, K * 0.03, wh - K * 0.04);
+      g.fillStyle = '#c9a879'; g.fillRect(wx - K * 0.08, wy + wh, ww + K * 0.16, K * 0.07);   // 窗台
+    } else if (kind === 1) {   // 壁龕：拱形凹槽裡放一盆花
+      const nx = x + K * 0.22, ny = y + K * 0.12, nw = K * 0.56, nh = K * 0.72;
+      g.fillStyle = '#e6d3ab'; rr(g, nx - K * 0.05, ny - K * 0.05, nw + K * 0.1, nh + K * 0.08, K * 0.3); g.fill();
+      g.fillStyle = '#9c7a55'; g.beginPath(); g.moveTo(nx, ny + nh); g.lineTo(nx, ny + nw / 2); g.arc(nx + nw / 2, ny + nw / 2, nw / 2, Math.PI, 0); g.lineTo(nx + nw, ny + nh); g.closePath(); g.fill();
+      g.fillStyle = 'rgba(60,40,22,0.35)'; g.fillRect(nx, ny + nw / 2, nw * 0.25, nh - nw / 2);
+      g.fillStyle = '#c4643f'; g.beginPath(); g.moveTo(nx + nw * 0.3, ny + nh - K * 0.2); g.lineTo(nx + nw * 0.7, ny + nh - K * 0.2); g.lineTo(nx + nw * 0.63, ny + nh); g.lineTo(nx + nw * 0.37, ny + nh); g.closePath(); g.fill();
+      g.fillStyle = '#5f9a3e'; for (const [ox, oy] of [[0.4, 0.32], [0.55, 0.28], [0.5, 0.38], [0.62, 0.36], [0.35, 0.4]]) { g.beginPath(); g.arc(nx + nw * ox, ny + nh - K * oy, K * 0.07, 0, 7); g.fill(); }
+      g.fillStyle = ['#ff8fb8', '#ffd24a', '#ffffff'][c % 3]; for (const [ox, oy] of [[0.45, 0.42], [0.6, 0.4]]) { g.beginPath(); g.arc(nx + nw * ox, ny + nh - K * oy, K * 0.04, 0, 7); g.fill(); }
+    } else if (kind === 2) {   // 鐵架壁燈（燈罩亮著，旁邊一圈暖光）
+      const lx = x + K * 0.5, ly = y + K * 0.35;
+      const gg = g.createRadialGradient(lx, ly + K * 0.1, 0, lx, ly + K * 0.1, K * 0.9); gg.addColorStop(0, 'rgba(255,214,140,0.42)'); gg.addColorStop(1, 'rgba(255,214,140,0)'); g.fillStyle = gg; g.fillRect(lx - K, ly - K * 0.8, K * 2, K * 1.8);
+      g.strokeStyle = '#2f2a26'; g.lineWidth = Math.max(1.5, K * 0.04); g.beginPath(); g.moveTo(lx - K * 0.18, ly - K * 0.12); g.lineTo(lx, ly - K * 0.12); g.lineTo(lx, ly); g.stroke();
+      g.fillStyle = '#2f2a26'; g.fillRect(lx - K * 0.22, ly - K * 0.2, K * 0.06, K * 0.2);
+      g.fillStyle = '#ffd98a'; rr(g, lx - K * 0.09, ly, K * 0.18, K * 0.24, K * 0.04); g.fill(); g.fillStyle = '#2f2a26'; g.fillRect(lx - K * 0.12, ly - K * 0.02, K * 0.24, K * 0.05); g.fillRect(lx - K * 0.1, ly + K * 0.23, K * 0.2, K * 0.04);
+    } else if (kind === 3) {   // 石雕排水口＋往下的水痕
+      const px = x + K * 0.5, py = y + K * 0.22;
+      g.fillStyle = 'rgba(70,90,80,0.18)'; g.fillRect(px - K * 0.06, py + K * 0.12, K * 0.12, K * 1.6);
+      g.fillStyle = '#b8996e'; rr(g, px - K * 0.14, py - K * 0.06, K * 0.28, K * 0.16, K * 0.04); g.fill(); g.fillStyle = '#4a3a2c'; g.beginPath(); g.ellipse(px, py + K * 0.06, K * 0.06, K * 0.035, 0, 0, 7); g.fill();
+    } else if (kind === 4) {   // 掛在牆上的長布旗（同心圓紋）
+      const bx = x + K * 0.3, by = y + K * 0.02, bw = K * 0.4, bh = K * 1.3, col = ['#c0473a', '#3b7fa8', '#d69a2e'][(c + r) % 3];
+      g.fillStyle = '#5a4030'; g.fillRect(bx - K * 0.06, by, bw + K * 0.12, K * 0.05);
+      g.fillStyle = shade(col, 0.75); g.beginPath(); g.moveTo(bx + K * 0.03, by + K * 0.05); g.lineTo(bx + bw + K * 0.03, by + K * 0.05); g.lineTo(bx + bw + K * 0.03, by + bh + K * 0.02); g.lineTo(bx + bw / 2 + K * 0.03, by + bh - K * 0.14); g.lineTo(bx + K * 0.03, by + bh + K * 0.02); g.fill();
+      g.fillStyle = col; g.beginPath(); g.moveTo(bx, by + K * 0.05); g.lineTo(bx + bw, by + K * 0.05); g.lineTo(bx + bw, by + bh); g.lineTo(bx + bw / 2, by + bh - K * 0.16); g.lineTo(bx, by + bh); g.fill();
+      g.strokeStyle = '#f6e7c8'; g.lineWidth = Math.max(1, K * 0.03); for (const rr2 of [0.13, 0.07]) { g.beginPath(); g.arc(bx + bw / 2, by + bh * 0.4, K * rr2, 0, 7); g.stroke(); }
+      g.fillStyle = '#f6e7c8'; g.fillRect(bx, by + K * 0.12, bw, K * 0.03);
+    }
+  };
+  for (let r = 2; r < L.H - 1; r++) for (let c = 1; c < L.W - 1; c++) {
+    if (!inner(c, r) || !free(c, r) || !free(c, r + 1)) continue; const d = depth(c, r); if (d < 1 || d > 6) continue;
+    if ((c * 7 + r * 13) % 3 !== 0) continue; if (R2() < 0.3) continue;
+    let near = false; for (let q = -2; q <= 2; q++) for (let w = -1; w <= 1; w++) if (used.has((c + q) + ',' + (r + w) + 'f')) near = true; if (near) continue;
+    const kind = d === 1 ? [0, 2, 4, 1, 3][Math.floor(R2() * 5)] : d <= 3 ? [0, 1, 2, 3, 0][Math.floor(R2() * 5)] : [3, 1, 0][Math.floor(R2() * 3)];
+    if (kind === 4 && !(at(c, r + 1) && at(c, r + 2))) continue;
+    feat(c, r, kind); used.add(c + ',' + r + 'f'); mark(c, r); if (kind === 4) mark(c, r + 1);
+  }
+  // 大片牆頂垂下來的長藤
+  for (let c = 1; c < L.W - 1; c++) for (let r = 2; r < L.H; r++) if (at(c, r) && !at(c, r - 1) && depth(c, r + 2) >= 2 && at(c, r + 2) && R2() < 0.16) {
+    const vx = c * K + K * (0.2 + R2() * 0.6), n = 5 + Math.floor(R2() * 6); g.fillStyle = '#5f9a3e';
+    for (let q = 0; q < n; q++) { g.beginPath(); g.arc(vx + Math.sin(q * 1.3) * K * 0.06, r * K + K * (0.2 + q * 0.14), K * (0.07 - q * 0.003), 0, 7); g.fill(); if (q % 2) { g.fillStyle = '#7fb24a'; g.beginPath(); g.arc(vx + Math.sin(q * 1.3) * K * 0.06 + K * 0.06, r * K + K * (0.22 + q * 0.14), K * 0.04, 0, 7); g.fill(); g.fillStyle = '#5f9a3e'; } }
   }
   // 越往下越暗（地面以下的石牆不搶眼），整體套上這個時段的光色
   const H = L.H * K, vg = g.createLinearGradient(0, K * 9, 0, H); vg.addColorStop(0, 'rgba(60,35,15,0)'); vg.addColorStop(1, 'rgba(60,35,15,0.28)');

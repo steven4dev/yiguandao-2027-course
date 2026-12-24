@@ -4,6 +4,10 @@
    人偶配色照荒誕派對，角色換成群島的豆子人偶（正面輪廓跟全真島學員同一條），
    鏡頭跟著大家拉近拉遠（只是畫面，碰撞和鏡頭邊界照 coop.js） */
 import * as S from './scene.js';
+import { BAL_HOLD } from './coop.js';
+// 12/24 手機效能工程師：舊手機（Android 回報記憶體 2GB 以下或 2 核以下；iPhone 不回報，不會自動切）自動用省電畫質，背景快取只做 1 倍；網址加 ?low=1 也可以強制
+const NAV = typeof navigator !== 'undefined' ? navigator : {};
+export const LOW = (NAV.deviceMemory > 0 && NAV.deviceMemory <= 2) || (NAV.hardwareConcurrency > 0 && NAV.hardwareConcurrency <= 2) || (typeof location !== 'undefined' && /[?&]low=1/.test(location.search));
 export function createRenderer(cx, G, { nameOf = () => '', colorOf = () => null, isOff = () => false } = {}) {
 let W = 0, H = 0, TS = 40, visW = 24, camT = 0, zoomW = 0;   // TS：一格幾像素；visW：畫面看得到幾格寬；camT：畫面最上面是第幾列
 
@@ -11,7 +15,7 @@ let W = 0, H = 0, TS = 40, visW = 24, camT = 0, zoomW = 0;   // TS：一格幾�
 // 天空、遠山與山城（山頂燈塔）、後排街屋、石板地形、雲，都是「換關或換螢幕大小時畫一次存成圖」，每格只貼圖，手機不會變慢。
 // 每一關一個時段：清晨 → 正午 → 午後 → 黃昏 → 傍晚點燈。
 const { DX, DY } = S;
-const Q = Math.min(2, (typeof devicePixelRatio !== 'undefined' && devicePixelRatio) || 1);   // 高解析螢幕畫細一點（最多 2 倍）
+const Q = LOW ? 1 : Math.min(2, (typeof devicePixelRatio !== 'undefined' && devicePixelRatio) || 1);   // 高解析螢幕畫細一點（最多 2 倍）
 const solidAt = (L, c, r) => r >= 1 && r < L.H && c >= 0 && c < L.W && L.solid[r][c];   // 最上面一排是看不見的天花板，不算
 function newCanvas(w, h) {
   try { const C = cx.canvas && cx.canvas.constructor; if (typeof C === 'function' && C !== Object && C !== Function) { const c = new C(w, h); if (c && c.getContext) return c; } } catch (e) { /* 瀏覽器不能 new，改用 document */ }
@@ -94,17 +98,17 @@ function glow(x, y, r, col) { const g = cx.createRadialGradient(x, y, 0, x, y, r
 function drawDoor(L, t) {   // 終點：石砌門樓（拱門、木門、門樓小屋頂、燈籠），門開了木門往內推、裡面透出暖光
   if (L.doorX < 0) return;
   const r0 = Math.min(...L.doorRows), r1 = Math.max(...L.doorRows), x = sx(L.doorX), top = r0 * TS, base = (r1 + 1) * TS;
-  const tw = TS * 1.7, tx = x + TS / 2 - tw / 2, dh = TS * 2.3, dw = TS * 1.05, dxs = TS * DX, dys = TS * DY;
+  const tw = TS, tx = x, dh = Math.min(TS * 2.3, base - top - TS * 0.2), dw = TS * 0.74, dxs = TS * DX, dys = TS * DY;
   const g = cx.createLinearGradient(x, 0, x + TS * 4, 0); g.addColorStop(0, G.doorOpen ? '#ffe9a8aa' : '#ffe9a822'); g.addColorStop(1, '#ffe9a800');
   cx.fillStyle = g; cx.fillRect(x + TS, top, TS * 5, base - top);
-  // 門樓牆身（右側面＋正面石砌）
-  cx.fillStyle = '#a98458'; cx.beginPath(); cx.moveTo(tx + tw, top + TS * 0.4); cx.lineTo(tx + tw + dxs, top + TS * 0.4 - dys); cx.lineTo(tx + tw + dxs, base - dys); cx.lineTo(tx + tw, base); cx.fill();
-  cx.fillStyle = '#d8c09a'; cx.fillRect(tx, top + TS * 0.4, tw, base - top - TS * 0.4);
-  cx.fillStyle = 'rgba(120,90,60,0.35)'; for (let y = top + TS * 0.4, k = 0; y < base; y += TS * 0.42, k++) { cx.fillRect(tx, y, tw, Math.max(1, TS * 0.025)); for (let xx = tx + (k % 2) * TS * 0.28; xx < tx + tw; xx += TS * 0.56) cx.fillRect(xx, y, Math.max(1, TS * 0.025), TS * 0.42); }
-  // 門樓屋頂
-  cx.fillStyle = '#b54d3c'; cx.beginPath(); cx.moveTo(tx - TS * 0.25, top + TS * 0.45); cx.lineTo(tx + tw + TS * 0.25, top + TS * 0.45); cx.lineTo(tx + tw + dxs + TS * 0.05, top - dys * 0.6); cx.lineTo(tx + dxs - TS * 0.1, top - dys * 0.6); cx.closePath(); cx.fill();
-  cx.fillStyle = '#8f3c30'; cx.fillRect(tx - TS * 0.25, top + TS * 0.4, tw + TS * 0.5, TS * 0.1);
-  for (let k = 1; k < 3; k++) { cx.fillStyle = '#c9654c'; cx.fillRect(tx - TS * 0.25 + dxs * k / 3, top + TS * 0.45 - (TS * 0.45 + dys * 0.6) * k / 3, tw + TS * 0.5, Math.max(1.5, TS * 0.04)); }
+  // 城牆：門那一欄從地面一路砌到最上面（12/24 模型合理性：原本門樓獨立在平台上，看起來可以繞過去）
+  const wt = -TS * 4;
+  cx.fillStyle = '#a98458'; cx.beginPath(); cx.moveTo(tx + tw, wt); cx.lineTo(tx + tw + dxs, wt - dys); cx.lineTo(tx + tw + dxs, base - dys); cx.lineTo(tx + tw, base); cx.fill();
+  cx.fillStyle = '#d8c09a'; cx.fillRect(tx, wt, tw, base - wt);
+  cx.fillStyle = 'rgba(120,90,60,0.35)'; for (let y = base - TS * 0.42, k = 0; y > wt; y -= TS * 0.42, k++) { cx.fillRect(tx, y, tw, Math.max(1, TS * 0.025)); for (let xx = tx + (k % 2) * TS * 0.25; xx < tx + tw; xx += TS * 0.5) cx.fillRect(xx, y, Math.max(1, TS * 0.025), TS * 0.42); }
+  cx.fillStyle = 'rgba(255,245,220,0.45)'; cx.fillRect(tx, wt, Math.max(1.5, TS * 0.04), base - wt); cx.fillStyle = 'rgba(70,45,25,0.4)'; cx.fillRect(tx + tw - Math.max(1.5, TS * 0.04), wt, Math.max(1.5, TS * 0.04), base - wt);
+  // 拱門上方的小雨簷
+  { const ry = base - dh - TS * 0.32; cx.fillStyle = '#b54d3c'; cx.beginPath(); cx.moveTo(tx - TS * 0.12, ry + TS * 0.16); cx.lineTo(tx + tw + TS * 0.12, ry + TS * 0.16); cx.lineTo(tx + tw + dxs * 0.6, ry - dys * 0.4); cx.lineTo(tx + dxs * 0.6 - TS * 0.1, ry - dys * 0.4); cx.closePath(); cx.fill(); cx.fillStyle = '#8f3c30'; cx.fillRect(tx - TS * 0.12, ry + TS * 0.12, tw + TS * 0.24, TS * 0.07); }
   // 拱門洞
   const ax = x + TS / 2, ay = base - dh;
   const arch = () => { cx.beginPath(); cx.moveTo(ax - dw / 2, base); cx.lineTo(ax - dw / 2, ay + dw / 2); cx.arc(ax, ay + dw / 2, dw / 2, Math.PI, 0); cx.lineTo(ax + dw / 2, base); cx.closePath(); };
@@ -132,6 +136,12 @@ function pointer(x, y, t, txt, col = '#e8453c') {
   cx.strokeStyle = '#fff'; cx.lineWidth = Math.max(2, TS * 0.05); cx.stroke();
   if (txt) { cx.font = `800 ${Math.max(13, TS * 0.3)}px sans-serif`; cx.textAlign = 'center'; cx.lineWidth = Math.max(3, TS * 0.1); cx.strokeStyle = '#fff'; cx.strokeText(txt, x, y - TS * 0.7 + b); cx.fillStyle = col; cx.fillText(txt, x, y - TS * 0.7 + b); }
 }
+function sidePointer(x, y, t, txt, col) {   // 往右指的箭頭（指著門），字在箭頭上面
+  const b = Math.sin(t * 5) * TS * 0.1;
+  cx.fillStyle = col; cx.beginPath(); cx.moveTo(x - TS * 0.5 + b, y - TS * 0.26); cx.lineTo(x - TS * 0.5 + b, y + TS * 0.26); cx.lineTo(x - TS * 0.08 + b, y); cx.closePath(); cx.fill();
+  cx.strokeStyle = '#fff'; cx.lineWidth = Math.max(2, TS * 0.05); cx.stroke();
+  cx.font = `800 ${Math.max(13, TS * 0.3)}px sans-serif`; cx.textAlign = 'right'; cx.lineWidth = Math.max(3, TS * 0.1); cx.strokeText(txt, x - TS * 0.1, y - TS * 0.42); cx.fillStyle = col; cx.fillText(txt, x - TS * 0.1, y - TS * 0.42); cx.textAlign = 'center';
+}
 function edgeArrow(wx, wy, t, txt) {   // 目標在畫面外：在畫面右（左）緣放一個箭頭指過去
   const right = sx(wx) > W, x = right ? W - TS * 0.5 : TS * 0.5, y = Math.max(TS * 1.5, Math.min(H - TS * 1.2, (wy - camT) * TS)) + camT * TS, b = Math.sin(t * 5) * TS * 0.1 * (right ? 1 : -1);
   cx.fillStyle = '#e8453c'; cx.beginPath(); const d = right ? 1 : -1; cx.moveTo(x + d * TS * 0.3 + b, y); cx.lineTo(x - d * TS * 0.2 + b, y - TS * 0.3); cx.lineTo(x - d * TS * 0.2 + b, y + TS * 0.3); cx.closePath(); cx.fill();
@@ -145,7 +155,7 @@ function drawPointers(L, t) {
   else if (!G.doorOpen && L.doorX >= 0 && off(L.doorX + 0.5) && !(L.lever && !L.lever.on && !G.ladderOn)) edgeArrow(L.doorX + 0.5, Math.max(...L.doorRows) - 1, t, '門在前面');
   if (L.lever && !L.lever.on && !G.ladderOn) pointer(sx(L.lever.x + 0.5), L.lever.y * TS, t, '踩這裡');
   const l = G.lamp;
-  if (!G.doorOpen && L.doorX >= 0 && l && l.holder != null && !l.gone) { const r0 = Math.min(...L.doorRows), r1 = Math.max(...L.doorRows); pointer(sx(L.doorX + 0.5), (r1 - 1) * TS, t, '燈帶來這裡', '#e8a93a'); }
+  if (!G.doorOpen && L.doorX >= 0 && l && l.holder != null && !l.gone) { const r0 = Math.min(...L.doorRows), r1 = Math.max(...L.doorRows); sidePointer(sx(L.doorX) - TS * 0.25, (r1 + 0.35) * TS, t, '燈帶來這裡', '#e8a93a'); }   // 12/24：放在門的左邊、跟人一樣高，不壓在門樓屋頂上
   if (G.doorOpen && L.doorX >= 0) { const r1 = Math.max(...L.doorRows); pointer(sx(L.doorX + 2), (r1 - 1) * TS, t, '大家都進來', '#3aa76d'); }
 }
 function drawLever(L) {   // 開關：石座＋黃銅拉桿，踩下去拉桿倒向另一邊、上面的燈亮起來
@@ -193,7 +203,19 @@ function drawGate(L, t) {
     cx.fillStyle = '#e8b04a'; roundRect(x0 + 2, y, w - 4, TS * 0.16, 4); cx.fill();
     cx.fillStyle = '#3a2a1c'; cx.font = `700 ${TS * 0.45}px sans-serif`; cx.textAlign = 'center'; cx.fillText(String(cnt), x0 + w / 2, y + TS * 0.75);
   }
-  if (!G.gateOpen && G.balT > 0) { cx.fillStyle = '#fff8ea'; roundRect(mx - TS, my - TS * 1.1, TS * 2, TS * 0.3, 6); cx.fill(); cx.fillStyle = '#e8a93a'; roundRect(mx - TS, my - TS * 1.1, TS * 2 * Math.min(1, G.balT / 1.5), TS * 0.3, 6); cx.fill(); }
+  if (!G.gateOpen) {   // 秤盤上方的提示：哪一邊還要幾個人（12/24 改善會議：新手看不懂「一樣多」要怎麼站）
+    const l = G.balL || 0, r = G.balR || 0, n = G.players.length;
+    for (const [zone, me, other] of [[pl, l, r], [pr, r, l]]) {
+      const x0 = sx(zone[0].x), w = zone.length * TS, y = 12 * TS + TS * 0.95;   // 放在秤盤下面的石牆上，不跟頭上的名字疊在一起
+      const txt = n <= 1 ? (me + other === 0 ? '站上一個秤盤' : '') : me === 0 && other === 0 ? '站上來' : me < other ? `還要 ${other - me} 人` : me > other ? `多 ${me - other} 人` : '剛好！';
+      if (!txt) continue;
+      cx.font = `800 ${Math.max(13, TS * 0.32)}px sans-serif`; const tw = cx.measureText(txt).width + TS * 0.5, bh = Math.max(20, TS * 0.5);
+      cx.fillStyle = me < other || (me === 0 && other === 0) ? '#e8a93a' : me > other ? '#d9534f' : '#3aa76d';
+      roundRect(x0 + w / 2 - tw / 2, y, tw, bh, bh / 2); cx.fill(); cx.beginPath(); cx.moveTo(x0 + w / 2 - TS * 0.1, y); cx.lineTo(x0 + w / 2, y - TS * 0.14); cx.lineTo(x0 + w / 2 + TS * 0.1, y); cx.fill();
+      cx.fillStyle = '#fff'; cx.textAlign = 'center'; cx.fillText(txt, x0 + w / 2, y + bh * 0.7);
+    }
+  }
+  if (!G.gateOpen && G.balT > 0) { cx.fillStyle = '#fff8ea'; roundRect(mx - TS, my - TS * 1.1, TS * 2, TS * 0.3, 6); cx.fill(); cx.fillStyle = '#e8a93a'; roundRect(mx - TS, my - TS * 1.1, TS * 2 * Math.min(1, G.balT / BAL_HOLD), TS * 0.3, 6); cx.fill(); }
 }
 function drawBoulders(L) {
   for (const b of L.boulders) {
@@ -218,21 +240,27 @@ function drawBoat(L) {
   // 船頭桅杆（船到岸以前擋著）、船尾欄杆（船開了才升起）
   const rail = (rx, on, flag) => { if (!on) return; cx.fillStyle = '#7a4a24'; cx.fillRect(rx, y - TS * 3, TS * 0.12, TS * 3); if (flag) { cx.fillStyle = '#e8453c'; cx.beginPath(); cx.moveTo(rx, y - TS * 3); cx.lineTo(rx - TS * 0.9, y - TS * 2.7); cx.lineTo(rx, y - TS * 2.4); cx.closePath(); cx.fill(); } else { cx.fillRect(rx - TS * 0.3, y - TS * 0.7, TS * 0.42, TS * 0.08); } };
   rail(x + w - TS * 0.12, B.x < B.x1, true); rail(x, (B.moving || B.pauseT > 0) && B.x < B.x1, false);
-  cx.fillStyle = '#fff8ea'; cx.font = `700 ${TS * 0.3}px sans-serif`; cx.textAlign = 'center'; cx.fillText('同心船', x + w / 2, y + TS * 0.5);
+  cx.fillStyle = '#fff8ea'; cx.font = `700 ${TS * 0.3}px sans-serif`; cx.textAlign = 'center'; cx.fillText('同心船', x + w / 2, y + TS * 0.33);
   // 幾個人上船了；船面站滿（5 格）還有人沒上，就提醒疊到夥伴頭上
   const n = G.players.length, a = B.aboard || 0;
   if (n && B.x < B.x1 && !B.moving) {
-    const full = a >= Math.floor(B.w) && a < n, txt = full ? `船站滿了！還有 ${n - a} 人：疊到夥伴頭上` : `${a}／${n} 人上船`;
+    const full = a >= Math.floor(B.w) && a < n, noLamp = a >= n && !B.lampOn, txt = noLamp ? '心燈還在岸上：帶上船才開' : full ? `船站滿了！還有 ${n - a} 人：疊到夥伴頭上` : `${a}／${n} 人上船`;
     cx.font = `700 ${TS * 0.34}px sans-serif`; const tw = cx.measureText(txt).width + TS * 0.6;
-    cx.fillStyle = a >= n ? '#3aa76d' : full ? '#e8a93a' : '#fff8eae6'; roundRect(x + w / 2 - tw / 2, y - TS * 3.7, tw, TS * 0.55, 10); cx.fill();
-    cx.fillStyle = full ? '#3a2410' : '#3a2a1c'; cx.fillText(txt, x + w / 2, y - TS * 3.31);
+    cx.fillStyle = noLamp ? '#e8a93a' : a >= n ? '#3aa76d' : full ? '#e8a93a' : '#fff8eae6'; roundRect(x + w / 2 - tw / 2, y - TS * 3.7, tw, TS * 0.55, 10); cx.fill();
+    cx.fillStyle = full || noLamp ? '#3a2410' : '#3a2a1c'; cx.fillText(txt, x + w / 2, y - TS * 3.31);
   }
   // 船底的水
 }
-function drawWater(L, t) {
+function drawWater(L, t) {   // 水面在船身一半的高度：船有吃水、船底泡在水裡（12/24 模型合理性：原本船底貼著水面）
   if (!L.boat) return;
-  { const wg = cx.createLinearGradient(0, 12.6 * TS, 0, 15 * TS); wg.addColorStop(0, S.mix('#5fb4bc', mood.sky[2], 0.25)); wg.addColorStop(1, '#2f7f8c'); cx.fillStyle = wg; } cx.fillRect(0, 12.6 * TS, W, H + 30 * TS); cx.fillStyle = 'rgba(255,240,210,0.55)';
-  for (let x = 0; x < W; x += TS) { const o = Math.sin(t * 2 + x / TS) * TS * 0.08; cx.fillRect(x, 12.6 * TS + o, TS * 0.6, 3); }
+  let c0 = L.W, c1 = -1; for (let c = 0; c < L.W; c++) if (!L.solid[12] || !L.solid[12][c]) { c0 = Math.min(c0, c); c1 = Math.max(c1, c); }
+  if (c1 < 0) return;
+  const x0 = sx(c0), x1 = sx(c1 + 1), sy0 = 12.42 * TS;
+  const wg = cx.createLinearGradient(0, sy0, 0, sy0 + TS * 2.5); wg.addColorStop(0, S.mix('#5fb4bc', mood.sky[2], 0.25) + 'e6'); wg.addColorStop(1, '#2f7f8cf2');
+  cx.fillStyle = wg; cx.fillRect(x0, sy0, x1 - x0, H + 30 * TS);
+  cx.fillStyle = 'rgba(255,240,210,0.6)'; cx.fillRect(x0, sy0, x1 - x0, Math.max(1.5, TS * 0.03));
+  for (let x = x0; x < x1; x += TS) { const o = Math.sin(t * 2 + x / TS) * TS * 0.06; cx.fillRect(x, sy0 + TS * 0.2 + o, Math.min(TS * 0.6, x1 - x), 2); }
+  const B = L.boat; if (B) { const bx = sx(B.x), bw = B.w * TS; cx.fillStyle = 'rgba(30,70,80,0.25)'; cx.beginPath(); cx.ellipse(bx + bw / 2, sy0 + TS * 0.12, bw * 0.6, TS * 0.12, 0, 0, 7); cx.fill(); }
 }
 function drawCheck(L) {   // 存檔點：一盞鐵製路燈
   if (!L.check || L.check === L.spawn || !L.def.allRespawn) return;
@@ -274,35 +302,70 @@ function beanPath(cxp, footY, k) {   // k：每單位幾像素；腳底在 footY
   cx.closePath();
 }
 function mix(hex, to, k) { const a = parseInt(hex.slice(1), 16), b = parseInt(to.slice(1), 16), f = (s) => Math.round(((a >> s) & 255) * (1 - k) + ((b >> s) & 255) * k); return `rgb(${f(16)},${f(8)},${f(0)})`; }
+const PST = new Map();
+function pstate(p, t) {   // 每個人偶的動作記憶：剛落地（壓扁一下）、拿到燈多久、扛人多久
+  let s2 = PST.get(p.id); if (!s2) PST.set(p.id, s2 = { air: false, vy: 0, landAt: -9, lampAt: -9, hadLamp: false, carry: 0, lastT: t });
+  const dt2 = Math.min(0.1, Math.max(0, t - s2.lastT)); s2.lastT = t;
+  if (s2.air && p.ground && s2.vy > 5) s2.landAt = t; s2.air = !p.ground; s2.vy = p.vy;
+  if (p.lamp && !s2.hadLamp) s2.lampAt = t; s2.hadLamp = p.lamp;
+  const onMe = G.players.some((q) => q !== p && q.ground && q.ground.ref === p); s2.carry = onMe ? s2.carry + dt2 : 0;
+  return { land: Math.max(0, 1 - (t - s2.landAt) / 0.18), lampT: t - s2.lampAt, carry: s2.carry };
+}
 function drawPlayer(p, t) {
   const x = sx(p.x), y = p.y * TS, w = p.w * TS, h = p.h * TS, moving = Math.abs(p.dx) > 0.001 && p.ground;
   const col = colorOf(p.id) || p.color, off = isOff(p.id);
-  const k = h * 1.12 / 1.42, mid = x + w / 2, foot = y + h, bob = moving ? Math.abs(Math.sin(t * 14)) * TS * 0.05 : 0;
+  const k = h / 1.54, mid = x + w / 2, foot = y + h, bob = moving ? Math.abs(Math.sin(t * 14)) * TS * 0.04 : 0;   // 人偶畫的高度＝碰撞高度：疊羅漢時腳不會陷進下面那個人的頭
   const body = mix(col, '#ffffff', 0.45), line = shade(col, 0.55), lw = Math.max(1.5, TS * 0.05);
+  // 角色動作（12/24 角色動畫師）：狀態 → 姿勢、表情、伸縮
+  const ps = pstate(p, t), air = !p.ground, onMe = G.players.some((q) => q !== p && q.ground && q.ground.ref === p), onHead = p.ground && p.ground.kind === 'player';
+  const push = p.pushing && p.pushing.kind === 'boulder', cheer = G.phase === 'clear', falling = air && p.vy > 7;
+  let sy = 1; if (ps.land > 0) sy -= 0.14 * ps.land; if (air && p.vy < -2) sy += 0.06; if (onMe) sy -= 0.05; const sxk = 1 / Math.sqrt(sy);
+  const lean = push ? p.pushDir * 0.14 : moving ? p.face * 0.06 : onHead ? Math.sin(t * 5 + p.id) * 0.05 : 0;
   // 腳下代表色光圈（荒誕派對）
-  if (p.ground) { cx.fillStyle = col + '88'; cx.beginPath(); cx.ellipse(mid, foot - 1, w * 0.62, TS * 0.09, 0, 0, 7); cx.fill(); }
+  if (p.ground) { cx.fillStyle = col + '88'; cx.beginPath(); cx.ellipse(mid, foot - 1, w * 0.58, TS * 0.08, 0, 0, 7); cx.fill(); }
   cx.save(); if (off) cx.globalAlpha = 0.45;
-  // 腳（走路時一前一後）
-  const sw = moving ? Math.sin(t * 14) : 0;
-  cx.fillStyle = shade(col, 0.8); for (const d of [-1, 1]) { cx.beginPath(); cx.ellipse(mid + d * k * 0.15 + d * sw * k * 0.08, foot - k * 0.09, k * 0.12, k * 0.1, 0, 0, 7); cx.fill(); }
-  // 身體＋描邊
-  beanPath(mid, foot - k * 0.12 - bob, k); cx.fillStyle = body; cx.fill(); cx.strokeStyle = line; cx.lineWidth = lw * 1.4; cx.stroke();
-  // 手（拿燈時舉高）
+  cx.translate(mid, foot); cx.rotate(lean); cx.scale(sxk, sy); cx.translate(-mid, -foot);
+  // 腳（走路時一前一後；跳起來縮起來）
+  const sw = moving ? Math.sin(t * 14) : 0, tuck = air ? k * 0.05 : 0;
+  cx.fillStyle = shade(col, 0.8); for (const d of [-1, 1]) { cx.beginPath(); cx.ellipse(mid + d * k * 0.15 + d * sw * k * 0.08, foot - k * 0.09 - tuck, k * 0.12, k * 0.1, 0, 0, 7); cx.fill(); }
   const by = foot - k * 0.12 - bob;
+  // 頭帶的兩條飄帶（在頭的後面，跑起來、跳起來會飄）
+  { const bx0 = mid - p.face * k * 0.42, byy = by - k * 1.14, fl = moving || air ? 1 : 0.4, wv = Math.sin(t * 9 + p.id) * k * 0.06 * fl;
+    cx.strokeStyle = col; cx.lineWidth = k * 0.08; cx.lineCap = 'round'; for (const o of [0, 1]) { cx.beginPath(); cx.moveTo(bx0, byy); cx.quadraticCurveTo(bx0 - p.face * k * (0.22 + o * 0.06), byy + k * (0.06 + o * 0.08) + wv, bx0 - p.face * k * (0.38 + o * 0.08) * (0.6 + fl * 0.4), byy + k * (0.16 + o * 0.1) - wv); cx.stroke(); } }
+  // 身體：左上亮、右下暗的立體感＋描邊
+  beanPath(mid, by, k);
+  const bg = cx.createRadialGradient(mid - k * 0.22, by - k * 1.05, k * 0.08, mid, by - k * 0.6, k * 0.95); bg.addColorStop(0, mix(col, '#ffffff', 0.78)); bg.addColorStop(0.55, body); bg.addColorStop(1, mix(col, '#ffffff', 0.18));
+  cx.fillStyle = bg; cx.fill(); cx.strokeStyle = line; cx.lineWidth = lw * 1.4; cx.stroke();
+  cx.fillStyle = 'rgba(255,255,255,0.55)'; cx.beginPath(); cx.ellipse(mid - k * 0.24, by - k * 1.2, k * 0.12, k * 0.06, -0.5, 0, 7); cx.fill();   // 頭頂的反光
+  // 手：拿燈舉高、扛人時往上撐、站在別人頭上張開手平衡、掉下去手舉高、過關揮手
   for (const d of [-1, 1]) {
-    cx.save(); cx.translate(mid + d * k * 0.3, by - k * 0.52); cx.rotate(p.lamp ? d * 2.6 : -d * 0.85 + (moving ? sw * 0.4 : 0));
+    let rot = -d * 0.85 + (moving ? sw * 0.4 : 0);
+    if (p.lamp) rot = d * 2.6; else if (onMe) rot = d * 2.3; else if (onHead) rot = d * (1.55 + Math.sin(t * 5 + p.id) * 0.2); else if (falling) rot = d * (2.4 + Math.sin(t * 20) * 0.3); else if (push) rot = d === p.pushDir ? d * 1.5 : -d * 0.5; else if (cheer) rot = d * (2.2 + Math.sin(t * 10 + d) * 0.4);
+    cx.save(); cx.translate(mid + d * k * 0.3, by - k * 0.52); cx.rotate(rot);
     cx.fillStyle = body; cx.strokeStyle = line; cx.lineWidth = lw; cx.beginPath(); cx.ellipse(0, k * 0.15, k * 0.09, k * 0.16, 0, 0, 7); cx.fill(); cx.stroke(); cx.restore();
   }
   // 座位色頭帶
   cx.fillStyle = col; cx.beginPath(); cx.ellipse(mid, by - k * 1.14, k * 0.49, k * 0.07, 0, 0, 7); cx.fill();
   cx.strokeStyle = line; cx.lineWidth = lw * 0.8; cx.stroke();
-  // 臉：黑色直立橢圓眼、笑臉、腮紅（跟著面向偏一點）
-  const fx = mid + p.face * k * 0.06, blink = (t + p.x) % 4 < 0.12;
-  cx.fillStyle = '#1f1a1a';
-  for (const d of [-1, 1]) { cx.beginPath(); cx.ellipse(fx + d * k * 0.15, by - k * 0.98, k * 0.06, blink ? 1 : k * 0.09, 0, 0, 7); cx.fill(); }
-  cx.strokeStyle = '#1f1a1a'; cx.lineWidth = Math.max(1.2, k * 0.045); cx.lineCap = 'round'; cx.beginPath(); cx.arc(fx, by - k * 0.9, k * 0.11, 0.15 * Math.PI, 0.85 * Math.PI); cx.stroke();
+  // 臉：平常黑色直立橢圓眼＋笑臉＋腮紅；用力推「＞＜」、掉下去「Ｏ」嘴、過關和接到燈瞇眼笑
+  const fx = mid + p.face * k * 0.06, blink = (t + p.x) % 4 < 0.12, ey = by - k * 0.98, my = by - k * 0.9;
+  const happy = cheer || (p.lamp && ps.lampT < 0.8);
+  cx.fillStyle = '#1f1a1a'; cx.strokeStyle = '#1f1a1a'; cx.lineWidth = Math.max(1.2, k * 0.05); cx.lineCap = 'round';
+  for (const d of [-1, 1]) {
+    const ex = fx + d * k * 0.15;
+    if (push || (onMe && ps.carry > 1.5)) { const q = d < 0 ? 1 : -1; cx.beginPath(); cx.moveTo(ex - q * k * 0.06, ey - k * 0.05); cx.lineTo(ex + q * k * 0.05, ey); cx.lineTo(ex - q * k * 0.06, ey + k * 0.05); cx.stroke(); }   // 用力的「＞＜」
+    else if (happy) { cx.beginPath(); cx.arc(ex, ey + k * 0.03, k * 0.06, Math.PI * 1.1, Math.PI * 1.9); cx.stroke(); }
+    else { cx.beginPath(); cx.ellipse(ex, ey, k * 0.06, blink ? 1 : k * 0.09, 0, 0, 7); cx.fill(); if (!blink) { cx.fillStyle = '#ffffff'; cx.beginPath(); cx.arc(ex - k * 0.02, ey - k * 0.04, k * 0.022, 0, 7); cx.fill(); cx.fillStyle = '#1f1a1a'; } }
+  }
+  if (falling) { cx.beginPath(); cx.ellipse(fx, my + k * 0.04, k * 0.06, k * 0.08, 0, 0, 7); cx.fill(); }
+  else if (push) { cx.beginPath(); cx.moveTo(fx - k * 0.09, my + k * 0.03); cx.lineTo(fx + k * 0.09, my + k * 0.03); cx.stroke(); }
+  else { cx.beginPath(); cx.arc(fx, my, k * (happy ? 0.13 : 0.11), 0.15 * Math.PI, 0.85 * Math.PI); cx.stroke(); }
   cx.fillStyle = '#f4a9b5cc'; for (const d of [-1, 1]) { cx.beginPath(); cx.ellipse(fx + d * k * 0.3, by - k * 0.86, k * 0.07, k * 0.045, 0, 0, 7); cx.fill(); }
+  if (push || (onMe && ps.carry > 1.5)) { cx.fillStyle = '#9fd8f2'; cx.beginPath(); cx.moveTo(mid + p.face * -k * 0.42, by - k * 1.2); cx.quadraticCurveTo(mid + p.face * -k * 0.5, by - k * 1.05, mid + p.face * -k * 0.42, by - k * 1.02); cx.quadraticCurveTo(mid + p.face * -k * 0.34, by - k * 1.05, mid + p.face * -k * 0.42, by - k * 1.2); cx.fill(); }   // 汗珠
+  if (p.lamp) { const lg = cx.createRadialGradient(fx, ey, 0, fx, ey, k * 0.6); lg.addColorStop(0, 'rgba(255,220,140,0.35)'); lg.addColorStop(1, 'rgba(255,220,140,0)'); cx.fillStyle = lg; cx.beginPath(); cx.arc(fx, ey, k * 0.6, 0, 7); cx.fill(); }   // 心燈照在臉上
   cx.restore();
+  // 落地的小灰塵
+  if (ps.land > 0.3) { cx.fillStyle = `rgba(230,215,190,${(ps.land * 0.7).toFixed(2)})`; for (const d of [-1, 1]) { cx.beginPath(); cx.arc(mid + d * k * (0.5 + (1 - ps.land) * 0.4), foot - k * 0.08, k * 0.08 * ps.land + 1, 0, 7); cx.fill(); } }
   // 名字：白底膠囊、座位色框
   const nm = nameOf(p.id), ny = p.lamp ? y - TS * 1.3 : y - TS * 0.42;
   if (nm) { const fs = Math.max(13, TS * 0.3); cx.font = `800 ${fs}px sans-serif`; labels.push({ nm, col, fs, x: mid, y: ny, w: cx.measureText(nm).width + fs * 0.9 }); }
@@ -320,7 +383,7 @@ function drawPlayer(p, t) {
 
 
 // 鏡頭：跟著大家拉近（人少、靠得近就大一點），一定把每個人都框進來；最多看 G.viewW 格
-const MINW = 13, MINH = 9.5;
+const MINW = 11, MINH = 8.5;   // 12/24：鏡頭可以再拉近一點，投影時人偶大一些
 function frameCam(L) {
   const ps = G.players.length ? G.players : [{ x: G.camX, w: 0, y: 8 }];
   let lo = Infinity, hi = -Infinity, ylo = Infinity, yhi = -Infinity;
@@ -329,7 +392,7 @@ function frameCam(L) {
   // 下一個目標（開關、門）也框進來，拉近時才不會看不到要去哪；最多到 G.viewW 格寬
   const goal = L.lever && !L.lever.on && !G.ladderOn ? L.lever.x + 1.5 : !G.doorOpen && L.doorX >= 0 ? L.doorX + 1.5 : null;
   if (goal != null && goal - hi < 7 && goal > lo - 7) { hi = Math.max(hi, goal); lo = Math.min(lo, goal - 1); }   // 快到了才框進來；還很遠就在畫面邊緣放箭頭
-  const want = Math.max(MINW, Math.min(G.viewW, hi - lo + 9));
+  const want = Math.max(MINW, Math.min(G.viewW, hi - lo + 6.5));
   zoomW = zoomW ? zoomW + (want - zoomW) * 0.04 : want;
   TS = Math.min(W / zoomW, H / MINH); visW = W / TS;
   const visH = H / TS, c = (lo + hi) / 2;
@@ -344,14 +407,14 @@ function draw(t, phase) {
   const L = G.L; frameCam(L);
   drawSky(camL, t);
   cx.save(); cx.translate(0, -camT * TS);
-  drawWater(L, t); drawTiles(L); drawLadder(L);
-  cx.translate(TS * DX * 0.5, -TS * DY * 0.5);   // 人和機關站在台階頂面的中間（深度一半）
-  drawCheck(L); drawDoor(L, t); drawLever(L); drawGate(L, t); drawBoulders(L); drawBoat(L); drawShadows(L);
+  drawTiles(L); drawLadder(L);
+  cx.translate(0, -TS * DY * 0.5);   // 人和機關站在台階頂面的中間深度（只往上抬，不往右偏，貼著牆時才不會畫進牆裡）
+  drawCheck(L); drawDoor(L, t); drawLever(L); drawGate(L, t); drawBoulders(L); drawBoat(L); drawWater(L, t); drawShadows(L);
   labels.length = 0;
   for (const p of G.players) drawPlayer(p, t);
   drawLamp(t); drawLabels(); drawPointers(L, t);
   cx.restore();
   if (!G.players.length) { cx.fillStyle = '#3a2a1c'; cx.font = `700 ${TS * 0.6}px sans-serif`; cx.textAlign = 'center'; cx.fillText('還沒有人加入：手機掃大廳的 QR，或按鍵盤方向鍵', W / 2, H * 0.4); }
 }
-return { cam: () => ({ camL, camT, TS, DX, DY }), resize(w, h) { if (h !== H) tileFor = null; W = w; H = h; TS = H / 14; }, draw, get TS() { return TS; }, view: () => ({ w: visW, h: H / TS }), doll: 1.12, nameK: 0.3 };
+return { cam: () => ({ camL, camT, TS, DX, DY }), resize(w, h) { if (h !== H) tileFor = null; W = w; H = h; TS = H / 14; }, draw, get TS() { return TS; }, view: () => ({ w: visW, h: H / TS }), doll: 1, nameK: 0.3 };
 }
