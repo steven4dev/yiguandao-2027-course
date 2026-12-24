@@ -42,7 +42,7 @@ export const Q5 = ['jin', 'ran', 'zhong'];
 export const Q3 = ['kao', 'li', 'hua', 'you', 'zheng', 'zhang', 'yuanq'];
 
 export const MNEMO = {
-  g5: '天諸彌　南五活　月法長', g3: '灶　師師　元將　教仙', g1: '道前點引祖',
+  g5: '天諸彌　南五　活月　法長', g3: '灶　師師　元將　教仙', g1: '道前點引祖',
   v: '受真傳　改過　赦罪　十佛', q5: '金　天　中', q3: '考　離化佑正　張袁', s5: '前　點', s6: '早消魔　午不拜　晚真心',
 };
 // 章名、地點、學什麼
