@@ -105,6 +105,10 @@ for (const [u, sel] of [['', '#bMulti'], ['pad.html', '#code']]) { const pg = aw
   ok(/簡易畫面/.test(n) && await vis(pg, '#bSolo'), `裝置沒有 WebGL：上方說明「${n}」，第一頁照樣能按`);
   await pg.click('#bSolo'); await pg.waitForTimeout(800);
   ok(await pg.evaluate(() => !!window.__coop.G.L), '沒有 WebGL 也能開始玩（簡易畫面）'); await pg.close(); }
+{ const pg = await open('', { width: 874, height: 370 }, true); await pg.click('#bSet1'); await pg.waitForTimeout(300);   // 手機橫拿：設定面板放不下要能捲，手指落在裡面任何一列都要能捲（12/25 協調者）
+  const r = await pg.evaluate(() => { const pn = document.querySelector('#settings .pn'), all = [pn, ...pn.querySelectorAll('*')], bad = all.filter((e) => !/pan-y|auto/.test(getComputedStyle(e).touchAction)).map((e) => e.id || e.className || e.tagName);
+    return { n: all.length, bad, over: pn.scrollHeight > pn.clientHeight, oy: getComputedStyle(pn).overflowY }; });
+  ok(r.bad.length === 0 && /auto|scroll/.test(r.oy), `874×370 設定面板裡 ${r.n} 個元素的 touch-action 都含 pan-y、面板可捲（放不下：${r.over}；不含的：${r.bad.join(',') || '無'}）`); await pg.close(); }
 for (const q of ['?3d=1', '?fps=1', '?low=1', '?3d=1&low=1']) { const pg = await open(q, { width: 1280, height: 720 }); await pg.waitForTimeout(500);
   ok(pg.errs.length === 0 && await vis(pg, '#bMulti'), `舊網址 ${q} 打得開、第一頁正常`); await pg.close(); }
 await b.close();
