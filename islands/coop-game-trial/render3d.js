@@ -898,7 +898,8 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
       const hid = ([x, y]) => K && x + fs * 4 > K.l && y + fs * 2.8 > K.t, PL = pos(L.panL), PR = pos(L.panR);
       const hintOf = (me, other) => n <= 1 ? (me + other === 0 ? '站上一個秤盤' : '') : me === 0 && other === 0 ? '站上來' : me < other ? `還要 ${other - me} 人` : me > other ? `多 ${me - other} 人` : '剛好！';
       const colOf = (me, other) => me < other || (me === 0 && other === 0) ? '#e8a93a' : me > other ? '#d9534f' : '#3aa76d';
-      if (hid(PR) || hid(PL)) {   // 手機橫拿：有一邊秤盤被右手按鍵蓋住，兩邊的人數合在看得到的那一邊說
+      const near = Math.abs(PL[0] - PR[0]) < fs * 9;   // 12/25 檢討會：兩個秤盤都在畫面外時，字被擠到同一個邊邊疊在一起
+      if (hid(PR) || hid(PL) || near) {   // 手機橫拿：有一邊秤盤被右手按鍵蓋住，兩邊的人數合在看得到的那一邊說
         const [x, y] = hid(PL) ? PR : PL; pill(x, y, `左邊 ${l} 人・右邊 ${r} 人`, '#fff8eae6', '#3a2a1c');
         if (!G.gateOpen) { const txt = n <= 1 ? (l + r === 0 ? '站上一個秤盤' : '') : l + r === 0 ? '站上秤盤' : l < r ? `左邊還要 ${r - l} 人` : l > r ? `右邊還要 ${l - r} 人` : '剛好！'; if (txt) pill(x, y + fs * 1.4, txt, l === r && l > 0 ? '#3aa76d' : '#e8a93a', '#fff'); }
       } else for (const [[x, y], me, other] of [[PL, l, r], [PR, r, l]]) {
