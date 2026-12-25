@@ -148,7 +148,14 @@ const keys = [['#bA', BTN.A], ['#bJ', BTN.J]].map(([sel, b]) => ({ el: $(sel), b
 let kbBits = 0, padBits = 0;
 /* 按下去的回饋：往下沉＋一圈光＋輕輕一聲「喀」（iPhone 的 Safari 不支援震動，所以不能只靠震動） */
 let ac = null, sndOn = true; try { sndOn = localStorage.getItem('coop-pad-snd') !== '0'; } catch (e) {}
-const actx = () => { if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (A) try { ac = new A(); } catch (e) {} } if (ac && ac.state === 'suspended') ac.resume(); return ac; };
+try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+const unlockSnd = (a) => { try { const src = a.createBufferSource(); src.buffer = a.createBuffer(1, 1, 22050); src.connect(a.destination); src.start(0); } catch (e) {} };
+let sndStale = false;
+// iPhone 切回來可能是 'interrupted'，不只 'suspended'；回報「正在播放」卻沒聲音時，下一次放開手指把聲音引擎換新（照心魔島的做法）
+const actx = () => { if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (A) try { ac = new A(); unlockSnd(ac); } catch (e) {} } if (ac && ac.state !== 'running') { unlockSnd(ac); ac.resume().catch(() => {}); } return ac; };
+['touchend', 'pointerup', 'click', 'keydown'].forEach((ev) => addEventListener(ev, () => { if (sndStale) { sndStale = false; const old = ac; ac = null; try { old && old.close().catch(() => {}); } catch (e) {} } if (sndOn) actx(); }, true));
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (ac) { ac.suspend().catch(() => {}); sndStale = true; } } });
+addEventListener('pageshow', () => { if (ac && ac.state !== 'running') ac.resume().catch(() => {}); });
 function tone(f, t0, dur, type = 'triangle', vol = 0.1) { const a = sndOn && actx(); if (!a) return; const o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, a.currentTime + t0); g.gain.linearRampToValueAtTime(vol, a.currentTime + t0 + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + t0 + dur); o.connect(g).connect(a.destination); o.start(a.currentTime + t0); o.stop(a.currentTime + t0 + dur + 0.03); }
 const KEYF = { [BTN.L]: 392, [BTN.R]: 440, [BTN.J]: 587, [BTN.A]: 523 };
 function feedback(k) {

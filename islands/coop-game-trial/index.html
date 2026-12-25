@@ -453,10 +453,33 @@ $('#bFull').addEventListener('click', () => { const d = document.documentElement
 /* ───── 聲音（自己合成，不用音檔） ───── */
 const audio = (() => {
   let ac = null, on = true; try { on = localStorage.getItem('coop-snd') !== '0'; } catch (e) {}
-  const ctx = () => { if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (A) ac = new A(); } return ac; };
+  // iPhone：靜音鍵也聽得到（新版 Safari 可宣告是「播放」）；要在手勢裡真的播一個極短的無聲片段才算解鎖（照心魔島 islands/xinmo-game 的做法）
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+  const unlock = (a) => { try { const src = a.createBufferSource(); src.buffer = a.createBuffer(1, 1, 22050); src.connect(a.destination); src.start(0); } catch (e) {} };
+  let stale = false, armed = false;
+  const ctx = () => { if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (A) { try { ac = new A(); } catch (e) { return null; } const me = ac; unlock(me); me.addEventListener('statechange', () => { if (me === ac && me.state !== 'running' && !document.hidden) arm(); }); try { mus.next = me.currentTime + 0.05; } catch (e) {} /* 換新引擎時背景音樂接著新的時間軸 */ } } return ac; };
+  const WAKE = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'];
+  // 切到別的 App 再回來後的第一次點擊：iPhone 有時回報「正在播放」實際卻沒聲音，單純 resume() 救不回來，把聲音引擎整個換新
+  function wake(e) {
+    if (e && e.type === 'pointerdown' && e.pointerType !== 'mouse') return;   // 觸控要等 touchend 才算手勢
+    if (stale) { stale = false; const old = ac; ac = null; try { old && old.close().catch(() => {}); } catch (err) {} }
+    const a = ctx(); if (!a) return;
+    if (a.state !== 'running') { unlock(a); a.resume().catch(() => {}); }
+    const done = () => { if (ac && ac.state === 'running' && !stale) { WAKE.forEach((ev) => removeEventListener(ev, wake, true)); armed = false; } };
+    if (a.state === 'running') done(); else a.resume().then(done, () => {});
+  }
+  function arm() { if (armed) return; armed = true; WAKE.forEach((ev) => addEventListener(ev, wake, true)); }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { if (ac) { ac.suspend().catch(() => {}); stale = true; } }
+    else if (ac) { ac.resume().catch(() => {}); armed = false; arm(); }   // 就算回報「正在播放」，也等下一次點擊重建一次
+  });
+  const back = () => { if (ac && !document.hidden && ac.state !== 'running') { arm(); ac.resume().catch(() => {}); } };
+  addEventListener('pageshow', back); addEventListener('focus', back);
+  arm();   // 第一次點畫面就解鎖（原本 once:true 只試一次）
   const tone = (f, t0, dur, type = 'triangle', vol = 0.12) => { const a = ctx(); if (!a || !on) return; const o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, a.currentTime + t0); g.gain.linearRampToValueAtTime(vol, a.currentTime + t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + t0 + dur); o.connect(g).connect(a.destination); o.start(a.currentTime + t0); o.stop(a.currentTime + t0 + dur + 0.05); };
   const A = {
-    resume() { const a = ctx(); if (a && a.state === 'suspended') a.resume(); },
+    resume() { const a = ctx(); if (a && a.state !== 'running') { unlock(a); a.resume().catch(() => {}); } },   // iPhone 切回來可能是 'interrupted'，不只 'suspended'
+    get state() { return ac ? ac.state + (stale ? '*' : '') : 'none'; },
     get on() { return on; }, toggle() { on = !on; try { localStorage.setItem('coop-snd', on ? '1' : '0'); } catch (e) {} return on; },
     jump: () => tone(520, 0, 0.12, 'square', 0.04),
     pick: () => { tone(660, 0, 0.15); tone(990, 0.08, 0.2); },
@@ -500,7 +523,6 @@ $('#bSnd').addEventListener('click', () => { $('#bSnd').textContent = audio.togg
 $('#bMus').addEventListener('click', () => { const on = audio.toggleMusic(); $('#bMus').style.opacity = on ? '' : '0.4'; if (on) audio.music(); });
 if (!audio.musOn) $('#bMus').style.opacity = '0.4';
 if (!audio.on) $('#bSnd').textContent = '🔇';
-addEventListener('pointerdown', () => audio.resume(), { once: true });
 document.addEventListener('visibilitychange', () => { if (document.hidden) audio.stopMusic(); else if (phase === 'play' || phase === 'clear') audio.music(); });
 
 /* ───── 事件：音效、橫幅、手機震動 ───── */
