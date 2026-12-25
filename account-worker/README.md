@@ -43,3 +43,7 @@ node test/account.test.mjs     # 23 項：登入跳轉、state 防偽、401/403/
 1. LINE Developers 後台把 Channel 從 Developing 改成 **Published**。Developing 狀態下只有管理者和測試者登得進去。
 2. 後台的 Privacy policy URL 填 `https://steven4dev.github.io/yiguandao-2027-course/islands/privacy.html`。
 3. `islands/index.html` 搜尋 `const ACCT_LIVE`，改成 `true`。在那之前，只有用 `?acct=1` 打開過群島的手機看得到登入按鈕（`?acct=0` 取消）。
+
+## 網址參數不能決定憑證送去哪
+`?acctapi=`（帳號）、`?presence=ws://…`（玄關錄同修在線）、`?api=`（執禮之路英雄榜）只有在 localhost 才讀。新遊戲要送登入憑證時照同樣寫法，並跑 `node account-worker/test/client-url.test.mjs`。
+改了 `islands/account.js`，各頁載入時後面的 `?v=` 要一起換成新的編號（全站要一致），玩家才不會拿到舊檔。
