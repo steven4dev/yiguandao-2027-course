@@ -5,7 +5,7 @@ import { createRenderer } from './render.js';
 import { createSfx } from './sfx.js';
 import { CHAPTERS, MNEMO, SCRIPT, text, chars, G5, G3, G1, Q5, Q3 } from './data.js';
 import * as net from './net.js';
-import { initAccount, onAccount, accountState, loginLine, logout } from '../account.js';
+import { initAccount, onAccount, accountState, loginLine, logout } from '../account.js?v=261225';
 
 export const VER = 'v261225.1';
 const $ = (s) => document.querySelector(s), Q = new URLSearchParams(location.search), esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
