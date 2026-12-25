@@ -1,4 +1,4 @@
-// 執禮之路・主程式：介面、操作、遊戲迴圈、成績
+// 禮節島：執禮之路・主程式：介面、操作、遊戲迴圈、成績
 import * as THREE from 'three';
 import { buildCourse, homeCourse, newState, step, score, packLog, lampPos, segClockOf, HZ, BTN, SIM_VER, cn } from './sim.js';
 import { createRenderer } from './render.js';
@@ -22,7 +22,7 @@ const pips = (ch) => (ch === 7 ? (save.best2 ? `<span class="stars">${fmt(save.b
 let R; const low = Q.has('low') || (navigator.deviceMemory && navigator.deviceMemory <= 2);
 if (Q.has('safe')) document.body.classList.add('safe');
 await Promise.all([document.fonts.load('900 40px ZhiliSong', '明明上帝'), document.fonts.load('40px ZhiliUI', '執禮')]).catch(() => {});
-try { R = createRenderer(THREE, $('#cv'), { low, keep: Q.has('keep') }); } catch (e) { $('#load').innerHTML = '<div><b>執禮之路</b><span>這個瀏覽器開不了 3D 畫面，請更新系統或換一台手機</span></div>'; throw e; }
+try { R = createRenderer(THREE, $('#cv'), { low, keep: Q.has('keep') }); } catch (e) { $('#load').innerHTML = '<div><b>禮節島<small>執禮之路</small></b><span>這個瀏覽器開不了 3D 畫面，請更新系統或換一台手機</span></div>'; throw e; }
 $('#cv').addEventListener('webglcontextlost', (e) => { e.preventDefault(); panel('畫面中斷了', '<p>手機把畫面收回去了，重新整理就好。背過的進度都還在。</p>', [['重新整理', () => location.reload()]], { noX: 1 }); });
 let vw = 0, vh = 0, port = false, cw = 1, ch0 = 1, G = null, mode = 'home', q = 1;
 function layout() {
@@ -203,7 +203,7 @@ function frame(now) {
     }
     if (G.over && now - G.over > 1700 && !G.shown) { G.shown = 1; result(); }
     if (S.fin >= 0) { G.px = S.p.x; G.py = S.p.y; } R.draw(S, S.fin >= 0 || G.pause ? 1 : G.acc * HZ, rd, { px: G.px, py: G.py }); hud(); arrow(rd);
-  } else if (H) { const a = vw / vh; H.bow = Math.max(0, H.bow - rd); R.draw(H.S, 1, rd, { env: save.ch === 7 ? 'dusk' : 0, home: port ? { x: H.S.p.x, H: 9, cy: .3, ry: .12 } : { x: H.S.p.x + (a > 1.9 ? 1.2 : .4), H: 5.9, cy: a > 1.9 ? 1.05 : 1.45, ry: .12 }, pose: H.bow > 0 ? 'bow' : 'idle' }); }
+  } else if (H) { const a = vw / vh; H.bow = Math.max(0, H.bow - rd); R.draw(H.S, 1, rd, { env: save.ch === 7 ? 'dusk' : 0, home: port ? { x: H.S.p.x, H: vh < 600 ? 10.6 : 9, cy: vh < 600 ? -.42 : .3, ry: .12 } : { x: H.S.p.x + (a > 1.9 ? 1.2 : .4), H: 5.9, cy: a > 1.9 ? 1.05 : 1.45, ry: .12 }, pose: H.bow > 0 ? 'bow' : 'idle' }); }
 }
 $('#cv').addEventListener('pointerdown', () => { if (H) H.bow = 1.2; });
 $('#ver').textContent = VER; initAccount(); home(); requestAnimationFrame(frame);
