@@ -67,6 +67,7 @@ export const SYNC_RULES = {
     const r = { ...a, v: 1, prog: {} }, bits = (o, i) => (isObj(o.prog) ? num(o.prog[i]) || 0 : 0) & 7;
     for (let i = 1; i <= 7; i++) { const v = bits(a, i) | bits(b, i); if (v) r.prog[i] = v; }
     const t = [a.best, b.best].map(num).filter((v) => v != null && v > 0); r.best = t.length ? Math.min(...t) : null;
+    const t2 = [a.best2, b.best2].map(num).filter((v) => v != null && v > 0); if (t2.length) r.best2 = Math.min(...t2); else delete r.best2;   // best2＝第二版賽道（v261225.2 起），跟舊賽道的時間分開
     r.plays = maxN(a.plays, b.plays) || 0; const c = [a.rc, b.rc].map(num).filter((v) => v != null); r.rc = c.length ? Math.min(...c) : null; return r;
   } },
   // 自己寫過的瓶中信、祈福卡（本來就是公開貼出去的內容）：用時間戳記去重，留最近 20 封

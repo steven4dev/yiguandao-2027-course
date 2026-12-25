@@ -1,7 +1,7 @@
 // 執禮之路・英雄榜：發題目種子、把整場按鍵重跑一次驗證、一個 LINE 帳號留一筆最好的成績。
 // 隱私：不存 LINE 名字、頭像、email；只存自己取的榜上名字和帳號伺服器給的匿名代號。
 import { DurableObject } from 'cloudflare:workers';
-import { judge, checkName, order, SEEDS, SIM_VER, COURSE, KEEP, MAXLOG } from './rules.js';
+import { judge, checkName, order, SEEDS, SIM_VER, COURSE, PAST, KEEP, MAXLOG } from './rules.js';
 
 const origins = (env) => (env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
 const rand = (n = 18) => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(n)))).replace(/[+/=]/g, (c) => ({ '+': '-', '/': '_', '=': '' }[c]));
@@ -25,7 +25,7 @@ export default {
     if (p === '/api/claim') { const who = await whois(env, b.t); if (!who) return send({ error: 'auth' }, 401); const n = checkName(b.name); if (n.err) return send({ error: n.err }, 400); const r = run(); if (!r) return send({ error: 'gone' }, 404); const j = await r.take(b.k, who); if (j.error) return send(j, 409); return send(await board.put(who, n.name, j.ms, j.at)); }
     if (p === '/api/board') { const who = b.t ? await whois(env, b.t) : ''; return send(await board.list(who, (env.HIDE || '').split(',').map((s) => s.trim()).filter(Boolean))); }
     if (p === '/api/name') { const who = await whois(env, b.t); if (!who) return send({ error: 'auth' }, 401); const n = checkName(b.name); if (n.err) return send({ error: n.err }, 400); return send(await board.rename(who, n.name)); }
-    if (p === '/api/leave') { const who = await whois(env, b.t); if (!who) return send({ error: 'auth' }, 401); return send(await board.leave(who)); }
+    if (p === '/api/leave') { const who = await whois(env, b.t); if (!who) return send({ error: 'auth' }, 401); for (const c of PAST) await env.BOARD.get(env.BOARD.idFromName(c)).leave(who); return send(await board.leave(who)); }
     return send({ error: 'path' }, 404);
   },
 };
