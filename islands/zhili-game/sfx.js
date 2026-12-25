@@ -3,8 +3,16 @@ export function createSfx() {
   let ac = null, out, fx, mus, on = true, music = true, biome = 1, timer = 0, next = 0, beat = 0, step = 0;
   const PENTA = [0, 2, 4, 7, 9], KEY = { 0: [62, 74], 1: [62, 84], 2: [60, 92], 3: [57, 66], 4: [64, 96], 5: [59, 72], 6: [62, 80], 7: [62, 96] };
   const hz = (m) => 440 * 2 ** ((m - 69) / 12), deg = (k, d) => k + 12 * Math.floor(d / 5) + PENTA[((d % 5) + 5) % 5];
-  function init() {
-    if (ac) { if (ac.state !== 'running') ac.resume().catch(() => {}); return; } const X = window.AudioContext || window.webkitAudioContext; if (!X) return; try { ac = new X(); } catch (e) { return; }
+  // iPhone 切到別的 App 再回來，聲音裝置會停住（interrupted），或回報「正在播放」其實沒聲音，只叫醒救不回來（和心魔島同一套做法）：
+  // 回到畫面時先叫醒一次；下一次手指離開畫面（iPhone 只認這種操作）再整組重建一次
+  let stale = false, gen = 0; const quiet = (f) => { try { const r = f(); if (r && r.catch) r.catch(() => {}); } catch (e) {} };
+  function init(gesture) {
+    if (ac && gesture && stale) { const old = ac; clearInterval(timer); ac = null; quiet(() => old.close()); }
+    if (!ac) { stale = false; build(); }
+    if (ac && ac.state !== 'running') { if (gesture) quiet(() => { const b = ac.createBufferSource(); b.buffer = ac.createBuffer(1, 1, 22050); b.connect(ac.destination); b.start(0); }); quiet(() => ac.resume()); }
+  }
+  function build() {
+    const X = window.AudioContext || window.webkitAudioContext; if (!X) return; try { ac = new X(); } catch (e) { return; } gen++; const me = ac; me.onstatechange = () => { if (me === ac && me.state === 'interrupted') stale = true; };
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
     const cp = ac.createDynamicsCompressor(); cp.connect(ac.destination); out = ac.createGain(); out.gain.value = on ? .9 : 0; out.connect(cp); fx = ac.createGain(); fx.gain.value = .55; fx.connect(out); mus = ac.createGain(); mus.gain.value = music ? .3 : 0; mus.connect(out);
     const dl = ac.createDelay(1), fb = ac.createGain(), lp = ac.createBiquadFilter(); dl.delayTime.value = .31; fb.gain.value = .32; lp.type = 'lowpass'; lp.frequency.value = 2200; mus.connect(dl); dl.connect(lp); lp.connect(fb); fb.connect(dl); lp.connect(out); fx.connect(dl);
@@ -25,6 +33,6 @@ export function createSfx() {
   };
   return {
     init, play(n, a) { if (ac && on && ac.state === 'running' && S[n]) try { S[n](ac.currentTime + .002, a); } catch (e) {} }, scene(b) { if (b !== biome) { biome = b; } }, reset() { step = 0; },
-    get on() { return on; }, get music() { return music; }, setOn(v) { on = v; if (out) out.gain.value = v ? .9 : 0; }, setMusic(v) { music = v; if (mus) mus.gain.value = v ? .3 : 0; }, hush(v) { if (ac) (v ? ac.suspend() : ac.resume()).catch(() => {}); }, stop() { clearInterval(timer); },
+    get on() { return on; }, get music() { return music; }, setOn(v) { on = v; if (out) out.gain.value = v ? .9 : 0; }, setMusic(v) { music = v; if (mus) mus.gain.value = v ? .3 : 0; }, hush(v) { if (!ac) return; if (v) { stale = true; quiet(() => ac.suspend()); } else quiet(() => ac.resume()); }, get state() { return ac ? ac.state : ''; }, get gen() { return gen; }, stop() { clearInterval(timer); },
   };
 }

@@ -65,7 +65,7 @@ ok((await post('/api/sync', { t: tD, data: { 'islands-touhu': { v: 2, best: 99 }
 const tE = await sign({ u: 'userE-' + Date.now(), e: Date.now() + 3600e3 });
 // 執禮之路：每章背過的遍數取聯集、終章時間取短的；自稱和音效不上傳
 const tZ = await sign({ u: 'z' + Date.now(), e: Date.now() + 9e6 }); await post('/api/sync', { t: tZ, data: { 'islands-zhili': { v: 1, g: 'kun', snd: false, prog: { 1: 1, 2: 7 }, best: null, plays: 3 } } });
-r = await post('/api/sync', { t: tZ, data: { 'islands-zhili': { v: 1, prog: { 1: 6, 3: 1 }, best: 210000, plays: 9 } } }); const zl = r.j.data['islands-zhili']; ok(zl.prog[1] === 7 && zl.prog[2] === 7 && zl.prog[3] === 1 && zl.best === 210000 && zl.plays === 9 && zl.g === undefined, '執禮之路：兩支手機的進度合起來');
+r = await post('/api/sync', { t: tZ, data: { 'islands-zhili': { v: 1, prog: { 1: 6, 3: 1 }, best: 210000, best2: 190000, plays: 9 } } }); const zl = r.j.data['islands-zhili']; ok(zl.prog[1] === 7 && zl.prog[2] === 7 && zl.prog[3] === 1 && zl.best === 210000 && zl.best2 === 190000 && zl.plays === 9 && zl.g === undefined, '執禮之路：兩支手機的進度合起來');
 r = await post('/api/sync', { t: tE, data: { 'islands-xinmo': { v: 1, best: { win: false, t: 420, kills: 3500, lv: 33 }, plays: 6, wins: 0, ults: 4, coins: 55, name: '阿傑', kun: true, muted: true } } });
 const xm1 = r.j.data['islands-xinmo']; ok(r.s === 200 && xm1.best.t === 420 && xm1.plays === 6, '心魔島：第一支手機的紀錄上傳成功');
 ok(!('name' in xm1) && !('kun' in xm1) && !('muted' in xm1), '心魔島：暱稱、乾坤、音效只留在手機');

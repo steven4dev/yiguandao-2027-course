@@ -4,7 +4,8 @@
 
 ## 恭敬規則（改遊戲之前先看）
 - 名號寫在卷軸上，掛在高處燈架。人、雜念、任何東西都碰不到、踩不到、也不會從上面經過。`tests/monkey.mjs` 會檢查。
-- 玩家碰的是下方的「心燈」。答錯時燈不亮，卷軸不動、不碎、不掉。
+- 玩家碰的是下方的「心燈」。答錯時只有心燈散開、再聚回來，卷軸不動、不碎、不掉。
+- 人不穿過任何模型：地面、踏板、石板、升降柱、燈都是實心的，人偶多大，判定的框就多大。`tests/clip.mjs` 會檢查，重疊要是 0。
 - 卷軸要移動之前先收捲，到位再展開。
 - 不畫仙佛形象，不把名號當敵人、道具、暱稱或獎品。榜上名字不能用名號。
 - 一百叩首用「十叩燈」點十下，不真的敲一百次。
@@ -28,6 +29,9 @@
 ```bash
 node islands/zhili-game/tests/run.mjs 7 1        # 機器人走一章，並重跑紀錄核對
 node islands/zhili-game/tests/monkey.mjs 2 1 3   # 亂按：恭敬、不會卡關
-node islands/zhili-game/tests/humans.mjs 1,2 2   # 三種模擬玩家的難度
+node islands/zhili-game/tests/humans.mjs 1,2 2 第一次玩 2   # 模擬玩家的難度（最後一個數字：2 跟著唸、1 看口訣、0 自己來）
+node islands/zhili-game/tests/clip.mjs            # 穿模、卡在半空，七章都要 0
+node islands/zhili-game/tests/misfire.mjs         # 跑著跳過去碰到燈的比例
+node islands/zhili-game/tests/sfx.test.mjs        # 切走再切回來，聲音要接得回來
 ```
 網址參數（測試用）：`?ch=3&hint=0&seed=5` 直接開某一章、`&touch=1` 顯示觸控鈕、`&low=1` 省電畫面。
