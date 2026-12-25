@@ -1,4 +1,4 @@
-// 執禮之路・主程式：介面、操作、遊戲迴圈、成績
+// 禮節島：執禮之路・主程式：介面、操作、遊戲迴圈、成績
 import * as THREE from 'three';
 import { buildCourse, homeCourse, newState, step, score, packLog, lampPos, segClockOf, HZ, BTN, SIM_VER, cn } from './sim.js';
 import { createRenderer } from './render.js';
@@ -7,7 +7,7 @@ import { CHAPTERS, MNEMO, SCRIPT, text, chars, G5, G3, G1, Q5, Q3 } from './data
 import * as net from './net.js';
 import { initAccount, onAccount, accountState, loginLine, logout } from '../account.js?v=261225';
 
-export const VER = 'v261225.2';
+export const VER = 'v261225.3';
 const $ = (s) => document.querySelector(s), Q = new URLSearchParams(location.search), esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const NUM = ['', '第一章', '第二章', '第三章', '第四章', '第五章', '第六章', '終章'], LV = ['自己來', '看口訣', '跟著唸'];
 const KEY = 'islands-zhili';
@@ -22,16 +22,17 @@ const pips = (ch) => (ch === 7 ? (save.best2 ? `<span class="stars">${fmt(save.b
 let R; const low = Q.has('low') || (navigator.deviceMemory && navigator.deviceMemory <= 2);
 if (Q.has('safe')) document.body.classList.add('safe');
 await Promise.all([document.fonts.load('900 40px ZhiliSong', '明明上帝'), document.fonts.load('40px ZhiliUI', '執禮')]).catch(() => {});
-try { R = createRenderer(THREE, $('#cv'), { low, keep: Q.has('keep') }); } catch (e) { $('#load').innerHTML = '<div><b>執禮之路</b><span>這個瀏覽器開不了 3D 畫面，請更新系統或換一台手機</span></div>'; throw e; }
+try { R = createRenderer(THREE, $('#cv'), { low, keep: Q.has('keep') }); } catch (e) { $('#load').innerHTML = '<div><b>禮節島<small>執禮之路</small></b><span>這個瀏覽器開不了 3D 畫面，請更新系統或換一台手機</span></div>'; throw e; }
 $('#cv').addEventListener('webglcontextlost', (e) => { e.preventDefault(); panel('畫面中斷了', '<p>手機把畫面收回去了，重新整理就好。背過的進度都還在。</p>', [['重新整理', () => location.reload()]], { noX: 1 }); });
-let vw = 0, vh = 0, port = false, G = null, mode = 'home', q = 1;
+let vw = 0, vh = 0, port = false, cw = 1, ch0 = 1, G = null, mode = 'home', q = 1;
 function layout() {
   vw = innerWidth; vh = innerHeight; port = vh > vw * 1.08; document.body.classList.toggle('port', port); const cs = getComputedStyle(document.body), st = parseFloat(cs.getPropertyValue('--st')) || (() => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;top:0;height:env(safe-area-inset-top,0px)'; document.body.append(d); const v = d.offsetHeight; d.remove(); return v; })();
-  let w = vw, h = vh; if (port && mode === 'play') { const top = st + 54; const sb = parseFloat(cs.getPropertyValue('--sb')) || (() => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;bottom:0;height:env(safe-area-inset-bottom,0px)'; document.body.append(d); const v = d.offsetHeight; d.remove(); return v; })(); h = Math.round(Math.max(200, Math.min(vw * 1.02, (vh - top) * .62, vh - top - sb - 232))); document.body.style.setProperty('--jz', Math.round(Math.max(84, Math.min(112, vh - top - h - sb - 90))) + 'px'); document.body.style.setProperty('--gt', top + 'px'); document.body.style.setProperty('--gh', h + 'px'); const jz = parseFloat(document.body.style.getPropertyValue('--jz')), room = vh - top - h - sb - 8 - jz - 64; document.body.style.setProperty('--pf', (room > 92 ? 18 : room > 66 ? 16 : 13.5) + 'px'); } else { document.body.style.setProperty('--gt', '0px'); document.body.style.setProperty('--gh', vh + 'px'); }
+  let w = vw, h = vh; if (port && mode === 'play') { const top = st + 54; const sb = parseFloat(cs.getPropertyValue('--sb')) || (() => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;bottom:0;height:env(safe-area-inset-bottom,0px)'; document.body.append(d); const v = d.offsetHeight; d.remove(); return v; })(); const av = vh - top - sb - 148; h = Math.round(Math.max(200, Math.min(vw * 1.02, (vh - top) * .62, av - 98))); document.body.style.setProperty('--jz', Math.round(Math.max(84, Math.min(112, av - h))) + 'px'); document.body.style.setProperty('--gt', top + 'px'); document.body.style.setProperty('--gh', h + 'px'); const jz = parseFloat(document.body.style.getPropertyValue('--jz')), room = vh - top - h - sb - 8 - jz - 64; document.body.style.setProperty('--pf', (room > 92 ? 18 : room > 71 ? 16 : 13.5) + 'px'); } else { document.body.style.setProperty('--gt', '0px'); document.body.style.setProperty('--gh', vh + 'px'); }
   // 橫的畫面：左邊空得下就把「背過的」直排在左邊，空不下（平板 4:3）就橫排在下面
-  const free = ((10.1 * w / h - 12.2) / 2) * h / 10.1 - (parseFloat(cs.getPropertyValue('--sl')) || 0); document.body.classList.toggle('low', !port && free < 118);
-  R.resize(w, h, Math.min(devicePixelRatio || 1, low ? 1.25 : 2) * q); R.snap();
+  const free = ((10.1 * w / h - 12.2) / 2) * h / 10.1 - (parseFloat(cs.getPropertyValue('--sl')) || 0); document.body.classList.toggle('low', !port && free < (vh <= 394 ? 100 : 118));
+  cw = w; ch0 = h; sharp(); R.snap();
 }
+function sharp() { R.resize(cw, ch0, Math.min(devicePixelRatio || 1, low ? 1.25 : 2) * q); }
 addEventListener('resize', layout); addEventListener('orientationchange', () => setTimeout(layout, 250));
 
 // ───────── 按鍵與搖桿 ─────────
@@ -144,12 +145,13 @@ function askHTML() {
   return lead;
 }
 // 背過的：照順序留在畫面上，走到下一段路也還在。只放已經點對的，沒點到的一律不寫，不會變成提示
+const EACH = ['g5', 'g3', 'g1', 'q5', 'q3', 's5'];   // 一次問好幾位的才說「各」
 function pgKey(A) { if (A.cmd) return 'cmd' + A.i; if (A.kind === 'pick') { const g = GRP.find(([l]) => A.steps.some((x) => l.includes(x.want))); if (g) return g[1]; if (/^v\d/.test(A.steps[0].want)) return A.steps[0].want.slice(0, 2); if (A.steps[0].want === 'cdqian') return 's5'; return 'a' + A.i; } return A.kind === 'count' ? '' : 'a' + A.i; }
 function pgHTML() {
-  const { L, S } = G; let cur = -1; for (let i = S.si; i >= 0; i--) if (L.segs[i].arena) { cur = L.segs[i].arena.i; break; } if (cur < 0) return ''; let hd = cur; while (hd > 0 && !pgKey(L.arenas[hd])) hd--; const k = pgKey(L.arenas[hd]); if (!k) return ''; let a = hd; while (a > 0 && (pgKey(L.arenas[a - 1]) === k)) a--;
+  const { L, S } = G; let cur = -1; for (let i = S.si; i >= 0; i--) if (L.segs[i].arena) { cur = L.segs[i].arena.i; break; } if (cur < 0) return ''; let hd = cur; const ck = L.arenas[cur].kind === 'count' && L.arenas[cur].key; if (ck) { const j = L.arenas.slice(0, cur).findLastIndex((x) => pgKey(x) === ck); if (j >= 0) hd = j; } while (hd > 0 && !pgKey(L.arenas[hd])) hd--; const k = pgKey(L.arenas[hd]); if (!k) return ''; let a = hd; while (a > 0 && (pgKey(L.arenas[a - 1]) === k)) a--;
   let out = '', n = 0, all = 0; const li = (t, x) => `<i class="${S.res[x.item] === 2 ? 'no' : ''}">${t}</i>`;
   for (let i = a; i < L.arenas.length && (i <= hd || pgKey(L.arenas[i]) === k); i++) { const A = L.arenas[i], st = S.A[i]; if (A.kind === 'period') { const w = A.steps[0]; if (st.done && S.res[w.item] === 1) { out += li(w.want === 'none' ? '午獻香　不拜' : text(w.want), w); } continue; } all += A.steps.length; A.steps.forEach((x, j) => { if (j < st.step) { n++; out += li(A.kind === 'sort' || A.kind === 'pair' ? L.items[x.item].label : text(x.want), x); } }); if (i === cur && !st.done && !(A.mode === 'shuffle' && segClockOf(S, S.si) < A.tOpen)) out += '<em>？</em>'; }
-  const C = L.arenas[cur]; if (C.kind === 'count' && S.A[cur].done && S.res[C.steps[0].item] === 1) out += `<b>${all > 1 && !/^v/.test(k) ? '各' : ''}${cn(C.need)}叩首</b>`;
+  const C = L.arenas[cur]; if (C.kind === 'count' && S.A[cur].done && S.res[C.steps[0].item] === 1) out += `<b>${EACH.includes(C.key) ? '各' : ''}${cn(C.need)}叩首</b>`;
   return out ? `<span>${all > 1 ? `背過 ${n}／${all}` : '背過'}</span>${out}` : '';
 }
 // 往右走的箭頭：這一題接完（光門開了）就出現；走在路上停太久也提醒一下
@@ -164,12 +166,14 @@ function hud(force) { if (!G) return; const a = askHTML(); if (a !== G.ask || fo
 // ───────── 遊戲裡發生的事 ─────────
 function onEv(e) {
   const { L, S } = G; R.event(e, S); const n = e[0];
-  if (n === 'seg') { G.idle = 0; const s = L.segs[e[1]]; if (s.biome !== G.sect) { G.sect = s.biome; sfx.scene(s.biome); if (G.run) net.beat(G.run, S.t); } }
+  if (n === 'seg') { G.idle = 0; const s = L.segs[e[1]]; if (s.biome !== G.sect) { G.sect = s.biome; (G.sp ||= []).push(S.t); sfx.scene(s.biome); if (G.run) net.beat(G.run, S.t); } }
   else if (n === 'count') { sfx.play('count', e[3] >= 10 ? 4 + e[3] / 10 : e[3]); R.flash(e[1], e[2]); }
   else if (n === 'wrong') { sfx.play('wrong'); const w = L.arenas[e[1]].steps[S.A[e[1]].step]; toast(L.hint ? `不是這一盞，下一個是「${text(w.want).slice(0, 1)}」開頭` : '不是這一盞，再想想'); }
   else if (n === 'retry') { sfx.play('wrong'); const A = L.arenas[e[1]]; toast(A.kind === 'count' ? `不對，${A.ask}是${cn(A.need)}叩首` : A.steps[0].want === 'none' ? '午獻香不拜這一百叩首' : `應該是「${text(A.steps[0].want)}」`, 2200); }
   else if (n === 'miss') sfx.play('wrong'); else if (n === 'ans') sfx.play('right'); else if (n === 'done' || n === 'pass') sfx.play('done'); else if (n === 'crumble') sfx.play('land'); else if (n === 'shake' || n === 'gate') { /* 沒有聲音 */ } else if (n === 'land') { if (e[1] < -6) sfx.play('land'); } else if (n === 'fin') { sfx.play('fin'); G.over = performance.now(); } else if (n === 'bump' || n === 'bonk') sfx.play('land'); else sfx.play(n);
 }
+// 六段各花多久：直播主和想衝榜的人看哪一段還能再快
+function splits() { const a = (G.sp || []).map((t) => t * 1000 / HZ); if (a.length !== 6) return ''; a[0] = 0; const d = a.map((t, i) => (i < 5 ? a[i + 1] : G.S.fin) - t), mx = d.indexOf(Math.max(...d)); return `<div class="sps">${d.map((t, i) => `<span class="${i === mx ? 'mx' : ''}">${CHAPTERS[i].name}<b>${fmt(t).slice(0, -2)}</b></span>`).join('')}</div><p class="sm">黃色是花最久的一段。</p>`; }
 function result() {
   const { L, S, o, run } = G, r = score(S), ms = S.fin + Math.round(G.lost), miss = L.items.filter((_, i) => S.res[i] === 2), list = miss.length ? `<p>要再背的：</p><div class="miss">${miss.map((m) => (o.ch === 7 ? `<i>第${cn1(m.sect)}段</i>　` : '') + esc(m.label)).join('<br>')}</div>` : '';
   if (o.ch < 7) {
@@ -177,7 +181,7 @@ function result() {
     return panel(ok ? (o.hint ? '走完了' : '這一段背熟了') : '差一點點', `<div class="scr2"><div><b>${r.pts}</b>分</div><div><b>${r.ok}／${r.n}</b>第一次就對</div></div>${list}${!ok ? `<p class="sm">${o.hint === 1 ? '80 分以上' : '全部第一次就對'}才算過這一遍。</p>` : ''}`, [...(nx ? [nx] : []), again, ['回首頁', home, 'w']], { noX: 1 });
   }
   if (r.perfect && (!save.best2 || ms < save.best2)) save.best2 = ms; store();
-  const head = `<div class="scr2"><div><b>${r.pts}</b>分</div><div><b>${fmt(ms)}</b>時間</div></div>`, foot = [['再挑戰', () => { close(); start(7, 0); }, 'w'], ['回首頁', home, 'w']];
+  const head = `<div class="scr2"><div><b>${r.pts}</b>分</div><div><b>${fmt(ms)}</b>時間</div></div>${splits()}`, foot = [['再挑戰', () => { close(); start(7, 0); }, 'w'], ['回首頁', home, 'w']];
   if (!r.perfect) return panel('背完一遍了', `${head}<p>答對 ${r.ok}／${r.n}，全對才能上英雄榜。</p>${list}`, [['開口背', () => { home(); reciteIntro(); }], ...foot], { noX: 1 });
   if (!run) return panel('滿分', `${head}<p>這一場沒有連線，成績留在這支手機。</p>`, foot, { noX: 1 });
   const send = async () => { panel('滿分', `${head}<p>伺服器正在重跑一次，核對成績。</p>`, [], { noX: 1 }); try { const j = await net.finishRun(run, packLog(G ? G.log : save.log), G ? G.lost : 0); if (!j.perfect) return panel('滿分', `${head}<p>伺服器算出來跟手機不一樣，這一場不能上榜。</p>`, foot, { noX: 1 }); panel('滿分', `<div class="scr2"><div><b>100</b>分</div><div><b>${fmt(j.ms)}</b>時間</div></div><p>核對好了${j.rank ? `，目前可以排第 ${j.rank} 名` : ''}。</p>`, [['登上英雄榜', () => claimFlow(run, j.ms)], ...foot], { noX: 1 }); } catch (e) { panel('滿分', `${head}<p>${{ late: '送出的時間太晚，這一場不能上榜。', slow: '這台裝置跑得比計時慢太多，這一場不能上榜。', used: '這一場已經送過了。' }[e.code] || '成績還沒送出去，請確認網路。'}</p>`, e.code ? foot : [['再送一次', send], ...foot], { noX: 1 }); } }; send();
@@ -187,6 +191,8 @@ function result() {
 let last = performance.now(), slow = 0, fT = 0, fN = 0;
 function frame(now) {
   requestAnimationFrame(frame); let dt = (now - last) / 1000; last = now; if (dt <= 0) return; const rd = Math.min(dt, .05);
+  // 跑不動就自動降低解析度。要在畫這一格之前改：改尺寸會清空畫布，畫完才改就會閃一下空白
+  fT += dt; if (++fN >= 90) { const f = fN / fT; if (f < 42 && q > .5 && !document.hidden) { if (++slow >= 2) { q = Math.max(.5, q - .2); slow = 0; sharp(); } } else slow = 0; fT = fN = 0; }
   if (mode === 'play' && G) {
     const { L, S } = G;
     if (G.cd > 0 && !G.pause) { const a = Math.ceil(G.cd - .2); G.cd -= Math.min(dt, .1); const b = Math.ceil(G.cd - .2), e = $('#cd'); if (a !== b || !e.textContent && G.cd > 0) { if (G.cd > .2) { e.textContent = b; sfx.play('tick'); } else { e.textContent = ''; sfx.play('go'); } } if (G.cd <= 0) { e.textContent = ''; dt = 0; } }
@@ -197,9 +203,7 @@ function frame(now) {
     }
     if (G.over && now - G.over > 1700 && !G.shown) { G.shown = 1; result(); }
     if (S.fin >= 0) { G.px = S.p.x; G.py = S.p.y; } R.draw(S, S.fin >= 0 || G.pause ? 1 : G.acc * HZ, rd, { px: G.px, py: G.py }); hud(); arrow(rd);
-  } else if (H) { const a = vw / vh; H.bow = Math.max(0, H.bow - rd); R.draw(H.S, 1, rd, { env: save.ch === 7 ? 'dusk' : 0, home: port ? { x: H.S.p.x, H: 9, cy: .3, ry: .12 } : { x: H.S.p.x + (a > 1.9 ? 1.2 : .4), H: 5.9, cy: a > 1.9 ? 1.05 : 1.45, ry: .12 }, pose: H.bow > 0 ? 'bow' : 'idle' }); }
-  // 跑不動就自動降低解析度
-  fT += dt; if (++fN >= 90) { const f = fN / fT; if (f < 42 && q > .5 && !document.hidden) { if (++slow >= 2) { q = Math.max(.5, q - .2); slow = 0; layout(); } } else slow = 0; fT = fN = 0; }
+  } else if (H) { const a = vw / vh; H.bow = Math.max(0, H.bow - rd); R.draw(H.S, 1, rd, { env: save.ch === 7 ? 'dusk' : 0, home: port ? { x: H.S.p.x, H: vh < 600 ? 10.6 : 9, cy: vh < 600 ? -.42 : .3, ry: .12 } : { x: H.S.p.x + (a > 1.9 ? 1.2 : .4), H: 5.9, cy: a > 1.9 ? 1.05 : 1.45, ry: .12 }, pose: H.bow > 0 ? 'bow' : 'idle' }); }
 }
 $('#cv').addEventListener('pointerdown', () => { if (H) H.bow = 1.2; });
 $('#ver').textContent = VER; initAccount(); home(); requestAnimationFrame(frame);
