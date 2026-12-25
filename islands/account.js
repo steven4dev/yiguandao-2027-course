@@ -4,7 +4,8 @@
 import { SYNC_KEYS, mergeSnap, stripSnap, canon } from './account-merge.js';
 
 const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-export const ACCOUNT_API = new URLSearchParams(location.search).get('acctapi') || (LOCAL ? 'http://localhost:8788' : 'https://islands-account.yiguandao2027.workers.dev');
+// ?acctapi= 只有本機測試能用：正式網站若也吃，別人傳一個連結就能把登入憑證騙走
+export const ACCOUNT_API = LOCAL ? new URLSearchParams(location.search).get('acctapi') || 'http://localhost:8788' : 'https://islands-account.yiguandao2027.workers.dev';
 const AKEY = 'islands-account';   // {t: 登入憑證, nm: LINE 名字（只存在這支手機，顯示用）, at: 上次同步時間}；不參與同步
 
 const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };

@@ -1,5 +1,5 @@
 // 執禮之路・英雄榜連線。伺服器在 zhili-worker/（發題目種子、重跑整場驗證、記榜）；身分沿用群島的 LINE 登入。
-import { accountState } from '../account.js';
+import { accountState } from '../account.js?v=261225';
 const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 // 網址參數 ?api= 只有本機測試能用：正式網站若也吃，別人傳一個連結就能把登入憑證騙走
 export const API = LOCAL ? new URLSearchParams(location.search).get('api') || 'http://localhost:8792' : 'https://zhili-board.yiguandao2027.workers.dev';
