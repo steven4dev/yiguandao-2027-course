@@ -156,6 +156,10 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
       if (!at(c + 1, r)) quad(side, [c + 1, y - 1, Z_FRONT], [c + 1, y - 1, Z_BACK], [c + 1, y, Z_BACK], [c + 1, y, Z_FRONT], [Z_BACK, y - 1, Z_FRONT, y]);
       if (!at(c - 1, r)) quad(side, [c, y - 1, Z_BACK], [c, y - 1, Z_FRONT], [c, y, Z_FRONT], [c, y, Z_BACK], [Z_BACK, y - 1, Z_FRONT, y]);
     }
+    // 12/25 驗收：關卡兩端外面再接一段地面和石牆，鏡頭拉到邊上時不會看到場景外的空白
+    for (const [a, b] of [[-16, 0], [L.W, L.W + 16]]) { for (let r = 12; r < 18; r++) quad(front, [a, -r - 1, Z_FRONT], [b, -r - 1, Z_FRONT], [b, -r, Z_FRONT], [a, -r, Z_FRONT], [a, -r - 1, b, -r]);
+      quad(top, [a, -12, Z_FRONT], [b, -12, Z_FRONT], [b, -12, Z_BACK], [a, -12, Z_BACK], [a, Z_BACK, b, Z_FRONT]); }
+    for (let r = 14; r < 18; r++) quad(front, [0, -r - 1, Z_FRONT], [L.W, -r - 1, Z_FRONT], [L.W, -r, Z_FRONT], [0, -r, Z_FRONT], [0, -r - 1, L.W, -r]);
     const mk = (qs, map, uvAxis) => {
       const pos = [], uv = [], idx = []; let n = 0;
       for (const [a, b, c, d, u] of qs) { pos.push(...a, ...b, ...c, ...d); const [u0, v0, u1, v1] = u; uv.push(u0, v0, u1, v0, u1, v1, u0, v1); idx.push(n, n + 1, n + 2, n, n + 2, n + 3); n += 4; }
@@ -620,6 +624,10 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
       const glit = new THREE.Mesh(new THREE.PlaneGeometry(4.5, wl), new THREE.MeshBasicMaterial({ map: gl2, alphaMap: glowStrip, color: mood.dusk > 0.5 ? '#d8884a' : '#d8cfa8', transparent: true, opacity: 0.22 + mood.dusk * 0.18, depthWrite: false, blending: THREE.AdditiveBlending }));
       glit.rotation.x = -Math.PI / 2; glit.position.set(Math.max(c0 + 3, Math.min(-20 + mood.sun[0] * (L.W + 40), c1 - 3)), WATER_Y + 0.05, ZN - wl / 2); root.add(glit);
       // 原本前面一片直立的水體在畫面下緣接出一條硬邊；水面已經鋪到鏡頭前面，看不到水體的切面，拿掉
+      { // 12/25 檢討會：水面底下、運河兩側是空的，鏡頭到兩岸時從畫面下角看得到場景外 → 水面底下加一塊深色水體，兩側是石砌岸壁
+        const dep = ZN - (Z_BACK - 16.3), deep = new THREE.Color(waterNear()).multiplyScalar(0.55), st = stoneTex.clone(); st.repeat.set(dep / 4, 1.6); st.needsUpdate = true;
+        const bank = new THREE.MeshLambertMaterial({ map: st, color: '#cdbb9c', side: THREE.DoubleSide }), wm2 = new THREE.MeshBasicMaterial({ color: deep });
+        const body = new THREE.Mesh(new THREE.BoxGeometry(ww, 7, dep), [bank, bank, wm2, wm2, wm2, wm2]); body.position.set((c0 + c1) / 2, WATER_Y - 0.04 - 3.5, ZN - dep / 2); root.add(body); }
       P.water = { surf, base: Float32Array.from(sg.attributes.position.array) };
     }
     if (L.gate.length) {   // 柵門：一整排石柱，最下面是兩扇木門；天秤平了整排沉下去
@@ -838,12 +846,13 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
       if (x > 0 && x < W) pill(Math.max(fs * 6 + sL, Math.min(W - fs * 6 - sR, x)), y, txt, noLamp || full ? '#e8a93a' : a >= n ? '#3aa76d' : '#fff8eae6', '#3a2410'); }
     // 天秤：秤盤上的人數、還要幾個人、站穩的進度
     if (L.panL.length && L.panR.length) { const l = G.balL || 0, r = G.balR || 0, n = G.players.length, K = SG.keys;
-      const pos = (zone) => { const [x0, y] = toScreen(zone[0].x + zone.length / 2, -12.6, Z_FRONT); return [Math.max(fs * 4 + sL, Math.min(W - fs * 4 - sR, x0)), y]; };
+      const pos = (zone) => { const [x0, y] = toScreen(zone[0].x + zone.length / 2, -12.6, Z_FRONT); return [Math.max(fs * 4 + sL, Math.min(W - fs * 4 - sR, x0)), Math.min(y, H - fs * 1.4 - fs * 1.7 - 8)]; };   // 12/25 驗收：兩行字都留在畫面內，也不壓到右下角的版本字
       const hid = ([x, y]) => K && x + fs * 4 > K.l && y + fs * 2.8 > K.t, PL = pos(L.panL), PR = pos(L.panR);
       const hintOf = (me, other) => n <= 1 ? (me + other === 0 ? '站上一個秤盤' : '') : me === 0 && other === 0 ? '站上來' : me < other ? `還要 ${other - me} 人` : me > other ? `多 ${me - other} 人` : '剛好！';
       const colOf = (me, other) => me < other || (me === 0 && other === 0) ? '#e8a93a' : me > other ? '#d9534f' : '#3aa76d';
-      if (hid(PR) || hid(PL)) {   // 手機橫拿：有一邊秤盤被右手按鍵蓋住，兩邊的人數合在看得到的那一邊說
-        const [x, y] = hid(PL) ? PR : PL; pill(x, y, `左邊 ${l} 人・右邊 ${r} 人`, '#fff8eae6', '#3a2a1c');
+      const near = Math.abs(PL[0] - PR[0]) < fs * 9;   // 12/25 檢討會：兩個秤盤都在畫面外時，字被擠到同一個邊邊疊在一起
+      if (hid(PR) || hid(PL) || near) {   // 手機橫拿：有一邊秤盤被右手按鍵蓋住，兩邊的人數合在看得到的那一邊說
+        const [x0, y] = hid(PL) ? PR : PL, x = Math.max(fs * 6.5 + sL, Math.min(W - fs * 6.5 - sR, x0)); pill(x, y, `左邊 ${l} 人・右邊 ${r} 人`, '#fff8eae6', '#3a2a1c');   // 合併的字比較長：離左右邊緣再多留一點，不切到
         if (!G.gateOpen) { const txt = n <= 1 ? (l + r === 0 ? '站上一個秤盤' : '') : l + r === 0 ? '站上秤盤' : l < r ? `左邊還要 ${r - l} 人` : l > r ? `右邊還要 ${l - r} 人` : '剛好！'; if (txt) pill(x, y + fs * 1.4, txt, l === r && l > 0 ? '#3aa76d' : '#e8a93a', '#fff'); }
       } else for (const [[x, y], me, other] of [[PL, l, r], [PR, r, l]]) {
         pill(x, y, `秤盤上 ${me} 人`, '#fff8eae6', '#3a2a1c');   // 人數放在秤盤前緣，不壓在人偶臉上；秤盤在畫面邊邊也不切掉字
@@ -919,7 +928,7 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
   }
   return {
     resize(w, h) { W = w; H = h; camera.aspect = w / h; camera.updateProjectionMatrix(); R.setSize(w, h, false); },   // 疊字的 2D 畫布由呼叫端管大小和縮放
-    draw, lobby, stats, scene, camera, get cam() { return cam; }, lock(c) { locked = c; },
+    draw, lobby, stats, scene, camera, get cam() { return cam; }, lock(c) { locked = c; }, snap() { cam.set = false; },
   };
 }
 
