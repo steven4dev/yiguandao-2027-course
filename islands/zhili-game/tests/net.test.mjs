@@ -1,0 +1,4 @@
+// 安全：正式網站不能用網址參數把英雄榜伺服器換掉（不然登入憑證會送到別人那裡）。node tests/net.test.mjs
+import fs from 'fs'; const src = fs.readFileSync(new URL('../net.js', import.meta.url), 'utf8'), l1 = src.split('\n').find((x) => x.startsWith('const LOCAL')), l2 = src.split('\n').find((x) => x.startsWith('export const API')).replace('export ', '');
+const at = (hostname, search) => new Function('location', `${l1}\n${l2}\nreturn API;`)({ hostname, search }); let bad = 0; const ok = (c, t) => { if (!c) bad++; console.log((c ? '✅ ' : '❌ ') + t); };
+ok(at('steven4dev.github.io', '?api=https://evil.example') === 'https://zhili-board.yiguandao2027.workers.dev', '正式網站：帶 ?api= 也只連正式伺服器'); ok(at('localhost', '?api=http://localhost:9') === 'http://localhost:9' && at('localhost', '') === 'http://localhost:8792', '本機：可以換'); process.exitCode = bad ? 1 : 0;
