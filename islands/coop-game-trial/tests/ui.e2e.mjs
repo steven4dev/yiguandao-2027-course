@@ -17,7 +17,7 @@ const vis = (pg, s) => pg.evaluate((s) => { const e = document.querySelector(s);
 const hit = (pg, s) => pg.evaluate((s) => { const e = document.querySelector(s); if (!e) return false; const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; const t = document.elementFromPoint(x, y); return !!t && (t === e || e.contains(t)); }, s);   // 按鈕中心沒被別的東西蓋住
 const page = (pg) => pg.evaluate(() => window.__coop.page);
 
-for (const [mode, q] of [['2D', ''], ['3D', '?3d=1&keep3d=1']]) {
+for (const [mode, q] of [['3D', '?keep3d=1'], ['簡易畫面（開不了 3D 時）', '?2d=1']]) {   // 12/25 只要 3D：預設就是 3D；?2d=1 只用來檢查退回時的畫面
   // ── 投影／平板：第一頁 → 多人 → QR 頁 → 返回 → 再按多人 → 開始 → 玩 → 回大廳
   for (const vp of [{ width: 1920, height: 1080 }, { width: 1024, height: 768 }]) {
     const tag = `${mode} ${vp.width}×${vp.height}`, pg = await open(q, vp);
@@ -83,7 +83,28 @@ for (const [mode, q] of [['2D', ''], ['3D', '?3d=1&keep3d=1']]) {
   ok(st.code === '4827' && st.name === '阿明' && st.err !== '', `掃 QR 的網址（pad.html?c=場次碼）帶入場次碼和記住的暱稱，馬上去連線（這台測試機沒網路，所以顯示：${st.err}）`); await pg.close(); }
 for (const [u, sel] of [['', '#bMulti'], ['pad.html', '#code']]) { const pg = await open(u, { width: 402, height: 680 }, true); await pg.waitForTimeout(300);   // 手機上點兩下不要放大網頁（12/24）
   const ta = await pg.evaluate((s) => ({ b: getComputedStyle(document.body).touchAction, e: getComputedStyle(document.querySelector(s)).touchAction, v: document.querySelector('meta[name=viewport]').content }), sel);
-  ok(ta.b === 'manipulation' && ta.e === 'manipulation' && /user-scalable=no/.test(ta.v), `${u || '主畫面'} 點兩下不會放大網頁（touch-action ${ta.b}／${ta.e}）`); await pg.close(); }
+  ok(ta.b === 'none' && ta.e === 'none' && /user-scalable=no/.test(ta.v), `${u || '主畫面'} 整頁 touch-action: none（${ta.b}／${ta.e}）`);
+  // 點兩下：第二下 touchend 被擋掉（不放大），按鈕照樣有反應
+  const r = await pg.evaluate((s) => { const el = document.querySelector(s), bb = el.getBoundingClientRect(), x = bb.left + bb.width / 2, y = bb.top + bb.height / 2; let clicks = 0; el.addEventListener('click', () => clicks++);
+    const te = () => { const t = new Touch({ identifier: 1, target: el, clientX: x, clientY: y }); const ev = new TouchEvent('touchend', { bubbles: true, cancelable: true, touches: [], changedTouches: [t] }); el.dispatchEvent(ev); return ev.defaultPrevented; };
+    const p1 = te(); const p2 = te(); const g = new Event('gesturestart', { cancelable: true }); document.dispatchEvent(g); return { p1, p2, clicks, g: g.defaultPrevented }; }, u ? '#start' : sel);   // 搖桿頁測「加入」鈕（輸入框本來就不攔，打字照常）
+  ok(!r.p1 && r.p2 && r.g && r.clicks === 1, `${u || '主畫面'} 第二下被擋掉不放大、兩指縮放擋掉、按鈕補一次點擊（${JSON.stringify(r)}）`); await pg.close(); }
+{ const pg = await open('', { width: 874, height: 402 }, true); await pg.waitForTimeout(1500);
+  ok(await pg.evaluate(() => document.body.classList.contains('l3d') && !!window.__coop.R3), '不加參數打開就是 3D（iPhone 橫拿 874×402）'); await pg.close(); }
+{ const pg = await b.newPage({ viewport: { width: 874, height: 402 }, isMobile: true, hasTouch: true });
+  await pg.route(/three@0\.160\.0/, (r) => r.abort()); await pg.route(/naikaifont|workers\.dev|fonts\.g/, (r) => r.abort());
+  await pg.goto(BASE, { waitUntil: 'load' }); await pg.waitForTimeout(1500);
+  const n = await pg.evaluate(() => { const e = document.getElementById('note3d'); return e ? e.textContent : ''; });
+  ok(/簡易畫面/.test(n) && await vis(pg, '#note3d') && await vis(pg, '#bMulti') && !await pg.evaluate(() => document.body.classList.contains('l3d')), `three.js 載不到：上方說明「${n}」，第一頁照樣能按`); await pg.close(); }
+{ const pg = await b.newPage({ viewport: { width: 874, height: 402 }, isMobile: true, hasTouch: true });
+  await pg.addInitScript(() => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return /webgl/.test(t) ? null : g.call(this, t, ...a); }; });
+  if (process.env.THREE) await pg.route(/three@0\.160\.0\/build\/three\.module\.js/, (r) => r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(process.env.THREE) }));
+  await pg.route(/naikaifont|workers\.dev|fonts\.g/, (r) => r.abort());
+  await pg.goto(BASE, { waitUntil: 'load' }); await pg.waitForTimeout(1500);
+  const n = await pg.evaluate(() => { const e = document.getElementById('note3d'); return e ? e.textContent : ''; });
+  ok(/簡易畫面/.test(n) && await vis(pg, '#bSolo'), `裝置沒有 WebGL：上方說明「${n}」，第一頁照樣能按`);
+  await pg.click('#bSolo'); await pg.waitForTimeout(800);
+  ok(await pg.evaluate(() => !!window.__coop.G.L), '沒有 WebGL 也能開始玩（簡易畫面）'); await pg.close(); }
 for (const q of ['?3d=1', '?fps=1', '?low=1', '?3d=1&low=1']) { const pg = await open(q, { width: 1280, height: 720 }); await pg.waitForTimeout(500);
   ok(pg.errs.length === 0 && await vis(pg, '#bMulti'), `舊網址 ${q} 打得開、第一頁正常`); await pg.close(); }
 await b.close();

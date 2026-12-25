@@ -9,8 +9,9 @@
 <meta property="og:title" content="同心島・薪火相傳｜全真群島">
 <meta property="og:description" content="一台主畫面＋每人一支手機當搖桿，搭人梯、推大石、接力傳燈，一個都不能少。">
 <style>
-  /* 手機上點兩下不要放大網頁（Steven 12/24）：iOS Safari 不理 user-scalable=no，要靠 touch-action: manipulation 關掉點兩下放大；搖桿區自己設 none */
-  html, body, * { touch-action: manipulation; }
+  /* 手機上點兩下不要放大網頁：iOS Safari 不理 user-scalable=no，12/25 真 iPhone 上 manipulation 也擋不住 → 整頁 none（點按照常、不能拖動縮放），要捲動的面板留 pan-y；另有下面的 touchend 攔截 */
+  html, body, * { touch-action: none; }
+  #settings .pn, #help, .scroll { touch-action: pan-y; }
   :root { --ink: #3a2a1c; --paper: #fff8ea; --gold: #e8a93a; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #f6e7c8; color: var(--ink); font-family: -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
@@ -425,10 +426,33 @@ $('#bFull').addEventListener('click', () => { const d = document.documentElement
 /* ───── 聲音（自己合成，不用音檔） ───── */
 const audio = (() => {
   let ac = null, on = true; try { on = localStorage.getItem('coop-snd') !== '0'; } catch (e) {}
-  const ctx = () => { if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (A) ac = new A(); } return ac; };
+  // iPhone：靜音鍵也聽得到（新版 Safari 可宣告是「播放」）；要在手勢裡真的播一個極短的無聲片段才算解鎖（照心魔島 islands/xinmo-game 的做法）
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+  const unlock = (a) => { try { const src = a.createBufferSource(); src.buffer = a.createBuffer(1, 1, 22050); src.connect(a.destination); src.start(0); } catch (e) {} };
+  let stale = false, armed = false;
+  const ctx = () => { if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (A) { try { ac = new A(); } catch (e) { return null; } const me = ac; unlock(me); me.addEventListener('statechange', () => { if (me === ac && me.state !== 'running' && !document.hidden) arm(); }); try { mus.next = me.currentTime + 0.05; } catch (e) {} /* 換新引擎時背景音樂接著新的時間軸 */ } } return ac; };
+  const WAKE = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'];
+  // 切到別的 App 再回來後的第一次點擊：iPhone 有時回報「正在播放」實際卻沒聲音，單純 resume() 救不回來，把聲音引擎整個換新
+  function wake(e) {
+    if (e && e.type === 'pointerdown' && e.pointerType !== 'mouse') return;   // 觸控要等 touchend 才算手勢
+    if (stale) { stale = false; const old = ac; ac = null; try { old && old.close().catch(() => {}); } catch (err) {} }
+    const a = ctx(); if (!a) return;
+    if (a.state !== 'running') { unlock(a); a.resume().catch(() => {}); }
+    const done = () => { if (ac && ac.state === 'running' && !stale) { WAKE.forEach((ev) => removeEventListener(ev, wake, true)); armed = false; } };
+    if (a.state === 'running') done(); else a.resume().then(done, () => {});
+  }
+  function arm() { if (armed) return; armed = true; WAKE.forEach((ev) => addEventListener(ev, wake, true)); }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { if (ac) { ac.suspend().catch(() => {}); stale = true; } }
+    else if (ac) { ac.resume().catch(() => {}); armed = false; arm(); }   // 就算回報「正在播放」，也等下一次點擊重建一次
+  });
+  const back = () => { if (ac && !document.hidden && ac.state !== 'running') { arm(); ac.resume().catch(() => {}); } };
+  addEventListener('pageshow', back); addEventListener('focus', back);
+  arm();   // 第一次點畫面就解鎖（原本 once:true 只試一次）
   const tone = (f, t0, dur, type = 'triangle', vol = 0.12) => { const a = ctx(); if (!a || !on) return; const o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, a.currentTime + t0); g.gain.linearRampToValueAtTime(vol, a.currentTime + t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + t0 + dur); o.connect(g).connect(a.destination); o.start(a.currentTime + t0); o.stop(a.currentTime + t0 + dur + 0.05); };
   const A = {
-    resume() { const a = ctx(); if (a && a.state === 'suspended') a.resume(); },
+    resume() { const a = ctx(); if (a && a.state !== 'running') { unlock(a); a.resume().catch(() => {}); } },   // iPhone 切回來可能是 'interrupted'，不只 'suspended'
+    get state() { return ac ? ac.state + (stale ? '*' : '') : 'none'; },
     get on() { return on; }, toggle() { on = !on; try { localStorage.setItem('coop-snd', on ? '1' : '0'); } catch (e) {} return on; },
     jump: () => tone(520, 0, 0.12, 'square', 0.04),
     pick: () => { tone(660, 0, 0.15); tone(990, 0.08, 0.2); },
@@ -472,7 +496,6 @@ $('#bSnd').addEventListener('click', () => { $('#bSnd').textContent = audio.togg
 $('#bMus').addEventListener('click', () => { const on = audio.toggleMusic(); $('#bMus').style.opacity = on ? '' : '0.4'; if (on) audio.music(); });
 if (!audio.musOn) $('#bMus').style.opacity = '0.4';
 if (!audio.on) $('#bSnd').textContent = '🔇';
-addEventListener('pointerdown', () => audio.resume(), { once: true });
 document.addEventListener('visibilitychange', () => { if (document.hidden) audio.stopMusic(); else if (phase === 'play' || phase === 'clear') audio.music(); });
 
 /* ───── 事件：音效、橫幅、手機震動 ───── */
@@ -563,18 +586,34 @@ function lobby2D() {   // 2D 的兩頁也畫門前的人偶：第一頁兩隻裝
   return { list, xC: innerWidth / 2, gy: feet, townY: feet - innerHeight / 14 * 0.55, maxW: innerWidth * 0.7, tags: false, empty: '' };
 }
 const R = createRenderer(cx, G, { nameOf, colorOf: (id) => { const s = seats.get(id); return s && s.color; }, isOff: (id) => { const s = seats.get(id); return !!s && !s.on; }, view: viewOpt, lobbyDolls: () => lobby2D() });
-/* 3D 畫面（打樣）：網址加 ?3d=1 才開；舊手機（LOW）或開不了 WebGL 就照舊用 2D。玩法、碰撞完全一樣，只換畫面。 */
-let R3 = null, gc = null;
-if (QS.has('3d') && !LOW) (async () => {
+/* 畫面一律用 3D（12/25 Steven：「之後只要3D，2D可以丟掉」）：畫面上不再有 2D 的入口，?3d=1 舊網址照樣打得開。
+   裝置開不了 3D（沒有 WebGL、three.js 載不到、顯示卡掉線、太吃力）才退回簡易畫面，並在上方說一句清楚的話，不留空白畫面。
+   ?2d=1 只給測試用（檢查退回時的畫面）。玩法、碰撞完全一樣，只換畫面。 */
+let R3 = null, gc = null, r3st = QS.has('2d') ? 'off' : 'loading';
+function note3d(msg) {
+  let el = document.getElementById('note3d');
+  if (!el) { el = document.createElement('div'); el.id = 'note3d'; el.setAttribute('role', 'status'); el.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 10px);transform:translateX(-50%);z-index:60;max-width:min(92vw,560px);padding:10px 18px;border-radius:14px;background:rgba(58,42,28,.92);color:#fff3dc;font:700 16px/1.45 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;text-align:center;box-shadow:0 4px 14px rgba(0,0,0,.25);pointer-events:none;transition:opacity .4s'; document.body.append(el); }
+  el.textContent = msg; el.style.opacity = '1'; clearTimeout(note3d.t); note3d.t = setTimeout(() => { el.style.opacity = '0'; clearInterval(note3d.iv); }, 9000);
+  const place = () => {   // 遊戲中放下面正中間（搖桿和按鍵中間的空位），不蓋上方的關卡名、指令鍵、提示；直拿的第一頁放在島名下面
+    const play = document.body.classList.contains('playing'), port = innerHeight > innerWidth;
+    el.style.top = play ? 'auto' : port ? 'calc(env(safe-area-inset-top,0px) + 30vh)' : 'calc(env(safe-area-inset-top,0px) + 10px)';
+    el.style.bottom = play ? 'calc(env(safe-area-inset-bottom,0px) + 12px)' : 'auto';
+    el.style.maxWidth = play ? 'min(48vw,460px)' : 'min(92vw,560px)'; el.style.fontSize = play && innerHeight < 500 ? '14px' : '16px';
+  };
+  place(); clearInterval(note3d.iv); note3d.iv = setInterval(place, 500);
+}
+function drop3d(msg) { R3 = null; r3st = 'failed'; if (gc) gc.style.display = 'none'; document.body.classList.remove('l3d'); note3d(msg); console.warn(msg); }
+setTimeout(() => { if (r3st === 'loading') { r3st = 'slow'; note3d('3D 畫面還在載入，先用簡易畫面；網路順了會自動換成 3D。'); } }, 12000);   // 網路太慢：先讓人玩，不要一直空白
+if (r3st !== 'off') (async () => {
   try {
     const THREE = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
     const { createRenderer3D } = await import('./render3d.js');
     gc = document.createElement('canvas'); gc.id = 'gl'; gc.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;display:none'; cv.before(gc);
     cv.style.position = 'fixed'; cv.style.inset = '0'; cv.style.zIndex = '1';
     R3 = createRenderer3D(THREE, gc, cx, G, { nameOf, colorOf: (id) => { const s = seats.get(id); return s && s.color; }, isOff: (id) => { const s = seats.get(id); return !!s && !s.on; }, view: viewOpt });
-    gc.addEventListener('webglcontextlost', () => { R3 = null; gc.style.display = 'none'; document.body.classList.remove('l3d'); });   // 顯示卡撐不住：馬上退回 2D
-    document.body.classList.add('l3d'); resize();
-  } catch (e) { console.warn('3D 開不了，用 2D 畫面', e); document.body.classList.remove('l3d'); R3 = null; if (gc) gc.style.display = 'none'; }
+    gc.addEventListener('webglcontextlost', () => drop3d('顯示卡撐不住 3D 畫面，先改用簡易畫面繼續玩。'));   // 顯示卡撐不住：馬上退回，遊戲不中斷
+    r3st = 'on'; document.body.classList.add('l3d'); resize();
+  } catch (e) { console.warn(e); drop3d(e && /webgl|context/i.test(String(e)) ? '這台裝置開不了 3D 畫面，先用簡易畫面玩。' : '3D 畫面載入失敗（可能是網路），先用簡易畫面玩；重新整理可以再試一次。'); }
 })();
 function resize() { layout(); { const ms = $('#multiSub'); if (ms) ms.textContent = SUBS.multi[isPhone() ? 1 : 0]; } DPR = Math.min(LOW ? 1.5 : 2, window.devicePixelRatio || 1); cv.width = innerWidth * DPR; cv.height = innerHeight * DPR; R.resize(innerWidth, innerHeight); if (R3) R3.resize(innerWidth, innerHeight); }
 addEventListener('resize', resize); resize();
@@ -589,7 +628,7 @@ if (FPS.on) { FPS.el = document.createElement('div'); FPS.el.style.cssText = 'po
 function meter(now, ms, playing) {
   FPS.n++; FPS.worst = Math.max(FPS.worst, ms); if (now - FPS.t0 < 1000) return;
   const fps = FPS.n * 1000 / (now - FPS.t0);
-  if (R3 && playing && !QS.has('keep3d')) { FPS.slow = fps < 24 ? FPS.slow + 1 : 0; if (FPS.slow >= 6) { R3 = null; if (gc) gc.style.display = 'none'; document.body.classList.remove('l3d'); FPS.last = '3D 太吃力，已改回 2D'; console.warn(FPS.last); } }
+  if (R3 && playing && !QS.has('keep3d')) { FPS.slow = fps < 24 ? FPS.slow + 1 : 0; if (FPS.slow >= 6) { FPS.last = '3D 太吃力，已改回簡易畫面'; drop3d('這台裝置跑 3D 太吃力，先改用簡易畫面玩。'); } }
   if (FPS.el) { const st = R3 && R3.stats ? R3.stats() : null; FPS.el.textContent = `${R3 && playing ? '3D' : '2D'}  ${fps.toFixed(0)} fps  最慢 ${FPS.worst.toFixed(0)} ms` + (st ? `\n三角形 ${(st.triangles / 1000).toFixed(0)}k  繪製 ${st.calls} 次` : '') + `\n${innerWidth}×${innerHeight} ×${DPR}` + (FPS.last ? `\n${FPS.last}` : ''); }
   FPS.n = 0; FPS.worst = 0; FPS.t0 = now;
 }
@@ -604,6 +643,7 @@ function frame(now) {
   else if (phase !== 'lobby' && G.L) { acc += dt; while (acc >= 1 / 60) { HELP.step(1 / 60); G.step(1 / 60); acc -= 1 / 60; } handleEvents(); }
   if (R3 && phase !== 'lobby' && G.L) { gc.style.display = ''; R3.draw(t, phase); }
   else if (R3 && R3.lobby && phase === 'lobby') { gc.style.display = ''; const [list, o] = lobbyScene(); R3.lobby(LOBBY_L, t, list, o); }   // 大廳也用 3D：門樓前集合
+  else if (r3st === 'loading') { if (gc) gc.style.display = 'none'; cx.clearRect(0, 0, innerWidth, innerHeight); }   // 3D 還在載入：先不畫簡易畫面，免得閃一下 2D 再跳 3D
   else { if (gc) gc.style.display = 'none'; R.draw(t, phase); }
 }
 /* 3D 大廳的鏡頭跟著哪一頁、哪種螢幕：卡片蓋住左邊多少就往左移多少，人偶和門樓一定露在卡片右邊。
@@ -628,6 +668,26 @@ function lobbyScene() {   // 橫的畫面：右邊是按鍵那一條（--pw）�
 function layoutLobby() { $('#rotS').textContent = seats.size > 1 ? '轉過來就開始，' + (humanCount() > 1 ? '大家一起玩' : '你和電腦夥伴一起玩') : '轉過來就開始'; }
 requestAnimationFrame(frame);
 window.__coop = { G, seats, NET, addSeat, dropSeat, show, get page() { return page; }, startGame, backToLobby, SAFE, get R3() { return R3; } };   // 給測試用
+</script>
+
+<script>
+/* 點兩下不要放大網頁（Steven 12/25 用真 iPhone 還是會放大：只靠 touch-action: manipulation 不夠）。
+   ① 300 毫秒內、位置接近的第二下 touchend 擋掉預設動作；被擋掉的那一下如果點在按鈕上，自己補一次 click，連點照樣有反應。
+   ② 兩指縮放（gesturestart）也擋掉。③ CSS：整頁 touch-action: none，只有要捲動的面板留 pan-y。輸入框不攔，打字照常。 */
+(() => {
+  let lt = -1e9, lx = 0, ly = 0;
+  document.addEventListener('touchend', (e) => {
+    if (e.touches.length || !e.changedTouches.length) return;
+    const t = e.changedTouches[0], now = e.timeStamp, near = now - lt < 300 && Math.hypot(t.clientX - lx, t.clientY - ly) < 40;
+    lt = now; lx = t.clientX; ly = t.clientY;
+    const tg = e.target && e.target.closest ? e.target : null;
+    if (!near || (tg && tg.closest('input, textarea, select, [contenteditable]'))) return;
+    e.preventDefault();
+    const b = tg && tg.closest('button, a, label, [role=button]');
+    if (b && !b.disabled) b.click();
+  }, { passive: false, capture: true });
+  for (const ev of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+})();
 </script>
 </body>
 </html>

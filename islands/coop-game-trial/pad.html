@@ -9,8 +9,9 @@
 <meta property="og:title" content="同心島・薪火相傳｜手機搖桿">
 <meta property="og:description" content="掃主畫面的 QR，手機就是搖桿，大家一起把心燈送到門口。">
 <style>
-  /* 手機上點兩下不要放大網頁（Steven 12/24）：iOS Safari 不理 user-scalable=no，要靠 touch-action: manipulation 關掉點兩下放大；搖桿區自己設 none */
-  html, body, * { touch-action: manipulation; }
+  /* 手機上點兩下不要放大網頁：iOS Safari 不理 user-scalable=no，12/25 真 iPhone 上 manipulation 也擋不住 → 整頁 none（點按照常、不能拖動縮放），要捲動的面板留 pan-y；另有下面的 touchend 攔截 */
+  html, body, * { touch-action: none; }
+  #settings .pn, #help, .scroll { touch-action: pan-y; }
   :root { --c: #ff8f6b; --bg: #e6d2ad; --ink: #3a2a1c; --stone: #d9bd92; --edge: #a98458; --deep: #8f6c45; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; background: linear-gradient(180deg, #f1e4c8, #dcc39b) fixed; color: var(--ink); font-family: -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; overflow: hidden; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -257,6 +258,26 @@ codeIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') nameIn.focus(
 nameIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
 $('#start').addEventListener('click', () => net && net.act('start'));
 $('#leave').addEventListener('click', () => { if (!net) return; net.leave(); net = null; padEl.classList.remove('on'); $('#join').style.display = 'flex'; $('#go').disabled = false; $('#err').textContent = '已離開'; });
+</script>
+
+<script>
+/* 點兩下不要放大網頁（Steven 12/25 用真 iPhone 還是會放大：只靠 touch-action: manipulation 不夠）。
+   ① 300 毫秒內、位置接近的第二下 touchend 擋掉預設動作；被擋掉的那一下如果點在按鈕上，自己補一次 click，連點照樣有反應。
+   ② 兩指縮放（gesturestart）也擋掉。③ CSS：整頁 touch-action: none，只有要捲動的面板留 pan-y。輸入框不攔，打字照常。 */
+(() => {
+  let lt = -1e9, lx = 0, ly = 0;
+  document.addEventListener('touchend', (e) => {
+    if (e.touches.length || !e.changedTouches.length) return;
+    const t = e.changedTouches[0], now = e.timeStamp, near = now - lt < 300 && Math.hypot(t.clientX - lx, t.clientY - ly) < 40;
+    lt = now; lx = t.clientX; ly = t.clientY;
+    const tg = e.target && e.target.closest ? e.target : null;
+    if (!near || (tg && tg.closest('input, textarea, select, [contenteditable]'))) return;
+    e.preventDefault();
+    const b = tg && tg.closest('button, a, label, [role=button]');
+    if (b && !b.disabled) b.click();
+  }, { passive: false, capture: true });
+  for (const ev of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+})();
 </script>
 </body>
 </html>
