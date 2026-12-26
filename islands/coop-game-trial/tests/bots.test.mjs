@@ -57,6 +57,19 @@ check('你在它下面跳，它會拉你一把', () => {
   for (let t = 0; t < 120; t++) { G.setInput('h1', (t % 30) < 10 ? BTN.J : 0); H.step(DT); G.step(DT); }
   assert.ok(h.y + h.h < 9.1, '要被拉上平台：' + h.y.toFixed(2));
 });
+check('12/26 跟不上會喊：你站上它跳不上去的高處，它喊你拉它；你走開它喊等等我', () => {
+  const { G, H, h, b } = setup(0, (G, h, b) => { h.x = 17.2; h.y = 8.2; b.x = 10; G.camX = 16; });
+  tick(G, H, 240); assert.equal(G.hints.b1, '按「動作」拉我上來！', '你站在邊邊：要叫你按動作拉它：' + G.hints.b1);
+  G.setInput('h1', BTN.A); H.step(DT); G.step(DT); G.setInput('h1', 0); tick(G, H, 40);
+  assert.ok(b.y + b.h < 9.1, '你按動作就把它拉上來：' + b.y.toFixed(2));
+  const s2 = setup(0, (G, h, b) => { h.x = 19.6; h.y = 8.2; b.x = 10; G.camX = 16; });
+  tick(s2.G, s2.H, 240); assert.equal(s2.G.hints.b1, '到邊邊按「動作」拉我上來', '你離邊邊太遠：要叫你走過來：' + s2.G.hints.b1);
+});
+check('12/26 跟得上就不喊：你在平地上走走停停，它一路跟著不出聲', () => {
+  const { G, H, h, b } = setup(0, (G, h, b) => { h.x = 3; b.x = 2; G.camX = 8; });
+  let said = 0; for (let t = 0; t < 600; t++) { G.setInput('h1', t % 120 < 50 && h.x < 12 ? BTN.R : 0); H.step(DT); G.step(DT); if (G.hints.b1 && /等等|拉我/.test(G.hints.b1)) said++; }
+  assert.equal(said, 0, '跟得上的時候不要喊'); assert.ok(Math.abs(cx(b) - cx(h)) < 2.4, '要跟在你旁邊：' + cx(b).toFixed(2) + ' / ' + cx(h).toFixed(2));
+});
 console.log(fails ? `\n${fails} 項失敗` : '\n全部通過');
 process.exit(fails ? 1 : 0);
 }

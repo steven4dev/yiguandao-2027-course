@@ -100,6 +100,18 @@ export function createHelpers(G) {
     if (chain && side === chain.pushDir && safeAhead(b, chain.pushDir)) { press(b, chain.pushDir > 0 ? BTN.R : BTN.L); return; }
     const across = Math.abs(feet(h) - feet(b)) < 3.5 && (side > 0 ? cx(h) > cx(b) + 1.6 : cx(h) < cx(b) - 1.6);
     nav(b, tx, { tol: 0.25, cross: across });
+    waitCall(b, h);
+  }
+  /* 12/26 它跟不上（你在它跳不上去的高處、中間有關著的門或太寬的水）：停在原地超過 1.2 秒，就喊一聲讓你知道，不要默默留在後面 */
+  function waitCall(b, h) {
+    const m = M(b), far = Math.abs(cx(h) - cx(b)) > 2.3 || feet(b) - feet(h) > 0.6;
+    if (!far || !b.ground || m.air || b.pull) { m.waitT = 0; return; }
+    if (Math.abs(b.x - m.lastX) < 0.004) m.waitT = (m.waitT || 0) + 1 / 60; else m.waitT = Math.max(0, (m.waitT || 0) - 2 / 60);
+    m.callT = (m.callT || 0) - 1 / 60;
+    if (m.waitT < 1.2 || m.callT > 0) return;
+    const up = feet(b) - feet(h) > jumpH(b) - 0.15, pt = up && G.pullTargetOf(h);
+    say(b, pt && pt.q === b ? '按「動作」拉我上來！' : up ? '到邊邊按「動作」拉我上來' : '等等我，我過不去', 3);
+    m.callT = 7;
   }
   function stay(b) { const m = M(b); nav(b, m.x, { tol: 0.12, cross: true, climb: true }); }
   function catchLamp(b, h) {
