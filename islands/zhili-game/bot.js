@@ -15,7 +15,7 @@ export function target(C, S) {   // 現在該去哪裡：{x, lamp}
 function value(C, S, S0, g, dt) {
   let v = 0; for (const e of S.log) { if (e[0] === 'fall') v -= 400; else if (e[0] === 'hit') v -= 60; else if (e[0] === 'wrong') v -= 5000; else if (e[0] === 'miss' || e[0] === 'retry') v += 4; else if (e[0] === 'ans' && e[2] !== g.lamp) v -= 5000; else if (e[0] === 'right' || e[0] === 'ans') v += 60 - e.at * .25; else if (e[0] === 'count') v += e[3] > C.arenas[e[1]].need ? -5000 : 14 - e.at * .12; else if (e[0] === 'pass' || e[0] === 'done') v += 20 - e.at * .1; }
   const p = S.p; if (p.fall) v -= 400;
-  if (g.lamp !== undefined && S.log.every((e) => e[0] !== 'right' && e[0] !== 'ans')) { const q = lampPos(g.A, S.A[g.A.i], g.lamp, segClockOf(S, S.si)); let d = Math.abs(p.x - q.x); if (g.A.mode === 'flow' && !q.on) d = Math.abs(p.x - (g.A.x1 - 1.6)); v -= Math.max(0, d - .15) * 1.0; if (!p.on) v -= .15; }
+  if (g.lamp !== undefined && S.log.every((e) => e[0] !== 'right' && e[0] !== 'ans')) { const q = lampPos(g.A, S.A[g.A.i], g.lamp, segClockOf(S, S.si)); let d = Math.abs(p.x - q.x); v -= Math.max(0, d - .15) * 1.0; if (!p.on) v -= .15; }
   else v += (p.x - S0.p.x) * (g.x > S0.p.x ? 1 : -1);
   if (!p.on && p.y < -.3) v -= 60; if (p.cr >= 0) v -= .2;
   return v;

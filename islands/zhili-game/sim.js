@@ -3,7 +3,7 @@
 // 所以伺服器可以把整場重跑一次來驗證成績。
 import { text, G5, G3, G1, Q5, Q3 } from './data.js';
 
-export const HZ = 120, DT = 1 / HZ, SIM_VER = 2;
+export const HZ = 120, DT = 1 / HZ, SIM_VER = 3, COURSE = 's3';   // COURSE＝終章賽道，英雄榜和個人最佳都跟著它換
 export const BTN = { L: 1, R: 2, J: 4, D: 8 };
 export const PH = 1.46, PW = .84;              // 人偶碰撞高、寬：跟畫出來的人偶一樣大，看起來才不會穿進東西
 export const LAMP_UP = 2.7;                    // 心燈底部離腳下多高
@@ -11,9 +11,8 @@ export const SCROLL_Y = 5.3, BEAM_Y = 7.95;    // 名號捲軸底、橫樑高（
 // 要從燈的正下方頂到才算點：站定或慢慢跳，人和燈的中心差半格以內；跑著跳過去要對得更準才算。擦到只會把燈推開，不算
 export const HITW = .5, HITRUN = .24, SIDE = .34, FAST = 3.4;
 export const BREAK = 108;                      // 點錯：燈散成光點，這麼多步以後聚回來（0.9 秒），這段時間碰不到
-export const FS = 2.5;                         // 接句子：燈和燈的間隔
 // 題目場地寬度：燈愈多場地愈寬，燈和燈至少隔 2.4（手機直拿也看得到整個場地）；mg＝頭尾的燈離柱子多遠
-const roomy = (n, mode) => (mode === 'crumble' ? 12.2 : mode === 'flow' ? 11.4 : n >= 5 ? 11.7 : 10.4), mgOf = (mode) => (mode === 'crumble' ? 1.3 : 1.05);
+const roomy = (n, mode) => (mode === 'crumble' ? 12.2 : n >= 5 ? 11.7 : 10.4), mgOf = (mode) => (mode === 'crumble' ? 1.3 : 1.05);
 const RUN = 6.8, ACC = 62, AIR = 44, FRI = 74, JV = 13.2, GUP = 36, GDN = 46, CUT = 5, VMAX = 19;
 const COLUP = .3, LEDGE = .24, COY = 11, BUF = 14, STUN = 54, INV = 130, FALL = 96, STOMP = 9.5, SPRING = 17.6;
 
@@ -32,17 +31,6 @@ function fairSlots(k, n, xs, w, r) {
   rec([], 0);
   let best = null, bc = 0; for (const [c, l] of byCost) if (!best || l.length > best.length || (l.length === best.length && c < bc)) { best = l; bc = c; }
   return best[Math.floor(r() * best.length)];
-}
-
-// 接句子（燈會飄）：算一個跑者照順序全部點到要幾秒，只留跟固定基準差不多的排列
-function flowCost(place, n, w, v) {
-  const loop = Math.max(n * FS, w + 1.2), off = (i) => i * loop / n + 1.5; let t = 0, x = 0;
-  for (const i of place) { for (let k = 0; k < 900; k++) { const d = mod(off(i) - v * t, loop), lx = d - .6; if (d > 1.8 && d < w - .5 && Math.abs(lx - x) <= .3 + RUN * k / 30) { x = lx; break; } t += 1 / 30; } t += .4; }
-  return t + (w - x) / RUN;
-}
-function fairFlow(k, n, w, v, r) {
-  const base = rng(90001 + k * 31 + n * 7), all = Array.from({ length: n }, (_, i) => i), c = []; for (let i = 0; i < 81; i++) c.push(flowCost(shuffle(all, base).slice(0, k), n, w, v)); c.sort((a, b) => a - b); const T = c[34];
-  let best = null, bd = 9; for (let i = 0; i < 60; i++) { const p = shuffle(all, r).slice(0, k), d = Math.abs(flowCost(p, n, w, v) - T); if (d < bd) { bd = d; best = p; } if (d < .12) break; } return best;
 }
 
 // ───────── 關卡 ─────────
@@ -129,15 +117,14 @@ export function buildCourse({ ch = 1, hint = 0, seed = 1, gender = 'qian' }) {
     } else s.solids.push({ x0: X, x1: X + w, y1: 0, t: 'g' });
     A.lamps.forEach((l, i) => { l.dx = slot(i); l.y = (h[i] || 0) + LAMP_UP; });
     if (A.mode === 'lift') { A.lamps.forEach((l, i) => { l.y = 4.2; s.movers.push({ ax: 'y', x: X + l.dx - .75, w: 1.5, y: .15, amp: 1.2, per: 300, col: 1, ph: (i * 3 % 5) / 5 }); }); }
-    if (A.mode === 'flow') { A.loop = Math.max(n * FS, w + 1.2); A.v = o.v || 1.7; A.lamps.forEach((l, i) => { l.dx = i * A.loop / n + 1.5; }); }
-    if (hard && !o.foe && !o.hs && !o.cmd && (A.mode === 'flow' || A.kind === 'sort' || A.kind === 'pair' || A.kind === 'period')) o.foe = [2.2, w - 4, 2 + sect * .1];
+    if (hard && !o.foe && !o.hs && !o.cmd && (A.vow || A.kind === 'sort' || A.kind === 'pair' || A.kind === 'period')) o.foe = [2.2, w - 4, 2 + sect * .1];
     if (o.foe) s.foes.push({ id: L.nFoe++, x0: X + o.foe[0], amp: o.foe[1], y: o.foe[3] || 0, per: Math.round(2 * o.foe[1] / o.foe[2] * HZ), ph: 0, air: o.foe[3] ? 1 : 0 });
     s.x1 = X = X + w; return A;
   }
   // 照順序點：want＝要點的（順序），extra＝干擾；燈的位置隨機但路程相同
   function pick(want, extra, o = {}) {
     const all = want.length + extra.length, w = o.w || roomy(all, o.mode), mg = mgOf(o.mode), xs = []; for (let i = 0; i < all; i++) xs.push(all === 1 ? w / 2 : mg + i * (w - 2 * mg) / (all - 1));
-    const place = (o.mode === 'flow') ? fairFlow(want.length, all, w, o.v || 1.7, r) : fairSlots(want.length, all, xs, w, r);
+    const place = fairSlots(want.length, all, xs, w, r);
     const lamps = new Array(all).fill(null), ex = shuffle(extra, r); place.forEach((p, k) => { lamps[p] = { id: want[k] }; }); let e = 0; for (let i = 0; i < all; i++) if (!lamps[i]) lamps[i] = { id: ex[e++] };
     const A = arena({ kind: 'pick', lamps, steps: want.map((id) => ({ want: id, item: item(text(id), o.cat || 'name') })), ...o });
     if (A.mode === 'shuffle') {   // 先亮出來、收捲軸、交換：交換次數固定
@@ -168,11 +155,11 @@ export function buildCourse({ ch = 1, hint = 0, seed = 1, gender = 'qian' }) {
     },
     3() {
       cor(0); cmd(['guidu'], ['qi', 'zuoyi', 'kouqiu']);
-      const me = gender === 'kun' ? 'v1kun' : 'v1qian', ot = gender === 'kun' ? 'v1qian' : 'v1kun', F = { mode: 'flow', cat: 'vow' };
-      pick([me, 'v1b', 'v1c', 'v1d'], [ot], F); count(3, '第一句', 'v1'); cor(1);
-      pick(['v2a', 'v2b', 'v2c', 'v2d', 'v2e', 'v2f'], [], { ...F, v: 1.9 }); count(3, '第二句', 'v2'); cor(2);
-      pick(['v3a', 'v3b', 'v3c', 'v3d'], ['v2d'], { ...F, v: 2.1 }); count(10, '第三句', 'v3'); cor(3);
-      pick(['v4a', 'v4b', 'v4c'], ['v4x', 'v1c'], { ...F, v: 2.3 }); count(10, '第四句', 'v4');
+      const me = gender === 'kun' ? 'v1kun' : 'v1qian', ot = gender === 'kun' ? 'v1qian' : 'v1kun', F = { vow: 1, cat: 'vow' };   // 愿懺文的句子牌固定掛著，不飄、不洗牌（Steven 12/26）
+      pick([me, 'v1b', 'v1c', 'v1d'], [ot], { ...F, hs: [0, 0, .6, .6, 0] }); count(3, '第一句', 'v1'); cor(1);
+      pick(['v2a', 'v2b', 'v2c'], some(['v2d', 'v2e', 'v2f'], 2), F); pick(['v2d', 'v2e', 'v2f'], some(['v2a', 'v2b', 'v2c'], 2), { ...F, hs: [0, .6, 1.2, 1.2, .6] }); count(3, '第二句', 'v2'); cor(2);
+      pick(['v3a', 'v3b', 'v3c', 'v3d'], ['v2d'], { ...F, hs: [.6, .6, 0, .6, .6] }); count(10, '第三句', 'v3'); cor(3);
+      pick(['v4a', 'v4b', 'v4c'], ['v4x', 'v1c'], F); count(10, '第四句', 'v4');
     },
     4(final) {
       cor(0); cmd(['qi', 'zuoyi', 'gui', 'kouqiu'], ['zaikouqiu']);
@@ -228,7 +215,6 @@ export function foePos(f, c, o = { x: 0, y: 0 }) { const u = c + f.ph * f.per; o
 // 心燈位置與狀態：{x, y, on(可以點), slot}
 export function lampPos(A, a, i, c) {
   const l = A.lamps[i];
-  if (A.mode === 'flow') { const d = mod(l.dx - A.v * c * DT, A.loop); return { x: A.x0 - .6 + d, y: l.y, on: d > 1.5 && d < A.w - .3, d }; }
   if (A.mode === 'shuffle') {
     let sx = l.dx, sz = 0; const base = A.tShow + A.tRoll, k = c - base, pos = A.lamps.map((_, j) => j);
     if (k >= 0) { const n = Math.floor(k / A.tSwap); for (let q = 0; q < Math.min(n, A.swaps.length); q++) { const [u, v] = A.swaps[q]; const w = pos[u]; pos[u] = pos[v]; pos[v] = w; }
@@ -334,11 +320,11 @@ const mark = (S, it, ok) => { if (S.res[it] === 0) S.res[it] = ok ? 1 : 2; };
 function lamps(L, S, A, st, c, py) {
   const p = S.p;
   // 燈和繩子是實心的：人從旁邊碰到，燈會被推開一點，人也被擋下來，不會從燈中間穿過去
-  for (let i = 0; i < A.lamps.length; i++) { const l = A.lamps[i]; if (py + PH <= l.y + .12 || Math.abs(p.x - (A.x0 + l.dx)) > 30 || st.bk[i] > S.t || A.mode === 'flow' && (st.lit & (1 << i))) continue; const q = lampPos(A, st, i, c), dx = p.x - q.x; if (A.mode === 'flow' && !q.on || dx >= SIDE || dx <= -SIDE) continue; p.x = q.x + (dx >= 0 ? SIDE : -SIDE); if (p.vx * dx < 0) p.vx *= -.15; }
+  for (let i = 0; i < A.lamps.length; i++) { const l = A.lamps[i]; if (py + PH <= l.y + .12 || Math.abs(p.x - (A.x0 + l.dx)) > 30 || st.bk[i] > S.t) continue; const q = lampPos(A, st, i, c), dx = p.x - q.x; if (dx >= SIDE || dx <= -SIDE) continue; p.x = q.x + (dx >= 0 ? SIDE : -SIDE); if (p.vx * dx < 0) p.vx *= -.15; }
   if (p.vy <= 0) return;
   const h0 = py + PH, h1 = p.y + PH;
   for (let i = 0; i < A.lamps.length; i++) {
-    const lit = !A.reuse && A.kind !== 'count' && (st.lit & (1 << i)); if (st.bk[i] > S.t || lit && A.mode === 'flow') continue;
+    const lit = !A.reuse && A.kind !== 'count' && (st.lit & (1 << i)); if (st.bk[i] > S.t) continue;
     const q = lampPos(A, st, i, c); if (!q.on && A.mode !== 'shuffle' || Math.abs(p.x - q.x) > (Math.abs(p.vx) > FAST ? HITRUN : HITW) || h1 < q.y || h0 > q.y + .12) continue;
     p.y = q.y - PH; p.vy = -1.5; p.up = 0; if (st.done || lit || !q.on) { S.ev.push(['bump', A.i, i]); return; } const id = A.lamps[i].id;
     if (A.kind === 'count') { const add = id === 'ten' ? 10 : 1; st.count = Math.min(200, st.count + add); S.ev.push(['count', A.i, i, st.count]); return; }

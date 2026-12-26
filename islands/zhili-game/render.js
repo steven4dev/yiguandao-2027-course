@@ -250,10 +250,8 @@ if ((bi === 4 || bi === 6) && !LOW) for (let k = 0, n = len > 12 ? 2 : 1; k < n;
       const m = q.lamps[i], k = lampPos(a, st, i, c); m.g.position.x = k.x; m.g.position.z = k.z ? k.z * .9 : 0; let lit = !!(st.lit & (1 << i)); if (a.kind === 'count') lit = false; m.bt = Math.max(0, ((m.be || 0) - S.t) / HZ);
       let next = false; if (want && !lit) { if (a.kind === 'count') { const left = a.need - st.count; next = left > 0 && l.id === (left >= 10 ? 'ten' : 'one'); } else if (a.kind === 'period') next = !st.ans && l.id === want.want; else next = l.id === want.want; if (a.mode === 'shuffle' && c < a.tOpen) next = false; }
       const pulse = a.kind === 'count' && st.count && m.pc !== st.count && st.lastLamp === i; void pulse; m.body.material = lit ? lanternOn : lanternOff; m.glow.visible = lit || next || (m.fl || 0) > .05; if (m.fl) m.fl *= Math.exp(-dt * 7); m.glow.material.opacity = lit ? .85 : next ? .45 + .35 * Math.sin(t * 6) : Math.min(1, m.fl || 0); if ((m.fl || 0) > .3) m.body.material = lanternOn;
-      // 接句子：點過的那一段收起來；飄到場邊淡出
-      // 走進場地，捲軸才展開（看得遠的大螢幕也不能提早看題）；走過去就收起來，名號不會半截掛在畫面邊上；接句子的捲軸到場邊會收起來
+      // 走進場地，捲軸才展開（看得遠的大螢幕也不能提早看題）；走過去就收起來，名號不會半截掛在畫面邊上
       let roll = S.segT[a.seg] < 0 && !st.done || S.si > a.seg ? 0 : 1; m.sg.visible = true;
-      if (a.mode === 'flow') { const e = Math.min(1, Math.max(0, Math.min((k.d - .75) * 1.5, (a.w + .45 - k.d) * 1.5))); m.g.visible = !lit && e > .01; roll = Math.min(roll, e); m.body.scale.setScalar(Math.max(.05, Math.min(1, e * 1.6))); }
       if (a.mode === 'shuffle' && roll) { if (c > a.tShow) roll = Math.max(0, 1 - (c - a.tShow) / a.tRoll); if ((lit || st.done) && S.si <= a.seg) roll = 1; }
       m.roll += (roll - m.roll) * Math.min(1, dt * 14); const rr = Math.max(.02, m.roll); m.sm.scale.y = rr; m.rb.position.y = -m.H * rr; const sy = BEAM_Y - .22 - m.H * rr, ly = l.y + .88; m.cord.scale.y = sy - ly; m.cord.position.y = (sy + ly) / 2; m.pv.position.y = sy; m.hg.position.y = -sy;
       // 擦到：人把燈推開（燈不會穿過人），離開後自己晃回來；從下面頂到：往上跳一下

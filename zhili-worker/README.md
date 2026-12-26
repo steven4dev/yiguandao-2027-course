@@ -28,7 +28,7 @@ Cloudflare Worker + Durable Objects。遊戲在 `islands/zhili-game/`，部署�
 
 ## 管理
 - 拿掉某一筆：`/api/board` 回的 `p` 是公開代號，填進 `wrangler.toml` 的 `HIDE`（逗號分隔）再部署。
-- 終章的地形或規則改了：`sim.js` 的 `SIM_VER` 加一，`rules.js` 的 `COURSE` 換一個名字，新舊成績就不會混在同一張榜。
+- 終章的地形或規則改了：`sim.js` 的 `SIM_VER` 加一、`COURSE` 換一個名字，舊名字加進 `rules.js` 的 `PAST`，再用 `tests/pool.mjs` 重挑 `seeds.js`，新舊成績就不會混在同一張榜。
 
 ## 測試
 ```bash

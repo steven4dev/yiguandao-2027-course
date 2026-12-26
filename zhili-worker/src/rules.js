@@ -1,9 +1,9 @@
 // 英雄榜規則（伺服器和測試共用）
-import { replay, HZ, SIM_VER } from '../../islands/zhili-game/sim.js';
+import { replay, HZ, SIM_VER, COURSE } from '../../islands/zhili-game/sim.js';
 import { SEEDS } from '../../islands/zhili-game/seeds.js';
 import { ids, text } from '../../islands/zhili-game/data.js';
-export { SIM_VER, SEEDS };
-export const COURSE = 's2', PAST = ['s1'];   // 終章的賽道版本；賽道改了就換一個，新舊成績不混在一起。PAST＝以前的榜（留著不顯示）
+export { SIM_VER, SEEDS, COURSE };
+export const PAST = ['s1', 's2'];   // 終章的賽道版本；賽道改了就換一個，新舊成績不混在一起。PAST＝以前的榜（留著不顯示）
 export const COUNTDOWN = 3200, SLACK = 6000, LATE = 10 * 60e3, KEEP = 3600e3, MAXLOG = 200e3;
 
 // 檢查一場：伺服器把按鍵紀錄重跑一次，成績只看重跑的結果。

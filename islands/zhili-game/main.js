@@ -1,22 +1,22 @@
 // 禮節島：執禮之路・主程式：介面、操作、遊戲迴圈、成績
 import * as THREE from 'three';
-import { buildCourse, homeCourse, newState, step, score, packLog, lampPos, segClockOf, HZ, BTN, SIM_VER, cn } from './sim.js';
+import { buildCourse, homeCourse, newState, step, score, packLog, lampPos, segClockOf, HZ, BTN, SIM_VER, COURSE, cn } from './sim.js';
 import { createRenderer } from './render.js';
 import { createSfx } from './sfx.js';
 import { CHAPTERS, MNEMO, SCRIPT, text, chars, G5, G3, G1, Q5, Q3 } from './data.js';
 import * as net from './net.js';
 import { initAccount, onAccount, accountState, loginLine, logout } from '../account.js?v=261225';
 
-export const VER = 'v261225.4';
+export const VER = 'v261226.1';
 const $ = (s) => document.querySelector(s), Q = new URLSearchParams(location.search), esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const NUM = ['', '第一章', '第二章', '第三章', '第四章', '第五章', '第六章', '終章'], LV = ['自己來', '看口訣', '跟著唸'];
 const KEY = 'islands-zhili';
-const save = Object.assign({ v: 1, g: '', prog: {}, best: null, best2: null, plays: 0, ch: 1, lv: 2, snd: true, mus: true, rc: null }, (() => { try { const o = JSON.parse(localStorage.getItem(KEY)); return o && o.v === 1 ? o : {}; } catch (e) { return {}; } })());
+const save = Object.assign({ v: 1, g: '', prog: {}, best: null, pb: {}, plays: 0, ch: 1, lv: 2, snd: true, mus: true, rc: null }, (() => { try { const o = JSON.parse(localStorage.getItem(KEY)); return o && o.v === 1 ? o : {}; } catch (e) { return {}; } })());
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
 const sfx = createSfx(); sfx.setOn(save.snd); sfx.setMusic(save.mus);
 const fmt = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}.${String(Math.floor(ms % 1000)).padStart(3, '0')}`; };
 const passed = (ch, lv) => ((save.prog[ch] || 0) >> (2 - lv)) & 1;   // 第 0 位＝跟著唸、1＝看口訣、2＝自己來
-const pips = (ch) => (ch === 7 ? (save.best2 ? `<span class="stars">${fmt(save.best2)}</span>` : '') : `<i class="pips">${[2, 1, 0].map((l) => `<i class="${passed(ch, l) ? 'on' : ''}"></i>`).join('')}</i>`);
+const pips = (ch) => (ch === 7 ? (save.pb[COURSE] ? `<span class="stars">${fmt(save.pb[COURSE])}</span>` : '') : `<i class="pips">${[2, 1, 0].map((l) => `<i class="${passed(ch, l) ? 'on' : ''}"></i>`).join('')}</i>`);
 
 // ───────── 畫面 ─────────
 let R; const low = Q.has('low') || (navigator.deviceMemory && navigator.deviceMemory <= 2);
@@ -102,7 +102,7 @@ function recite(list) {
 // ───────── 英雄榜 ─────────
 $('#bBoard').onclick = () => { sfx.play('tap'); hall(); };
 async function hall() {
-  panel('英雄榜', '<p>讀取中</p>'); let d; try { d = await net.board(); } catch (e) { return panel('英雄榜', `<p>現在連不上英雄榜，等一下再試。</p>${save.best2 ? `<p>你的最佳：${fmt(save.best2)}</p>` : ''}`, [['再試一次', hall]]); }
+  panel('英雄榜', '<p>讀取中</p>'); let d; try { d = await net.board(); } catch (e) { return panel('英雄榜', `<p>現在連不上英雄榜，等一下再試。</p>${save.pb[COURSE] ? `<p>你的最佳：${fmt(save.pb[COURSE])}</p>` : ''}`, [['再試一次', hall]]); }
   const rows = d.top.map((r, i) => `<tr class="${r.me ? 'me' : ''}"><td>${i < 3 ? `<span class="t" style="background:${['#ffc83a', '#d5dbe6', '#e8a873'][i]}">${i + 1}</span>` : i + 1}</td><td>${esc(r.n)}</td><td>${fmt(r.ms)}</td></tr>`).join(''); const me = d.me;
   panel('英雄榜', `<p class="sm">終章全部答對的人，最快的排前面。</p>${rows ? `<table class="bd">${rows}</table>` : '<p>還沒有人滿分，第一個位置等你。</p>'}${me && me.rank > d.top.length ? `<p>你在第 ${me.rank} 名，${fmt(me.ms)}</p>` : ''}`, me ? [['改榜上名字', () => nameBox(me.n)], ['不要上榜', () => panel('不要上榜', '<p>會把你的名字和成績從榜上拿掉，之後再滿分可以重新上榜。</p>', [['拿掉', async () => { try { await net.leave(); } catch (e) { toast('沒有連上，再試一次'); } hall(); }], ['取消', hall, 'w']]), 'w']] : net.loggedIn() ? [] : [['用 LINE 登入', () => loginLine(), 'g']]);
 }
@@ -139,9 +139,9 @@ function askHTML() {
   if (A.kind === 'period') { const p = { zao: '早', wu: '午', wan: '晚' }[A.per]; return `現在是<span class="big">${p}獻香</span>，再叩求什麼？<br><span class="sub">${st.ans ? '已選「' + text(st.ans) + '」，往前走送出' : h === 2 ? (A.steps[0].want === 'none' ? '午不拜這一百叩首，直接往前走' : '老中大慈大悲　' + text(A.steps[0].want)) : h === 1 ? MNEMO.s6 : '不用點就直接往前走'}</span>`; }
   if (A.kind === 'sort') { const w = A.steps[Math.min(st.step, 2)]; return `<span class="big">${w.show}</span>　幾叩首？${h === 2 ? `<br><b>${text(w.want)}</b>` : ''}`; }
   if (A.kind === 'pair') { const w = A.steps[Math.min(st.step, 3)]; return `<span class="big">${w.show}</span>　後面接什麼？${h === 2 ? `<br><b>${text(w.want)}</b>` : ''}`; }
-  const lead = A.mode === 'shuffle' ? (c < A.tShow ? '記住位置' : c < A.tOpen ? '看好換到哪裡' : '照順序點亮') : A.cmd ? '照口令順序點亮' : A.mode === 'flow' ? '照句子順序接起來' : '照順序點亮';
+  const lead = A.mode === 'shuffle' ? (c < A.tShow ? '記住位置' : c < A.tOpen ? '看好換到哪裡' : '照順序點亮') : A.cmd ? '照口令順序點亮' : A.vow ? '照句子順序接起來' : '照順序點亮';
   if (h === 2) return `${A.steps.map((x, i) => (i < st.step ? `<s>${text(x.want)}</s>` : i === st.step ? `<b>${text(x.want)}</b>` : `<i class="nw">${keyed(x.want)}</i>`)).slice(Math.max(0, Math.min(st.step - 1, A.steps.length - 4))).slice(0, 4).join('　')}${A.mode === 'shuffle' ? `<br><span class="sub">${lead}</span>` : ''}`;
-  if (h === 1) { const g = GRP.find(([l]) => A.steps.some((x) => l.includes(x.want))); const m = A.cmd ? lead : g ? `<b>${MNEMO[g[1]]}</b>` : /^v/.test(A.steps[0].want) ? `<b>${chars(A.steps.find((x) => chars(x.want).some((z) => z.key))?.want || 'v4b').filter((z) => z.key).map((z) => z.ch).join('')}</b>` : lead; return m; }
+  if (h === 1) { const g = GRP.find(([l]) => A.steps.some((x) => l.includes(x.want))); const m = A.cmd ? lead : g ? `<b>${MNEMO[g[1]]}</b>` : /^v/.test(A.steps[0].want) ? `<b>${chars(A.steps.find((x) => chars(x.want).some((z) => z.key))?.want || '').filter((z) => z.key).map((z) => z.ch).join('')}</b>`.replace('<b></b>', lead) : lead; return m; }
   return lead;
 }
 // 背過的：照順序留在畫面上，走到下一段路也還在。只放已經點對的，沒點到的一律不寫，不會變成提示
@@ -180,7 +180,7 @@ function result() {
     const ok = o.hint === 2 || (o.hint === 1 ? r.pts >= 80 : r.perfect); if (ok) save.prog[o.ch] = (save.prog[o.ch] || 0) | (1 << (2 - o.hint)); const again = [o.hint === 0 && !ok ? '再來一次' : '再玩一次', () => { close(); start(o.ch, o.hint); }, 'w']; let nx; if (ok && o.hint > 0) { save.lv = o.hint - 1; nx = [`下一遍：${LV[save.lv]}`, () => { close(); start(o.ch, save.lv); }]; } else if (ok) { const n = [1, 2, 3, 4, 5, 6].find((c) => !passed(c, 0)); nx = n ? [`去${CHAPTERS[n - 1].name}`, () => { pickCh(n); close(); start(save.ch, save.lv); }] : ['挑戰終章', () => { pickCh(7); finalIntro(); }]; } store();
     return panel(ok ? (o.hint ? '走完了' : '這一段背熟了') : '差一點點', `<div class="scr2"><div><b>${r.pts}</b>分</div><div><b>${r.ok}／${r.n}</b>第一次就對</div></div>${list}${!ok ? `<p class="sm">${o.hint === 1 ? '80 分以上' : '全部第一次就對'}才算過這一遍。</p>` : ''}`, [...(nx ? [nx] : []), again, ['回首頁', home, 'w']], { noX: 1 });
   }
-  if (r.perfect && (!save.best2 || ms < save.best2)) save.best2 = ms; store();
+  if (r.perfect && (!save.pb[COURSE] || ms < save.pb[COURSE])) save.pb[COURSE] = ms; store();
   const head = `<div class="scr2"><div><b>${r.pts}</b>分</div><div><b>${fmt(ms)}</b>時間</div></div>${splits()}`, foot = [['再挑戰', () => { close(); start(7, 0); }, 'w'], ['回首頁', home, 'w']];
   if (!r.perfect) return panel('背完一遍了', `${head}<p>答對 ${r.ok}／${r.n}，全對才能上英雄榜。</p>${list}`, [['開口背', () => { home(); reciteIntro(); }], ...foot], { noX: 1 });
   if (!run) return panel('滿分', `${head}<p>這一場沒有連線，成績留在這支手機。</p>`, foot, { noX: 1 });
