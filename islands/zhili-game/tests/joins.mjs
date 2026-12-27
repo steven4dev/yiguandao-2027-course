@@ -1,5 +1,5 @@
 // 接合檢查：把每一段蓋出來的零件一件一件記下來，量零件之間的距離，找出沒有接到地面的（浮空）和不同東西互相穿過的
-// 要用瀏覽器跑：lib.mjs 在 /mnt/project-files/zhili/tools，複製到同一個資料夾再執行 node joins.mjs 章,章（0 是首頁）
+// 要用瀏覽器跑，第一次先照 lib.mjs 開頭裝套件：node joins.mjs 章,章（0 是首頁）
 import { browser, page } from './lib.mjs'; const chs = (process.argv[2] || '1,2,3,4,5,6').split(',').map(Number), verbose = process.argv[3];
 const b = await browser(), pg = await page(b, 300, 200, { dpr: .5 }); pg.on('pageerror', (e) => console.log('ERR', e.message)); await pg.goto('http://localhost:8765/islands/zhili-game/?seed=3'); await pg.waitForFunction('window.__zhili', null, { timeout: 40000 });
 const res = await pg.evaluate(async ([chs, verbose, SEED]) => {
