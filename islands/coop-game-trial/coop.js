@@ -3,7 +3,7 @@
    座標以「格」為單位，y 往下為正。每關 14 格高。
    按鍵位元：1 左、2 右、4 跳、8 動作（拿燈、傳燈、放燈） */
 
-export const VER = 'v261227.1';
+export const VER = 'v261227.2';
 export const MAXP = 6;
 export const BTN = { L: 1, R: 2, J: 4, A: 8 };
 export const PHYS = { g: 40, run: 6, jumpH: 2.5, lampJumpH: 1.3, maxFall: 22, pw: 0.8, ph: 0.8, reach: 3.2, pushSpeed: 2.2, boatSpeed: 2.6 };
@@ -317,7 +317,7 @@ export function createGame(opt = {}) {
     return hit;
   }
   function groundUnder(a) {   // 腳下踩著什麼（離 0.02 格內）
-    const probe = { x: a.x + 0.02, y: a.y + a.h, w: a.w - 0.04, h: 0.04 };
+    const probe = { x: a.x + 0.004, y: a.y + a.h, w: a.w - 0.008, h: 0.04 };   // 12/27：只有一點點腳尖踩在牆邊也算站著（原本內縮 0.02，踩邊邊 0.02 格內會卡在半空、不能跳）
     let best = null;
     for (const s of solidsNear(a, a)) if (s.kind !== 'rail' && overlap(probe, s) && Math.abs(s.y - (a.y + a.h)) < 0.05) { if (!best || s.kind !== 'tile') best = s; }
     return best;
@@ -380,8 +380,8 @@ export function createGame(opt = {}) {
         const d = Math.hypot(q.x - p.x, q.y - p.y); if (d > PHYS.reach) continue;
         const score = d - (q.y < p.y - 0.3 ? 1.5 : 0); if (score < bd) { bd = score; best = q; }
       }
-      // 12/25：附近沒有更高的人、又有人可以拉：先拉他上來（不會把燈往下傳）
-      if (!best || best.y > p.y + 0.6) { const pt = pullTarget(p); if (pt) { const q = pt.q; q.pull = { fx: q.x, fy: q.y, tx: pt.spot.x, ty: pt.spot.y, t: 0, by: p.id }; q.vx = 0; q.vy = 0; q.ground = null; st(p).pull++; emit('pull', { from: p.id, to: q.id }); return; } }
+      // 12/25：附近沒有更高的人、又有人可以拉：先拉他上來（不會把燈往下傳）；12/27：旁邊同一層的人也一樣，你按動作是要拉人，燈不會被旁邊的人拿走
+      if (!best || best.y > p.y - 0.3) { const pt = pullTarget(p); if (pt) { const q = pt.q; q.pull = { fx: q.x, fy: q.y, tx: pt.spot.x, ty: pt.spot.y, t: 0, by: p.id }; q.vx = 0; q.vy = 0; q.ground = null; st(p).pull++; emit('pull', { from: p.id, to: q.id }); return; } }
       if (best) { p.lamp = false; best.lamp = true; G.lamp.holder = best.id; G.lamp.handT = 0; st(p).pass++; G.call = null; emit('pass', { from: p.id, to: best.id }); }
       else {   // 附近沒有人可以接：燈留在手上（手滑不會把燈弄掉），改成「叫最近的夥伴回來接燈」
         let near = null, nd = 1e9; for (const q of G.players) if (q !== p) { const d = Math.hypot(q.x - p.x, q.y - p.y); if (d < nd) { nd = d; near = q; } }
@@ -399,7 +399,7 @@ export function createGame(opt = {}) {
   // 動作鍵現在按下去會做什麼（給手機搖桿和觸控鍵換大圖示用）：pass 傳燈、call 叫人回來接、pick 拿燈、none 沒事
   G.actionOf = (p) => {
     if (!p) return 'none';
-    if (p.lamp) { const near = G.players.filter((q) => q !== p && Math.hypot(q.x - p.x, q.y - p.y) <= PHYS.reach); if (near.every((q) => q.y > p.y + 0.6) && pullTarget(p)) return 'pull'; return near.length ? 'pass' : 'call'; }
+    if (p.lamp) { const near = G.players.filter((q) => q !== p && Math.hypot(q.x - p.x, q.y - p.y) <= PHYS.reach); if (near.every((q) => q.y > p.y - 0.3) && pullTarget(p)) return 'pull'; return near.length ? 'pass' : 'call'; }
     const l = G.lamp;
     if (l && l.holder == null && !l.gone && Math.hypot(l.x + l.w / 2 - (p.x + p.w / 2), l.y + l.h / 2 - (p.y + p.h / 2)) < 1.3) return 'pick';
     return pullTarget(p) ? 'pull' : 'none';

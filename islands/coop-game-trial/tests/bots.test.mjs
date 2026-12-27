@@ -37,11 +37,21 @@ check('你站著不動：它待在你旁邊，不會自己跑走', () => {
 });
 /* 12/27 Steven：「電腦很笨無法合作耶」。協調者：用「一個不按任何指揮鍵的新手」六關逐關走完 */
 const { runNewbie } = await import('./newbie.mjs');
-for (const nb of [1, 2]) check(`12/27 不按指揮鍵的新手＋${nb} 隻電腦：六關都過，卡住不超過 2 次、等電腦不超過 10 秒、不掉下去`, () => {
+for (const nb of [1, 2, 3]) check(`12/27 不按指揮鍵的新手＋${nb} 隻電腦：六關都過，卡住不超過 2 次、等電腦不超過 10 秒、不掉下去`, () => {
   const res = [];
   for (let lv = 0; lv < LEVELS.length; lv++) {
     const r = runNewbie(lv, nb, 120); res.push(`${lv + 1}關 ${r.ok ? Math.round(r.sec) + '秒' : '沒過'} 卡${r.stuck} 等${Math.round(r.waitBot)}秒`);
     assert.ok(r.ok, LEVELS[lv].name + ' 要過關'); assert.ok(r.stuck <= 2, LEVELS[lv].name + ' 卡住 ' + r.stuck + ' 次'); assert.ok(r.waitBot <= 10, LEVELS[lv].name + ' 等電腦 ' + r.waitBot.toFixed(1) + ' 秒'); assert.equal(r.deaths, 0, LEVELS[lv].name + ' 掉下去');
+  }
+  console.log('   ', res.join('、'));
+});
+/* 12/27 協調者：「猶豫的新手」（每 1～5 秒換狀態：七成照新手走，其他發呆、往左走、亂跳），配 1、2、3 隻，每關 6 個固定種子都要過 */
+for (const nb of [1, 2, 3]) check(`12/27 猶豫的新手＋${nb} 隻電腦：六關 × 6 個種子都過（240 秒內）`, () => {
+  const res = [];
+  for (let lv = 0; lv < LEVELS.length; lv++) {
+    const ts = [];
+    for (let k = 1; k <= 6; k++) { const r = runNewbie(lv, nb, 240, null, k * 7919); assert.ok(r.ok, `${LEVELS[lv].name} 種子 ${k} 要過關`); ts.push(Math.round(r.sec)); }
+    res.push(`${lv + 1}關 ${Math.min(...ts)}～${Math.max(...ts)}秒`);
   }
   console.log('   ', res.join('、'));
 });
