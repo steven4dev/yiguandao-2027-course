@@ -57,6 +57,55 @@ check('你在它下面跳，它會拉你一把', () => {
   for (let t = 0; t < 120; t++) { G.setInput('h1', (t % 30) < 10 ? BTN.J : 0); H.step(DT); G.step(DT); }
   assert.ok(h.y + h.h < 9.1, '要被拉上平台：' + h.y.toFixed(2));
 });
+check('12/26 跟不上會喊：你站上它跳不上去的高處，它喊你拉它；你走開它喊等等我', () => {
+  const { G, H, h, b } = setup(0, (G, h, b) => { h.x = 17.2; h.y = 8.2; b.x = 10; G.camX = 16; });
+  tick(G, H, 240); assert.equal(G.hints.b1, '按「動作」拉我上來！', '你站在邊邊：要叫你按動作拉它：' + G.hints.b1);
+  G.setInput('h1', BTN.A); H.step(DT); G.step(DT); G.setInput('h1', 0); tick(G, H, 40);
+  assert.ok(b.y + b.h < 9.1, '你按動作就把它拉上來：' + b.y.toFixed(2));
+  const s2 = setup(0, (G, h, b) => { h.x = 19.6; h.y = 8.2; b.x = 10; G.camX = 16; });
+  tick(s2.G, s2.H, 240); assert.equal(s2.G.hints.b1, '到邊邊按「動作」拉我上來', '你離邊邊太遠：要叫你走過來：' + s2.G.hints.b1);
+});
+check('12/26 跟得上就不喊：你在平地上走走停停（從頭走到 18 格），它一路跟著不出聲', () => {
+  const { G, H, h, b } = setup(4, (G, h, b) => { h.x = 3; b.x = 2; G.camX = 8; });
+  let said = 0, maxGap = 0; for (let t = 0; t < 900; t++) { G.setInput('h1', t % 120 < 70 && h.x < 18 ? BTN.R : 0); H.step(DT); G.step(DT); if (G.hints.b1 && /等等|拉我|跟我來/.test(G.hints.b1)) said++; if (t % 120 === 119) maxGap = Math.max(maxGap, Math.abs(cx(b) - cx(h))); }
+  assert.ok(h.x > 17.5 && G.deaths === 0, '你要真的走到 18 格：' + h.x.toFixed(2) + ' 摔' + G.deaths);
+  assert.equal(said, 0, '跟得上的時候不要喊'); assert.ok(maxGap < 2.4, '每次你停下來它都在你旁邊：最遠 ' + maxGap.toFixed(2));
+});
+/* 12/26 協調者驗收：「站這裡」當墊腳，你爬上去走開，它一句話也不說。六關都跑一次「先站這裡、再走開」 */
+const STAY = [   // 每關：它站的位置、你走開去的位置（x, 腳下那一格的 y）
+  [0, 16.2, [21.6, 9]], [1, 4.2, [10.6, 12]], [2, 6.2, [24.6, 4]], [3, 5.2, [16.6, 12]], [4, 3.2, [12.6, 12]], [5, 5.2, [8.6, 12]],
+];
+for (const [lv, sx, [hx, hr]] of STAY) check(`12/26 ${LEVELS[lv].name}：「站這裡」之後你走開，它會叫你（沒在幫忙才叫你按「跟我來」）`, () => {
+  const { G, H, h, b } = setup(lv, (G, h, b) => { h.x = sx; b.x = sx - 2; G.camX = sx + 4; });
+  tick(G, H, 90); H.command('stay', 'h1'); tick(G, H, 120);
+  h.x = hx - 0.4; h.y = hr - 0.8; h.vy = 0; let hint = '';
+  for (let t = 0; t < 300 && !/跟我來|拉我上來|壓板|秤盤/.test(hint); t++) { G.setInput('h1', 0); H.step(DT); G.step(DT); hint = G.hints.b1 || ''; }
+  assert.match(hint, /跟我來|拉我上來|壓板|秤盤/, '5 秒內要叫你：「' + hint + '」');
+  const before = cx(b); H.command('follow', 'h1'); let ok = false;
+  for (let t = 0; t < 480 && !ok; t++) { G.setInput('h1', 0); H.step(DT); G.step(DT); ok = (Math.abs(cx(b) - cx(h)) < 2.4 && Math.abs(b.y - h.y) < 2.6) || /拉我上來|過不去/.test(G.hints.b1 || ''); }
+  assert.ok(ok, '按「跟我來」它要跟上來，或告訴你為什麼跟不上：它在 ' + cx(b).toFixed(1) + '（原本 ' + before.toFixed(1) + '），你在 ' + cx(h).toFixed(1));
+});
+check('12/26 「站這裡」踩著壓板：你走過門、走遠了，它說它在幫你開門，一直站著不走', () => {
+  const { G, H, h, b } = setup(3, (G, h, b) => { h.x = 8.1; b.x = 6; G.camX = 10; });
+  tick(G, H, 60); H.command('stay', 'h1'); tick(G, H, 240);
+  h.x = 16.6; h.y = 11.2; let hint = '', px = null;   // 你一走開，它就站上你剛剛站的那格（壓板）
+  for (let t = 0; t < 720; t++) { G.setInput('h1', 0); H.step(DT); G.step(DT); if (G.hints.b1) hint = G.hints.b1; if (t === 90) { assert.ok(G.L.plates.some((z) => z.on), '它要站在壓板上'); px = cx(b); } }
+  assert.match(hint, /壓板/, '要說它在踩壓板：「' + hint + '」'); assert.ok(Math.abs(cx(b) - px) < 0.2, '不能自己走掉：' + cx(b).toFixed(2));
+});
+check('12/26 「站這裡」當墊腳，你爬上去拉它一把：它就改成跟著你，不會走回原本站的地方', () => {
+  const { G, H, h, b } = setup(0, (G, h, b) => { h.x = 16.2; b.x = 10; G.camX = 16; });
+  tick(G, H, 120); H.command('stay', 'h1'); tick(G, H, 120);
+  h.x = 17.2; h.y = 8.2; h.vy = 0; tick(G, H, 150);
+  assert.equal(G.hints.b1, '按「動作」拉我上來！', '要叫你拉它：' + G.hints.b1);
+  G.setInput('h1', BTN.A); H.step(DT); G.step(DT); tick(G, H, 30); h.x = 20; tick(G, H, 240);
+  assert.equal(H.modeOf('b1'), 'follow'); assert.ok(b.y + b.h < 9.1 && cx(b) > 18, '它要在上面跟著你：' + cx(b).toFixed(1) + ',' + (b.y + b.h).toFixed(1));
+});
+check('12/26 「接燈」：地上的燈它走不過去，它會說', () => {
+  const { G, H, h, b } = setup(0, (G, h, b) => { h.x = 12; b.x = 14; G.lamp.x = 20; G.lamp.y = 8.3; G.lamp.taken = true; G.camX = 16; });
+  tick(G, H, 30); H.command('catch', 'h1'); let hint = '';
+  for (let t = 0; t < 360 && !hint.includes('燈'); t++) { G.setInput('h1', 0); G.lamp.groundT = 0; H.step(DT); G.step(DT); hint = G.hints.b1 && !/接燈/.test(G.hints.b1) ? G.hints.b1 : hint; }
+  assert.match(hint, /燈我走不過去/, '要說燈拿不到：「' + hint + '」');
+});
 console.log(fails ? `\n${fails} 項失敗` : '\n全部通過');
 process.exit(fails ? 1 : 0);
 }

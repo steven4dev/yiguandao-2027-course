@@ -100,13 +100,49 @@ export function createHelpers(G) {
     if (chain && side === chain.pushDir && safeAhead(b, chain.pushDir)) { press(b, chain.pushDir > 0 ? BTN.R : BTN.L); return; }
     const across = Math.abs(feet(h) - feet(b)) < 3.5 && (side > 0 ? cx(h) > cx(b) + 1.6 : cx(h) < cx(b) - 1.6);
     nav(b, tx, { tol: 0.25, cross: across });
+    waitCall(b, h);
   }
-  function stay(b) { const m = M(b); nav(b, m.x, { tol: 0.12, cross: true, climb: true }); }
+  /* 12/26 它跟不上（你在它跳不上去的高處、中間有關著的門或太寬的水）：停在原地超過 1.2 秒，就喊一聲讓你知道，不要默默留在後面 */
+  function waitCall(b, h, near) {
+    const m = M(b), far = near || Math.abs(cx(h) - cx(b)) > 2.3 || feet(b) - feet(h) > 0.6;
+    if (!far || !b.ground || m.air || b.pull) { m.waitT = 0; return; }
+    if (Math.abs(b.x - m.lastX) < 0.004) m.waitT = (m.waitT || 0) + 1 / 60; else m.waitT = Math.max(0, (m.waitT || 0) - 2 / 60);
+    m.callT = (m.callT || 0) - 1 / 60;
+    if (m.waitT < 1.2 || m.callT > 0) return;
+    const up = feet(b) - feet(h) > jumpH(b) - 0.15, pt = up && G.pullTargetOf(h);
+    say(b, pt && pt.q === b ? '按「動作」拉我上來！' : up ? '到邊邊按「動作」拉我上來' : '等等我，我過不去', 3);
+    m.callT = 7;
+  }
+  function stay(b, h) { const m = M(b); nav(b, m.x, { tol: 0.12, cross: true, climb: true }); if (h) stayCall(b, h); }
+  /* 12/26 它在幫什麼忙：頭上有人、踩著壓板、站在秤盤上（門還沒開）、拿著燈 */
+  function helping(b) {
+    const L = G.L, fx = cx(b), ft = feet(b), onZ = (zs) => (zs || []).some((z) => fx >= z.x && fx <= z.x + 1 && Math.abs(ft - (z.y + 1)) < 0.6);
+    if (G.players.some((q) => q !== b && q.ground && q.ground.kind === 'player' && q.ground.ref === b)) return 'head';
+    if (b.lamp) return 'lamp';
+    if (onZ(L.plates) || onZ(L.ladderPlate)) return 'plate';
+    if (!G.gateOpen && (onZ(L.panL) || onZ(L.panR))) return 'pan';
+    return '';
+  }
+  /* 12/26 「站這裡」之後你走開了：它沒在幫忙就喊你按「跟我來」（你在它上不去的地方就叫你拉它）；它在踩壓板、站秤盤就說它在幫你，讓你知道它不是卡住 */
+  function stayCall(b, h) {
+    const m = M(b), far = Math.abs(cx(h) - cx(b)) > 2.3 || feet(b) - feet(h) > 0.6;
+    if (!far || !b.ground || m.air || b.pull || Math.abs(b.x - m.lastX) > 0.004) { m.waitT = 0; return; }
+    m.waitT = (m.waitT || 0) + 1 / 60; m.callT = (m.callT || 0) - 1 / 60;
+    if (m.waitT < 1.5 || m.callT > 0) return;
+    const job = helping(b);
+    if (job === 'plate') { say(b, '我踩著壓板，門才開著', 3); m.callT = 12; return; }
+    if (job === 'pan') { say(b, '我站在秤盤上等你', 3); m.callT = 12; return; }
+    if (job) return;
+    const up = feet(b) - feet(h) > jumpH(b) - 0.15, pt = up && G.pullTargetOf(h), dir = cx(h) > cx(b) ? 1 : -1, wh = up ? (() => { const c = Math.floor(cx(b) + dir * 0.95), fr = Math.round(feet(b)); let k = 0; while (k < 6 && solid(c, fr - 1 - k)) k++; return k; })() : 0;   // 它前面不到一格的那面牆有多高
+    if (pt && pt.q === b) { say(b, '按「動作」拉我上來！', 3); m.callT = 7; return; }
+    if (wh > 0 && Math.abs(feet(b) - wh - feet(h)) < 0.35) { say(b, '到邊邊按「動作」拉我上來', 3); m.callT = 7; return; }   // 它就在你那層的牆腳下：走回邊邊拉它就好
+    say(b, '按「跟我來」我就跟上', 3); m.nudgeT = 3; m.callT = 7;
+  }
   function catchLamp(b, h) {
     const m = M(b), l = G.lamp;
     if (l.gone) { m.mode = 'follow'; return; }
     if (b.lamp) { if (within(b, h) && b.ground) { tapA(b, h.id); return; } follow(b, h); return; }   // 它拿著燈：走過去交給你
-    if (l.holder == null) { if (nav(b, l.x + l.w / 2, { tol: 0.4 }) && b.ground) tapA(b); return; }   // 燈在地上：去撿
+    if (l.holder == null) { if (nav(b, l.x + l.w / 2, { tol: 0.4 }) && b.ground) tapA(b); else lampCall(b, l); return; }   // 燈在地上：去撿
     if (!h.lamp) { m.mode = 'follow'; return; }
     // 你拿著燈：在你前面找一個比你高、伸手接得到的地方；沒有就站在你旁邊
     const dir = h.face || 1, fr = Math.round(feet(h));
@@ -114,8 +150,16 @@ export function createHelpers(G) {
     for (let k = 1; k <= 3 && spot == null; k++) { const c = Math.floor(cx(h) + dir * k); for (let up = 2; up >= 1; up--) if (solid(c, fr - up) && !solid(c, fr - up - 1) && !solid(c, fr - up - 2)) { spot = c + 0.5; break; } }
     if (within(b, h) && b.ground && (b.y < h.y - 0.5 || spot == null)) { say(b, '傳給我！', 0.5); return; }
     nav(b, spot != null ? spot : cx(h) + dir * 1.0, { tol: 0.3 });
+    if (!within(b, h)) waitCall(b, h, true);
   }
 
+  function lampCall(b, l) {   // 12/26「接燈」：地上的燈它走不到，喊一聲
+    const m = M(b);
+    if (!b.ground || m.air || Math.abs(b.x - m.lastX) > 0.004) { m.waitT = 0; return; }
+    m.waitT = (m.waitT || 0) + 1 / 60; m.callT = (m.callT || 0) - 1 / 60;
+    if (m.waitT < 1.2 || m.callT > 0) return;
+    say(b, '那盞燈我走不過去', 3); m.callT = 7;
+  }
   function auto(b, h) {   // 自己做的小事：拉你一把、把燈傳給比它高的你、燈快熄了傳給你
     if (b.lamp && within(b, h) && b.ground) {
       const L = G.L.def, danger = L.lampHand && G.lamp.handT > L.lampHand - 4;
@@ -141,6 +185,7 @@ export function createHelpers(G) {
       }
       G.events.push({ k: 'cmd', mode, from: h.id });
     },
+    nudge() { return bots().some((b) => M(b).nudgeT > 0); },   // 12/26 它在叫你按「跟我來」：主畫面讓那顆鍵閃一下
     modeOf(id) { const p = G.players.find((q) => q.id === id); return p ? M(p).mode : null; },
     step(dt) {
       out = new Map();
@@ -148,11 +193,11 @@ export function createHelpers(G) {
       for (const h of humans()) { if (h.vy < -6) leaderJ.set(h.id, 0.8); else leaderJ.set(h.id, Math.max(0, (leaderJ.get(h.id) || 0) - dt)); }
       const bs = bots(); if (!bs.length || !G.L || G.phase !== 'play') { for (const b of bs) G.setInput(b.id, 0); return; }
       for (const b of bs) {
-        const m = M(b); m.aT -= dt; if (m.sayT > 0) { m.sayT -= dt; if (m.sayT <= 0) G.hints[b.id] = ''; }
-        if (b.pull) continue;
+        const m = M(b); m.aT -= dt; if (m.nudgeT > 0) m.nudgeT -= dt; if (m.sayT > 0) { m.sayT -= dt; if (m.sayT <= 0) G.hints[b.id] = ''; }
+        if (b.pull) { const by = G.players.find((q) => q.id === b.pull.by); if (by && !by.bot && m.mode !== 'follow') { m.mode = 'follow'; m.lead = by.id; G.events.push({ k: 'cmd', mode: 'follow', from: by.id, auto: true }); } continue; }   // 12/26 你把它拉上來：它就跟著你（不會走回原來站的地方）
         const h = leaderOf(b); if (!h) continue;
         if (auto(b, h)) continue;
-        if (m.mode === 'stay') stay(b); else if (m.mode === 'catch') catchLamp(b, h); else follow(b, h);
+        if (m.mode === 'stay') stay(b, h); else if (m.mode === 'catch') catchLamp(b, h); else follow(b, h);
       }
       for (const b of bs) { G.setInput(b.id, out.get(b.id) || 0); const m = M(b); m.lastX = b.x; }
     },
