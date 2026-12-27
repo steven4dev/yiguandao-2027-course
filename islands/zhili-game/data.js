@@ -51,7 +51,7 @@ export const CHAPTERS = [
   { id: 2, name: '參天古道', sect: '九五、七三、五一', star: 4, learn: '九位五叩、七位三叩、五位一叩' },
   { id: 3, name: '月下竹院', sect: '愿懺文', star: 4, learn: '四句愿懺文，三、三、十、十' },
   { id: 4, name: '雲海棧道', sect: '叩求', star: 5, learn: '一百叩首、三位五叩、七位三叩' },
-  { id: 5, name: '星河石橋', sect: '兩位成道', star: 3, learn: '成道前人、成道點傳師，分清楚各幾叩' },
+  { id: 5, name: '星河石橋', sect: '兩位成道', star: 3, learn: '成道前人、成道點傳師各幾叩' },
   { id: 6, name: '晨昏之門', sect: '再叩求、禮畢', star: 4, learn: '早消魔息考、午不拜、晚真心懺悔' },
   { id: 7, name: '終章', sect: '六段連走', star: 6, learn: '從頭到尾沒有提示，計時上英雄榜' },
 ];

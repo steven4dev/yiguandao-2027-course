@@ -3,7 +3,6 @@ import { createArt } from './art.js';
 import { BREAK, PH, rng, moverPos, foePos, lampPos, segClockOf, gateOpen, gusting, CR_GONE, HZ, BEAM_Y, SCROLL_Y } from './sim.js';
 import { chars, text } from './data.js';
 
-const SPLIT = { lz: 2, v1c: 4 };   // 兩行直書：第一行幾個字
 export const ENV = {
   1: { top: '#3c8ad8', mid: '#8fcbf0', hor: '#fdf0d0', sun: '#ffe2ae', si: 3.1, sd: [-.55, .9, .75], hs: '#d6eaff', hg: '#b99fae', hi: 1.75, fog: '#d9ecec', far: ['#7fb0a8', '#9cc58a', '#a9cf7c'], cloud: '#ffffff', water: '#6fc3c9' },
   2: { top: '#5f9f86', mid: '#b9d79a', hor: '#fbf0b4', sun: '#ffe9a0', si: 2.9, sd: [.35, 1, .7], hs: '#dcecc0', hg: '#6d7a52', hi: 1.6, fog: '#c3d69a', far: ['#7fa878', '#4f8656', '#2f6844'], cloud: '#fff8dc', water: '#3f8a74', wood: 1 },
@@ -67,12 +66,12 @@ export function createRenderer(THREE, canvas, opt = {}) {
   const texCache = new Map();
   const FONT = opt.font || '"ZhiliSong","Noto Serif TC","Songti TC","PMingLiU",serif';
   function scrollTex(id, key) {
-    const k = id + (key ? 'k' : ''); if (texCache.has(k)) return texCache.get(k); const cs = id === 'one' ? [{ ch: '一' }, { ch: '叩' }] : id === 'ten' ? [{ ch: '十' }, { ch: '叩' }] : chars(id), sp = SPLIT[id], cols = sp ? [cs.slice(0, sp), cs.slice(sp)] : [cs], n = Math.max(...cols.map((c) => c.length)), W = sp ? 300 : 210, H = 512, c = A.mk(W, H), g = c.getContext('2d');
+    const k = id + (key ? 'k' : ''); if (texCache.has(k)) return texCache.get(k); const cs = id === 'one' ? [{ ch: '一' }, { ch: '叩' }] : id === 'ten' ? [{ ch: '十' }, { ch: '叩' }] : chars(id), n = cs.length, W = 210, H = 512, c = A.mk(W, H), g = c.getContext('2d');
     const cmd = /^(qi|zuoyi|gui|kouqiu|zaikouqiu|guidu|jugong|.*_end|one|ten|k\d|t_.*)$/.test(id), bd = cmd ? ['#5b7f6d', '#8fb29b'] : ['#a4622f', '#e0ab5c'];
     g.fillStyle = bd[0]; g.fillRect(0, 0, W, H); g.fillStyle = bd[1]; for (let y = 0; y < H; y += 22) for (let x = (y / 22 % 2) * 11; x < W; x += 22) { g.beginPath(); g.moveTo(x, y - 5); g.lineTo(x + 5, y); g.lineTo(x, y + 5); g.lineTo(x - 5, y); g.fill(); } g.fillStyle = '#fbf3df'; g.fillRect(15, 24, W - 30, H - 48); const q = g.createLinearGradient(0, 0, W, 0); q.addColorStop(0, 'rgba(150,112,66,.2)'); q.addColorStop(.18, 'rgba(150,112,66,0)'); q.addColorStop(.85, 'rgba(150,112,66,0)'); q.addColorStop(1, 'rgba(150,112,66,.22)'); g.fillStyle = q; g.fillRect(15, 24, W - 30, H - 48); g.strokeStyle = '#d9b06a'; g.lineWidth = 3; g.strokeRect(20, 29, W - 40, H - 58);
-    const fs = Math.min(sp ? 106 : 138, (H - 84) / n * (n > 4 ? .99 : .96)), lh = Math.min(fs * 1.08, (H - 80) / n); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `900 ${fs}px ${FONT}`;
-    cols.forEach((col, ci) => { const x = sp ? (ci ? W * .3 : W * .7) : W / 2, y0 = H / 2 - (col.length - 1) * lh / 2 - (sp ? (n - col.length) * lh / 2 : 0); col.forEach((z, i) => { g.fillStyle = key && z.key ? '#c4271c' : '#2a1a12'; g.fillText(z.ch, x, y0 + i * lh + fs * .03); }); });
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const o = { t, w: sp ? 1.42 : 1.0 }; texCache.set(k, o); return o;
+    const fs = Math.min(138, n > 5 ? (H - 60) / n : (H - 84) / n * (n > 4 ? .99 : .96)), lh = Math.min(fs * 1.08, (H - (n > 5 ? 60 : 80)) / n);   /* 名號一律一行直寫，不斷行（Steven 12/26） */ g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `900 ${fs}px ${FONT}`;
+    const wx = n > 5 ? 1.24 : 1; g.save(); g.scale(wx, 1); cs.forEach((z, i) => { g.fillStyle = key && z.key ? '#c4271c' : '#2a1a12'; g.fillText(z.ch, W / 2 / wx, H / 2 + (i - (n - 1) / 2) * lh + fs * .03); }); g.restore();   /* 六個字的寫扁一點，筆畫才夠大 */
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const o = { t, w: 1.0 }; texCache.set(k, o); return o;
   }
   const lanternOff = A.lam('#d8cfbd'), lanternOn = new THREE.MeshBasicMaterial({ color: '#ffd98c' }), woodM = A.lam('#7a4b30'), cordM = A.lam('#a8623a'), rodM = A.lam('#6b3d24'), goldM = A.lam('#dba94a'), glowM = new THREE.SpriteMaterial({ map: A.glowT(), color: '#ffcf7a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .9 });
   const lampBody = new THREE.SphereGeometry(.34, 14, 10); lampBody.scale(1, .92, 1);
@@ -250,10 +249,8 @@ if ((bi === 4 || bi === 6) && !LOW) for (let k = 0, n = len > 12 ? 2 : 1; k < n;
       const m = q.lamps[i], k = lampPos(a, st, i, c); m.g.position.x = k.x; m.g.position.z = k.z ? k.z * .9 : 0; let lit = !!(st.lit & (1 << i)); if (a.kind === 'count') lit = false; m.bt = Math.max(0, ((m.be || 0) - S.t) / HZ);
       let next = false; if (want && !lit) { if (a.kind === 'count') { const left = a.need - st.count; next = left > 0 && l.id === (left >= 10 ? 'ten' : 'one'); } else if (a.kind === 'period') next = !st.ans && l.id === want.want; else next = l.id === want.want; if (a.mode === 'shuffle' && c < a.tOpen) next = false; }
       const pulse = a.kind === 'count' && st.count && m.pc !== st.count && st.lastLamp === i; void pulse; m.body.material = lit ? lanternOn : lanternOff; m.glow.visible = lit || next || (m.fl || 0) > .05; if (m.fl) m.fl *= Math.exp(-dt * 7); m.glow.material.opacity = lit ? .85 : next ? .45 + .35 * Math.sin(t * 6) : Math.min(1, m.fl || 0); if ((m.fl || 0) > .3) m.body.material = lanternOn;
-      // 接句子：點過的那一段收起來；飄到場邊淡出
-      // 走進場地，捲軸才展開（看得遠的大螢幕也不能提早看題）；走過去就收起來，名號不會半截掛在畫面邊上；接句子的捲軸到場邊會收起來
+      // 走進場地，捲軸才展開（看得遠的大螢幕也不能提早看題）；走過去就收起來，名號不會半截掛在畫面邊上
       let roll = S.segT[a.seg] < 0 && !st.done || S.si > a.seg ? 0 : 1; m.sg.visible = true;
-      if (a.mode === 'flow') { const e = Math.min(1, Math.max(0, Math.min((k.d - .75) * 1.5, (a.w + .45 - k.d) * 1.5))); m.g.visible = !lit && e > .01; roll = Math.min(roll, e); m.body.scale.setScalar(Math.max(.05, Math.min(1, e * 1.6))); }
       if (a.mode === 'shuffle' && roll) { if (c > a.tShow) roll = Math.max(0, 1 - (c - a.tShow) / a.tRoll); if ((lit || st.done) && S.si <= a.seg) roll = 1; }
       m.roll += (roll - m.roll) * Math.min(1, dt * 14); const rr = Math.max(.02, m.roll); m.sm.scale.y = rr; m.rb.position.y = -m.H * rr; const sy = BEAM_Y - .22 - m.H * rr, ly = l.y + .88; m.cord.scale.y = sy - ly; m.cord.position.y = (sy + ly) / 2; m.pv.position.y = sy; m.hg.position.y = -sy;
       // 擦到：人把燈推開（燈不會穿過人），離開後自己晃回來；從下面頂到：往上跳一下
