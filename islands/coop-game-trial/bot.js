@@ -160,6 +160,140 @@ export function createHelpers(G) {
     if (m.waitT < 1.2 || m.callT > 0) return;
     say(b, '那盞燈我走不過去', 3); m.callT = 7;
   }
+  /* ───── 12/27 主動合作 ─────
+     Steven 12/27：「電腦很笨無法合作耶」。沒按指揮鍵（「跟我來」）的時候，它看你在做什麼，自己做它那一半：
+     你走到跳不上去的牆前：它走到牆腳當墊腳；拿著燈跳不上去：叫你把燈給它，你上去後它把燈傳上來；
+     關著的壓板門前有壓板：它去踩，你過門後它叫你踩門後的壓板，它再過來；繩梯：它去踩壓板放繩梯；
+     天秤：你站一邊它站另一邊；你沒事、燈在它手上：燈還你。按「站這裡」「接燈」就照指揮做，按「跟我來」又回到主動。 */
+  const stuckRock = (q) => q.inPit || G.solidAt(Math.floor(q.x + q.w + 0.05), Math.floor(q.y + q.h - 0.5)) || G.solidAt(Math.floor(q.x - 0.05), Math.floor(q.y + q.h - 0.5));
+  const wallCell = (c, r) => G.solidAt(c, r) || G.L.boulders.some((q) => stuckRock(q) && c + 0.5 > q.x && c + 0.5 < q.x + q.w && r + 0.5 > q.y && r + 0.5 < q.y + q.h);
+  function wallFor(p, look = 2) {   // 你往右走（門在右邊），前面最近一面擋路的牆：哪一欄、比你腳高幾格（水溝、往下的台階就不算）
+    const fr = Math.round(feet(p)), c0 = Math.floor(p.x + p.w + 0.05);
+    for (let c = c0; c <= c0 + look; c++) {
+      let h = 0; while (h < 6 && wallCell(c, fr - 1 - h)) h++;
+      if (h > 0) return { c, h };
+      if (!wallCell(c, fr)) return null;
+    }
+    return null;
+  }
+  const onZone = (q, zs, tol = 0.6) => (zs || []).some((z) => cx(q) >= z.x + (tol < 0.3 ? 0.2 : 0) && cx(q) <= z.x + (tol < 0.3 ? 0.8 : 1) && Math.abs(feet(q) - (z.y + 1)) < tol);   // 壓板（tol 小）：要站在正中間才踩得到
+  const ask = (x, y, t) => { G.botAsk = { x, y, t }; };
+  const W0 = (p) => wallFor(p, 2);
+  let lead1 = null;   // 這一拍由哪一隻電腦主動幫忙（有事在做的、拿著燈的、離你最近的）；其他隻照樣跟著你
+  function primary(h) {
+    const fs = bots().filter((q) => M(q).mode === 'follow' && !q.pull); if (!fs.length) return null;
+    const L = G.L; if (L.panL.length && !G.gateOpen) { const px = Math.min(...L.panL.map((z) => z.x)) + 2; return [...fs].sort((a, c) => Math.abs(cx(a) - px) - Math.abs(cx(c) - px))[0]; }   // 天秤：離左邊秤盤最近的那隻去站
+    return fs.find((q) => M(q).job && M(q).job.k !== 'step') || fs.find((q) => M(q).job) || fs.find((q) => q.lamp) || [...fs].sort((a, c) => Math.hypot(cx(a) - cx(h), a.y - h.y) - Math.hypot(cx(c) - cx(h), c.y - h.y))[0];
+  }
+  function assist(b, h) {
+    if (b !== lead1) {   // 不是主要幫忙的那隻：不站秤盤（人數才會平）、不搶壓板和墊腳
+      const L = G.L; M(b).job = null;
+      if (L.panL.length && !G.gateOpen && cx(h) > Math.min(...L.panL.map((z) => z.x)) - 1) { const mid = (Math.max(...L.panL.map((z) => z.x)) + 1 + Math.min(...L.panR.map((z) => z.x))) / 2; nav(b, mid, { tol: 0.3, overPlayers: true }); say(b, '', 0); return true; }   // 天秤：多出來的電腦站在兩個秤盤中間，不站上去
+      return false;
+    }
+    const m = M(b), L = G.L, def = L.def, sameLv = Math.abs(feet(b) - feet(h)) < 0.35, J = m.job;
+    // 正在當墊腳：你在它頭上、或剛從它頭上跳起來，它不動
+    if (J && J.k === 'step') {
+      if (h.ground && h.ground.kind === 'player' && h.ground.ref === b) { J.t = 0.9; say(b, '跳！', 0.6); return true; }
+      if (!h.ground && Math.abs(cx(h) - cx(b)) < 1.8 && feet(h) < feet(b) + 0.2) { J.t = Math.max(J.t, 0.4); return true; }   // 你跳起來了（要踩上來、或從它頭上跳走）：站好不動
+      if (J.t > 0) { J.t -= 1 / 60; return true; }
+    }
+    // 天秤：你站一邊，它站另一邊；你還沒站上去，它先站左邊（你走過來的那邊），指給你右邊
+    if (L.panL.length && !G.gateOpen && cx(h) < L.gate.reduce((a, g) => Math.min(a, g.c), 99)) {
+      const zone = (zs) => ({ x: zs.reduce((a, z) => a + z.x, 0) / zs.length + 0.5, y: zs[0].y });
+      const hL = onZone(h, L.panL, 1.2), hR = onZone(h, L.panR, 1.2);
+      const cntL = G.players.filter((q) => q !== b && onZone(q, L.panL, 1.2)).length, cntR = G.players.filter((q) => q !== b && onZone(q, L.panR, 1.2)).length;
+      if (cntL !== cntR || (!hL && !hR) || cntL + cntR === 0) {
+        const goR = cntR < cntL, side = goR ? L.panR : L.panL, Z = zone(side), other = zone(goR ? L.panL : L.panR);
+        if (cntL === cntR && cntL > 0) { m.job = null; return false; }   // 已經平了（多出來的電腦不站上去）
+        m.job = { k: 'pan' }; nav(b, Z.x, { tol: 0.3, overPlayers: true });
+        if (onZone(b, side, 1.2)) { if (!hL && !hR) { say(b, '你站另一邊的秤盤', 1); ask(other.x, other.y, '站這裡'); } else say(b, '我站這邊', 1); }
+        return true;
+      }
+      if (onZone(b, L.panL, 1.2) || onZone(b, L.panR, 1.2)) { say(b, '站穩別動', 1); return true; }
+    }
+    // 壓板門
+    for (const [gk, need] of Object.entries(L.gateNeed || {})) {
+      const gs = L.pgates.filter((g) => g.k === gk); if (!gs.length) continue;
+      const gc = Math.min(...gs.map((g) => g.c)), gRows = gs.map((g) => g.r), gTop = Math.min(...gRows);
+      const kinds = [...need], plates = L.plates.filter((z) => kinds.includes(z.k));
+      const near = plates.filter((z) => z.x < gc).sort((a, c) => c.x - a.x)[0], far = plates.filter((z) => z.x > gc).sort((a, c) => a.x - c.x)[0];
+      // 你過了門、它還在門這邊（例如你踩它的頭翻過門）：叫你踩門後的壓板，門開了它就過來
+      if (far && cx(b) < gc && cx(h) > gc + 1.05 && Math.abs(feet(h) - (far.y + 1)) < 0.5 && !(m.job && m.job.k === 'plate' && m.job.gk === gk && !m.job.cross) && Math.abs(feet(b) - (far.y + 1)) < 1.5) {
+        if (G.pg[gk]) { nav(b, gc + 1.6, { tol: 0.3 }); say(b, '站著別走，我過去了', 1); if (G.players.some((q) => q !== b && onZone(q, [far], 0.2))) ask(far.x + 0.5, far.y, '站著別走'); return true; }
+        if (cx(b) > gc - 3) { say(b, '你踩門後面的壓板，我就過去', 1); ask(far.x + 0.5, far.y, '踩這裡'); nav(b, gc - 0.6, { tol: 0.3 }); return true; }
+      }
+      if (!near) continue;
+      const onNear = onZone(b, [near], 0.2);
+      if (m.job && m.job.k === 'plate' && m.job.gk === gk) {
+        const past = cx(h) > gc + 1.05, farBy = far && G.players.some((q) => q !== b && onZone(q, [far], 0.2));
+        const rockGo = def.gateHold && h.pushing && h.pushing.kind === 'boulder' && G.pg[gk] && Math.abs(cx(h) - gc) < 5;   // 門放開後還開幾秒的關（第二關）：你去推石頭，它就離開壓板來一起推
+        if (rockGo || cx(h) < near.x - 3) { m.job = null; m.jobDone = gk; return false; }
+        if (m.job.cross || (past && (farBy || def.gateHold))) {   // 你踩著門後的壓板：它過門；過完之前叫你別走
+          m.job.cross = true;
+          if (cx(b) > gc + 1.05) { m.job = null; m.jobDone = gk; return false; }
+          if (far && !def.gateHold) { say(b, '站著別走，我過去了', 1); ask(far.x + 0.5, far.y, '站著別走'); }
+          nav(b, gc + 1.6, { tol: 0.3 }); return true;
+        }
+        if (!onNear) { nav(b, near.x + 0.5, { tol: 0.12 }); return true; }
+        if (past && far) { say(b, '你踩門後面的壓板，我就過去', 1); ask(far.x + 0.5, far.y, '踩這裡'); }
+        else say(b, def.gateHold ? '我踩著，門開了！' : '我踩著，你先過門', 1);
+        return true;
+      }
+      if (!G.pg[gk] && m.jobDone !== gk && cx(h) < gc && gc - cx(h) < 7 && cx(h) > near.x - 6 && Math.abs(feet(h) - (near.y + 1)) < 1.5 && Math.abs(feet(b) - (near.y + 1)) < 2.5) {
+        if (gRows.length >= 1 && Math.max(...gRows) >= Math.round(feet(h)) - 1) { m.job = { k: 'plate', gk }; nav(b, near.x + 0.5, { tol: 0.12 }); return true; }
+      }
+    }
+    if (m.jobDone && !L.pgates.some((g) => g.k === m.jobDone && cx(h) < g.c + 2)) m.jobDone = null;
+    // 繩梯：你在繩梯旁邊、繩梯還沒放下來：它去踩壓板；你爬上去之後它才離開
+    if (L.ladderPlate.length) {
+      const z = L.ladderPlate[0], top = Math.min(...L.ladder.map((q) => q.r));
+      if (m.job && m.job.k === 'ladder') {
+        if (feet(h) <= top + 0.4 || cx(h) < z.x - 4) { m.job = null; m.ladderDone = true; return false; }
+        if (!onZone(b, [z], 0.2)) { nav(b, z.x + 0.5, { tol: 0.12 }); return true; }
+        say(b, '我踩著，繩梯放下來了', 1); return true;
+      }
+      if (!G.ladderOn && !m.ladderDone && Math.abs(feet(h) - (z.y + 1)) < 0.4 && cx(h) > z.x + 0.6 && cx(h) - z.x < 8 && sameLv) { m.job = { k: 'ladder' }; nav(b, z.x + 0.5, { tol: 0.12 }); return true; }
+      if (feet(h) > z.y + 1.5) m.ladderDone = false;
+    }
+    // 牆：你跳不上去
+    if (h.ground && h.ground.kind !== 'player' && sameLv) {
+      const W = wallFor(h, 2);
+      if (W) {
+        const self = jumpH(h) - 0.15, viaHead = jumpH(h) + 0.8 - 0.15, free = PHYS.jumpH - 0.15, freeHead = PHYS.jumpH + 0.8 - 0.15;
+        if (W.h > self && W.h <= viaHead) {   // 踩它的頭就上得去
+          const tx = W.c - 0.45; m.job = { k: 'step', t: 0 };
+          if (Math.abs(cx(b) - tx) > 0.15) { if (Math.abs(cx(h) - tx) < 0.8 && Math.abs(cx(b) - tx) < 1.6) say(b, '讓我站到牆邊', 0.8); nav(b, tx, { tol: 0.12 }); return true; }
+          say(b, '踩我的頭跳上去', 1); return true;
+        }
+        if (h.lamp && W.h > self && W.h <= freeHead) {   // 拿著燈跳不上去：燈先給它
+          m.hand = { c: W.c, y: Math.round(feet(h)) - W.h, t: G.t };
+          if (!within(b, h) || Math.abs(cx(b) - cx(h)) > 1.6) { nav(b, cx(h) - 1.0, { tol: 0.3 }); return true; }
+          say(b, W.h <= free ? '燈給我，你先跳上去' : '燈給我，你先上去', 1); return true;
+        }
+      }
+    }
+    // 燈剛交給它：指給你站到牆頂上等它傳燈（不要一路跳過去，它拿著燈跳不過來）
+    if (b.lamp && !h.lamp && m.hand && G.t - m.hand.t < 20 && feet(h) > m.hand.y + 0.4 && cx(h) < m.hand.c + 3) {
+      if (W0(h) && W0(h).h > jumpH(h) - 0.15) { /* 你自己也跳不上去：當墊腳（下面的牆那段會處理） */ }
+      else { say(b, '你跳上去站著，我把燈傳給你', 1); ask(m.hand.c + 0.5, m.hand.y - 1, '站這裡'); return true; }
+    }
+    if (m.hand && (h.lamp || G.t - m.hand.t > 20)) m.hand = null;
+    // 燈在它手上、你在上面：走過去傳上去（傳是 auto() 做的）
+    if (b.lamp && feet(h) < feet(b) - 0.6 && h.ground && h.ground.kind !== 'player') {
+      if (!within(b, h)) { const st0 = Math.abs(b.x - m.lastX) < 0.004 && b.ground; nav(b, cx(h) - 0.6, { tol: 0.3 }); say(b, st0 ? '走到邊邊，我把燈傳上去' : '我把燈傳上去', 1); return true; }
+      say(b, '燈傳給你', 0.6); return true;
+    }
+    // 燈在它手上、你就在旁邊、前面沒有要它幫忙的牆：燈還你
+    if (b.lamp && !h.lamp && within(b, h) && h.ground && b.ground && h.idle > 0.8 && feet(h) > feet(b) - 0.6) {
+      const W = wallFor(h, 2); if (!W || W.h <= PHYS.lampJumpH - 0.15) { tapA(b, h.id); say(b, '燈還你', 1); return true; }
+    }
+    // 燈在它手上、它跟不上你：叫你回來拿燈（不然你到門口也開不了門）
+    if (b.lamp && !h.lamp && !within(b, h) && b.ground && (m.waitT || 0) > 1.2) { say(b, '燈在我這裡，回來拿燈', 1); ask(cx(b), b.y + b.h - 1, '燈在這裡'); return false; }
+    if (m.job && m.job.k === 'step' && !(h.ground && h.ground.kind === 'player')) m.job = null;
+    return false;
+  }
+
   function auto(b, h) {   // 自己做的小事：拉你一把、把燈傳給比它高的你、燈快熄了傳給你
     if (b.lamp && within(b, h) && b.ground) {
       const L = G.L.def, danger = L.lampHand && G.lamp.handT > L.lampHand - 4;
@@ -174,6 +308,7 @@ export function createHelpers(G) {
   return {
     command(mode, fromId) {   // 真人按了指揮鍵
       if (!CMDS[mode]) return;
+      for (const b of bots()) { const m = M(b); m.job = null; }
       const h = G.players.find((p) => p.id === fromId) || humans()[0]; if (!h) return;
       last = { mode, from: h.id, t: G.t };
       const bs = bots(); if (!bs.length) return;
@@ -188,20 +323,21 @@ export function createHelpers(G) {
     nudge() { return bots().some((b) => M(b).nudgeT > 0); },   // 12/26 它在叫你按「跟我來」：主畫面讓那顆鍵閃一下
     modeOf(id) { const p = G.players.find((q) => q.id === id); return p ? M(p).mode : null; },
     step(dt) {
-      out = new Map();
+      out = new Map(); G.botAsk = null;
       if (!G.hints) G.hints = {};
       for (const h of humans()) { if (h.vy < -6) leaderJ.set(h.id, 0.8); else leaderJ.set(h.id, Math.max(0, (leaderJ.get(h.id) || 0) - dt)); }
       const bs = bots(); if (!bs.length || !G.L || G.phase !== 'play') { for (const b of bs) G.setInput(b.id, 0); return; }
+      { const h0 = humans()[0]; lead1 = h0 ? primary(h0) : null; }
       for (const b of bs) {
         const m = M(b); m.aT -= dt; if (m.nudgeT > 0) m.nudgeT -= dt; if (m.sayT > 0) { m.sayT -= dt; if (m.sayT <= 0) G.hints[b.id] = ''; }
         if (b.pull) { const by = G.players.find((q) => q.id === b.pull.by); if (by && !by.bot && m.mode !== 'follow') { m.mode = 'follow'; m.lead = by.id; G.events.push({ k: 'cmd', mode: 'follow', from: by.id, auto: true }); } continue; }   // 12/26 你把它拉上來：它就跟著你（不會走回原來站的地方）
         const h = leaderOf(b); if (!h) continue;
         if (auto(b, h)) continue;
-        if (m.mode === 'stay') stay(b, h); else if (m.mode === 'catch') catchLamp(b, h); else follow(b, h);
+        if (m.mode === 'stay') stay(b, h); else if (m.mode === 'catch') catchLamp(b, h); else if (!assist(b, h)) follow(b, h);
       }
       for (const b of bs) { G.setInput(b.id, out.get(b.id) || 0); const m = M(b); m.lastX = b.x; }
     },
     forget(id) { mem.delete(id); if (G.hints) delete G.hints[id]; },
-    reset() { for (const m of mem.values()) { m.mode = 'follow'; m.air = null; } last = null; },
+    reset() { for (const m of mem.values()) { m.mode = 'follow'; m.air = null; m.job = null; m.jobDone = null; m.ladderDone = false; } last = null; G.botAsk = null; },
   };
 }

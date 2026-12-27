@@ -31,9 +31,19 @@ function setup(level, place) {
   const H = createHelpers(G); if (place) place(G, h, b); return { G, h, b, H };
 }
 const tick = (G, H, n, hb = 0) => { for (let t = 0; t < n; t++) { G.setInput('h1', hb); H.step(DT); G.step(DT); } };
-check('電腦夥伴不會自己解題：沒指揮它就只跟著你', () => {
+check('你站著不動：它待在你旁邊，不會自己跑走', () => {
   const { G, H, b } = setup(0); tick(G, H, 600);
   assert.equal(G.ladderOn, false); assert.ok(b.x < 9, '它不會自己跑去過水溝：' + b.x.toFixed(1));
+});
+/* 12/27 Steven：「電腦很笨無法合作耶」。協調者：用「一個不按任何指揮鍵的新手」六關逐關走完 */
+const { runNewbie } = await import('./newbie.mjs');
+for (const nb of [1, 2]) check(`12/27 不按指揮鍵的新手＋${nb} 隻電腦：六關都過，卡住不超過 2 次、等電腦不超過 10 秒、不掉下去`, () => {
+  const res = [];
+  for (let lv = 0; lv < LEVELS.length; lv++) {
+    const r = runNewbie(lv, nb, 120); res.push(`${lv + 1}關 ${r.ok ? Math.round(r.sec) + '秒' : '沒過'} 卡${r.stuck} 等${Math.round(r.waitBot)}秒`);
+    assert.ok(r.ok, LEVELS[lv].name + ' 要過關'); assert.ok(r.stuck <= 2, LEVELS[lv].name + ' 卡住 ' + r.stuck + ' 次'); assert.ok(r.waitBot <= 10, LEVELS[lv].name + ' 等電腦 ' + r.waitBot.toFixed(1) + ' 秒'); assert.equal(r.deaths, 0, LEVELS[lv].name + ' 掉下去');
+  }
+  console.log('   ', res.join('、'));
 });
 check('「站這裡」：走到你按的位置站著不動', () => {
   const { G, H, h, b } = setup(4, (G, h, b) => { h.x = 14; b.x = 3; });
@@ -65,10 +75,10 @@ check('12/26 跟不上會喊：你站上它跳不上去的高處，它喊你拉�
   const s2 = setup(0, (G, h, b) => { h.x = 19.6; h.y = 8.2; b.x = 10; G.camX = 16; });
   tick(s2.G, s2.H, 240); assert.equal(s2.G.hints.b1, '到邊邊按「動作」拉我上來', '你離邊邊太遠：要叫你走過來：' + s2.G.hints.b1);
 });
-check('12/26 跟得上就不喊：你在平地上走走停停（從頭走到 18 格），它一路跟著不出聲', () => {
-  const { G, H, h, b } = setup(4, (G, h, b) => { h.x = 3; b.x = 2; G.camX = 8; });
-  let said = 0, maxGap = 0; for (let t = 0; t < 900; t++) { G.setInput('h1', t % 120 < 70 && h.x < 18 ? BTN.R : 0); H.step(DT); G.step(DT); if (G.hints.b1 && /等等|拉我|跟我來/.test(G.hints.b1)) said++; if (t % 120 === 119) maxGap = Math.max(maxGap, Math.abs(cx(b) - cx(h))); }
-  assert.ok(h.x > 17.5 && G.deaths === 0, '你要真的走到 18 格：' + h.x.toFixed(2) + ' 摔' + G.deaths);
+check('12/26 跟得上就不喊：你在平地上走走停停（13 走到 19 格），它一路跟著不出聲', () => {
+  const { G, H, h, b } = setup(3, (G, h, b) => { h.x = 13; b.x = 12; G.camX = 16; });   // 第四關第一扇門後面那段平地（13～19 格），沒有機關
+  let said = 0, maxGap = 0; for (let t = 0; t < 900; t++) { G.setInput('h1', t % 120 < 40 && h.x < 18.5 ? BTN.R : 0); H.step(DT); G.step(DT); if (G.hints.b1 && /等等|拉我|跟我來/.test(G.hints.b1)) said++; if (t % 120 === 119) maxGap = Math.max(maxGap, Math.abs(cx(b) - cx(h))); }
+  assert.ok(h.x > 18 && G.deaths === 0, '你要真的走到 19 格：' + h.x.toFixed(2) + ' 摔' + G.deaths);
   assert.equal(said, 0, '跟得上的時候不要喊'); assert.ok(maxGap < 2.4, '每次你停下來它都在你旁邊：最遠 ' + maxGap.toFixed(2));
 });
 /* 12/26 協調者驗收：「站這裡」當墊腳，你爬上去走開，它一句話也不說。六關都跑一次「先站這裡、再走開」 */
@@ -82,7 +92,7 @@ for (const [lv, sx, [hx, hr]] of STAY) check(`12/26 ${LEVELS[lv].name}：「站�
   for (let t = 0; t < 300 && !/跟我來|拉我上來|壓板|秤盤/.test(hint); t++) { G.setInput('h1', 0); H.step(DT); G.step(DT); hint = G.hints.b1 || ''; }
   assert.match(hint, /跟我來|拉我上來|壓板|秤盤/, '5 秒內要叫你：「' + hint + '」');
   const before = cx(b); H.command('follow', 'h1'); let ok = false;
-  for (let t = 0; t < 480 && !ok; t++) { G.setInput('h1', 0); H.step(DT); G.step(DT); ok = (Math.abs(cx(b) - cx(h)) < 2.4 && Math.abs(b.y - h.y) < 2.6) || /拉我上來|過不去/.test(G.hints.b1 || ''); }
+  for (let t = 0; t < 480 && !ok; t++) { G.setInput('h1', 0); H.step(DT); G.step(DT); ok = (Math.abs(cx(b) - cx(h)) < 2.4 && Math.abs(b.y - h.y) < 2.6) || /拉我上來|過不去|秤盤|壓板|墊腳|踩我/.test(G.hints.b1 || ''); }   // 12/27 起它會先去幫忙（站秤盤、踩壓板、當墊腳），也算
   assert.ok(ok, '按「跟我來」它要跟上來，或告訴你為什麼跟不上：它在 ' + cx(b).toFixed(1) + '（原本 ' + before.toFixed(1) + '），你在 ' + cx(h).toFixed(1));
 });
 check('12/26 「站這裡」踩著壓板：你走過門、走遠了，它說它在幫你開門，一直站著不走', () => {
