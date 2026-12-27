@@ -7,7 +7,7 @@ import { CHAPTERS, MNEMO, SCRIPT, text, chars, G5, G3, G1, Q5, Q3 } from './data
 import * as net from './net.js';
 import { initAccount, onAccount, accountState, loginLine, logout } from '../account.js?v=261225';
 
-export const VER = 'v261226.1';
+export const VER = 'v261227.1';
 const $ = (s) => document.querySelector(s), Q = new URLSearchParams(location.search), esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const NUM = ['', '第一章', '第二章', '第三章', '第四章', '第五章', '第六章', '終章'], LV = ['自己來', '看口訣', '跟著唸'];
 const KEY = 'islands-zhili';
@@ -72,7 +72,8 @@ function chapters() {
   panel('選章節', rows); $('#pB').querySelectorAll('[data-c]').forEach((b) => { b.onclick = () => { sfx.play('tap'); pickCh(+b.dataset.c); if (save.ch === 7) { home(); return; } level(); }; });
 }
 const cn1 = (n) => '一二三四五六七'[n - 1];
-function level() { const c = CHAPTERS[save.ch - 1]; panel(c.name, `<p>${c.learn}。</p>` + [2, 1, 0].map((l) => `<button class="row ${l === save.lv ? 'on' : ''}" data-l="${l}"><span class="n" style="background:${['#f07f5c', '#4fa3e0', '#58b368'][l]}">${3 - l}</span><span class="m"><b>${LV[l]}</b><span>${['沒有提示，全對才算背熟', '只給口訣字', '全文和下一盞燈都有提示'][l]}</span></span><i class="pips"><i class="${passed(save.ch, l) ? 'on' : ''}"></i></i></button>`).join(''), [], { onX: home }); $('#pB').querySelectorAll('[data-l]').forEach((b) => { b.onclick = () => { save.lv = +b.dataset.l; store(); sfx.play('tap'); home(); }; }); }
+const tk = (ch, h) => `${COURSE}-${ch}${h}`;   // 前六章每一遍各自的最佳，只跟自己比，不上榜
+function level() { const c = CHAPTERS[save.ch - 1]; panel(c.name, `<p>${c.learn}。</p>` + [2, 1, 0].map((l) => `<button class="row ${l === save.lv ? 'on' : ''}" data-l="${l}"><span class="n" style="background:${['#f07f5c', '#4fa3e0', '#58b368'][l]}">${3 - l}</span><span class="m"><span class="t1"><b>${LV[l]}</b><span class="stars">${save.pb[tk(save.ch, l)] ? '最佳 ' + fmt(save.pb[tk(save.ch, l)]) : ''}</span><i class="pips"><i class="${passed(save.ch, l) ? 'on' : ''}"></i></i></span><span>${['沒有提示，全對才算背熟', '只給口訣字', '全文和下一盞燈都有提示'][l]}</span></span></button>`).join(''), [], { onX: home }); $('#pB').querySelectorAll('[data-l]').forEach((b) => { b.onclick = () => { save.lv = +b.dataset.l; store(); sfx.play('tap'); home(); }; }); }
 $('#bCh').onclick = () => { sfx.play('tap'); chapters(); };
 $('#bGo').onclick = () => { sfx.play('tap'); go(); };
 function go() {
@@ -80,7 +81,7 @@ function go() {
   if (save.ch === 7) return finalIntro(); start(save.ch, save.lv);
 }
 function finalIntro() { panel('終章・六段連走', `<p>從第一句背到最後一句，沒有提示。</p><p>每題同分，<b>全部答對才算滿分</b>。<br>滿分的人比時間。</p><p>跌倒、碰到雜念只花時間，不扣分。</p><p>中途不能暫停，切走時間照算。</p>`, [['開始挑戰', () => { close(); start(7, 0); }], ['先練習', () => { close(); chapters(); }, 'w']]); }
-$('#bHow').onclick = () => { sfx.play('tap'); panel('怎麼玩', `<p><b>走：</b>左手推左右。<br><b>跳：</b>右手按大按鈕，按久跳高。<br><b>鍵盤：</b>方向鍵和空白鍵。</p><p><b>心燈：</b>走到燈的正下方，跳起來頂亮。<br>照口令的順序點。<br>點錯燈會散開，等它聚回來再試。</p><p><b>叩首燈：</b>左邊一叩，右邊十叩。<br>點到對的數字，走過光門就送出。</p><p><b>雜念：</b>從上面踩散，或跳過去。<br><b>石板：</b>站久會晃，晃了就換一塊。<br>掉下去會有雲送你回來。</p><p><b>三遍：</b>跟著唸、看口訣、自己來。<br>都熟了，再走終章。</p>`); };
+$('#bHow').onclick = () => { sfx.play('tap'); panel('怎麼玩', `<p><b>走：</b>左手推左右。<br><b>跳：</b>右手按大按鈕，按久跳高。<br><b>鍵盤：</b>方向鍵和空白鍵。</p><p><b>心燈：</b>走到燈的正下方，跳起來頂亮。<br>照口令的順序點。<br>點錯燈會散開，等它聚回來再試。</p><p><b>叩首燈：</b>左邊一叩，右邊十叩。<br>點到對的數字，走過光門就送出。</p><p><b>雜念：</b>從上面踩散，或跳過去。<br><b>石板：</b>站久會晃，晃了就換一塊。<br>掉下去會有雲送你回來。</p><p><b>三遍：</b>跟著唸、看口訣、自己來。<br>都熟了，再走終章。</p><p><b>計時：</b>每章都有，跟自己比。<br><b>英雄榜：</b>只排終章的時間。</p>`); };
 $('#bSet').onclick = () => { sfx.play('tap'); settings(); };
 const seg = (id, opts, cur) => `<span class="seg" id="${id}">${opts.map(([v, t]) => `<button data-v="${v}" class="${String(v) === String(cur) ? 'on' : ''}">${t}</button>`).join('')}</span>`;
 function settings() {
@@ -120,7 +121,7 @@ async function start(ch, hint, opt = {}) {
   let run = null, seed = (Math.random() * 1e9) | 0; if (ch === 7 && !opt.local) { $('#load').hidden = false; $('#load').style.opacity = 1; $('#load span').textContent = '跟伺服器拿題目'; try { run = await net.startRun(save.g, SIM_VER); seed = run.seed; } catch (e) { $('#load').hidden = true; if (e.code === 'version') return panel('有新版本', '<p>重新整理後再挑戰，成績才能上榜。</p>', [['重新整理', () => location.reload()]]); return panel('連不上英雄榜', '<p>可以照樣玩，但這一場不能上榜。</p>', [['照樣玩', () => { close(); start(7, 0, { local: 1 }); }], ['再試一次', () => { close(); start(7, 0); }, 'w']]); } }
   if (Q.has('seed')) seed = +Q.get('seed');
   const o = { ch, hint, seed, gender: save.g || 'qian' }, L = buildCourse(o); G = { L, S: newState(L), o, run, log: [], lb: -1, lt: 0, acc: 0, px: 2.2, py: 0, cd: 3.2, pause: false, lost: 0, over: 0, hid: 0, sect: 0, ask: '', tut: 0 }; H = null;
-  mode = 'play'; document.body.classList.remove('home'); document.body.classList.add('play'); $('#home').hidden = true; $('#hud').hidden = false; $('#touch').hidden = !(matchMedia('(pointer: coarse)').matches || Q.has('touch')); layout(); R.setCourse(L, { keys: hint > 0 }); sfx.scene(ch); sfx.reset(); $('#hN').textContent = NUM[ch] + (ch < 7 ? '・' + LV[hint] : ''); $('#hT').hidden = ch !== 7; $('#load').hidden = true; save.plays++; store(); hud(true); last = performance.now(); net.beat;
+  mode = 'play'; document.body.classList.remove('home'); document.body.classList.add('play'); $('#home').hidden = true; $('#hud').hidden = false; $('#touch').hidden = !(matchMedia('(pointer: coarse)').matches || Q.has('touch')); layout(); R.setCourse(L, { keys: hint > 0 }); sfx.scene(ch); sfx.reset(); $('#hN').textContent = NUM[ch] + (ch < 7 ? '・' + LV[hint] : ''); $('#load').hidden = true; save.plays++; store(); hud(true); last = performance.now(); net.beat;
 }
 function menu() { if (!G || G.over) return; const f = G.o.ch === 7; if (!f) G.pause = true; panel(f ? '時間還在走' : '休息一下', f ? '<p>終章不能暫停，時間照算。</p>' : `<p>${CHAPTERS[G.o.ch - 1].learn}。</p>`, [['繼續', () => { close(); G.pause = false; }], ['重來', () => { close(); start(G.o.ch, G.o.hint); }, 'w'], ['回首頁', home, 'w']], { onX: () => { if (G) G.pause = false; } }); }
 $('#bPause').onclick = () => { sfx.play('tap'); menu(); };
@@ -164,7 +165,7 @@ function arrow(dt) {
 let hk = '', pk = '';
 // 一句話一行，不斷行：放不下先把字縮小一點；背過的還是放不下，就只留最近的幾位
 function oneLine(e, min, drop) { e.style.fontSize = ''; const room = e.clientWidth - parseFloat(getComputedStyle(e).paddingLeft) - parseFloat(getComputedStyle(e).paddingRight), w = () => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().width; }, f = parseFloat(getComputedStyle(e).fontSize), n = w(); if (n <= room + .5) return; e.style.fontSize = Math.max(min, Math.floor(f * room / n * 10) / 10 - .1) + 'px'; if (!drop || w() <= room + .5) return; const s = document.createElement('u'); s.textContent = '…'; for (let k = 0; k < 12 && w() > room + .5; k++) { const i = e.querySelector('i'); if (!i) break; k ? i.remove() : i.replaceWith(s); } e.style.fontSize = Math.min(f, Math.floor(min * room / w() * 10) / 10 - .1) + 'px'; if (w() > room + .5) e.style.fontSize = min + 'px'; }
-function hud(force) { if (!G) return; const a = askHTML(); if (a !== G.ask || force) { $('#ask').innerHTML = a; G.ask = a; if (a) oneLine($('#ask'), 13); if (port) document.body.style.setProperty('--ah', (a ? $('#ask').offsetHeight + 12 : 12) + 'px'); } const g = pgHTML(); if (g !== pk || force) { pk = g; $('#pg').innerHTML = g; if (g && (port || document.body.classList.contains('low'))) oneLine($('#pg'), 14, 1); else $('#pg').style.fontSize = ''; } const done = G.S.res.filter((x) => x).length, k = done + '/' + G.S.res.length; if (k !== hk || force) { hk = k; $('#hB i').style.width = done * 100 / G.S.res.length + '%'; } if (G.o.ch === 7) $('#hT').textContent = fmt(Math.max(0, (G.S.fin >= 0 ? G.S.fin : G.S.t * 1000 / HZ) + G.lost)).slice(0, -2); }
+function hud(force) { if (!G) return; const a = askHTML(); if (a !== G.ask || force) { $('#ask').innerHTML = a; G.ask = a; if (a) oneLine($('#ask'), 13); if (port) document.body.style.setProperty('--ah', (a ? $('#ask').offsetHeight + 12 : 12) + 'px'); } const g = pgHTML(); if (g !== pk || force) { pk = g; $('#pg').innerHTML = g; if (g && (port || document.body.classList.contains('low'))) oneLine($('#pg'), 14, 1); else $('#pg').style.fontSize = ''; } const done = G.S.res.filter((x) => x).length, k = done + '/' + G.S.res.length; if (k !== hk || force) { hk = k; $('#hB i').style.width = done * 100 / G.S.res.length + '%'; } $('#hT').textContent = fmt(Math.max(0, (G.S.fin >= 0 ? G.S.fin : G.S.t * 1000 / HZ) + G.lost)).slice(0, -2); }
 
 // ───────── 遊戲裡發生的事 ─────────
 function onEv(e) {
@@ -180,8 +181,9 @@ function splits() { const a = (G.sp || []).map((t) => t * 1000 / HZ); if (a.leng
 function result() {
   const { L, S, o, run } = G, r = score(S), ms = S.fin + Math.round(G.lost), miss = L.items.filter((_, i) => S.res[i] === 2), list = miss.length ? `<p>要再背的：</p><div class="miss">${miss.map((m) => (o.ch === 7 ? `<i>第${cn1(m.sect)}段</i>　` : '') + esc(m.label)).join('<br>')}</div>` : '';
   if (o.ch < 7) {
-    const ok = o.hint === 2 || (o.hint === 1 ? r.pts >= 80 : r.perfect); if (ok) save.prog[o.ch] = (save.prog[o.ch] || 0) | (1 << (2 - o.hint)); const again = [o.hint === 0 && !ok ? '再來一次' : '再玩一次', () => { close(); start(o.ch, o.hint); }, 'w']; let nx; if (ok && o.hint > 0) { save.lv = o.hint - 1; nx = [`下一遍：${LV[save.lv]}`, () => { close(); start(o.ch, save.lv); }]; } else if (ok) { const n = [1, 2, 3, 4, 5, 6].find((c) => !passed(c, 0)); nx = n ? [`去${CHAPTERS[n - 1].name}`, () => { pickCh(n); close(); start(save.ch, save.lv); }] : ['挑戰終章', () => { pickCh(7); finalIntro(); }]; } store();
-    return panel(ok ? (o.hint ? '走完了' : '這一段背熟了') : '差一點點', `<div class="scr2"><div><b>${r.pts}</b>分</div><div><b>${r.ok}／${r.n}</b>第一次就對</div></div>${list}${!ok ? `<p class="sm">${o.hint === 1 ? '80 分以上' : '全部第一次就對'}才算過這一遍。</p>` : ''}`, [...(nx ? [nx] : []), again, ['回首頁', home, 'w']], { noX: 1 });
+    const ok = o.hint === 2 || (o.hint === 1 ? r.pts >= 80 : r.perfect); if (ok) save.prog[o.ch] = (save.prog[o.ch] || 0) | (1 << (2 - o.hint)); const again = [o.hint === 0 && !ok ? '再來一次' : '再玩一次', () => { close(); start(o.ch, o.hint); }, 'w']; let nx; if (ok && o.hint > 0) { save.lv = o.hint - 1; nx = [`下一遍：${LV[save.lv]}`, () => { close(); start(o.ch, save.lv); }]; } else if (ok) { const n = [1, 2, 3, 4, 5, 6].find((c) => !passed(c, 0)); nx = n ? [`去${CHAPTERS[n - 1].name}`, () => { pickCh(n); close(); start(save.ch, save.lv); }] : ['挑戰終章', () => { pickCh(7); finalIntro(); }]; } const bk = tk(o.ch, o.hint), old = save.pb[bk], rec = r.perfect && (!old || ms < old); if (rec) save.pb[bk] = ms; store();
+    const bl = rec ? (old ? `比上次的最佳快 ${((old - ms) / 1000).toFixed(3)} 秒。` : '第一次全對，記成最佳。') : (old ? `最佳 ${fmt(old)}` : '全對才會記成最佳。');
+    return panel(ok ? (o.hint ? '走完了' : '這一段背熟了') : '差一點點', `<div class="scr2"><div><b>${r.pts}</b>分</div><div><b>${fmt(ms)}</b>時間</div></div><p class="tl">第一次就對 ${r.ok}／${r.n}<br><span class="${rec ? 'rec' : 'sm'}">${bl}</span></p>${list}${!ok ? `<p class="sm">${o.hint === 1 ? '80 分以上' : '全部第一次就對'}才算過這一遍。</p>` : ''}`, [...(nx ? [nx] : []), again, ['回首頁', home, 'w']], { noX: 1 });
   }
   if (r.perfect && (!save.pb[COURSE] || ms < save.pb[COURSE])) save.pb[COURSE] = ms; store();
   const head = `<div class="scr2"><div><b>${r.pts}</b>分</div><div><b>${fmt(ms)}</b>時間</div></div>${splits()}`, foot = [['再挑戰', () => { close(); start(7, 0); }, 'w'], ['回首頁', home, 'w']];
