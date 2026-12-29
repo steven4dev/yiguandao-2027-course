@@ -1382,9 +1382,9 @@ function makeIsland(key, R, x, z, kind) {
   return islands[key];
 }
 /* 每座島從哪一條邊上岸（從正上方看，六角形的六條邊朝 0、60、120…300 度，0＝鏡頭這一側）。
-   挑法：那條邊沒有建築、大樹、立燈和人群，外面的海也夠寬；有牌樓、踏石小徑的島接在入口那一邊。
+   挑法：那條邊沒有建築、大樹、立燈和人群，外面的海也夠寬；直拿、橫拿時有些島的朝向不同（濟世靈山島的牌樓），兩種都要空得出來。
    清淨菩提島搭筋斗雲、忠恕島還在施工，不蓋。渡口島、迎賓島的在航班那一段。 */
-const PIER_SIDE = { bottle: 60, jishi: 120, fuchen: 0, touhu: 60, stage: 180, omg: 60, xinmo: 0, xuanguan: 60, truth: 60, zhongyi: 60 };
+const PIER_SIDE = { bottle: 60, jishi: 0, fuchen: 0, touhu: 60, stage: 180, omg: 60, xinmo: 0, xuanguan: 60, truth: 60, zhongyi: 60 };
 // 幹部島的木橋：[幹部島, 哪一條邊, 沿著邊偏多少, 接到哪座島, 哪一條邊, 偏多少]；接在邊上、不接在角上，避開立燈
 const CADRE_ROADS = [
   ['g1', 180, -0.7, 'chef', 0, -0.3], ['g2', 300, -0.8, 'c7', 60, 1.5], ['g4', 0, -0.5, 'p6', 180, -0.5], ['g5', 0, 0.5, 'c5', 180, 1.5],
@@ -2895,18 +2895,20 @@ function pier(key, isl, dir) {
 function clearMouth(isl, p, dir, half = 1.25) {
   isl.group.updateMatrixWorld(true);
   const side = new THREE.Vector3(dir.z, 0, -dir.x), box = new THREE.Box3(), c = new THREE.Vector3(), sz = new THREE.Vector3(), bits = [];
+  const NATURE = /^(Icosahedron|Dodecahedron|Cylinder|Cone|Sphere)Geometry$/;
+  const add = (o, wild) => { box.setFromObject(o); box.getCenter(c); box.getSize(sz);
+    if (sz.x < 2.6 && sz.z < 2.6 && box.max.y > 0.14 && box.min.y < 2.2) bits.push({ o, wild, u: (c.x - p.x) * dir.x + (c.z - p.z) * dir.z, v: (c.x - p.x) * side.x + (c.z - p.z) * side.z, r: Math.max(sz.x, sz.z) / 2 }); };
+  // 只有樹叢、竹子、石頭、草可以移；道具、石雕、會用到的東西都不動
+  const isWild = (m) => { const g = m.geometry.type, k = m.material.color; return g.startsWith('Icosa') || g.startsWith('Dodeca') || (g.startsWith('Cone') && k && k.g > k.r && k.g > k.b); };
   const walk = (o) => {
     if (['arms', 'noMerge', 'person', 'teacher', 'master', 'bottle', 'slot'].some((k) => o.userData[k] != null && o.userData[k] !== false) || walkers.includes(o)) return;
-    if (o.isMesh && !o.isInstancedMesh && o.visible && /^(Icosahedron|Dodecahedron|Cylinder|Cone|Sphere)Geometry$/.test(o.geometry.type)) {
-      box.setFromObject(o); box.getCenter(c); box.getSize(sz);
-      if (sz.x < 2.6 && sz.z < 2.6 && box.max.y > 0.14 && box.min.y < 2.2) bits.push({ o, u: (c.x - p.x) * dir.x + (c.z - p.z) * dir.z, v: (c.x - p.x) * side.x + (c.z - p.z) * side.z, r: Math.max(sz.x, sz.z) / 2 });
-    }
+    if (o.isMesh && !o.isInstancedMesh && o.visible && NATURE.test(o.geometry.type)) add(o, isWild(o));
+    // 一棵竹子、一棵松樹是一組零件：整組一起移，不拆開
+    if (o.isGroup && o !== isl.group && o.children.length > 1 && o.children.every((m) => m.isMesh && NATURE.test(m.geometry.type)) && o.children.some(isWild)) { box.setFromObject(o).getSize(sz); if (sz.x < 2.6 && sz.z < 2.6) return add(o, true); }
     for (const k of [...o.children]) walk(k);
   };
   walk(isl.group);
-  // 只有樹叢、石頭、草可以移；道具、石雕、會用到的東西都不動
-  const wild = (b) => { const g = b.o.geometry.type; return g.startsWith('Icosa') || g.startsWith('Dodeca') || (g.startsWith('Cone') && b.r < 0.2); };
-  const blocks = (b) => wild(b) && b.u > -2.7 - b.r && b.u < 0.9 && Math.abs(b.v) < half + b.r * 0.9, done = new Set();
+  const blocks = (b) => b.wild && b.u > -2.7 - b.r && b.u < 0.9 && Math.abs(b.v) < half + b.r * 0.9, done = new Set();
   for (const b of bits) {
     if (done.has(b) || !blocks(b)) continue;
     // 同一叢：樹幹和樹冠、一把草的每一根，靠在一起的都算
