@@ -4,10 +4,13 @@
            live() 在 createWalk 之後種草、換岸邊的石頭和天空，並依距離和順暢度自動減量。
    畫法：每種表面自己畫「亮面」和「暗面」兩套顏色（亮面暖、暗面冷），太陽照到多少決定用哪一套；葉子的受光看整團樹冠的方向，不看單片葉子。
    座標：拂塵淨心島用 mark（岩石堆那一組）的區域座標，+z 朝棧橋；另外兩座用島自己的區域座標，棧橋口、橋口、建築在哪裡都是現場量的，不寫死。 */
-export const VER = 'v261230.2';
+export const VER = 'v261230.3';
 
 // 換成動畫風的島（拂塵淨心島另外手工做，不在這裡）；一批一批加
-export const LIST = ['dock', 'gate'], CORNER = { dock: 2, g3: 1 };
+export const LIST = ['dock', 'gate'];
+// 還走不上去的島：只換自然景物，樹和草用減量的版本；一座一座慢慢鋪，不會卡住畫面
+export const FAR = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8', 'c9', 'p2', 'p4', 'p6', 'p8', 'g1', 'g2', 'g4', 'g5', 'g6', 'g7', 'g8', 'hope', 'yoga', 'chef', 'temple', 'newisle', 'zhongyi', 'truth', 'jishi', 'puti', 'stage', 'touhu', 'xuanguan', 'xinmo', 'bottle'];
+const CORNER = { dock: 2, g3: 1 };
 
 export function createAnime(K) {
   const { THREE, scene, mesh, hexEdge, fcIsl } = K, V3 = THREE.Vector3;
@@ -15,7 +18,7 @@ export function createAnime(K) {
   let seed = 7301; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647), rr = (a, b) => a + rnd() * (b - a);   // 固定種子：每次打開都長一樣
   /* 一座島一份：root＝用哪一組的區域座標、G＝新東西都放這裡、dark＝要變暗的地方、soil＝哪裡是泥土。下面的函式都對「正在做的那座島」動手，use() 切換 */
   const site = (key, isl, root, sd) => { const g = new THREE.Group(); g.userData.noMerge = g.userData.noGhibli = true; return { key, isl, root, G: g, dark: [], sd, u: { uMap: { value: null }, uInv: { value: new THREE.Matrix4() } } }; };
-  const FC = site('fuchen', fcIsl, fcIsl.mark, 7301), SMALL = LIST.map((k) => k === 'gate' ? K.gateIsl : K.islands[k]).filter(Boolean).map((isl, i) => site(isl.key, isl, isl.group, 4127 + i * 977)), SITES = [FC, ...SMALL];
+  const FC = site('fuchen', fcIsl, fcIsl.mark, 7301), SMALL = [...LIST, ...FAR].map((k) => k === 'gate' ? K.gateIsl : K.islands[k]).filter(Boolean).map((isl, i) => Object.assign(site(isl.key, isl, isl.group, 4127 + i * 977), { far: FAR.includes(isl.key) })), SITES = [FC, ...SMALL];
   let S0, G, mark, dark, R0; const use = (o) => { if (S0) S0.sd = seed; S0 = o; seed = o.sd; G = o.G; mark = o.root; dark = o.dark; R0 = o.isl.R; };
   const UP = new V3(0, 1, 0);
 
@@ -37,7 +40,7 @@ export function createAnime(K) {
   })();
 
   /* ================= 地圖：哪裡是泥土、哪裡靠近石頭（變暗）、草長多高 ================= */
-  const MN = 384, SR = 9.6; FC.mw = 27.4; for (const o of SMALL) o.mw = 2 * o.isl.R + 1;
+  const SR = 9.6; FC.mw = 27.4; for (const o of SMALL) o.mw = 2 * o.isl.R + 1;
   const STATUES = Array.from({ length: 12 }, (_, i) => { const a = Math.PI / 12 + i * Math.PI / 6; return [Math.sin(a) * SR, Math.cos(a) * SR - 0.6]; });
   const RING = []; for (let k = 0; k < 40; k++) { const a = (k / 40) * Math.PI * 2; if (STATUES.some((_, i) => Math.abs(((a - (Math.PI / 12 + i * Math.PI / 6) + Math.PI * 3) % (Math.PI * 2)) - Math.PI) < 0.14)) continue; RING.push([Math.sin(a) * SR, Math.cos(a) * SR - 0.6]); }
   const STEPS = [0, 1, 2, 3].map((i) => [i % 2 ? 0.35 : -0.35, 5.2 + i * 1.5]);
@@ -52,13 +55,13 @@ export function createAnime(K) {
     d = Math.max(d, 0.35 - Math.abs(c - SR) - sst(-1, 5, -z) * 0.6);                             // 環島步道：前半圈踩出一條土痕，後面草蓋過去
     return d + wob(x, z) * 0.8;
   };
-  function bakeMap() {   // dark：[x, z, 半徑, 往外暈開多少]：石頭、樹幹、石座底下的暗
+  function* bakeMap() {   // dark：[x, z, 半徑, 往外暈開多少]：石頭、樹幹、石座底下的暗
     if (S0 === FC) for (const [a, b] of STATUES) dark.push([a, b, 1.3, 0.75]); if (S0 === FC) { for (const [a, b] of RING) dark.push([a, b, 0.4, 0.18]); for (const [a, b] of STEPS) dark.push([a, b, 0.74, 0.22]); }
-    const MW = S0.mw;
+    const MW = S0.mw, MN = !S0.far ? 384 : R0 > 9 ? 224 : 128, me = S0;
     const px = new Uint8Array(MN * MN * 4);
-    for (let j = 0; j < MN; j++) for (let i = 0; i < MN; i++) { const x = ((i + 0.5) / MN - 0.5) * MW, z = ((j + 0.5) / MN - 0.5) * MW, o = (j * MN + i) * 4; let k = 0; for (const [a, b, r, w] of dark) { const q = Math.hypot(x - a, z - b) - r; if (q < w) k = Math.max(k, 1 - clamp(q / w, 0, 1)); }
-      px[o] = clamp(0.5 + soilAt(x, z) * 0.42, 0, 1) * 255; px[o + 1] = k * k * 255; px[o + 3] = 255; }
-    const t = new THREE.DataTexture(px, MN, MN, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; S0.u.uMap.value = t;
+    for (let j = 0; j < MN; j++) { if (j % 8 === 7) yield; for (let i = 0; i < MN; i++) { const x = ((i + 0.5) / MN - 0.5) * MW, z = ((j + 0.5) / MN - 0.5) * MW, o = (j * MN + i) * 4; let k = 0; for (const [a, b, r, w] of dark) { const q = Math.hypot(x - a, z - b) - r; if (q < w) k = Math.max(k, 1 - clamp(q / w, 0, 1)); }
+      px[o] = clamp(0.5 + soilAt(x, z) * 0.42, 0, 1) * 255; px[o + 1] = k * k * 255; px[o + 3] = 255; } }
+    const t = new THREE.DataTexture(px, MN, MN, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; me.u.uMap.value = t;
   }
 
   /* ================= 上色：一套共用的著色器，各種表面只寫自己的顏色 ================= */
@@ -322,7 +325,7 @@ void main() {
   const arr = (k) => `vec3[${PALS.length}](${PALS.map((q) => gl(PC[q][k])).join(', ')})`;
   const anyCol = (t) => `int pi = int(vB.x + 0.5); lit = mix(PA[pi], PB[pi], ${t}); lit = mix(lit, PCc[pi], smoothstep(0.62, 0.95, ${t}) * 0.7); shade = mix(PD[pi], PE[pi], ${t});`;
   const palDecl = `const vec3 PA[${PALS.length}] = ${arr('a')}; const vec3 PB[${PALS.length}] = ${arr('b')}; const vec3 PCc[${PALS.length}] = ${arr('c')}; const vec3 PD[${PALS.length}] = ${arr('d')}; const vec3 PE[${PALS.length}] = ${arr('e')};\n`;
-  const anyLeaf = paint('leaf-any', { ...leafShape(2.9, 92), fd: 'varying vec4 vA; varying vec3 vB;' + palDecl, body: `${LEAF_TN} ${anyCol('tn')} ${LEAF_END}` });
+  const anyLeaf = paint('leaf-any', { ...leafShape(3.0, 84), fd: 'varying vec4 vA; varying vec3 vB;' + palDecl, body: `${LEAF_TN} ${anyCol('tn')} ${LEAF_END}` });
   const anyCore = paint('leaf-any-core', { lo: 0.1, hi: 0.5, vd: SEE + 'attribute float aPal; varying vec3 vB;', vl: 'vB = vec3(aPal);', vw: SINK, fd: 'varying vec3 vB;' + palDecl, body: `float tn = nz(vP.xz * 0.21 + vP.y * 0.13).g * 0.5; ${anyCol('tn')} lit *= 0.62; shade *= 0.72; occ = 0.6;` });
   const palOf = (c) => { const h = {}; c.getHSL(h); const H = h.h * 360; if (h.s < 0.12) return 0; if (H >= 65 && H < 180) return H > 105 || h.l < 0.42 ? 0 : 1; if (H >= 36 && H < 65) return 4; if (H >= 12 && H < 36) return h.l > 0.75 ? 3 : 5; if (H >= 235 && H < 300) return 6; return 3; };
   const segDist = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1); return Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z); };
@@ -341,13 +344,16 @@ void main() {
     for (const m of all) { if (m.geometry.type !== 'CylinderGeometry') continue; const P = m.geometry.parameters, b = P.radialSegments === 7 && Math.abs(P.height / P.radiusTop - 6.923) < 0.02 && Math.abs(P.radiusBottom / P.radiusTop - 1.385) < 0.01, pi = P.radialSegments === 6 && P.radiusTop === 0.1 && P.radiusBottom === 0.12 && P.height === 0.5; if (!b && !pi) continue;
       const sib = m.parent.children, i = sib.indexOf(m), parts = sib.slice(i + 1, i + 4); if (parts.length < 3 || !parts.every((q) => q.isMesh && q.geometry.type === (b ? 'IcosahedronGeometry' : 'ConeGeometry'))) continue; v.setFromMatrixPosition(m.matrixWorld).applyMatrix4(inv); const k = m.matrixWorld.getMaxScaleOnAxis(), s = b ? P.height / 0.9 * k : parts[0].geometry.parameters.height / 0.45 * k, y0 = v.y - P.height * k / 2;
       plants.push({ x: v.x, z: v.z, y: y0, s, pine: pi, pal: pi ? 2 : palOf(parts[0].material.color), hidden: !m.visible }); for (const q of [m, ...parts]) used.add(q); }
+    /* —— 其他圓球拼成的大樹、小山丘（班樹、菩提樹、櫻花、後山）：每一顆球鋪上葉子，樹幹留著 —— */
+    const mounds = []; if (o.far) { const L = []; for (const m of all) { if (used.has(m) || m.geometry.type !== 'IcosahedronGeometry' || m.geometry.parameters.detail < 1 || !m.visible || !m.material.color) continue; const h = {}; m.material.color.getHSL(h); const H = h.h * 360; if (h.s < 0.15 || !(H > 60 && H < 160 || H > 320 || H < 10)) continue; const k = new V3().setFromMatrixScale(m.matrixWorld), r = m.geometry.parameters.radius * k.x; if (r < 0.4) continue; v.setFromMatrixPosition(m.matrixWorld).applyMatrix4(inv); L.push({ m, r, c: [v.x, v.y, v.z, r, k.y / k.x], pal: palOf(m.material.color) }); }
+      while (L.length) { const g1 = [L.pop()]; for (let i = 0; i < g1.length; i++) for (let j = L.length - 1; j >= 0; j--) { const a = g1[i].c, b = L[j].c; if (Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < (a[3] + b[3]) * 0.95) g1.push(...L.splice(j, 1)); } mounds.push(g1); for (const q of g1) used.add(q.m); } }
     for (const m of used) m.parent.remove(m);
     /* —— 旁邊的東西佔多大：用外框量，寧可多算 —— */
     const box = [], B = new THREE.Box3(), M4 = new THREE.Matrix4(); for (const m of all) { if (used.has(m) || !m.geometry.attributes.position) continue; if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); B.copy(m.geometry.boundingBox).applyMatrix4(M4.multiplyMatrices(inv, m.matrixWorld)); if (B.max.y < 0.12) continue; box.push([B.min.x, B.min.y, B.min.z, B.max.x, B.max.y, B.max.z, !!(m.material && m.material.map)]); }
     // 走路頁會在棧橋口右手邊立「搭竹筏」的牌子：先把位置留出來，樹不要擋到字
     const sign = isl.landing || isl === K.dockIsl || isl === K.gateIsl ? o.mouths[0] : null; if (sign) { const m = sign, P = [[-2.7, 1.1], [-2.7, 2.8], [-0.6, 1.1], [-0.6, 2.8]].map(([u, v]) => [m[0] + m[2] * u + m[3] * v, m[1] + m[3] * u - m[2] * v]), X = P.map((q) => q[0]), Z = P.map((q) => q[1]); box.push([Math.min(...X), 0, Math.min(...Z), Math.max(...X), 2.1, Math.max(...Z)]); }
     // 高樹不擋建築的正面和招牌：離高過 1.8 的東西、有字有圖的牌子都要一段距離，而且要在島的外圈
-    const tall = box.filter((b) => b[4] > 1.8 && Math.max(b[3] - b[0], b[5] - b[2]) > 0.35), roomy = (p, r) => Math.hypot(p.x, p.z) > R0 * 0.55 && tall.every((b) => Math.hypot(Math.max(b[0] - p.x, 0, p.x - b[3]), Math.max(b[2] - p.z, 0, p.z - b[5])) > r + (b[6] ? 1.6 : 0.9));
+    const tall = box.filter((b) => b[4] > (o.far ? 1.2 : 1.8) && Math.max(b[3] - b[0], b[5] - b[2]) > 0.35), roomy = (p, r) => Math.hypot(p.x, p.z) > R0 * 0.55 && tall.every((b) => Math.hypot(Math.max(b[0] - p.x, 0, p.x - b[3]), Math.max(b[2] - p.z, 0, p.z - b[5])) > r + (b[6] ? 1.6 : o.far ? 1.5 : 0.9));
     const gap = (x, y, z) => { let d = 9; for (const b of box) { const q = Math.hypot(Math.max(b[0] - x, 0, x - b[3]), Math.max(b[1] - y, 0, y - b[4]), Math.max(b[2] - z, 0, z - b[5])); if (q < d) d = q; } return d; };
     // 剛好長在棧橋口、橋口正前方的樹叢，往旁邊讓開（挑比較空的那一邊）
     for (const p of plants) for (const m of o.mouths) { const u = (p.x - m[0]) * m[2] + (p.z - m[1]) * m[3], v = (p.x - m[0]) * m[3] - (p.z - m[1]) * m[2], w = 1.45 + 0.7 * p.s; if (u < -3.2 || u > 0.5 || Math.abs(v) > w) continue;
@@ -360,33 +366,43 @@ void main() {
       if (best) plants.push(best); }
     plants.sort((a, b) => gap(b.x, 1.5, b.z) - gap(a.x, 1.5, a.z));
     for (const p of plants) { let f = 1; const mg = Math.min(9, ...o.mouths.map((m) => segDist(p.x, p.z, [m[0] * 0.5, m[1] * 0.5], [m[0] + m[2] * 4, m[1] + m[3] * 4])));
-      if (p.corner) f = 2.5; else if (!p.y || p.y < 0.2) for (const t of p.pine ? [1.7, 1.45, 1.2] : [2.5, 2.2, 1.9, 1.6, 1.3]) { if (p.s * t * (p.pine ? 1 : 2.1) > 4.4 + isl.R * 0.08) continue; if (t > 1.4 && !roomy(p, 1.05 * p.s * t)) continue; const C = shape(p, t), r = (p.pine ? 0.9 : 1.05 * p.s * t); if (mg < 1.3 + r * 0.6) continue; if (!C.every(([a, b, c, q]) => gap(p.x + a, p.y + b, p.z + c) > q * 1.12 + 0.18)) continue; if (done.some((d) => Math.hypot(d[0] - p.x, d[1] - p.z) < 0.8 * (d[2] + r))) continue; f = t; break; }
+      if (p.corner) f = 2.5; else if (!p.y || p.y < 0.2) for (const t of p.pine ? (o.far ? [1.45, 1.2] : [1.7, 1.45, 1.2]) : o.far ? [2, 1.7, 1.45, 1.2] : [2.5, 2.2, 1.9, 1.6, 1.3]) { if (p.s * t * (p.pine ? 1 : 2.1) > 4.4 + isl.R * 0.08) continue; if (t > 1.4 && !roomy(p, 1.05 * p.s * t)) continue; const C = shape(p, t), r = (p.pine ? 0.9 : 1.05 * p.s * t); if (mg < 1.3 + r * 0.6) continue; if (!C.every(([a, b, c, q]) => gap(p.x + a, p.y + b, p.z + c) > q * 1.12 + 0.18)) continue; if (done.some((d) => Math.hypot(d[0] - p.x, d[1] - p.z) < 0.8 * (d[2] + r))) continue; f = t; break; }
+      // 旁邊站了人偶或擺了東西：先縮小一點，還是碰到就往旁邊挪
+      if (f === 1) { const x0 = p.x, z0 = p.z; let fine = false; f = 0.72; out: for (const d of p.y > 0.2 ? [0] : [0, 0.3, 0.6, 0.9, 1.3, 1.9, 2.7, 3.6]) for (let a = 0; a < (d ? 8 : 1); a++) for (const t of p.pine ? [1, 0.85] : [1, 0.86, 0.72]) { const x = x0 + Math.sin(a * 0.785) * d, z = z0 + Math.cos(a * 0.785) * d; if (d && (hexEdge(R0, Math.atan2(x, z)) - Math.hypot(x, z) < 0.5 || o.mouths.some((m) => segDist(x, z, [m[0] * 0.5, m[1] * 0.5], [m[0] + m[2] * 4, m[1] + m[3] * 4]) < 1.3 + p.s * 0.6) || done.some((q) => Math.hypot(q[0] - x, q[1] - z) < q[2]))) continue; if (shape(p, t).every(([a, b, c, q]) => gap(x + a, p.y + b, z + c) > q * (p.pine ? 0.95 : 1) + 0.04)) { p.x = x; p.z = z; f = t; fine = true; break out; } } if (!fine) { f = p.y > 0.2 ? 1 : 0.72; if (o.far && p.y <= 0.2) p.hidden = true; } }   // 附近都沒有空位（擠在觀眾、音箱中間）就不種
       const C = shape(p, f), s = p.s * f, sc = clamp(s * 0.55 + 0.35, 0.62, 1), h = p.pine ? s * 0.95 : (f > 1.4 ? 1.25 : 0.95) * s, r0 = p.pine ? 0.1 * Math.min(1.6, f) : 0.12 * s; done.push([p.x, p.z, p.pine ? 0.9 : 1.05 * s]); if (p.hidden) continue;
-      const { items: it, core } = crownItems(C.map((c) => [c[0], c[1] + p.y, c[2], c[3], c[4]]), { dens: p.pine ? 44 : 40, scale: sc, flower: 0, coreK: 0.87, detail: 1, pal: p.pal, ox: p.x, oz: p.z }); items.push(...it); core.geo.setAttribute('aPal', new THREE.BufferAttribute(new Float32Array(core.geo.attributes.position.count).fill(p.pal), 1)); geos.push(core.geo); if (Math.min(...C.map((c) => p.y + c[1] - c[3] * c[4])) < 1.42) low.push(core.geo);
-      const tr = [V(0, -0.1, 0), V(rr(-0.06, 0.06) * s, h * 0.45, rr(-0.06, 0.06) * s), V(0, h, 0)], put = (q) => { q.translate(p.x, p.y, p.z); wood.push(withE(q, core.E)); }; put(limb(tr, r0, r0 * (p.pine ? 0.3 : 0.55), 5, 7, f > 1.4 ? r0 * 1.0 : r0 * 0.5)); if (!p.pine) for (const c of C.slice(1, 4)) put(limb([V(0, h * 0.72, 0), V(c[0] * 0.45, h * 0.95, c[2] * 0.45), V(c[0] * 0.95, c[1], c[2] * 0.95)], r0 * 0.5, r0 * 0.2, 3, 5));
-      dark.push([p.x, p.z, r0 * 1.6, 0.3 + 0.3 * s]); K.addObst(g, { x: p.x, z: p.z, r: r0 + 0.5 }); }
+      const { items: it, core } = crownItems(C.slice(0, o.far && !p.pine ? 4 : 9).map((c) => [c[0], c[1] + p.y, c[2], c[3], c[4]]), { dens: o.far ? 27 : p.pine ? 44 : 40, scale: o.far ? sc * 1.4 : sc, flower: 0, coreK: o.far && f < 1.4 ? 0.95 : 0.87, detail: o.far && f < 1.4 ? 0 : 1, pal: p.pal, ox: p.x, oz: p.z }); items.push(...it); core.geo.setAttribute('aPal', new THREE.BufferAttribute(new Float32Array(core.geo.attributes.position.count).fill(p.pal), 1)); geos.push(core.geo); if (Math.min(...C.map((c) => p.y + c[1] - c[3] * c[4])) < 1.42) low.push(core.geo);
+      const tr = [V(0, -0.1, 0), V(rr(-0.06, 0.06) * s, h * 0.45, rr(-0.06, 0.06) * s), V(0, h, 0)], put = (q) => { q.translate(p.x, p.y, p.z); wood.push(withE(q, core.E)); }; put(limb(tr, r0, r0 * (p.pine ? 0.3 : 0.55), 5, 7, f > 1.4 ? r0 * 1.0 : r0 * 0.5)); if (!p.pine && !(o.far && f < 1.3)) for (const c of C.slice(1, 4)) put(limb([V(0, h * 0.72, 0), V(c[0] * 0.45, h * 0.95, c[2] * 0.45), V(c[0] * 0.95, c[1], c[2] * 0.95)], r0 * 0.5, r0 * 0.2, 3, 5));
+      dark.push([p.x, p.z, r0 * 1.6, 0.3 + 0.3 * s]); if (!o.far) K.addObst(g, { x: p.x, z: p.z, r: r0 + 0.5 }); }
+    for (const L of mounds) { const C = L.map((q) => [...q.c.slice(0, 3), q.c[3] * 0.94, q.c[4]]), big = Math.max(...L.map((q) => q.r)), pal = L.sort((a, b) => b.r - a.r)[0].pal, { items: it, core } = crownItems(C, { dens: 15, scale: clamp(0.5 + big * 0.35, 0.7, 1.9) * 1.35, flower: 0, coreK: 0.9, detail: 1, pal }); items.push(...it.filter((q) => q[0][13] > 0.02)); core.geo.setAttribute('aPal', new THREE.BufferAttribute(new Float32Array(core.geo.attributes.position.count).fill(pal), 1)); geos.push(core.geo); for (const c of C) if (c[1] < c[3] * 0.7) dark.push([c[0], c[2], c[3] * 0.9, 0.5]); }
     o.plants = plants.map((p, i) => ({ x: p.x, z: p.z, r: done[i][2] }));
-    if (items.length) { for (let i = items.length - 1; i > 0; i--) { const j = (rnd() * (i + 1)) | 0; [items[i], items[j]] = [items[j], items[i]]; } leafMesh(0, 0, items, SPRIG, anyLeaf, 1.6).userData.far = true; const c = add(K.mergeGeometries(geos, false), anyCore); c.visible = false; cores.push(c); if (low.length) { const m = add(K.mergeGeometries(low, false), anyCore); m.name = 'solid'; solid.push(m); } woods.push(add(K.mergeGeometries(wood, false), barkM)); }
+    if (items.length) { for (let i = items.length - 1; i > 0; i--) { const j = (rnd() * (i + 1)) | 0; [items[i], items[j]] = [items[j], items[i]]; } leafMesh(0, 0, items, SPRIG, anyLeaf, 1.6).userData.far = true; const c = add(K.mergeGeometries(geos, false), anyCore); c.visible = false; cores.push(c); if (low.length && !o.far) { const m = add(K.mergeGeometries(low, false), anyCore); m.name = 'solid'; solid.push(m); } if (wood.length) woods.push(add(K.mergeGeometries(wood, false), barkM)); }
     /* —— 樹旁邊靠著一兩塊長青苔的石頭 —— */
-    const L = []; for (const p of plants) { if (p.s < 0.5 || rnd() < 0.35 || p.y > 0.1 || p.hidden) continue; for (let t = 0; t < 8; t++) { const a = rnd() * 6.283, r = rr(0.26, 0.42), d = 0.35 + r + rnd() * 0.4, x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d; if (hexEdge(R0, Math.atan2(x, z)) - Math.hypot(x, z) < r + 0.15 || gap(x, 0.2, z) < r + 0.45 || o.mouths.some((m) => segDist(x, z, [0, 0], [m[0], m[1]]) < 1.5 + r)) continue; L.push({ x, y: r * 0.25, z, r, sx: rr(1.1, 1.4), sy: rr(0.7, 0.85), sz: 1, ry: rr(0, 6), seed: 200 + ((rnd() * 40) | 0), d: 3 }); dark.push([x, z, r * 0.9, 0.35]); break; } }
-    if (L.length) add(stones(L), rockM);
+    o.gap = gap; if (!o.far) { const L = []; for (const p of plants) { if (p.s < 0.5 || rnd() < 0.35 || p.y > 0.1 || p.hidden) continue; for (let t = 0; t < 8; t++) { const a = rnd() * 6.283, r = rr(0.26, 0.42), d = 0.35 + r + rnd() * 0.4, x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d; if (hexEdge(R0, Math.atan2(x, z)) - Math.hypot(x, z) < r + 0.15 || gap(x, 0.2, z) < r + 0.45 || o.mouths.some((m) => segDist(x, z, [0, 0], [m[0], m[1]]) < 1.5 + r)) continue; L.push({ x, y: r * 0.25, z, r, sx: rr(1.1, 1.4), sy: rr(0.7, 0.85), sz: 1, ry: rr(0, 6), seed: 200 + ((rnd() * 40) | 0), d: 3 }); dark.push([x, z, r * 0.9, 0.35]); break; } }
+    if (L.length) add(stones(L), rockM); }
     g.add(G);
   }
+  // 先記住島上有哪些東西、擺在哪裡：頁面過十幾秒會把不動的東西併成幾塊，之後就分不出來了
+  function census(o) {
+    const isl = o.isl, inv = isl.group.matrixWorld.clone().invert(), B = new THREE.Box3(); o.things = [];
+    const walk = (m) => { if (m === o.G || m.isInstancedMesh || m.isSprite || m.visible === false || (m.userData.arms && m !== isl.group)) return; if (m.isMesh && m.geometry.attributes.position && !(m.material.transparent && m.material.opacity < 0.5)) { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); const mw = new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld); B.copy(m.geometry.boundingBox).applyMatrix4(mw); if (B.max.y > 0.012 && B.min.y < 0.7) o.things.push([m.geometry.attributes.position, m.geometry.index, mw]); } for (const h of m.children) walk(h); }; walk(isl.group);
+  }
   // 島面 0.6 公尺以下有什麼：一格 0.2。佔到的地方不長草，旁邊踩出一圈泥土；高一點的東西底下變暗
-  function footprint(o) {
-    const isl = o.isl, H = isl.R + 0.4, C = 0.2, n = Math.ceil(H * 2 / C), d1 = new Float32Array(n * n).fill(99), d2 = new Float32Array(n * n).fill(99), a = new V3(), b = new V3(), c = new V3(), inv = isl.group.matrixWorld.clone().invert(), mw = new THREE.Matrix4();
+  function* footprint(o) {
+    const isl = o.isl, H = isl.R + 0.4, C = o.far ? 0.28 : 0.2, D = o.far ? 0.22 : 0.14, n = Math.ceil(H * 2 / C), d1 = new Float32Array(n * n).fill(99), d2 = new Float32Array(n * n).fill(99), a = new V3(), b = new V3(), c = new V3(); let cnt = 0;
     const put = (x, y, z) => { if (y < 0.012 || y > 0.7) return; const i = ((x + H) / C) | 0, j = ((z + H) / C) | 0; if (i < 0 || j < 0 || i >= n || j >= n) return; d1[j * n + i] = 0; if (y > 0.3) d2[j * n + i] = 0; };
-    const walk = (m) => { if (m === o.G || m.isInstancedMesh || m.isSprite || m.visible === false || (m.userData.arms && m !== isl.group)) return; if (m.isMesh && m.geometry.attributes.position && !(m.material.transparent && m.material.opacity < 0.5)) { const P = m.geometry.attributes.position, I = m.geometry.index, N = I ? I.count : P.count; mw.multiplyMatrices(inv, m.matrixWorld);
-      for (let t = 0; t < N; t += 3) { const g = (v, k) => v.fromBufferAttribute(P, I ? I.getX(t + k) : t + k).applyMatrix4(mw); g(a, 0); g(b, 1); g(c, 2); if (Math.max(a.y, b.y, c.y) < 0.012 || Math.min(a.y, b.y, c.y) > 0.7) continue; const k = Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / 0.14) || 1; for (let i = 0; i <= k; i++) for (let j = 0; j <= k - i; j++) { const u = i / k, w = j / k; put(a.x + (b.x - a.x) * u + (c.x - a.x) * w, a.y + (b.y - a.y) * u + (c.y - a.y) * w, a.z + (b.z - a.z) * u + (c.z - a.z) * w); } } } for (const h of m.children) walk(h); };
-    walk(isl.group);
+    for (const [P, I, mw] of o.things) { const N = I ? I.count : P.count, g = (v, k) => v.fromBufferAttribute(P, I ? I.getX(k) : k).applyMatrix4(mw);
+      for (let t = 0; t < N; t += 3) { if (++cnt % 400 === 0) yield; g(a, t); g(b, t + 1); g(c, t + 2); if (Math.max(a.y, b.y, c.y) < 0.012 || Math.min(a.y, b.y, c.y) > 0.7) continue; const k = Math.min(120, Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / D) || 1); for (let i = 0; i <= k; i++) for (let j = 0; j <= k - i; j++) { const u = i / k, w = j / k; put(a.x + (b.x - a.x) * u + (c.x - a.x) * w, a.y + (b.y - a.y) * u + (c.y - a.y) * w, a.z + (b.z - a.z) * u + (c.z - a.z) * w); } } }
+    o.things = null; yield;
     for (const d of [d1, d2]) { const f = (i, j, q, w) => { if (i >= 0 && j >= 0 && i < n && j < n) d[q] = Math.min(d[q], d[j * n + i] + w); }; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const q = j * n + i; f(i - 1, j, q, C); f(i, j - 1, q, C); f(i - 1, j - 1, q, C * 1.414); f(i + 1, j - 1, q, C * 1.414); } for (let j = n - 1; j >= 0; j--) for (let i = n - 1; i >= 0; i--) { const q = j * n + i; f(i + 1, j, q, C); f(i, j + 1, q, C); f(i + 1, j + 1, q, C * 1.414); f(i - 1, j + 1, q, C * 1.414); } }
     const at = (d) => (x, z) => { const u = clamp((x + H) / C - 0.5, 0, n - 1.001), v = clamp((z + H) / C - 0.5, 0, n - 1.001), i = u | 0, j = v | 0, fx = u - i, fz = v - j, q = j * n + i; return (d[q] * (1 - fx) + d[q + 1] * fx) * (1 - fz) + (d[q + n] * (1 - fx) + d[q + n + 1] * fx) * fz; };
     o.low = at(d1); o.high = at(d2);
     o.soil = (x, z) => { let d = 0.3 - o.low(x, z) * 1.1; for (const m of o.mouths) d = Math.max(d, (m === o.mouths[0] ? 0.95 : 0.8) - segDist(x, z, [m[0] * 0.25, m[1] * 0.25], [m[0], m[1]])); return d + wob(x + isl.x, z + isl.z) * (isl.R < 8 ? 0.42 : 0.6); };
   }
+  const ms = {};
   function plant() {
+    const t0 = performance.now();
     const place = (o) => { o.root.updateWorldMatrix(true, false); for (const t of TR) if (!t.w) { if (t.off) { t.c.x += t.off[0]; t.c.z += t.off[1]; } t.w = t.c.clone().applyMatrix4(o.root.matrixWorld); } };
-    use(FC); plantFuchen(); place(FC); for (const o of SMALL) { use(o); plantIsle(o); place(o); }
+    use(FC); plantFuchen(); place(FC); for (const o of SMALL) { use(o); plantIsle(o); place(o); } ms.種樹 = Math.round(performance.now() - t0);
   }
 
   const grass = [], extra = [];
@@ -395,36 +411,43 @@ void main() {
       { const b = P.length / 3; for (let i = 0; i < 5; i++) { const a = i * 1.2566 + 0.6; P.push(Math.cos(a) * 0.036, 1.07, Math.sin(a) * 0.036); T.push(2, 0); } I.push(b, b + 2, b + 1, b, b + 3, b + 2, b, b + 4, b + 3); } { const b = P.length / 3; P.push(-0.008, 0, 0, 0.008, 0, 0, 0, 1.02, 0); T.push(0, 0, 0, 0, 0, 1); I.push(b, b + 1, b + 2); }
       for (let i = 0; i < P.length / 3; i++) N.push(0, 1, 0); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.setIndex(I); return g; })();
   const flowerM = paint('flower', { side: THREE.DoubleSide, lo: 0.0, hi: 0.3, vd: 'attribute vec3 aC; varying vec3 vC; varying vec2 vU;', vl: 'vC = aC; vU = uv; vec3 o = (M * vec4(0.0, 0.0, 0.0, 1.0)).xyz; float th = clamp(p.y, 0.0, 1.0); p.xz *= mix(1.0, 1.5, smoothstep(6.0, 20.0, distance(o, cameraPosition)));', vw: `wn = normalize(wn + vec3(0.0, 1.0, 0.0)); wp.x += sin(uT * 1.7 + o.x * 0.5 + o.z * 0.35) * 0.03 * th; ${bend}`, fd: 'varying vec3 vC; varying vec2 vU;', body: `float k = vU.x; lit = k > 1.5 ? ${gl('#f3b53a')} : k > 0.5 ? vC * (0.82 + 0.25 * vU.y) : ${gl('#7fae45')}; shade = k > 1.5 ? ${gl('#a87a4c')} : k > 0.5 ? vC * vec3(0.55, 0.62, 0.85) : ${gl('#2f7a4a')};` });
-  const shoreG = [0, 1, 2, 3].map((q) => stones([{ x: 0, y: 0, z: 0, r: 1, sx: 1.15, sy: 0.85, sz: 1, seed: 120 + q, d: 4 }], false));
-  function dressIsle(site, W) {
-    const isl = site.isl, s = W.ST[site.key], gone = [], o = new THREE.Object3D(), w = new V3(), hand = site === FC; mark.updateMatrixWorld(true); site.u.uInv.value.copy(mark.matrixWorld).invert(); site.u.uMW = { value: site.mw }; if (!hand) footprint(site);
-    bakeMap(); const MT = siteMats(site.u);
+  const shoreG = [0, 1, 2, 3].map((q) => stones([{ x: 0, y: 0, z: 0, r: 1, sx: 1.15, sy: 0.85, sz: 1, seed: 120 + q, d: 4 }], false)), shoreFar = stones([{ x: 0, y: 0, z: 0, r: 1, sx: 1.15, sy: 0.85, sz: 1, seed: 121, d: 2 }], false);
+  function base(site) {   // 島的底座：草皮、土崖換畫法（換的是這座島自己的材質，別座島不受影響）
+    mark.updateMatrixWorld(true); site.u.uInv.value.copy(mark.matrixWorld).invert(); site.u.uMW = { value: site.mw }; const MT = site.mats = siteMats(site.u);
+    for (const c of site.isl.group.children) if (c.isMesh && c.geometry.type === 'CylinderGeometry' && c.geometry.parameters.radialSegments === 6 && c.geometry.parameters.radiusTop > R0 * 0.7 && c.position.y < 0) { if (Array.isArray(c.material)) { c.material = [MT.brim, MT.ground, c.material[2]]; c.receiveShadow = true; } else c.material = cliffM; c.userData.noMerge = c.userData.noGhibli = true; }
+  }
+  function* dressIsle(site, W) {
+    const isl = site.isl, far = site.far, s = W.ST[site.key], gone = [], o = new THREE.Object3D(), w = new V3(), hand = site === FC; if (!hand) yield* footprint(site);
+    yield* bakeMap(); const MT = site.mats;
     /* —— 收掉走路頁鋪的舊草叢和岸邊石頭，記下岸石的位置 —— */
-    const shore = []; for (const c of isl.group.children) { if (c.isInstancedMesh) gone.push(c); else if (c.isMesh && c.position.y < -2 && /^(Dodecahedron|Sphere)Geometry$/.test(c.geometry.type)) { gone.push(c); if (c.geometry.type[0] === 'D') shore.push([c.position.x, c.position.y, c.position.z, c.geometry.parameters.radius]); } }
+    const shore = []; if (!far) for (const c of isl.group.children) { if (c.isInstancedMesh) gone.push(c); else if (c.isMesh && c.position.y < -2 && /^(Dodecahedron|Sphere)Geometry$/.test(c.geometry.type)) { gone.push(c); if (c.geometry.type[0] === 'D') shore.push([c.position.x, c.position.y, c.position.z, c.geometry.parameters.radius]); } }
     for (const c of gone) isl.group.remove(c);
-    /* —— 島的底座：草皮、土崖換畫法（換的是這座島自己的材質，別座島不受影響） —— */
-    for (const c of isl.group.children) if (c.isMesh && c.geometry.type === 'CylinderGeometry' && c.geometry.parameters.radialSegments === 6 && c.geometry.parameters.radiusTop > R0 * 0.7) { if (Array.isArray(c.material)) { c.material = [MT.brim, MT.ground, c.material[2]]; c.receiveShadow = true; } else c.material = cliffM; c.userData.noMerge = c.userData.noGhibli = true; }
     /* —— 草 —— */
     const free = !hand ? (x, z, r) => { if (site.low(x, z) < r + 0.06 || dark.some((d) => Math.hypot(x - d[0], z - d[1]) < d[2] * 0.7)) return false; for (const m of site.mouths) { const u = (x - m[0]) * m[2] + (z - m[1]) * m[3], v = (x - m[0]) * m[3] - (z - m[1]) * m[2]; if (u > -2.7 && Math.abs(v) < 1.3) return false; } return true; } : (x, z, r) => { w.set(x, 0, z).applyMatrix4(mark.matrixWorld); const [u, v] = s.uv(w.x, w.z); if (u > s.d0 - 1.05 && Math.abs(v) < 1.3) return false; for (const [a, b] of STEPS) if (Math.hypot(x - a, z - b) < 0.8) return false; for (const [a, b] of RING) if (Math.hypot(x - a, z - b) < 0.46) return false; return !W.colHit(s, w.x, w.z, r); };
-    const wedge = Array.from({ length: 6 }, () => []), cell = 0.2, H = R0 + 0.1, NB = Math.round(R0 * 7.31);
-    for (let i = -H; i < H; i += cell) for (let j = -H; j < H; j += cell) { const x = i + rnd() * cell, z = j + rnd() * cell, a = Math.atan2(x, z), e = hexEdge(R0, a) - Math.hypot(x, z); if (e < 0.03) continue;
+    const NW = far && R0 < 9 ? 1 : 6, wedge = Array.from({ length: NW }, () => []), cell = far ? 0.4 : 0.2, H = R0 + 0.1, NB = Math.round(R0 * (far ? 3.6 : 7.31)), big = far ? 1.6 : 1; let row = 0;
+    for (let i = -H; i < H; i += cell) { if (++row % 6 === 0) yield; for (let j = -H; j < H; j += cell) { const x = i + rnd() * cell, z = j + rnd() * cell, a = Math.atan2(x, z), e = hexEdge(R0, a) - Math.hypot(x, z); if (e < 0.03) continue;
       const g = -soilAt(x, z); if (g < 0.02 + rnd() * 0.1) continue; const lush = vn(x * 0.35 + 50, z * 0.35 + 50, 999, 61), k = sst(0, 0.9, g); if (rnd() > 0.5 + 0.35 * k + 0.4 * sst(0.8, 0.1, e)) continue; if (!free(x, z, 0.06)) continue;
-      const hgt = (hand ? 1 : 0.86) * (0.16 + 0.26 * k) * (0.62 + 0.75 * lush) * rr(0.75, 1.25) * (1 + 0.3 * sst(1.2, 0.2, e)), wide = 0.62 + 0.3 * k + rr(0, 0.25), out = sst(0.35, 0.03, e); o.position.set(x, 0, z); o.rotation.set(0, rnd() * 6.283, 0); o.scale.set(wide, hgt, wide); if (out > 0) { o.rotation.set(Math.cos(a) * out * 0.75, 0, -Math.sin(a) * out * 0.75); } o.updateMatrix(); wedge[Math.floor(((a + Math.PI) / (Math.PI * 2)) * 6) % 6].push(o.matrix.toArray()); }
+      const hgt = (hand ? 1 : 0.86) * (0.16 + 0.26 * k) * (0.62 + 0.75 * lush) * rr(0.75, 1.25) * (1 + 0.3 * sst(1.2, 0.2, e)), wide = 0.62 + 0.3 * k + rr(0, 0.25), out = sst(0.35, 0.03, e); o.position.set(x, 0, z); o.rotation.set(0, rnd() * 6.283, 0); o.scale.set(wide * big, hgt * (far ? 1.15 : 1), wide * big); if (out > 0) { o.rotation.set(Math.cos(a) * out * 0.75, 0, -Math.sin(a) * out * 0.75); } o.updateMatrix(); wedge[Math.floor(((a + Math.PI) / (Math.PI * 2)) * 6) % NW].push(o.matrix.toArray()); } }
     for (let q = 0; q < 6; q++) for (let k = 0; k < NB; k++) {   // 島邊垂下來的草，把六角形筆直的邊蓋掉
       const f = (k + rnd()) / NB, a0 = Math.PI / 6 + (q * Math.PI) / 3, x0 = Math.sin(a0) * R0, z0 = Math.cos(a0) * R0, x1 = Math.sin(a0 + Math.PI / 3) * R0, z1 = Math.cos(a0 + Math.PI / 3) * R0, an = a0 + Math.PI / 6, x = lerp(x0, x1, f) - Math.sin(an) * 0.04, z = lerp(z0, z1, f) - Math.cos(an) * 0.04; if (hand) { w.set(x, 0, z).applyMatrix4(mark.matrixWorld); const [u, v] = s.uv(w.x, w.z); if (u > 0 && Math.abs(v) < 1.25) continue; } else if (site.mouths.some((m) => Math.abs((x - m[0]) * m[3] - (z - m[1]) * m[2]) < 1.3 && (x - m[0]) * m[2] + (z - m[1]) * m[3] > -1.5)) continue;
-      const tl = rr(1.25, 2.15), y = -rnd() * rnd() * 0.3; o.position.set(x, y, z); o.rotation.set(Math.cos(an) * tl, 0, -Math.sin(an) * tl); o.scale.set(rr(0.8, 1.2), rr(0.24, 0.5), rr(0.8, 1.2)); o.updateMatrix(); wedge[Math.floor(((Math.atan2(x, z) + Math.PI) / (Math.PI * 2)) * 6) % 6].push(o.matrix.toArray()); }
-    for (const L of wedge) { for (let i = L.length - 1; i > 0; i--) { const j = (rnd() * (i + 1)) | 0; [L[i], L[j]] = [L[j], L[i]]; } const im = new THREE.InstancedMesh(tuftGeo, MT.grass, L.length); L.forEach((m, i) => im.instanceMatrix.array.set(m, i * 16)); im.receiveShadow = true; im.computeBoundingSphere(); im.userData = { full: L.length, r: im.boundingSphere.radius, at: im.boundingSphere.center.clone(), site }; G.add(im); grass.push(im); }
+      const tl = rr(1.25, 2.15), y = -rnd() * rnd() * 0.3; o.position.set(x, y, z); o.rotation.set(Math.cos(an) * tl, 0, -Math.sin(an) * tl); o.scale.set(rr(0.8, 1.2) * big, rr(0.24, 0.5) * (far ? 1.15 : 1), rr(0.8, 1.2) * big); o.updateMatrix(); wedge[Math.floor(((Math.atan2(x, z) + Math.PI) / (Math.PI * 2)) * 6) % NW].push(o.matrix.toArray()); }
+    yield; for (const L of wedge) { for (let i = L.length - 1; i > 0; i--) { const j = (rnd() * (i + 1)) | 0; [L[i], L[j]] = [L[j], L[i]]; } const im = new THREE.InstancedMesh(tuftGeo, MT.grass, L.length); L.forEach((m, i) => im.instanceMatrix.array.set(m, i * 16)); im.receiveShadow = true; im.computeBoundingSphere(); im.userData = { full: L.length, r: im.boundingSphere.radius, at: im.boundingSphere.center.clone(), site }; G.add(im); grass.push(im); }
     /* —— 小花：一片一片聚在草比較高的地方 —— */
-    { const M = [], C = [], pal = ['#fffaf0', '#fff0b0', '#f7b6c8', '#9fc0f2'].map((h) => new THREE.Color(h)); for (let k = 0; k < (hand ? 40 : Math.round(R0 * 2.4)); k++) { const a = rnd() * 6.283, d = hand ? rr(5.8, 12.4) : Math.sqrt(rnd()) * R0 * 0.95, cx = Math.sin(a) * d, cz = Math.cos(a) * d, c = pal[(rnd() * rnd() * 4) | 0], n = 6 + ((rnd() * 12) | 0); for (let i = 0; i < n; i++) { const x = cx + (rnd() + rnd() - 1) * 0.95, z = cz + (rnd() + rnd() - 1) * 0.95, gs = -soilAt(x, z), e = hexEdge(R0, Math.atan2(x, z)) - Math.hypot(x, z); if (gs < 0.12 || e < 0.12 || !free(x, z, 0.1)) continue; o.position.set(x, 0, z); o.rotation.set(rr(-0.25, 0.25), rnd() * 6, rr(-0.25, 0.25)); const q = rr(0.75, 1.15); o.scale.set(q, rr(0.26, 0.44) * (0.7 + 0.4 * sst(0, 0.9, gs)), q); o.updateMatrix(); M.push(o.matrix.toArray()); C.push(c.r, c.g, c.b); } }
+    { const M = [], C = [], pal = ['#fffaf0', '#fff0b0', '#f7b6c8', '#9fc0f2'].map((h) => new THREE.Color(h)); for (let k = 0; k < (hand ? 40 : Math.round(R0 * (far ? 1.5 : 2.4))); k++) { const a = rnd() * 6.283, d = hand ? rr(5.8, 12.4) : Math.sqrt(rnd()) * R0 * 0.95, cx = Math.sin(a) * d, cz = Math.cos(a) * d, c = pal[(rnd() * rnd() * 4) | 0], n = 6 + ((rnd() * 12) | 0); for (let i = 0; i < n; i++) { const x = cx + (rnd() + rnd() - 1) * 0.95, z = cz + (rnd() + rnd() - 1) * 0.95, gs = -soilAt(x, z), e = hexEdge(R0, Math.atan2(x, z)) - Math.hypot(x, z); if (gs < 0.12 || e < 0.12 || !free(x, z, 0.1)) continue; o.position.set(x, 0, z); o.rotation.set(rr(-0.25, 0.25), rnd() * 6, rr(-0.25, 0.25)); const q = rr(0.75, 1.15); o.scale.set(q, rr(0.26, 0.44) * (0.7 + 0.4 * sst(0, 0.9, gs)), q); o.updateMatrix(); M.push(o.matrix.toArray()); C.push(c.r, c.g, c.b); } }
       const g = new THREE.BufferGeometry(); g.index = flowerG.index; for (const k of ['position', 'normal', 'uv']) g.setAttribute(k, flowerG.attributes[k]); g.setAttribute('aC', new THREE.InstancedBufferAttribute(new Float32Array(C), 3));
-      const im = new THREE.InstancedMesh(g, flowerM, M.length); M.forEach((m, i) => im.instanceMatrix.array.set(m, i * 16)); im.receiveShadow = true; im.computeBoundingSphere(); im.userData = { full: M.length, site }; G.add(im); extra.push(im); }
+      const im = new THREE.InstancedMesh(g, flowerM, M.length); M.forEach((m, i) => im.instanceMatrix.array.set(m, i * 16)); im.receiveShadow = true; im.computeBoundingSphere(); im.userData = { full: M.length, site }; if (M.length) { G.add(im); extra.push(im); } }
     /* —— 水邊的石頭：四種形狀輪流用 —— */
-    for (let q = 0; q < 4; q++) { const L = shore.filter((_, i) => i % 4 === q), g = shoreG[q], im = new THREE.InstancedMesh(g, shoreM, L.length); L.forEach(([x, y, z, r], i) => { o.position.set(x, y, z); o.rotation.set(rr(-0.25, 0.25), rnd() * 6, rr(-0.25, 0.25)); o.scale.set(r * rr(1.0, 1.3), r * rr(0.8, 1.15), r * rr(0.95, 1.2)); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }); im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); im.userData = { noMerge: true, site }; isl.group.add(im); extra.push(im); }
+    if (far) for (let q = 0; q < 6; q++) for (let k = 0; k < Math.round(R0 * 0.35); k++) { if (rnd() < 0.3) continue; const an = (q * Math.PI) / 3 + rr(-0.5, 0.5), rk = rr(0.35, 0.9), e = hexEdge(R0 * 0.95, an) + rk * 0.2, x = Math.sin(an) * e, z = Math.cos(an) * e; if (site.mouths.some((m) => Math.abs((x - m[0]) * m[3] - (z - m[1]) * m[2]) < 1.9 && (x - m[0]) * m[2] + (z - m[1]) * m[3] > -1.5) || site.gap(x, -3.1, z) < rk) continue; shore.push([x, -3.13 + rnd() * 0.12, z, rk]); }
+    for (let q = 0; q < (far ? 1 : 4); q++) { const L = far ? shore : shore.filter((_, i) => i % 4 === q), g = far ? shoreFar : shoreG[q], im = new THREE.InstancedMesh(g, shoreM, L.length); L.forEach(([x, y, z, r], i) => { o.position.set(x, y, z); o.rotation.set(rr(-0.25, 0.25), rnd() * 6, rr(-0.25, 0.25)); o.scale.set(r * rr(1.0, 1.3), r * rr(0.8, 1.15), r * rr(0.95, 1.2)); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }); im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); im.userData = { noMerge: true, site }; if (L.length) { isl.group.add(im); extra.push(im); } }
   }
   function live(W) {
+    const t0 = performance.now();
     for (const t of TR) if (!t.w) throw new Error('樹沒有登記位置');
     for (const c of cores) c.visible = true; for (const m of solid) { m.parent.remove(m); m.geometry.dispose(); }
-    for (const o of SITES) { use(o); dressIsle(o, W); }
+    for (const o of SITES) { use(o); if (o !== FC) census(o); base(o); } for (const o of SITES) if (!o.far) { use(o); for (const _ of dressIsle(o, W)); }
+    const todo = SITES.filter((o) => o.far).sort((a, b) => Math.hypot(a.isl.x - K.dockIsl.x, a.isl.z - K.dockIsl.z) - Math.hypot(b.isl.x - K.dockIsl.x, b.isl.z - K.dockIsl.z)); let job = null;
+    const work = (ms) => { const t = performance.now(); while (todo.length || job) { if (!job) { job = { o: todo.shift() }; job.it = dressIsle(job.o, W); } use(job.o); if (job.it.next().done) job = null; if (performance.now() - t > ms) break; } use(FC); return !!(todo.length || job); };
+    const later = () => { if (work(5)) setTimeout(later, 12); }; setTimeout(later, 300);
     use(FC); const s = W.ST.fuchen;
     const ab = new V3(), ac = new V3(); let kt = 0;
     function part(cam, now) {   // 哪幾棵擋在鏡頭和小人偶中間：縮下去、長回來各約 0.3 秒；離開一點點不會來回閃
@@ -462,15 +485,15 @@ void main() {
       const now = performance.now() / 1000; watch(now); part(cam, now); const day = (1 - K.islandsNight()) * (1 - K.islandsWarm()); sunTurn(day); if (!K.reduceMotion) U.uT.value = now % 3600; U.uSun.value.copy(K.sun.position).sub(K.sun.target.position).normalize(); U.uFoot.value.set(P.x, P.on !== 'raft' ? P.y : -99, P.z); 
       const u = dome.material.uniforms; for (const n in sky) u[n].value.lerp(sky[n], day); sc.fog.color.copy(u.low.value); if (oldClouds) for (const m of oldClouds.children) m.material.opacity *= 1 - day; CG.visible = day > 0.01; CG.position.set(cam.position.x, 0, cam.position.z); for (const m of cm) m.opacity = day;
       const n0 = T.level === 0, f = Q[T.level], cx = cam.position.x, cz = cam.position.z;
-      for (const im of leaves) { const u = im.userData, d = cam.position.distanceTo(q3.copy(u.at).applyMatrix4(u.site.root.matrixWorld)), q = Math.max(0, d - u.r), g = lerp(1, 2.9, sst(12, 92, u.far ? q : 0)); im.count = Math.ceil(u.full * f * (u.far ? 1 / Math.pow(g, 1.8) : lerp(1, 0.33, sst(12, 46, q)))); if (n0) im.castShadow = d < 45 + u.r; }
-      for (const im of grass) { const u = im.userData, q = Math.max(0, cam.position.distanceTo(q3.copy(u.at).applyMatrix4(u.site.root.matrixWorld)) - u.r * 0.8); im.count = Math.ceil(u.full * f * lerp(1, 0.4, sst(5, 22, q)) * (1 - sst(45, 80, q))); im.visible = q < 80; }
-      for (const im of extra) { const u = im.userData, d = Math.hypot(u.site.isl.x - cx, u.site.isl.z - cz) - u.site.isl.R; if (u.full) { im.visible = d < 47; im.count = Math.ceil(u.full * Math.sqrt(f)); } else im.visible = d < 110; }
+      for (const im of leaves) { const u = im.userData, d = cam.position.distanceTo(q3.copy(u.at).applyMatrix4(u.site.root.matrixWorld)), q = Math.max(0, d - u.r), F = u.site.far, g = F ? lerp(1.35, 3.3, sst(8, 72, d - u.site.isl.R * 0.7)) : lerp(1, 2.9, sst(12, 92, u.far ? q : 0)); im.count = Math.ceil(u.full * f * (u.far ? 1 / Math.pow(g, 1.8) : lerp(1, 0.33, sst(12, 46, q)) * lerp(1, 0.4, sst(50, 95, q)))); if (n0) im.castShadow = d < 45 + u.r; }
+      for (const im of grass) { const u = im.userData, F = u.site.far, q = Math.max(0, cam.position.distanceTo(q3.copy(u.at).applyMatrix4(u.site.root.matrixWorld)) - u.r * 0.8); im.count = Math.ceil(u.full * f * (F ? lerp(1, 0.3, sst(5, 26, q)) : lerp(1, 0.4, sst(5, 22, q))) * (1 - sst(45, F ? 70 : 80, q))); im.visible = q < (F ? 70 : 80); }
+      for (const im of extra) { const u = im.userData, d = Math.hypot(u.site.isl.x - cx, u.site.isl.z - cz) - u.site.isl.R; if (u.full) { im.visible = d < (u.site.far ? 26 : 47); im.count = Math.ceil(u.full * Math.sqrt(f)); } else im.visible = d < (u.site.far ? 70 : 110); }
     };
     setLevel(T.level); for (const o of SITES) try { W.renderer.compile(o.root, W.camera, scene); } catch (e) {}   // 先把著色器編好，靠近島時才不會頓一下
     const v = document.querySelector('.wk-ver'), h = document.querySelector('.wk-start h1 small'); if (v) v.textContent = `動畫風 ${VER}`; if (h) h.textContent = '全真群島・動畫風打樣';
     // 直接上島：打樣只看這一座，不想從渡口島搭船的話可以直接開始
     const go = document.querySelector('.wk-go'); if (go) { const b = document.createElement('button'); b.type = 'button'; b.className = 'wk-resume wk-direct'; b.textContent = '直接上拂塵淨心島'; go.after(b); let used = false; for (const ev of ['pointerup', 'click']) b.addEventListener(ev, () => { if (used) return; used = true; const p = s.at(s.d0 + 1.2), on = () => W.place('fuchen', p.x, p.z, s.ang + Math.PI); W.moor('fuchen'); on(); W.start(false); on(); W.C.trans = 0; }); }
-    window.__anime = { VER, T, setLevel, grass, leaves, extra, G: FC.G, SITES, info: () => ({ 草: grass.reduce((a, m) => a + m.userData.full, 0), 葉簇: leaves.reduce((a, m) => a + m.userData.full, 0), 小花: extra.reduce((a, m) => a + (m.userData.full || 0), 0) }) };
+    ms.鋪草 = Math.round(performance.now() - t0); window.__anime = { VER, ms, flush: () => work(1e9), T, setLevel, grass, leaves, extra, G: FC.G, SITES, info: () => ({ 草: grass.reduce((a, m) => a + m.userData.full, 0), 葉簇: leaves.reduce((a, m) => a + m.userData.full, 0), 小花: extra.reduce((a, m) => a + (m.userData.full || 0), 0) }) };
   }
   return { plant, live, SITES };
 }
