@@ -1,9 +1,9 @@
 /* 沉浸式參觀（打樣）：從渡口島搭竹筏出發，上岸用自己的小人偶走路，走到機關前進遊戲，玩完回到原來站的地方。
    只在 walk/index.html（由 build.mjs 從正式版產生）裡執行；正式的俯瞰版完全沒有載入這個檔案。
    座標：島的 group 只有平移、沒有旋轉，所以這裡一律用世界座標；島面 y=0、海面 y=-3.4。 */
-import { landingPlan, buildLanding, landingMats, DECK_HW, DECK_TOP, STAIR_LEN, FLOAT_TOP, FLOAT_HW, RAFT_HALF } from '../landing.js?v=1';   // 棧橋、階梯、浮台：跟群島正式頁同一份
+import { landingMats, DECK_HW, DECK_TOP, STAIR_LEN, FLOAT_TOP, FLOAT_HW, RAFT_HALF } from '../landing.js?v=2';   // 棧橋、階梯、浮台：跟群島正式頁同一份
 
-export const VER = 'v261229.2';
+export const VER = 'v261230.1';
 
 const SEA_Y = -3.4, PLAYER_S = 1.4, PLAYER_R = 0.47, PLAYER_H = 1.35;
 const RAFT_TOP = 0.21;                                      // 筏面高
@@ -17,13 +17,11 @@ export function createWalk(K) {
   let seed = 20261229; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);   // 固定種子：每次打開都長一樣
 
   /* ================= 三座島的上岸點 ================= */
-  const fcDir = new V3(0, 0, 1).applyAxisAngle(new V3(0, 1, 0), K.fcIsl.mark.rotation.y);   // 踏石小徑的那一邊：石雕、松樹、樹叢都不在這條線上
   const ST = {};
-  K.fcIsl.landing = landingPlan(THREE, 'fuchen', K.fcIsl, fcDir, hexEdge);   // 渡口島、迎賓島的棧橋正式頁已經蓋好，這裡只補拂塵淨心島
-  for (const isl of [K.dockIsl, K.gateIsl, K.fcIsl]) { const s = isl.landing; s.name = NAMES[s.key]; ST[s.key] = s; }
+  for (const isl of [K.dockIsl, K.gateIsl, K.fcIsl]) {   // 棧橋正式頁都蓋好了，這裡直接用
+    const s = isl.landing; s.name = NAMES[s.key]; ST[s.key] = s; }
 
   const M = { ...landingMats(lam), stone: [lam('#a8a294', { flatShading: true }), lam('#968f82', { flatShading: true }), lam('#b9b3a5', { flatShading: true })] };
-  buildLanding({ THREE, scene, mesh, lam, M }, ST.fuchen);
   const boxG = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 
   // 走得到的地面高度（棧橋、階梯、浮台）；不在上面回傳 null
@@ -149,7 +147,6 @@ export function createWalk(K) {
     if (old) { old.parent.add(me); me.position.copy(old.position); me.rotation.copy(old.rotation); old.parent.remove(old); } else scene.add(me);
   }
   dressMe();
-  { const s = ST.fuchen, e = s.at(s.d0 - 0.9); K.addObst(s.isl.group, { x: e.x - s.isl.x, z: e.z - s.isl.z, r: 1.1 }); }   // 訪客不站在橋口
   for (const s of Object.values(ST)) { voxelize(s); dress(s, (x, z, r) => colHit(s, x, z, r) || groundY(s, x, z) > 0.03); }
 
   // 島的側面近看是一片平的咖啡色：依高度和位置加上一層層的土、碎石和不整齊的草邊（只改顏色，不加模型）
@@ -201,7 +198,7 @@ export function createWalk(K) {
     for (const i of Object.values(islands)) d = Math.min(d, Math.hypot(i.x - x, i.z - z) - i.R);
     for (const [a, b] of K.bridges) d = Math.min(d, segD(x, z, a.x, a.z, b.x, b.z) - 1.1);
     for (const [a, b] of piers) d = Math.min(d, Math.hypot(a - x, b - z) - 0.9);
-    for (const s of Object.values(ST)) if (!skip.includes(s.key)) { const e = s.at(s.u3); d = Math.min(d, segD(x, z, s.isl.x, s.isl.z, e.x, e.z) - 1.8); }
+    for (const { landing: s } of Object.values(islands)) if (s && !skip.includes(s.key)) { const e = s.at(s.u3); d = Math.min(d, segD(x, z, s.isl.x, s.isl.z, e.x, e.z) - 1.8); }
     return d;
   }
   const landNear = (x, z) => { let d = 1e9; for (const i of Object.values(islands)) d = Math.min(d, Math.hypot(i.x - x, i.z - z) - i.R); for (const [a, b] of K.bridges) d = Math.min(d, segD(x, z, a.x, a.z, b.x, b.z) - 1.2); for (const [a, b] of piers) d = Math.min(d, Math.hypot(a - x, b - z) - 0.9); return d; };
@@ -232,9 +229,6 @@ export function createWalk(K) {
   const R = { at: 'dock', sail: null, s: 0, v: 0, fast: false, yaw: 0, prevT: null, turn: 0 };
   const yawOf = (f) => Math.atan2(-f.x, -f.z);   // 筏頭是 -z
   raft.children.filter((o) => o.userData.arms && Math.abs(o.position.z) < 1).forEach((o) => { o.visible = false; });   // 篷子裡原本兩位乘客讓位；船夫留著
-  // 篷子原本是反著裝的（開口朝上，像吊床），俯瞰時看不太出來；近看要是拱起來遮陽的
-  raft.children.filter((o) => o.isMesh && o.geometry.type === 'CylinderGeometry' && o.geometry.parameters.openEnded).forEach((o) => { o.rotation.x = -Math.PI / 2; o.scale.y = 0.65; o.position.z = 0.03; });
-  raft.children.filter((o) => o.isMesh && Math.abs(o.position.z + 1.1) < 0.01 && Math.abs(o.position.x) < 0.9).forEach((o) => { o.position.z = -0.5; });   // 篷子縮短、前柱後移：筏頭留給自己站
   // 剛靠岸時鏡頭在竹筏上方，篷子會擋住畫面下緣：人在岸上、鏡頭貼近篷子時讓它淡掉，走遠再回來
   const awning = raft.children.find((o) => o.isMesh && o.geometry.parameters.openEnded); awning.material = awning.material.clone(); let awnA = 1;
   const awningFade = (dt) => { const near = P.on !== 'raft' && awning.getWorldPosition(rl).distanceTo(C.pos) < 5.4; awnA = damp(awnA, near ? 0 : 1, 6, dt); const f = awnA < 0.98; if (f !== awning.material.transparent) { awning.material.transparent = f; awning.material.needsUpdate = true; } awning.material.opacity = f ? awnA : 1; awning.visible = awnA > 0.03; };
@@ -295,7 +289,7 @@ export function createWalk(K) {
       const el = document.createElement('div'); el.className = 'fcT show dim'; el.style.pointerEvents = 'auto'; const f = document.createElement('iframe'); f.allow = 'accelerometer; gyroscope; autoplay; fullscreen; web-share'; f.title = '拂塵試煉'; f.src = 'fuchen-game/?embed=1'; el.append(f); document.body.append(el);
       const T = K.fcT(); T.el = el; T.busy = true; setTimeout(() => { if (T.el) T.rafStop = true; }, 1300);
     } else K.fcEnter(new URL('fuchen-game/', document.baseURI).href);
-    const wait = setInterval(() => { if (K.busy()) return; clearInterval(wait); const i = sts.indexOf(mine); if (i >= 0) sts.splice(i, 1); K.fcIsl.mark.children.filter((o) => o.isLine).forEach((o) => { K.fcIsl.mark.remove(o); o.geometry.dispose(); }); /* 轉場揮出的光痕會留在半空，走路時看得到，收掉 */ S.mode = 'walk'; S.played = true; S.backT = clockT; C.fromGame = true; controls.enabled = false; save(); ui(); }, 200);
+    const wait = setInterval(() => { if (K.busy()) return; clearInterval(wait); const i = sts.indexOf(mine); if (i >= 0) sts.splice(i, 1); S.mode = 'walk'; S.played = true; S.backT = clockT; C.fromGame = true; controls.enabled = false; save(); ui(); }, 200);
   }
 
   /* ================= 鏡頭 ================= */

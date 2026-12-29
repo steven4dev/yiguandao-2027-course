@@ -22,7 +22,7 @@ patch('載入', "import { makeDragon } from './dragon.js';", `import { makeDrago
 patch('統計', "const GOAT_CODE = 'quanzhen-islands';", "const GOAT_CODE = '';");
 patch('徽章', 'function award(id) {\n  if (BS.got[id]) return;', 'function award(id) {\n  return;   // 打樣頁不頒徽章，留給正式版\n  if (BS.got[id]) return;');
 // 記下木橋的位置（航線要避開）
-patch('木橋', 'function bridge(a, b) {', 'function bridge(a, b) {\n  WALK_BRIDGES.push([a, b]);');
+patch('木橋', 'function span(p, q) {', 'function span(p, q) {\n  WALK_BRIDGES.push([p, q]);');
 // 竹筏：由打樣開，不跑原本的來回航班
 patch('竹筏', 'const smooth = (x) => x * x * (3 - 2 * x);\nanimators.push((t) => {', 'const smooth = (x) => x * x * (3 - 2 * x);\nanimators.push((t) => {\n  if (WALK && WALK.raft(t)) return;');
 patch('迎賓拉炮', 'if (raftPrevC < DWELL + LEG && c >= DWELL + LEG) {', 'if (!WALK && raftPrevC < DWELL + LEG && c >= DWELL + LEG) {');
