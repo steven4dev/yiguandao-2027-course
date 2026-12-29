@@ -119,14 +119,14 @@ export function createWalk(K) {
       if (rnd() < 0.3) { const ms = mesh(new THREE.SphereGeometry(r * 0.6, 7, 4), M.moss, x - isl.x, SEA_Y + r * 0.62, z - isl.z, isl.group, false); ms.scale.y = 0.35; }
     }
   }
-  // 路標：木柱加一片箭頭板，指向棧橋或機關
+  // 路標：箭頭板插在木柱頂端，兩面都有字，剛上岸和要離開的人都看得懂
   function signpost(x, z, ry, text, parent) {
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; parent.add(g);
-    const p = mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.5, 7), M.post, 0, 0.75, -0.06, g); p.rotation.z = 0.03;
+    mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.98, 7), M.post, 0, 0.49, 0.03, g); mesh(new THREE.CylinderGeometry(0.045, 0.06, 0.12, 7), M.post, 0, 1.45, 0.03, g);
     const w = 1.5, h = 0.46, sh = new THREE.Shape(); sh.moveTo(-w / 2, -h / 2); sh.lineTo(w / 2 - 0.2, -h / 2); sh.lineTo(w / 2 + 0.06, 0); sh.lineTo(w / 2 - 0.2, h / 2); sh.lineTo(-w / 2, h / 2); sh.closePath();
     mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.06, bevelEnabled: false }), M.wood[2], 0, 1.18, 0, g);
-    const tex = canvasTex(384, 118, (c) => { c.clearRect(0, 0, 384, 118); c.fillStyle = '#4a2f1d'; c.font = 'bold 62px "LXGW WenKai TC", "Noto Sans TC", "PingFang TC", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, 178, 62, 330); });
-    mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: tex, transparent: true }), 0, 1.18, 0.068, g, false);
+    const face = (cx) => new THREE.MeshLambertMaterial({ map: canvasTex(384, 118, (c) => { c.clearRect(0, 0, 384, 118); c.fillStyle = '#4a2f1d'; c.font = 'bold 62px "LXGW WenKai TC", "Noto Sans TC", "PingFang TC", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, cx, 62, 330); }), transparent: true });
+    mesh(new THREE.PlaneGeometry(w, h), face(178), 0, 1.18, 0.068, g, false); mesh(new THREE.PlaneGeometry(w, h), face(206), 0, 1.18, -0.008, g, false).rotation.y = Math.PI;
     return g;
   }
   // 木柵：迎賓島兩頭的木橋打樣還沒開放，用看得到的東西擋住，不用隱形牆
