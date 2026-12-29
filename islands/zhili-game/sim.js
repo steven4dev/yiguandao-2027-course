@@ -75,9 +75,10 @@ const COR = {
   ],
 };
 
-export function buildCourse({ ch = 1, hint = 0, seed = 1, gender = 'qian' }) {
+// chain：練習時一章接一章，從選的那一章走到第六章，再換下一遍（跟著唸 → 看口訣 → 自己來），中間不停（Steven 12/29）
+export function buildCourse({ ch = 1, hint = 0, seed = 1, gender = 'qian', chain = 0 }) {
   // hard：「自己來」和終章的地形比較兇：雜念更快更多、石板沉得快、風一陣一陣
-  const hard = hint === 0 ? 1 : 0, r = rng(seed * 7919 + ch * 131 + 17), L = { ch, hint, hard, crFall: CR_FALL[hint], seed, gender, segs: [], items: [], arenas: [], nFoe: 0, nCr: 0, goal: 0 };
+  let hard = hint === 0 ? 1 : 0, r = rng(seed * 7919 + ch * 131 + 17); const L = { ch, hint, hard, crFall: CR_FALL[hint], seed, gender, segs: [], items: [], arenas: [], nFoe: 0, nCr: 0, goal: 0 };
   let X = 0, sect = 1, corN = 0;
   const seg = (o) => { const s = { i: L.segs.length, x0: X, x1: X, biome: sect, solids: [], movers: [], foes: [], crs: [], springs: [], winds: [], arena: null, ...o }; L.segs.push(s); return s; };
   const item = (label, kind) => { L.items.push({ sect, label, kind }); return L.items.length - 1; };
@@ -192,7 +193,14 @@ export function buildCourse({ ch = 1, hint = 0, seed = 1, gender = 'qian' }) {
       pick(['qi', 'zuoyi', last, 'jugong'], [rest(['zao_end', 'wu_end', 'wan_end'], [last])[Math.floor(r() * 2)]], { cat: 'cmd', cmd: 1, endPer: per[2] });
     },
   };
-  if (ch >= 1 && ch <= 6) { sect = ch; if (ch > 1) { const g = seg({ kind: 'cor' }); g.solids.push({ x0: X, x1: X + 4, y1: 0, t: 'g' }); g.x1 = X = X + 4; } C[ch](false); }   // 起點先站在一小段平地上
+  if (chain && ch <= 6) {
+    L.chs = []; const h0 = hint; for (; hint >= 0; hint--) for (sect = hint === h0 ? ch : 1; sect <= 6; sect++) {
+      hard = hint === 0 ? 1 : 0; L.crFall = CR_FALL[hint]; r = rng(seed * 7919 + sect * 131 + 17 + (h0 - hint) * 100003); corN = 0; const s0 = L.segs.length, a0 = L.arenas.length, i0 = L.items.length;
+      if (sect > 1 || s0) { const g = seg({ kind: 'cor' }); g.solids.push({ x0: X, x1: X + 4, y1: 0, t: 'g' }); g.x1 = X = X + 4; }
+      C[sect](false); for (let i = s0; i < L.segs.length; i++) L.segs[i].hint = hint; for (let i = a0; i < L.arenas.length; i++) L.arenas[i].hint = hint; L.chs.push({ ch: sect, hint, s0, i0, i1: L.items.length });
+    }
+    hint = 0;
+  } else if (ch >= 1 && ch <= 6) { sect = ch; if (ch > 1) { const g = seg({ kind: 'cor' }); g.solids.push({ x0: X, x1: X + 4, y1: 0, t: 'g' }); g.x1 = X = X + 4; } C[ch](false); }   // 起點先站在一小段平地上
   else for (sect = 1; sect <= 6; sect++) { corN = 0; C[sect](true); }
   sect = Math.min(sect, 6); const e = seg({ kind: 'end' }); e.solids.push({ x0: X, x1: X + 14, y1: 0, t: 'g' }); L.goal = X + 6.5; e.x1 = X = X + 14; L.len = X;
   return L;
@@ -340,7 +348,7 @@ function submit(L, S, A, st) {
   const ok = A.kind === 'count' ? st.count === w.want : A.kind === 'period' ? (st.ans || 'none') === w.want : true;
   if (A.kind === 'pick' || A.reuse) return;
   mark(S, w.item, ok);
-  if (!ok && L.hint > 0) { const p = S.p; p.x = A.x1 - .9; p.vx = -4; p.vy = 5; p.on = 0; p.stun = 30; p.mv = p.cr = -1; const li = A.lamps.findIndex((l) => l.id === st.ans); st.count = 0; st.ans = ''; st.lit = 0; S.ev.push(['retry', A.i, w.item, li]); return; }
+  if (!ok && (A.hint ?? L.hint) > 0) { const p = S.p; p.x = A.x1 - .9; p.vx = -4; p.vy = 5; p.on = 0; p.stun = 30; p.mv = p.cr = -1; const li = A.lamps.findIndex((l) => l.id === st.ans); st.count = 0; st.ans = ''; st.lit = 0; S.ev.push(['retry', A.i, w.item, li]); return; }
   st.done = 1; S.ev.push([ok ? 'pass' : 'miss', A.i, w.item, A.lamps.findIndex((l) => l.id === st.ans)]);
 }
 
