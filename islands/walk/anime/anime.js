@@ -62,12 +62,13 @@ export function createAnime(K) {
   }
 
   /* ================= 上色：一套共用的著色器，各種表面只寫自己的顏色 ================= */
-  const U = { uN: { value: noiseTex }, uT: { value: 0 }, uSun: { value: new V3(0.45, 0.8, 0.4) }, uFoot: { value: new V3(0, -99, 0) }, uHead: { value: new V3() }, uThin: { value: 1 } };
+  const U = { uN: { value: noiseTex }, uT: { value: 0 }, uSun: { value: new V3(0.45, 0.8, 0.4) }, uFoot: { value: new V3(0, -99, 0) }, uThin: { value: 1 }, uK: { value: new Float32Array(64).fill(1) } };
   const gl = (h) => { const c = new THREE.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; };
   const mats = [];
   // 樹冠擋在鏡頭和小人偶中間時，中間那一段讓開：葉子縮起來、樹幹和樹心用細點淡掉，永遠看得到自己
-  const SEE = `uniform vec3 uHead; float seeK(vec3 q) { vec3 ab = uHead - cameraPosition; float t = clamp(dot(q - cameraPosition, ab) / dot(ab, ab), 0.0, 1.0), r = mix(1.7, 0.95, t); return max(smoothstep(r, r + 0.55, distance(q, cameraPosition + ab * t)), smoothstep(0.93, 1.0, t)); }`;
-  const SEEF = 'if (seeK(vP) < fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 0.98 + 0.01) discard;';
+  // 樹擋在鏡頭和小人偶中間時，整棵一起縮進地裡，讓開之後再長回來（地上的影子還在）。aE＝這棵樹冠的中心、它是第幾棵；0 號是不用讓開的（走不上去的島）
+  const SEE = 'attribute vec4 aE; uniform float uK[64]; ', SINK = '{ float k = uK[int(aE.w + 0.5)]; k = k * k * (3.0 - 2.0 * k); wp.xyz = mix((modelMatrix * vec4(aE.x, 0.0, aE.z, 1.0)).xyz, wp.xyz, k); }', TR = [];
+  const withE = (g, e) => { const n = g.attributes.position.count, a = new Float32Array(n * 4); for (let i = 0; i < n; i++) a.set(e, i * 4); g.setAttribute('aE', new THREE.BufferAttribute(a, 4)); return g; };
   function paint(name, { vd = '', vl = '', vw = '', fd = '', body, side = THREE.FrontSide, lo = 0.16, hi = 0.42, u = null }) {   // u：這座島自己的地圖和座標
     const m = new THREE.ShaderMaterial({ name: 'anime-' + name, side, lights: true, fog: true, uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.lights, THREE.UniformsLib.fog]),
       vertexShader: `#include <common>
@@ -165,7 +166,7 @@ void main() {
   const shoreM = paint('shore', { vd: vE, vl: 'vE = aE;', fd: 'varying vec2 vE;', body: rockBody + mossBody('0.93', '1.02') + ` float wet = smoothstep(-2.9, -3.25, vP.y + (b.g - 0.5) * 0.2); lit *= 1.0 - 0.38 * wet; shade *= 1.0 - 0.3 * wet;` });
 
   /* ================= 樹：先長枝幹，枝幹末端撐著一團團樹冠；每團鋪滿小葉片，受光看整團的方向 ================= */
-  const barkM = paint('bark', { vd: 'varying vec2 vU;', vl: 'vU = uv;', fd: 'varying vec2 vU;' + SEE, lo: 0.1, hi: 0.5, body: `${SEEF} vec4 a = nz(vec2(vU.y * 0.12, vU.x * 0.5)), b = nz(vec2(vU.x * 2.0, vU.y * 0.35)); float s = smoothstep(0.4, 0.62, a.a), t = b.r;
+  const barkM = paint('bark', { vd: SEE + 'varying vec2 vU;', vl: 'vU = uv;', vw: SINK, fd: 'varying vec2 vU;', lo: 0.1, hi: 0.5, body: `vec4 a = nz(vec2(vU.y * 0.12, vU.x * 0.5)), b = nz(vec2(vU.x * 2.0, vU.y * 0.35)); float s = smoothstep(0.4, 0.62, a.a), t = b.r;
   n = normalize(n + (b.rgb - 0.5) * 0.35); lit = mix(${gl('#8a5f42')}, ${gl('#c99a6b')}, s); lit = mix(lit, ${gl('#d8b184')}, smoothstep(0.55, 0.7, t) * 0.5); shade = mix(${gl('#4a3a48')}, ${gl('#6f5a5e')}, s);
   float mo = smoothstep(0.66, 0.72, t + 0.22 * (1.0 - smoothstep(0.1, 1.5, vP.y)) + (b.g - 0.5) * 0.3 - 0.06); lit = mix(lit, ${gl('#86a946')}, mo * 0.85); shade = mix(shade, ${gl('#3c6e48')}, mo * 0.8); occ = 0.6 + 0.4 * smoothstep(0.0, 0.5, vP.y);` });
   function limb(pts, r0, r1, seg = 9, sides = 7, flare = 0) {   // 沿著曲線長一根漸細的枝；flare：樹根往外張開成幾條
@@ -183,13 +184,13 @@ void main() {
   const SPRIG = sprigGeo(5, 0.19, 0.052, 0.07), NEEDLE = sprigGeo(8, 0.24, 0.017, 0.18, true);
   // 每個實例：aA＝整團的受光方向＋被擋住多少；aB＝深淺、花色比例
   const leafShape = (gr, far) => ({ side: THREE.DoubleSide, lo: 0.08, hi: 0.5, vd: SEE + 'attribute vec4 aA; attribute vec3 aB; attribute float aT; varying vec4 vA; varying vec3 vB;',
-    vl: `vA = vec4(aA.w, aT, aB.xy); vB = vec3(aB.z); { vec3 o = (M * vec4(0.0, 0.0, 0.0, 1.0)).xyz; float d = distance(o, cameraPosition); p *= uThin * mix(1.0, ${gr.toFixed(2)}, smoothstep(12.0, ${far.toFixed(1)}, d)) * seeK(o); }`,
-    vw: 'wn = normalize(mat3(modelMatrix) * aA.xyz); { float s = sin(uT * 1.5 + wp.x * 0.55 + wp.z * 0.4) * 0.05 + sin(uT * 3.7 + wp.x * 2.3 + wp.y * 1.9) * 0.018 * aT; wp.x += s; wp.z += s * 0.6; }', fd: 'varying vec4 vA; varying vec3 vB;' });
+    vl: `vA = vec4(aA.w, aT, aB.xy); vB = vec3(aB.z); { vec3 o = (M * vec4(0.0, 0.0, 0.0, 1.0)).xyz; float d = distance(o, cameraPosition); p *= uThin * mix(1.0, ${gr.toFixed(2)}, smoothstep(12.0, ${far.toFixed(1)}, d)); }`,
+    vw: 'wn = normalize(mat3(modelMatrix) * aA.xyz); { float s = sin(uT * 1.5 + wp.x * 0.55 + wp.z * 0.4) * 0.05 + sin(uT * 3.7 + wp.x * 2.3 + wp.y * 1.9) * 0.018 * aT; wp.x += s; wp.z += s * 0.6; }' + SINK, fd: 'varying vec4 vA; varying vec3 vB;' });
   const LEAF_TN = 'float tn = clamp(vA.z * 0.55 + vA.y * 0.28 + (nz(vP.xz * 0.09 + vP.y * 0.05).r - 0.5) * 0.9 + 0.08, 0.0, 1.0); occ = vA.x;', LEAF_END = 'lit *= 0.8 + 0.2 * smoothstep(0.0, 0.5, vA.y); n = normalize(n + vec3(vA.z - 0.5, 0.0, 0.5 - vA.z) * 0.35);';
   function leafPaint(name, c) {
     const col = (tone) => `lit = mix(${gl(c.a)}, ${gl(c.b)}, ${tone}); lit = mix(lit, ${gl(c.c)}, smoothstep(0.62, 0.95, ${tone}) * 0.7); shade = mix(${gl(c.d)}, ${gl(c.e)}, ${tone});`;
     return { leaf: paint(name, { ...leafShape(1.75, 46), body: `${LEAF_TN} ${col('tn')} ${c.f ? `lit = mix(lit, mix(${gl(c.f)}, ${gl(c.g)}, vA.y), vA.w); shade = mix(shade, ${gl(c.h)}, vA.w);` : ''} ${LEAF_END}` }),
-    core: paint(name + '-core', { lo: 0.1, hi: 0.5, fd: SEE, body: `${SEEF} float tn = nz(vP.xz * 0.21 + vP.y * 0.13).g * 0.5; ${col('tn')} lit *= 0.62; shade *= 0.72; occ = 0.6;` }) };
+    core: paint(name + '-core', { lo: 0.1, hi: 0.5, vd: SEE, vw: SINK, body: `float tn = nz(vP.xz * 0.21 + vP.y * 0.13).g * 0.5; ${col('tn')} lit *= 0.62; shade *= 0.72; occ = 0.6;` }) };
   }
   const LC = {
     green: { a: '#4f9a34', b: '#86c23f', c: '#c3e05c', d: '#1a5a41', e: '#2f7d47' },
@@ -204,12 +205,12 @@ void main() {
   // clumps：[x, y, z, 半徑, 扁]；葉子只鋪在看得到的外面，兩團交界的地方變暗
   function crown(cx, cz, clumps, mat, { dens = 40, sprig = SPRIG, scale = 1, flower = 0, coreK = 0.86, detail = 2 } = {}) {
     const { items, core } = crownItems(clumps, { dens, sprig, scale, flower, coreK, detail }), mid = core.mid; leafMesh(cx, cz, items, sprig, mat.leaf, mid.y);
-    const c = add(core.geo, mat.core); c.position.set(cx, 0, cz); cores.push(c);
+    const c = add(core.geo, mat.core); c.position.set(cx, 0, cz); cores.push(c); TR[core.E[3] - 1].off = [cx, cz]; return core.E;
   }
   function leafMesh(cx, cz, items, sprig, mat, my) {
-    const M = [], A = [], B = [];
-    for (const [m, a, b] of items) { M.push(...m); A.push(...a); B.push(...b); }
-    const g = new THREE.BufferGeometry(); g.index = sprig.index; for (const k of ['position', 'normal', 'aT']) g.setAttribute(k, sprig.attributes[k]); g.setAttribute('aA', new THREE.InstancedBufferAttribute(new Float32Array(A), 4)); g.setAttribute('aB', new THREE.InstancedBufferAttribute(new Float32Array(B), 3));
+    const M = [], A = [], B = [], E = [];
+    for (const [m, a, b, e] of items) { M.push(...m); A.push(...a); B.push(...b); E.push(...e); }
+    const g = new THREE.BufferGeometry(); g.index = sprig.index; for (const k of ['position', 'normal', 'aT']) g.setAttribute(k, sprig.attributes[k]); g.setAttribute('aA', new THREE.InstancedBufferAttribute(new Float32Array(A), 4)); g.setAttribute('aB', new THREE.InstancedBufferAttribute(new Float32Array(B), 3)); g.setAttribute('aE', new THREE.InstancedBufferAttribute(new Float32Array(E), 4));
     const im = new THREE.InstancedMesh(g, mat, items.length); im.instanceMatrix.array.set(M); im.position.set(cx, 0, cz); im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); im.boundingSphere.radius += 0.6; G.add(im); im.userData = { full: items.length, r: im.boundingSphere.radius, at: new V3(cx, my, cz), site: S0 }; leaves.push(im); return im;
   }
   function crownItems(clumps, { dens, scale, flower, coreK, detail, pal = 0, ox = 0, oz = 0 }) {
@@ -223,14 +224,15 @@ void main() {
         x.copy(p).sub(mid).normalize(); x.lerp(n, 0.68).normalize(); const o = clamp(0.35 + gap * 1.5, 0.25, 1) * (0.55 + 0.45 * sst(-0.9, 0.35, n.y)); items.push([mt.toArray(), [x.x, x.y, x.z, o], [rnd(), flower && n.y > -0.3 && rnd() < flower ? 1 : 0, pal]]); } }
     for (let i = items.length - 1; i > 0; i--) { const j = (rnd() * (i + 1)) | 0; [items[i], items[j]] = [items[j], items[i]]; }   // 打散順序：只畫前面幾成時，整棵樹均勻變疏
     const cg = K.mergeGeometries(clumps.map(([bx, by, bz, r, f = 0.8]) => { const s = new THREE.IcosahedronGeometry(1, detail); s.deleteAttribute('uv'); s.scale(r * coreK, r * f * coreK, r * coreK); s.translate(bx + ox, by, bz + oz); return s; }), false); cg.normalizeNormals();
-    return { items, core: { geo: cg, mid } };
+    const E = [mid.x + ox, mid.y, mid.z + oz, 0]; if (!S0.far && TR.length < 63) { TR.push({ c: new V3(E[0], E[1], E[2]), r: Math.max(...clumps.map((c) => Math.hypot(c[0] - mid.x, c[2] - mid.z) + c[3])), k: 1, hide: false }); E[3] = TR.length; } for (const it of items) it.push(E); withE(cg, E);
+    return { items, core: { geo: cg, mid, E } };
   }
   const V = (x, y, z) => new V3(x, y, z);
   function tree(x, z, { h, r0, lean = [0, 0], limbs, clumps, mat, opt }) {   // limbs：[從主幹多高的地方, 到哪裡, 粗細]
     const top = V(lean[0], h, lean[1]), tr = [V(0, -0.15, 0), V(lean[0] * 0.1 + 0.05, h * 0.3, lean[1] * 0.1), V(lean[0] * 0.5 - 0.06, h * 0.65, lean[1] * 0.5 + 0.05), top], cv = new THREE.CatmullRomCurve3(tr), gs = [limb(tr, r0, r0 * 0.42, 14, 10, r0 * 1.15)];
     for (const [k, to, w] of limbs) { const a = cv.getPoint(k), b = V(...to), m = a.clone().lerp(b, 0.5); m.y -= 0.12 * a.distanceTo(b); m.x += rr(-0.12, 0.12); m.z += rr(-0.12, 0.12); gs.push(limb([a, m, b], r0 * w, r0 * w * 0.35, 6, 6)); const t = a.clone().lerp(b, 0.62), e = b.clone().add(V(rr(-0.45, 0.45), 0.45, rr(-0.45, 0.45))); gs.push(limb([t, t.clone().lerp(e, 0.5).add(V(0, -0.06, 0)), e], r0 * w * 0.45, r0 * w * 0.18, 4, 5)); }
     const w = add(K.mergeGeometries(gs, false), barkM); w.position.set(x, 0, z); woods.push(w); dark.push([x, z, r0 * 1.5, 0.9]); K.addObst(mark, { x, z, r: r0 + 0.6 }); (S0.trees = S0.trees || []).push([x, z]);
-    crown(x, z, clumps, mat, opt); cores[cores.length - 1].visible = false;   // 量「擋鏡頭」的時候先不算樹冠：樹冠會自己讓開，鏡頭不用一直被推近
+    withE(w.geometry, crown(x, z, clumps, mat, opt)); cores[cores.length - 1].visible = false;   // 量「擋鏡頭」的時候先不算樹冠：樹冠會自己讓開，鏡頭不用一直被推近
   }
 
   const shrub = (x, z, s, mat) => { crown(x, z, [[0, 0.5 * s, 0, 0.95 * s, 0.82], [0.72 * s, 0.34 * s, 0.25 * s, 0.68 * s, 0.82], [-0.7 * s, 0.38 * s, -0.12 * s, 0.7 * s, 0.82], [0.1 * s, 0.32 * s, 0.7 * s, 0.6 * s, 0.8]], mat, { dens: 44, scale: 0.85, flower: 0.36, coreK: 0.84 }); dark.push([x, z, 1.1 * s, 0.4]); K.addObst(mark, { x, z, r: 1.1 * s }); };
@@ -321,7 +323,7 @@ void main() {
   const anyCol = (t) => `int pi = int(vB.x + 0.5); lit = mix(PA[pi], PB[pi], ${t}); lit = mix(lit, PCc[pi], smoothstep(0.62, 0.95, ${t}) * 0.7); shade = mix(PD[pi], PE[pi], ${t});`;
   const palDecl = `const vec3 PA[${PALS.length}] = ${arr('a')}; const vec3 PB[${PALS.length}] = ${arr('b')}; const vec3 PCc[${PALS.length}] = ${arr('c')}; const vec3 PD[${PALS.length}] = ${arr('d')}; const vec3 PE[${PALS.length}] = ${arr('e')};\n`;
   const anyLeaf = paint('leaf-any', { ...leafShape(2.9, 92), fd: 'varying vec4 vA; varying vec3 vB;' + palDecl, body: `${LEAF_TN} ${anyCol('tn')} ${LEAF_END}` });
-  const anyCore = paint('leaf-any-core', { lo: 0.1, hi: 0.5, vd: 'attribute float aPal; varying vec3 vB;', vl: 'vB = vec3(aPal);', fd: SEE + 'varying vec3 vB;' + palDecl, body: `${SEEF} float tn = nz(vP.xz * 0.21 + vP.y * 0.13).g * 0.5; ${anyCol('tn')} lit *= 0.62; shade *= 0.72; occ = 0.6;` });
+  const anyCore = paint('leaf-any-core', { lo: 0.1, hi: 0.5, vd: SEE + 'attribute float aPal; varying vec3 vB;', vl: 'vB = vec3(aPal);', vw: SINK, fd: 'varying vec3 vB;' + palDecl, body: `float tn = nz(vP.xz * 0.21 + vP.y * 0.13).g * 0.5; ${anyCol('tn')} lit *= 0.62; shade *= 0.72; occ = 0.6;` });
   const palOf = (c) => { const h = {}; c.getHSL(h); const H = h.h * 360; if (h.s < 0.12) return 0; if (H >= 65 && H < 180) return H > 105 || h.l < 0.42 ? 0 : 1; if (H >= 36 && H < 65) return 4; if (H >= 12 && H < 36) return h.l > 0.75 ? 3 : 5; if (H >= 235 && H < 300) return 6; return 3; };
   const segDist = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1); return Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z); };
   // 棧橋口、橋口：[口在哪裡 x, z, 往外的方向 x, z]
@@ -341,9 +343,11 @@ void main() {
       plants.push({ x: v.x, z: v.z, y: y0, s, pine: pi, pal: pi ? 2 : palOf(parts[0].material.color), hidden: !m.visible }); for (const q of [m, ...parts]) used.add(q); }
     for (const m of used) m.parent.remove(m);
     /* —— 旁邊的東西佔多大：用外框量，寧可多算 —— */
-    const box = [], B = new THREE.Box3(), M4 = new THREE.Matrix4(); for (const m of all) { if (used.has(m) || !m.geometry.attributes.position) continue; if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); B.copy(m.geometry.boundingBox).applyMatrix4(M4.multiplyMatrices(inv, m.matrixWorld)); if (B.max.y < 0.12) continue; box.push([B.min.x, B.min.y, B.min.z, B.max.x, B.max.y, B.max.z]); }
+    const box = [], B = new THREE.Box3(), M4 = new THREE.Matrix4(); for (const m of all) { if (used.has(m) || !m.geometry.attributes.position) continue; if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); B.copy(m.geometry.boundingBox).applyMatrix4(M4.multiplyMatrices(inv, m.matrixWorld)); if (B.max.y < 0.12) continue; box.push([B.min.x, B.min.y, B.min.z, B.max.x, B.max.y, B.max.z, !!(m.material && m.material.map)]); }
     // 走路頁會在棧橋口右手邊立「搭竹筏」的牌子：先把位置留出來，樹不要擋到字
     const sign = isl.landing || isl === K.dockIsl || isl === K.gateIsl ? o.mouths[0] : null; if (sign) { const m = sign, P = [[-2.7, 1.1], [-2.7, 2.8], [-0.6, 1.1], [-0.6, 2.8]].map(([u, v]) => [m[0] + m[2] * u + m[3] * v, m[1] + m[3] * u - m[2] * v]), X = P.map((q) => q[0]), Z = P.map((q) => q[1]); box.push([Math.min(...X), 0, Math.min(...Z), Math.max(...X), 2.1, Math.max(...Z)]); }
+    // 高樹不擋建築的正面和招牌：離高過 1.8 的東西、有字有圖的牌子都要一段距離，而且要在島的外圈
+    const tall = box.filter((b) => b[4] > 1.8 && Math.max(b[3] - b[0], b[5] - b[2]) > 0.35), roomy = (p, r) => Math.hypot(p.x, p.z) > R0 * 0.55 && tall.every((b) => Math.hypot(Math.max(b[0] - p.x, 0, p.x - b[3]), Math.max(b[2] - p.z, 0, p.z - b[5])) > r + (b[6] ? 1.6 : 0.9));
     const gap = (x, y, z) => { let d = 9; for (const b of box) { const q = Math.hypot(Math.max(b[0] - x, 0, x - b[3]), Math.max(b[1] - y, 0, y - b[4]), Math.max(b[2] - z, 0, z - b[5])); if (q < d) d = q; } return d; };
     // 剛好長在棧橋口、橋口正前方的樹叢，往旁邊讓開（挑比較空的那一邊）
     for (const p of plants) for (const m of o.mouths) { const u = (p.x - m[0]) * m[2] + (p.z - m[1]) * m[3], v = (p.x - m[0]) * m[3] - (p.z - m[1]) * m[2], w = 1.45 + 0.7 * p.s; if (u < -3.2 || u > 0.5 || Math.abs(v) > w) continue;
@@ -356,10 +360,10 @@ void main() {
       if (best) plants.push(best); }
     plants.sort((a, b) => gap(b.x, 1.5, b.z) - gap(a.x, 1.5, a.z));
     for (const p of plants) { let f = 1; const mg = Math.min(9, ...o.mouths.map((m) => segDist(p.x, p.z, [m[0] * 0.5, m[1] * 0.5], [m[0] + m[2] * 4, m[1] + m[3] * 4])));
-      if (p.corner) f = 2.5; else if (!p.y || p.y < 0.2) for (const t of p.pine ? [1.7, 1.45, 1.2] : [2.5, 2.2, 1.9, 1.6, 1.3]) { if (p.s * t * (p.pine ? 1 : 2.1) > 4.4 + isl.R * 0.08) continue; const C = shape(p, t), r = (p.pine ? 0.9 : 1.05 * p.s * t); if (mg < 1.3 + r * 0.6) continue; if (!C.every(([a, b, c, q]) => gap(p.x + a, p.y + b, p.z + c) > q * 1.12 + 0.18)) continue; if (done.some((d) => Math.hypot(d[0] - p.x, d[1] - p.z) < 0.8 * (d[2] + r))) continue; f = t; break; }
+      if (p.corner) f = 2.5; else if (!p.y || p.y < 0.2) for (const t of p.pine ? [1.7, 1.45, 1.2] : [2.5, 2.2, 1.9, 1.6, 1.3]) { if (p.s * t * (p.pine ? 1 : 2.1) > 4.4 + isl.R * 0.08) continue; if (t > 1.4 && !roomy(p, 1.05 * p.s * t)) continue; const C = shape(p, t), r = (p.pine ? 0.9 : 1.05 * p.s * t); if (mg < 1.3 + r * 0.6) continue; if (!C.every(([a, b, c, q]) => gap(p.x + a, p.y + b, p.z + c) > q * 1.12 + 0.18)) continue; if (done.some((d) => Math.hypot(d[0] - p.x, d[1] - p.z) < 0.8 * (d[2] + r))) continue; f = t; break; }
       const C = shape(p, f), s = p.s * f, sc = clamp(s * 0.55 + 0.35, 0.62, 1), h = p.pine ? s * 0.95 : (f > 1.4 ? 1.25 : 0.95) * s, r0 = p.pine ? 0.1 * Math.min(1.6, f) : 0.12 * s; done.push([p.x, p.z, p.pine ? 0.9 : 1.05 * s]); if (p.hidden) continue;
       const { items: it, core } = crownItems(C.map((c) => [c[0], c[1] + p.y, c[2], c[3], c[4]]), { dens: p.pine ? 44 : 40, scale: sc, flower: 0, coreK: 0.87, detail: 1, pal: p.pal, ox: p.x, oz: p.z }); items.push(...it); core.geo.setAttribute('aPal', new THREE.BufferAttribute(new Float32Array(core.geo.attributes.position.count).fill(p.pal), 1)); geos.push(core.geo); if (Math.min(...C.map((c) => p.y + c[1] - c[3] * c[4])) < 1.42) low.push(core.geo);
-      const tr = [V(0, -0.1, 0), V(rr(-0.06, 0.06) * s, h * 0.45, rr(-0.06, 0.06) * s), V(0, h, 0)], put = (q) => { q.translate(p.x, p.y, p.z); wood.push(q); }; put(limb(tr, r0, r0 * (p.pine ? 0.3 : 0.55), 5, 7, f > 1.4 ? r0 * 1.0 : r0 * 0.5)); if (!p.pine) for (const c of C.slice(1, 4)) put(limb([V(0, h * 0.72, 0), V(c[0] * 0.45, h * 0.95, c[2] * 0.45), V(c[0] * 0.95, c[1], c[2] * 0.95)], r0 * 0.5, r0 * 0.2, 3, 5));
+      const tr = [V(0, -0.1, 0), V(rr(-0.06, 0.06) * s, h * 0.45, rr(-0.06, 0.06) * s), V(0, h, 0)], put = (q) => { q.translate(p.x, p.y, p.z); wood.push(withE(q, core.E)); }; put(limb(tr, r0, r0 * (p.pine ? 0.3 : 0.55), 5, 7, f > 1.4 ? r0 * 1.0 : r0 * 0.5)); if (!p.pine) for (const c of C.slice(1, 4)) put(limb([V(0, h * 0.72, 0), V(c[0] * 0.45, h * 0.95, c[2] * 0.45), V(c[0] * 0.95, c[1], c[2] * 0.95)], r0 * 0.5, r0 * 0.2, 3, 5));
       dark.push([p.x, p.z, r0 * 1.6, 0.3 + 0.3 * s]); K.addObst(g, { x: p.x, z: p.z, r: r0 + 0.5 }); }
     o.plants = plants.map((p, i) => ({ x: p.x, z: p.z, r: done[i][2] }));
     if (items.length) { for (let i = items.length - 1; i > 0; i--) { const j = (rnd() * (i + 1)) | 0; [items[i], items[j]] = [items[j], items[i]]; } leafMesh(0, 0, items, SPRIG, anyLeaf, 1.6).userData.far = true; const c = add(K.mergeGeometries(geos, false), anyCore); c.visible = false; cores.push(c); if (low.length) { const m = add(K.mergeGeometries(low, false), anyCore); m.name = 'solid'; solid.push(m); } woods.push(add(K.mergeGeometries(wood, false), barkM)); }
@@ -381,7 +385,8 @@ void main() {
     o.soil = (x, z) => { let d = 0.3 - o.low(x, z) * 1.1; for (const m of o.mouths) d = Math.max(d, (m === o.mouths[0] ? 0.95 : 0.8) - segDist(x, z, [m[0] * 0.25, m[1] * 0.25], [m[0], m[1]])); return d + wob(x + isl.x, z + isl.z) * (isl.R < 8 ? 0.42 : 0.6); };
   }
   function plant() {
-    use(FC); plantFuchen(); for (const o of SMALL) { use(o); plantIsle(o); }
+    const place = (o) => { o.root.updateWorldMatrix(true, false); for (const t of TR) if (!t.w) { if (t.off) { t.c.x += t.off[0]; t.c.z += t.off[1]; } t.w = t.c.clone().applyMatrix4(o.root.matrixWorld); } };
+    use(FC); plantFuchen(); place(FC); for (const o of SMALL) { use(o); plantIsle(o); place(o); }
   }
 
   const grass = [], extra = [];
@@ -417,9 +422,15 @@ void main() {
     for (let q = 0; q < 4; q++) { const L = shore.filter((_, i) => i % 4 === q), g = shoreG[q], im = new THREE.InstancedMesh(g, shoreM, L.length); L.forEach(([x, y, z, r], i) => { o.position.set(x, y, z); o.rotation.set(rr(-0.25, 0.25), rnd() * 6, rr(-0.25, 0.25)); o.scale.set(r * rr(1.0, 1.3), r * rr(0.8, 1.15), r * rr(0.95, 1.2)); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }); im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); im.userData = { noMerge: true, site }; isl.group.add(im); extra.push(im); }
   }
   function live(W) {
+    for (const t of TR) if (!t.w) throw new Error('樹沒有登記位置');
     for (const c of cores) c.visible = true; for (const m of solid) { m.parent.remove(m); m.geometry.dispose(); }
     for (const o of SITES) { use(o); dressIsle(o, W); }
     use(FC); const s = W.ST.fuchen;
+    const ab = new V3(), ac = new V3(); let kt = 0;
+    function part(cam, now) {   // 哪幾棵擋在鏡頭和小人偶中間：縮下去、長回來各約 0.3 秒；離開一點點不會來回閃
+      const dt = Math.min(0.1, now - kt), on = P.on !== 'raft' && S.mode !== 'game'; kt = now; if (on) ab.set(P.x, P.y + 1.1, P.z).sub(cam.position); const l2 = ab.lengthSq(), K1 = U.uK.value;
+      for (let i = 0; i < TR.length; i++) { const t = TR[i]; let h = false; if (on) { ac.copy(t.w).sub(cam.position); const u = ac.dot(ab) / l2; ac.addScaledVector(ab, -clamp(u, 0, 1)); ac.y *= 1.15; h = u < (t.hide ? 1 : 0.95) && ac.length() < t.r * (t.hide ? 1.12 : 0.92) + (t.hide ? 0.3 : 0.12); } t.hide = h; t.k = clamp(t.k + (h ? -dt : dt) * 3.4, 0, 1); if (window.__anime && window.__anime.snap) t.k = h ? 0 : 1; K1[i + 1] = t.k; }
+    }
     /* ================= 天空：深一點的藍天和有明暗的積雲；日出日落和晚上維持原本的樣子 ================= */
     const dome = scene.children.find((c) => c.renderOrder === -10 && c.geometry && c.geometry.type === 'SphereGeometry'), oldClouds = scene.children.find((c) => c.isGroup && c.children.length && c.children.every((q) => q.renderOrder === -9));
     const sky = { top: '#2b7fd4', mid: '#79c1f0', low: '#dcf1f6' }; for (const k in sky) sky[k] = new THREE.Color(sky[k]);
@@ -448,7 +459,7 @@ void main() {
       D.position.set(0, 0, 0).addScaledVector(lx, Math.round(who.dot(lx) / tx) * tx).addScaledVector(ly, Math.round(who.dot(ly) / tx) * tx).addScaledVector(lz, who.dot(lz)); L.position.copy(D.position).add(off); sunSet.copy(L.position); L.updateMatrixWorld(); D.updateMatrixWorld();
     }
     scene.onBeforeRender = (rd, sc, cam) => {
-      const now = performance.now() / 1000; watch(now); const day = (1 - K.islandsNight()) * (1 - K.islandsWarm()); sunTurn(day); if (!K.reduceMotion) U.uT.value = now % 3600; U.uSun.value.copy(K.sun.position).sub(K.sun.target.position).normalize(); U.uFoot.value.set(P.x, P.on !== 'raft' ? P.y : -99, P.z); if (P.on !== 'raft' && S.mode !== 'game') U.uHead.value.set(P.x, P.y + 1.1, P.z); else U.uHead.value.copy(cam.position).y -= 0.5;
+      const now = performance.now() / 1000; watch(now); part(cam, now); const day = (1 - K.islandsNight()) * (1 - K.islandsWarm()); sunTurn(day); if (!K.reduceMotion) U.uT.value = now % 3600; U.uSun.value.copy(K.sun.position).sub(K.sun.target.position).normalize(); U.uFoot.value.set(P.x, P.on !== 'raft' ? P.y : -99, P.z); 
       const u = dome.material.uniforms; for (const n in sky) u[n].value.lerp(sky[n], day); sc.fog.color.copy(u.low.value); if (oldClouds) for (const m of oldClouds.children) m.material.opacity *= 1 - day; CG.visible = day > 0.01; CG.position.set(cam.position.x, 0, cam.position.z); for (const m of cm) m.opacity = day;
       const n0 = T.level === 0, f = Q[T.level], cx = cam.position.x, cz = cam.position.z;
       for (const im of leaves) { const u = im.userData, d = cam.position.distanceTo(q3.copy(u.at).applyMatrix4(u.site.root.matrixWorld)), q = Math.max(0, d - u.r), g = lerp(1, 2.9, sst(12, 92, u.far ? q : 0)); im.count = Math.ceil(u.full * f * (u.far ? 1 / Math.pow(g, 1.8) : lerp(1, 0.33, sst(12, 46, q)))); if (n0) im.castShadow = d < 45 + u.r; }
