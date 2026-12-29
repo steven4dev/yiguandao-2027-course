@@ -163,7 +163,7 @@ if ((bi === 4 || bi === 6) && !LOW) for (let k = 0, n = len > 12 ? 2 : 1; k < n;
     const w = x1 - x0, cx = (x0 + x1) / 2; b.add('wood', A.rbox(w + .3, .3, .28, .06), cx, BEAM_Y + .1, 0, { c: wd, wuv: .3 }); b.add('wood', A.rbox(w + .1, .24, .26, .06), cx, BEAM_Y + .1, pz, { c: C(wd).multiplyScalar(.85), wuv: .3 }); for (let x = x0 + .5; x < x1; x += .62) b.add('plain', G.box, x, BEAM_Y + .1, .135, { sx: .3, sy: .1, sz: .05, c: x * 10 % 2 < 1 ? '#e3b65a' : '#5f9a8a' }); { const n = Math.max(2, Math.round((w + .5) / 2.6)), dk = C(wd).multiplyScalar(.82); for (let k = 0; k <= n; k++) { const x = x0 - .25 + (w + .5) * k / n; b.add('wood', A.rbox(.2, .2, 2.72, .04), x, BEAM_Y + .26, pz / 2, { c: dk }); b.add('wood', G.box, x, BEAM_Y + .7, pz / 2, { sx: .16, sy: .86, sz: .16, c: dk }); } }   // 屋架：橫梁壓在兩根大樑上，中間立柱撐著屋脊
     A.gable(b, cx, BEAM_Y + .32, pz / 2, w + .9, 2.7, .82, { c: tl, wd });
     if (a.mode !== 'crumble') { b.add('pave', G.box, cx, py(cx) + .001, 0, { sx: .01, sy: .01, sz: .01 }); }
-    const hk = hintKey && a.steps.some((x) => chars(String(x.want)).some((c) => c.key));   // 這一題的答案沒有口訣字，就都不標紅，免得紅字變成暗示
+    const hk = (a.hint === undefined ? hintKey : a.hint > 0) && a.steps.some((x) => chars(String(x.want)).some((c) => c.key));   // 這一題的答案沒有口訣字，就都不標紅，免得紅字變成暗示
     a.lamps.forEach((l, i) => { const k = makeLamp(l.id, l.y, hk, false); o.g.add(k.g); o.lamps[i] = k; });
     // 光門
     const gm = new THREE.Group(), pl = new THREE.Mesh(new THREE.BoxGeometry(.2, 7.6, 2.4), new THREE.MeshBasicMaterial({ color: '#ffe9ae', transparent: true, opacity: .34, depthWrite: false })), ln = new THREE.Mesh(new THREE.BoxGeometry(.06, 7.6, .06), new THREE.MeshBasicMaterial({ color: '#fff6d6', transparent: true, opacity: .9 })); pl.position.y = ln.position.y = 3.8; ln.position.z = 1.2; pl.userData.own = ln.userData.own = 1; gm.add(pl, ln); gm.position.set(x1, 0, 0); o.g.add(gm); o.gate = { g: gm, pl, ln, k: 1 };
@@ -195,10 +195,23 @@ if ((bi === 4 || bi === 6) && !LOW) for (let k = 0, n = len > 12 ? 2 : 1; k < n;
   };
 
   // ───────── 鏡頭 ─────────
-  const view = { w: 0, h: 0, cx: 0, H: 10, snap: true, cy: 3.7 };
+  const view = { w: 0, h: 0, cx: 0, H: 10, snap: true, cy: 3.7, pad: [0, 0] };
   function resize(w, h, dpr) { view.w = w; view.h = h; R.setPixelRatio(dpr); R.setSize(w, h, false); cam.aspect = w / h; skyU.asp.value = w / h; pm.uniforms.k.value = h * dpr * 1.05; }
   const PITCH = .085;
-  function camera(dt, tx, H, cy) { const k = view.snap ? 1 : 1 - Math.exp(-dt * 6.5), k2 = view.snap ? 1 : 1 - Math.exp(-dt * 3.2); view.cx += (tx - view.cx) * k; view.H += (H - view.H) * k2; view.cy += (cy - view.cy) * k2; view.snap = false; const d = view.H / 2 / Math.tan(cam.fov * Math.PI / 360); cam.position.set(view.cx, view.cy + Math.sin(PITCH) * d, Math.cos(PITCH) * d); cam.lookAt(view.cx, view.cy, 0); cam.updateProjectionMatrix(); sun.target.position.set(view.cx, 1, -2); sun.position.set(view.cx + env.sd[0] * 26, 1 + env.sd[1] * 26, -2 + env.sd[2] * 26); }
+  const arH = (a, asp) => { const xs = a.lamps.map((l) => l.dx), n = Math.max(...xs) - Math.min(...xs) + 1.5; return Math.max(10.1, (a.w + .5) / asp, Math.min(11.9, n * view.h / Math.max(60, view.w - view.pad[0] - view.pad[1]))); };
+  // 人走到哪、鏡頭看哪：每座牌樓兩個點、長的路中間兩個點，用不會倒退的平滑曲線連起來
+  let path = null;
+  function buildPath(asp) {
+    const X = [], Y = [], lead = 2.4 * (asp > 1.3 ? 1 : .8), put = (x, y) => { const n = X.length; if (n && (x <= X[n - 1] + .2 || y < Y[n - 1])) return; X.push(x); Y.push(y); }, As = L.arenas; put(-20, -20 + lead); if (!As.length || As[0].x0 > 8) put(As.length ? As[0].x0 - 4.5 : 0, (As.length ? As[0].x0 - 4.5 : 0) + lead);
+    As.forEach((a, i) => { const H = arH(a, asp), u = H / view.h, hw = H * asp / 2, xs = a.lamps.map((l) => a.x0 + l.dx), hi = Math.min(...xs) - .62 + hw - view.pad[0] * u, lo = Math.max(...xs) + .62 - hw + view.pad[1] * u, mid = (lo + hi) / 2, nx = As[i + 1]; let ca = Math.max(lo, mid - 1.8), cb = Math.min(hi, mid + 1.8); if (cb - ca < .3) { ca = mid - .15; cb = mid + .15; } put(a.x0 + 1.1, ca); put(a.x1 - 1.1, cb);   // 牌樓裡鏡頭能走多遠：五塊牌都要看得到，也不能被左上的章名、「背過」和右上的時間蓋到
+      const g = nx ? nx.x0 - a.x1 : 99; if (g > 11) { put(a.x1 + 6, a.x1 + 6 + lead); put((nx ? nx.x0 : L.len + 20) - 4.5, (nx ? nx.x0 : L.len + 20) - 4.5 + lead); } });
+    const n = X.length, d = [], m = []; for (let i = 0; i < n - 1; i++) d.push((Y[i + 1] - Y[i]) / (X[i + 1] - X[i])); for (let i = 0; i < n; i++) m.push(i === 0 ? d[0] : i === n - 1 ? d[n - 2] : d[i - 1] * d[i] <= 0 ? 0 : 2 * d[i - 1] * d[i] / (d[i - 1] + d[i])); path = { X, Y, m, asp };
+  }
+  function pathAt(x, asp) {
+    if (!path || Math.abs(path.asp - asp) > .001) buildPath(asp); const { X, Y, m } = path, n = X.length; if (x <= X[0]) return Y[0] + (x - X[0]); if (x >= X[n - 1]) return Y[n - 1] + (x - X[n - 1]); let a = 0, b = n - 1; while (b - a > 1) { const k = (a + b) >> 1; if (X[k] <= x) a = k; else b = k; }
+    const h = X[b] - X[a], t = (x - X[a]) / h, t2 = t * t, t3 = t2 * t; return Y[a] * (2 * t3 - 3 * t2 + 1) + m[a] * h * (t3 - 2 * t2 + t) + Y[b] * (3 * t2 - 2 * t3) + m[b] * h * (t3 - t2);
+  }
+  function camera(dt, tx, H, cy) { const k = view.snap ? 1 : 1 - Math.exp(-dt * 5), k2 = view.snap ? 1 : 1 - Math.exp(-dt * 3.2); view.cx += (tx - view.cx) * k; view.H += (H - view.H) * k2; view.cy += (cy - view.cy) * k2; view.snap = false; const d = view.H / 2 / Math.tan(cam.fov * Math.PI / 360); cam.position.set(view.cx, view.cy + Math.sin(PITCH) * d, Math.cos(PITCH) * d); cam.lookAt(view.cx, view.cy, 0); cam.updateProjectionMatrix(); sun.target.position.set(view.cx, 1, -2); sun.position.set(view.cx + env.sd[0] * 26, 1 + env.sd[1] * 26, -2 + env.sd[2] * 26); }
 
   const _o = { x: 0, y: 0 }, V = new THREE.Vector3();
   let last = 0, pose = 'idle', anim = 0, bonk = 0; const hp = { x: 0, y: 0 };
@@ -206,7 +219,7 @@ if ((bi === 4 || bi === 6) && !LOW) for (let k = 0, n = len > 12 ? 2 : 1; k < n;
   const SHAT = BREAK / HZ, shatter = (ai, i, S) => { const m = lampOf(ai, i); if (!m) return; m.be = S.t + BREAK; m.bt = SHAT; const w = m.g.position; emit(26, w.x, L.arenas[ai].lamps[i].y + .52, .3, '#ffe0a0', { v: 2.4, g: 1.1, l: 1, sp: .5, s: .26 }); };
   const api = {
     A, R, scene, cam, view, resize, rt, build: (i) => { if (rt[i]) drop(i); buildSeg(i); },
-    setCourse(c, { keys = false } = {}) { for (let i = 0; i < rt.length; i++) drop(i); rt.length = 0; L = c; hintKey = keys; for (const [, v] of texCache) void v; view.snap = true; for (const k in env) delete env[k]; setHero(c.gender); bonk = 0; },
+    setCourse(c, { keys = false } = {}) { for (let i = 0; i < rt.length; i++) drop(i); rt.length = 0; L = c; hintKey = keys; for (const [, v] of texCache) void v; view.snap = true; path = null; for (const k in env) delete env[k]; setHero(c.gender); bonk = 0; },
     // ev：這一格發生的事（給粒子和動作）
     event(e, S) {
       const p = S.p; if (e[0] === 'right' || e[0] === 'count' || e[0] === 'ans') { const A1 = L.arenas[e[1]], q = lampPos(A1, S.A[e[1]], e[2], segClockOf(S, A1.seg)); emit(e[0] === 'right' ? 16 : 8, q.x, q.y + .5, .4, '#ffd77a', { v: 2.6, g: 1.5, l: .9, s: .3 }); const m = lampOf(e[1], e[2]); if (m) m.hop = 1; bonk = .7; } else if (e[0] === 'wrong') { shatter(e[1], e[2], S); bonk = 1; } else if (e[0] === 'bump') { const m = lampOf(e[1], e[2]); if (m) { m.hop = .6; m.av += (Math.random() - .5) * 1.5; } bonk = .7; } else if (e[0] === 'retry' || e[0] === 'miss') { if (e[3] >= 0) shatter(e[1], e[3], S); } else if (e[0] === 'bonk') bonk = Math.min(1, e[1] / 10); else if (e[0] === 'hit') emit(18, e[2], e[3] + .4, .2, '#d8cfe0', { v: 2.8, g: -1, l: .8, s: .34 }); else if (e[0] === 'puff') { emit(18, e[2], e[3] + .4, .2, '#fff3cf', { v: 2.8, g: -1, l: .8, s: .34 }); } else if (e[0] === 'land') { if (e[1] < -7) emit(6, p.x, p.y + .08, .3, '#efe3c8', { v: 1.6, fy: .3, g: 1, l: .45, s: .26 }); } else if (e[0] === 'done' || e[0] === 'pass') { const A1 = L.arenas[e[1]]; emit(26, A1.x1, 2.2, .4, '#fff0b8', { v: 3.4, g: .5, l: 1.1, sp: 2.4 }); } else if (e[0] === 'spring') { for (const o of rt) if (o) for (const q of o.springs) if (Math.abs(q.x0 - e[1]) < .1) q.k = 1; } else if (e[0] === 'fin') emit(60, p.x, 2.4, .4, '#ffe39a', { v: 5, g: 1, l: 1.6, sp: 1.6, s: .4 });
@@ -216,8 +229,8 @@ if ((bi === 4 || bi === 6) && !LOW) for (let k = 0, n = len > 12 ? 2 : 1; k < n;
       const si = S.si, seg = L.segs[si], ar = seg.arena, asp = view.w / view.h; if (!env.top) setEnv(biomeOf(seg), 1);
       // 天色：走進早／午／晚那一段才換；之後的叩首沿用
       let key = seg.biome; if (seg.biome === 6) { for (let i = si; i >= 0; i--) { const a = L.segs[i].arena; if (L.segs[i].biome !== 6) break; if (a && a.per) { key = PER[a.per]; break; } } } setEnv(o.env || key, view.snap ? 1 : 1 - Math.exp(-dt * 1.4));
-      // 鏡頭：題目場地鎖在正中間，走廊跟著人往前看
-      let H = 10.1, tx = px + 2.4 * (asp > 1.3 ? 1 : .8), W = H * asp; if (ar && px < ar.x1 - .1) { tx = (ar.x0 + ar.x1) / 2; if (W < ar.w + .5) H = (ar.w + .5) / asp; else if (W > ar.w + 5) tx += (px - tx) * .22; } else if (W < 11.6) H = 11.6 / asp; if (o.home) { tx = o.home.x; H = o.home.H; } camera(dt, tx, H, o.home ? o.home.cy : 3.75 + (H - 10.1) * .36); applyEnv(t, view.cx);
+      // 鏡頭：跟著人一路往右，進出牌樓都是同一條平順的線，不會停住再跳過去；題目場地裡五塊牌都看得到
+      let H = 10.1, tx = 0, W = H * asp; if (ar && px < ar.x1 - .1) { H = arH(ar, asp); } else if (W < 11.6) H = 11.6 / asp; if (!o.home) tx = pathAt(px, asp); if (o.home) { tx = o.home.x; H = o.home.H; } camera(dt, tx, H, o.home ? o.home.cy : 3.75 + (H - 10.1) * .36); applyEnv(t, view.cx);
       // 只留附近的段
       hp.x = p.fall ? 1e9 : px; hp.y = py; const hw = view.H * asp / 2 + 7; for (let i = 0; i < L.segs.length; i++) { const s = L.segs[i], near = s.x1 > view.cx - hw && s.x0 < view.cx + hw; if (near && !rt[i]) buildSeg(i); else if (!near && rt[i] && (s.x1 < view.cx - hw - 14 || s.x0 > view.cx + hw + 14)) drop(i); }
       for (let i = 0; i < rt.length; i++) { const q = rt[i]; if (!q) continue; const s = L.segs[i], c = ck(i);
@@ -238,13 +251,14 @@ if ((bi === 4 || bi === 6) && !LOW) for (let k = 0, n = len > 12 ? 2 : 1; k < n;
       R.render(scene, cam); last = t;
     },
     // 世界座標 → 畫面座標（給介面放字）
+    pads(l, r) { if (Math.abs(l - view.pad[0]) + Math.abs(r - view.pad[1]) > 1) { view.pad = [l, r]; path = null; } },
     toScreen(x, y, z = 0) { V.set(x, y, z).project(cam); return [(V.x + 1) / 2 * view.w, (1 - V.y) / 2 * view.h]; },
     stats: () => ({ calls: R.info.render.calls, tris: R.info.render.triangles, geo: R.info.memory.geometries, tex: R.info.memory.textures }),
     dispose() { for (let i = 0; i < rt.length; i++) drop(i); R.dispose(); }, snap() { view.snap = true; }, emit, get pose() { return pose; }, hero: () => hero, get last() { return last; },
   };
   function drawArena(q, a, S, c, dt, t) {
     const st = S.A[a.i], open = gateOpen(a, st), g = q.gate; g.k += ((open ? 0 : 1) - g.k) * Math.min(1, dt * 7); g.g.visible = g.k > .02; g.pl.material.opacity = (.26 + .08 * Math.sin(t * 3)) * g.k; g.ln.material.opacity = .9 * g.k;
-    const want = L.hint === 2 && !st.done && a.steps[Math.min(st.step, a.steps.length - 1)];
+    const want = (a.hint ?? L.hint) === 2 && !st.done && a.steps[Math.min(st.step, a.steps.length - 1)];
     a.lamps.forEach((l, i) => {
       const m = q.lamps[i], k = lampPos(a, st, i, c); m.g.position.x = k.x; m.g.position.z = k.z ? k.z * .9 : 0; let lit = !!(st.lit & (1 << i)); if (a.kind === 'count') lit = false; m.bt = Math.max(0, ((m.be || 0) - S.t) / HZ);
       let next = false; if (want && !lit) { if (a.kind === 'count') { const left = a.need - st.count; next = left > 0 && l.id === (left >= 10 ? 'ten' : 'one'); } else if (a.kind === 'period') next = !st.ans && l.id === want.want; else next = l.id === want.want; if (a.mode === 'shuffle' && c < a.tOpen) next = false; }

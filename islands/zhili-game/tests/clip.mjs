@@ -6,7 +6,7 @@ const over = (L, S) => { let w = 0, k = ''; boxes(L, S, Math.max(0, S.si - 1), M
 // 燈：頭在燈底以上時，人的中心離燈的中心至少要 0.34（燈最多被推開 0.44，畫面上就不會重疊）
 const lampIn = (L, S) => { const A = L.segs[S.si].arena; if (!A) return 0; const st = S.A[A.i], c = segClockOf(S, S.si), p = S.p; let w = 0; for (let i = 0; i < A.lamps.length; i++) { const q = lampPos(A, st, i, c); if (st.bk[i] > S.t || p.y + PH <= q.y + .125) continue; w = Math.max(w, .34 - Math.abs(p.x - q.x) - (A.mode === 'shuffle' && c < A.tOpen ? .2 : 0)); /* 換位置的燈在動，差一格 */ } return w; };
 for (const ch of chs) for (const hint of ch === 7 ? [0] : [0, 2]) {
-  const L = buildCourse({ ch, hint, seed: 5 }), r = rng(ch * 77 + hint); let worst = 0, wk = '', ws = -1, stuck = 0, lw = 0, high = 0, hw = '';
+  const L = buildCourse({ ch, hint, seed: 5, chain: +(process.env.CHAIN || 0) }), r = rng(ch * 77 + hint); let worst = 0, wk = '', ws = -1, stuck = 0, lw = 0, high = 0, hw = '';
   for (let si = 0; si < L.segs.length; si++) for (let n = 0; n < N; n++) {
     const S = newState(L), s = L.segs[si], p = S.p, gs = s.solids.filter((q) => q.t === 'g'), g = gs[r() * gs.length | 0]; if (!g) continue; S.si = si; S.t = 1000; for (const A of L.arenas) if (A.seg < si) { S.A[A.i].done = 1; S.minX = A.x1; } S.segT[si] = 1000 - (r() * 1200 | 0); if (si) S.segT[si - 1] = 200; p.x = p.sx = g.x0 + .3 + r() * Math.max(0, g.x1 - g.x0 - .6); p.y = p.sy = g.y1; let air = 0; for (let k = 0; k < 40 && over(L, S)[0] > 0; k++) p.x = p.sx = g.x0 + .3 + r() * Math.max(0, g.x1 - g.x0 - .6); if (over(L, S)[0] > 0) continue;
     let b = 0, left = 0, pl = 0; const style = n % 4; for (let t = 0; t < 900 && S.fin < 0; t++) {
