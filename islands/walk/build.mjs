@@ -1,0 +1,47 @@
+// 沉浸式參觀（打樣）的頁面產生器：讀 ../index.html（正式的俯瞰版，一個位元組都不改），在指定的幾個地方接上 walk.js，寫成 walk/index.html。
+// 正式版更新後重跑一次就會跟上：node islands/walk/build.mjs；找不到要接的地方會直接報錯，不會產生半套的頁面。
+// node islands/walk/build.mjs --check：只檢查 walk/index.html 是不是最新的，不寫檔。
+import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
+const here = path.dirname(fileURLToPath(import.meta.url));
+const src = fs.readFileSync(path.join(here, '../index.html'), 'utf8');
+const VER = fs.readFileSync(path.join(here, 'walk.js'), 'utf8').match(/export const VER = '(v\d{6}\.\d+)'/)[1];
+let out = src;
+function patch(name, from, to) {
+  const n = out.split(from).length - 1;
+  if (n !== 1) throw new Error(`接點「${name}」在 islands/index.html 找到 ${n} 次（要剛好 1 次），正式版可能改過，請更新 build.mjs`);
+  out = out.replace(from, () => to);
+}
+// 頁首：相對路徑仍然從 islands/ 算起；標題寫明是打樣；不掛桌面圖示的設定檔（免得加到主畫面時存成打樣頁）
+patch('base', '<meta charset="UTF-8">', '<meta charset="UTF-8">\n<!-- 這個檔案由 walk/build.mjs 產生，請不要直接改 -->\n<base href="../">');
+patch('標題', '<title>全真群島｜2027 全真社青</title>', '<title>全真群島・搭船走走看（打樣）</title>');
+patch('分享標題', '<meta property="og:title" content="你登島了嗎？｜全真群島・2027 全真社青">', '<meta property="og:title" content="搭船走走看（打樣）｜全真群島">');
+patch('manifest', '<link rel="manifest" href="islands.webmanifest?v=2">\n', '');
+patch('樣式', '<style>\n  /* 版面：全螢幕 3D 群島', `<link rel="stylesheet" href="walk/walk.css?v=${VER}">\n<style>\n  /* 版面：全螢幕 3D 群島`);
+patch('載入', "import { makeDragon } from './dragon.js';", `import { makeDragon } from './dragon.js';\nimport { createWalk } from './walk/walk.js?v=${VER}';\nconst WALK_BRIDGES = [], WALK_LADDERS = [];\nvar WALK = null;`);
+// 打樣頁不算進造訪統計
+patch('統計', "const GOAT_CODE = 'quanzhen-islands';", "const GOAT_CODE = '';");
+patch('徽章', 'function award(id) {\n  if (BS.got[id]) return;', 'function award(id) {\n  return;   // 打樣頁不頒徽章，留給正式版\n  if (BS.got[id]) return;');
+// 記下木橋的位置（航線要避開）、原本的直梯（換成走得下去的階梯）
+patch('木橋', 'function bridge(a, b) {', 'function bridge(a, b) {\n  WALK_BRIDGES.push([a, b]);');
+patch('棧橋', '  const a = Math.atan2(dir.x, dir.z), d0 = hexEdge(isl.R, a) - 0.4, LEN = 3.2;\n  const g = new THREE.Group();', '  const a = Math.atan2(dir.x, dir.z), d0 = hexEdge(isl.R, a) - 0.4, LEN = 3.2;\n  const g = new THREE.Group(); WALK_LADDERS.push(g);');
+// 竹筏：由打樣開，不跑原本的來回航班
+patch('竹筏', 'const smooth = (x) => x * x * (3 - 2 * x);\nanimators.push((t) => {', 'const smooth = (x) => x * x * (3 - 2 * x);\nanimators.push((t) => {\n  if (WALK && WALK.raft(t)) return;');
+patch('迎賓拉炮', 'if (raftPrevC < DWELL + LEG && c >= DWELL + LEG) {', 'if (!WALK && raftPrevC < DWELL + LEG && c >= DWELL + LEG) {');
+// 俯瞰版的歡迎卡、網址跳島在這裡用不到
+patch('歡迎卡', 'if (!seenHowto && !location.hash) setTimeout(showHowto, 900);', '');
+patch('跳島', "openFromHash();\naddEventListener('hashchange', openFromHash);", '');
+// 每一幀：俯瞰的鏡頭算完之後換成跟拍；直接畫到畫面上（不經過移軸），邊緣比較平滑也比較省
+patch('每一幀', '  composer.render();\n  placeTags();', '  if (WALK && WALK.frame(dt, t)) WALK.render(); else { composer.render(); placeTags(); }');
+patch('開場', '\ntick();\n', `
+WALK = createWalk({
+  THREE, scene, camera, renderer, composer, controls, islands, mesh, lam, canvasTex, figure, legGeo, qianMat, kunMat, hexEdge, raft, addObst, bubble, sun, water, waterShadow, soilMat, soilDarkMat, grassSideMat,
+  TEMPLE, dockIsl, gateIsl, fcIsl, ROUTE_DIR, VNORMAL, VDIR, VL, DECK_Y, SND, audioInit, resumeAudio, noiseHit, ping, panTo, syncSound, mergeGeometries, reduceMotion, MOBILE, hits: [cadreHit, visitorHit],
+  bridges: WALK_BRIDGES, ladders: WALK_LADDERS, FOV0, NEAR0, islandsNight: () => nightT, islandsWarm: () => warmT, islandsAM: () => skyAM, busy: () => !!(fcT && fcT.busy) || !!tween, stopTween: () => { tween = null; }, fcEnter: (h) => fcEnter(h), fcT: () => fcT, statues: () => FC_STATUES,
+});
+tick();
+`);
+const file = path.join(here, 'index.html');
+if (process.argv.includes('--check')) {
+  if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== out) { console.error('walk/index.html 不是最新的，請重跑 node islands/walk/build.mjs'); process.exit(1); }
+  console.log('walk/index.html 是最新的', VER);
+} else { fs.writeFileSync(file, out); console.log('已產生 walk/index.html', VER, (out.length / 1024).toFixed(0) + ' KB'); }
