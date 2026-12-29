@@ -40,7 +40,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500;700&display=swap">
 <!-- 真心話冒險島天燈上的手寫字（改作自辰宇落雁體，OFL 1.1）：切成兩百小塊，只會下載天燈上用得到的字 -->
 <link rel="stylesheet" href="fonts/truth-hand/truth-hand.css">
-<link rel="stylesheet" href="walk/walk.css?v=v261229.1">
+<link rel="stylesheet" href="walk/walk.css?v=v261229.2">
 <style>
   /* 版面：全螢幕 3D 群島，左上品牌、右側（手機為底部）資訊卡、底部時光捲軸 */
   :root {
@@ -882,7 +882,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine" hidden></p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v261214.2</span>
+  <span class="ver">v261229.1</span>
   </div></div>
 </div>
 
@@ -1079,9 +1079,10 @@ import { HorizontalTiltShiftShader } from 'three/addons/shaders/HorizontalTiltSh
 import { VerticalTiltShiftShader } from 'three/addons/shaders/VerticalTiltShiftShader.js';
 import { templeKit } from './temple-kit.js';
 import { makeDragon } from './dragon.js';
-import { createWalk } from './walk/walk.js?v=v261229.1';
-const WALK_BRIDGES = [], WALK_LADDERS = [];
+import { createWalk } from './walk/walk.js?v=v261229.2';
+const WALK_BRIDGES = [];
 var WALK = null;
+import { landingPlan, buildLanding } from './landing.js?v=1';
 // 濟世靈山島的 108 支籤詩放在獨立檔案，審稿改字只要換這個檔案
 import { JS_FORTUNES, JS_TYPES } from './jishi/fortunes.js?v=1';
 
@@ -2849,29 +2850,18 @@ const ROUTE_DIR = gapMid.clone().sub(new THREE.Vector3(gateIsl.x, 0, gateIsl.z))
 const R_DOCK = 6;
 const dockIsl = buildOuter({ key: 'dock', kind: 'dock', title: '渡口島', mark: 'dock', color: '#c0503f', R: R_DOCK },
   gateIsl.x + ROUTE_DIR.x * 58, gateIsl.z + ROUTE_DIR.z * 58, 0, Math.atan2(-ROUTE_DIR.x, -ROUTE_DIR.z) + Math.PI);
-// 木棧橋：從島的邊緣伸進海裡，竹筏停在棧橋末端
-const plankMat = lam(C.wood);
-function pier(isl, dir) {
-  const a = Math.atan2(dir.x, dir.z), d0 = hexEdge(isl.R, a) - 0.4, LEN = 3.2;
-  const g = new THREE.Group(); WALK_LADDERS.push(g);
-  g.position.set(isl.x + dir.x * (d0 + LEN / 2), 0, isl.z + dir.z * (d0 + LEN / 2));
-  g.rotation.y = a;
-  scene.add(g);
-  // 棧板的頂面要比草地高一點，兩個面一樣高時會互相搶著顯示、一直閃爍
-  mesh(new THREE.BoxGeometry(1.6, 0.18, LEN), plankMat, 0, 0.02, 0, g);
-  for (const sx of [-0.7, 0.7]) for (const sz of [-LEN / 2 + 0.2, LEN / 2 - 0.2]) mesh(new THREE.CylinderGeometry(0.09, 0.09, 3.5, 6), trunkMat, sx, -1.75, sz, g);
-  // 棧板末端往下到水面的木梯：竹筏比棧板低三公尺多，乘客從這裡爬上爬下；上面兩根扶手彎出棧板好抓
-  const ladder = new THREE.Group(); ladder.position.set(0, 0, LEN / 2 + 0.08); ladder.rotation.x = -0.1; g.add(ladder);
-  const railM = lam('#7a5236'), rungM = lam('#a8794f');
-  for (const sx of [-0.32, 0.32]) {
-    mesh(new THREE.BoxGeometry(0.08, 3.8, 0.08), railM, sx, -1.55, 0, ladder);
-    const hand = mesh(new THREE.TorusGeometry(0.22, 0.04, 6, 10, Math.PI), railM, sx, 0.35, -0.22, ladder); hand.rotation.y = Math.PI / 2;
-  }
-  for (let i = 0; i < 10; i++) mesh(new THREE.BoxGeometry(0.64, 0.06, 0.07), rungM, 0, -0.2 - i * 0.34, 0, ladder);
-  return new THREE.Vector3(isl.x + dir.x * (d0 + LEN + 1.6), 0, isl.z + dir.z * (d0 + LEN + 1.6));
+// 上岸的棧橋：木棧橋 → 有扶手的階梯 → 水邊的浮台，竹筏停在浮台外側（跟搭船走走看同一份 landing.js，兩邊長得一樣）
+function pier(key, isl, dir) {
+  const s = isl.landing = landingPlan(THREE, key, isl, dir, hexEdge);
+  buildLanding({ THREE, scene, mesh, lam }, s);
+  // 棧橋口剛好有樹叢擋路（渡口島）：往旁邊移開，樹和欄杆才不會疊在一起；人偶也不站在橋口
+  const hit = isl.group.children.filter((o) => o.isMesh && /^(Icosahedron|Cylinder)Geometry$/.test(o.geometry.type) && o.position.y < 1.4 && !((o.geometry.parameters.radiusTop || 0) > 1)).filter((o) => { const [u, v] = s.uv(isl.x + o.position.x, isl.z + o.position.z); return u > s.d0 - 2.6 && u < s.d0 && Math.abs(v) < 1.6; });
+  if (hit.length) { const [, v] = s.uv(isl.x + hit[0].position.x, isl.z + hit[0].position.z); for (const o of hit) o.position.addScaledVector(s.side, -2.1 - v); }
+  const e = s.at(s.d0 - 0.9); addObst(isl.group, { x: e.x - isl.x, z: e.z - isl.z, r: 1.1 });
+  return s.berth;
 }
-const stopGate = pier(gateIsl, ROUTE_DIR);
-const stopDock = pier(dockIsl, ROUTE_DIR.clone().negate());
+const stopGate = pier('gate', gateIsl, ROUTE_DIR);
+const stopDock = pier('dock', dockIsl, ROUTE_DIR.clone().negate());
 
 // 竹筏：一排竹子、小篷子、「登島」小旗，船夫撐著長篙
 const raft = new THREE.Group();
@@ -11585,7 +11575,7 @@ function tick() {
 WALK = createWalk({
   THREE, scene, camera, renderer, composer, controls, islands, mesh, lam, canvasTex, figure, legGeo, qianMat, kunMat, hexEdge, raft, addObst, bubble, sun, water, waterShadow, soilMat, soilDarkMat, grassSideMat,
   TEMPLE, dockIsl, gateIsl, fcIsl, ROUTE_DIR, VNORMAL, VDIR, VL, DECK_Y, SND, audioInit, resumeAudio, noiseHit, ping, panTo, syncSound, mergeGeometries, reduceMotion, MOBILE, hits: [cadreHit, visitorHit],
-  bridges: WALK_BRIDGES, ladders: WALK_LADDERS, FOV0, NEAR0, islandsNight: () => nightT, islandsWarm: () => warmT, islandsAM: () => skyAM, busy: () => !!(fcT && fcT.busy) || !!tween, stopTween: () => { tween = null; }, fcEnter: (h) => fcEnter(h), fcT: () => fcT, statues: () => FC_STATUES,
+  bridges: WALK_BRIDGES, FOV0, NEAR0, islandsNight: () => nightT, islandsWarm: () => warmT, islandsAM: () => skyAM, busy: () => !!(fcT && fcT.busy) || !!tween, stopTween: () => { tween = null; }, fcEnter: (h) => fcEnter(h), fcT: () => fcT, statues: () => FC_STATUES,
 });
 tick();
 
