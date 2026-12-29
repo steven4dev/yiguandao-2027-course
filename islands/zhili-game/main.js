@@ -196,7 +196,7 @@ function splits() { const a = (G.sp || []).map((t) => t * 1000 / HZ); if (a.leng
 function result() {
   const { L, S, o, run } = G, r = score(S), ms = S.fin + Math.round(G.lost), miss = L.items.filter((_, i) => S.res[i] === 2), list = miss.length ? `<p>要再背的：</p><div class="miss">${miss.map((m) => (o.ch === 7 ? `<i>第${cn1(m.sect)}段</i>　` : '') + esc(m.label)).join('<br>')}</div>` : '';
   if (L.chs) {   // 三遍都走到底了
-    save.ch = 7; store(); return panel('六章都走完了', `<p>一路走到第六章的自己來了。</p>${road()}`, [['挑戰終章', () => { home(); finalIntro(); }], ['再走一遍', () => { close(); start(1, 0); }, 'w'], ['回首頁', home, 'w']], { noX: 1 });
+    save.ch = 7; store(); return panel(L.chs.length >= 6 ? '六章都走完了' : '走到第六章了', `<p>${L.chs.length >= 6 ? '一路走到第六章的自己來了。' : `這次從${NUM[L.chs[0].ch]}開始走。`}</p>${road()}`, [['挑戰終章', () => { home(); finalIntro(); }], ['再走一遍', () => { close(); start(1, 0); }, 'w'], ['回首頁', home, 'w']], { noX: 1 });
   }
   if (r.perfect && (!save.pb[COURSE] || ms < save.pb[COURSE])) save.pb[COURSE] = ms; store();
   const head = `<div class="scr2"><div><b>${r.pts}</b>分</div><div><b>${fmt(ms)}</b>時間</div></div>${splits()}`, foot = [['再挑戰', () => { close(); start(7, 0); }, 'w'], ['回首頁', home, 'w']];
