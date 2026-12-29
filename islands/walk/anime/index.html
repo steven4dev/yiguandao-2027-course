@@ -2109,7 +2109,7 @@ function emojiMat(e) {
 }
 function bubble(f, e) {
   const u = f.userData;
-  if (!u.bubble) { u.bubble = new THREE.Sprite(emojiMat(e)); u.bubble.userData.ring = true; f.add(u.bubble); }
+  if (!u.bubble) { u.bubble = new THREE.Sprite(emojiMat(e)); u.bubble.userData.ring = true; u.bubble.visible = false; f.add(u.bubble); }   // 位置下一格才算好，先藏著
   else if (u.bubbleE !== e) { u.bubble.material.dispose(); u.bubble.material = emojiMat(e); }
   u.bubbleE = e; u.bubbleT = 0;
 }
@@ -2117,7 +2117,7 @@ const ghosted = (f) => f.userData.body && f.userData.body.material === ghostPers
 const trickWorld = new THREE.Vector3(), trickTmp = new THREE.Vector3();
 let trickT = null;
 animators.push((t) => {
-  const dt = trickT == null ? 0 : Math.min(0.1, t - trickT);
+  const dt = trickT == null ? 0 : THREE.MathUtils.clamp(t - trickT, 0, 0.1);
   trickT = t;
   for (const tr of TRICKS) {
     const f = tr.f, u = f.userData;
@@ -3426,7 +3426,6 @@ COURSES.forEach((c) => {
         if (fe >= 0.3 && !u.landed) { u.landed = true; puff(26, 2.2, 0.5, 1.4, 0.5); trickSound('thud', f); }
         if (fe > 0.3 && fe < 0.7) {   // 往前滑一小段，滑過的地方一路冒灰
           th += SPEED * 1.6 * dt;
-          f.position.set(Math.sin(th) * RUN_R, 0, Math.cos(th) * RUN_R);
           if (Math.random() < 0.5) puff(1, 0.6, 0.3, 0.5, 0.2);
         }
         if (fe > 1.3 && fe < 2 && !u.upPuff) { u.upPuff = true; puff(6, 0.8, 0.3, 0.8, 0.3); }
@@ -3434,8 +3433,9 @@ COURSES.forEach((c) => {
           const pk = Math.floor((fe - 2) * 16 / Math.PI);
           if (pk !== u.patK) { u.patK = pk; puff(3, 0.5, 0.2, 1.4, 0, 0.6); }
         }
-        inner.rotation.x = 0.18 + k * 1.35;
-        f.position.y = 0;
+        inner.rotation.x = 0.18 + k * 1.4;
+        // 趴著的時候身體墊高、往島裡靠一點：不會有半個人陷進草地，頭也不會從土壁穿出去
+        f.position.set(Math.sin(th) * (RUN_R - k * 1), k * 0.94, Math.cos(th) * (RUN_R - k * 1));
         L.rotation.set(-1.4 * k, 0, -ARM_REST * (1 - k * 0.5)); R.rotation.set(-1.4 * k, 0, ARM_REST * (1 - k * 0.5));
         if (fe >= 2) { const pat = Math.abs(Math.sin((fe - 2) * 16)); L.rotation.set(-0.6, 0, -0.3 - pat * 0.3); R.rotation.set(-0.6, 0, 0.3 + pat * 0.3); }
         return;
