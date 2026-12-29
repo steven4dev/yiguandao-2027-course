@@ -17,12 +17,11 @@ patch('標題', '<title>全真群島｜2027 全真社青</title>', '<title>全�
 patch('分享標題', '<meta property="og:title" content="你登島了嗎？｜全真群島・2027 全真社青">', '<meta property="og:title" content="搭船走走看（打樣）｜全真群島">');
 patch('manifest', '<link rel="manifest" href="islands.webmanifest?v=2">\n', '');
 patch('樣式', '<style>\n  /* 版面：全螢幕 3D 群島', `<link rel="stylesheet" href="walk/walk.css?v=${VER}">\n<style>\n  /* 版面：全螢幕 3D 群島`);
-patch('載入', "import { makeDragon } from './dragon.js';", `import { makeDragon } from './dragon.js';\nimport { createWalk } from './walk/walk.js?v=${VER}';\nconst WALK_BRIDGES = [];\nvar WALK = null;`);
+patch('載入', "import { makeDragon } from './dragon.js';", `import { makeDragon } from './dragon.js';\nimport { createWalk } from './walk/walk.js?v=${VER}';\nvar WALK = null;`);
 // 打樣頁不算進造訪統計
 patch('統計', "const GOAT_CODE = 'quanzhen-islands';", "const GOAT_CODE = '';");
 patch('徽章', 'function award(id) {\n  if (BS.got[id]) return;', 'function award(id) {\n  return;   // 打樣頁不頒徽章，留給正式版\n  if (BS.got[id]) return;');
 // 記下木橋的位置（航線要避開）
-patch('木橋', 'function span(p, q) {', 'function span(p, q) {\n  WALK_BRIDGES.push([p, q]);');
 // 竹筏：由打樣開，不跑原本的來回航班
 patch('竹筏', 'const smooth = (x) => x * x * (3 - 2 * x);\nanimators.push((t) => {', 'const smooth = (x) => x * x * (3 - 2 * x);\nanimators.push((t) => {\n  if (WALK && WALK.raft(t)) return;');
 patch('迎賓拉炮', 'if (raftPrevC < DWELL + LEG && c >= DWELL + LEG) {', 'if (!WALK && raftPrevC < DWELL + LEG && c >= DWELL + LEG) {');
@@ -35,7 +34,7 @@ patch('開場', '\ntick();\n', `
 WALK = createWalk({
   THREE, scene, camera, renderer, composer, controls, islands, mesh, lam, canvasTex, figure, legGeo, qianMat, kunMat, hexEdge, raft, addObst, bubble, sun, water, waterShadow, soilMat, soilDarkMat, grassSideMat,
   TEMPLE, dockIsl, gateIsl, fcIsl, ROUTE_DIR, VNORMAL, VDIR, VL, DECK_Y, SND, audioInit, resumeAudio, noiseHit, ping, panTo, syncSound, mergeGeometries, reduceMotion, MOBILE, hits: [cadreHit, visitorHit],
-  bridges: WALK_BRIDGES, FOV0, NEAR0, islandsNight: () => nightT, islandsWarm: () => warmT, islandsAM: () => skyAM, busy: () => !!(fcT && fcT.busy) || !!tween, stopTween: () => { tween = null; }, fcEnter: (h) => fcEnter(h), fcT: () => fcT, statues: () => FC_STATUES,
+  bridges: SPANS, FOV0, NEAR0, islandsNight: () => nightT, islandsWarm: () => warmT, islandsAM: () => skyAM, busy: () => !!(fcT && fcT.busy) || !!tween, stopTween: () => { tween = null; }, fcEnter: (h) => fcEnter(h), fcT: () => fcT, statues: () => FC_STATUES,
 });
 tick();
 `);
