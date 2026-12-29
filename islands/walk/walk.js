@@ -298,6 +298,9 @@ export function createWalk(K) {
   // 篷子原本是反著裝的（開口朝上，像吊床），俯瞰時看不太出來；近看要是拱起來遮陽的
   raft.children.filter((o) => o.isMesh && o.geometry.type === 'CylinderGeometry' && o.geometry.parameters.openEnded).forEach((o) => { o.rotation.x = -Math.PI / 2; o.scale.y = 0.65; o.position.z = 0.03; });
   raft.children.filter((o) => o.isMesh && Math.abs(o.position.z + 1.1) < 0.01 && Math.abs(o.position.x) < 0.9).forEach((o) => { o.position.z = -0.5; });   // 篷子縮短、前柱後移：筏頭留給自己站
+  // 剛靠岸時鏡頭在竹筏上方，篷子會擋住畫面下緣：人在岸上、鏡頭貼近篷子時讓它淡掉，走遠再回來
+  const awning = raft.children.find((o) => o.isMesh && o.geometry.parameters.openEnded); awning.material = awning.material.clone(); let awnA = 1;
+  const awningFade = (dt) => { const near = P.on !== 'raft' && awning.getWorldPosition(rl).distanceTo(C.pos) < 5.4; awnA = damp(awnA, near ? 0 : 1, 6, dt); const f = awnA < 0.98; if (f !== awning.material.transparent) { awning.material.transparent = f; awning.material.needsUpdate = true; } awning.material.opacity = f ? awnA : 1; awning.visible = awnA > 0.03; };
   const boatman = raft.children.find((o) => o.userData.arms && o.position.z > 1);
   const moor = (key) => { R.at = key; R.sail = null; R.s = R.v = 0; raft.position.copy(ST[key].berth); R.yaw = yawOf(ST[key].dir.clone().negate()); };
   const tan = new V3(), tan2 = new V3();
@@ -537,7 +540,7 @@ export function createWalk(K) {
     if (S.mode === 'game') { if (camera.view && camera.view.enabled) camera.clearViewOffset(); dome.position.copy(camera.position); cloudG.position.set(camera.position.x, 0, camera.position.z); sunAt(P.x, P.z); if (!K.busy() || !C.held) C.held = true; C.trans = 1.4; C.pos.copy(camera.position); C.tgt.copy(controls.target); C.dist = 5; return true; }
     if (P.on === 'raft') { if (S.mode === 'sail' && t > paddleT) { paddleT = t + 3.9; snd('paddle'); } P.v = 0; gait(dt); me.children[0].rotation.x = 0; } else stepPlayer(dt, t);
     if (S.mode === 'walk') { const n = nearWhat(); if (n !== S.near) { S.near = n; ui(); if (n) save(); } }
-    marker(t); cam(dt, t);
+    marker(t); cam(dt, t); awningFade(dt);
     dome.position.copy(camera.position); cloudG.position.set(camera.position.x, 0, camera.position.z);
     me.getWorldPosition(wp); sunAt(wp.x, wp.z);
     return true;
