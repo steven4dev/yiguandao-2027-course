@@ -1,0 +1,560 @@
+/* 沉浸式參觀（打樣）：從渡口島搭竹筏出發，上岸用自己的小人偶走路，走到機關前進遊戲，玩完回到原來站的地方。
+   只在 walk/index.html（由 build.mjs 從正式版產生）裡執行；正式的俯瞰版完全沒有載入這個檔案。
+   座標：島的 group 只有平移、沒有旋轉，所以這裡一律用世界座標；島面 y=0、海面 y=-3.4。 */
+export const VER = 'v261229.1';
+
+const SEA_Y = -3.4, PLAYER_S = 1.4, PLAYER_R = 0.47, PLAYER_H = 1.35;
+const DECK_LEN = 3.2, DECK_HW = 1.15, DECK_TOP = 0.13;      // 棧橋：從島邊伸出 3.2，半寬 1.15
+const STEPS = 14, STAIR_LEN = 5.4, FLOAT_TOP = -2.92;       // 階梯：14 階走到水邊的浮台
+const FLOAT_LEN = 2.6, FLOAT_HW = 1.7;
+const RAFT_HALF = 2.12, RAFT_TOP = 0.21;                    // 竹筏半長、筏面高
+const WALK_V = 2.3, RUN_V = 4.2, SAIL_V = 7;
+const NAMES = { dock: '渡口島', gate: '迎賓島', fuchen: '拂塵淨心島' };
+
+export function createWalk(K) {
+  const { THREE, scene, camera, renderer, controls, mesh, lam, canvasTex, figure, legGeo, raft, hexEdge, islands } = K;
+  const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, damp = THREE.MathUtils.damp, COS30 = Math.cos(Math.PI / 6);
+  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ss = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+  let seed = 20261229; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);   // 固定種子：每次打開都長一樣
+
+  /* ================= 三座島的上岸點 ================= */
+  const fcDir = new V3(0, 0, 1).applyAxisAngle(new V3(0, 1, 0), K.fcIsl.mark.rotation.y);   // 踏石小徑的那一邊：石雕、松樹、樹叢都不在這條線上
+  const ST = {};
+  for (const [key, isl, dir] of [['dock', K.dockIsl, K.ROUTE_DIR.clone().negate()], ['gate', K.gateIsl, K.ROUTE_DIR.clone()], ['fuchen', K.fcIsl, fcDir]]) {
+    const ang = Math.atan2(dir.x, dir.z), d0 = hexEdge(isl.R, ang) - 0.4;
+    const s = { key, isl, dir, ang, d0, u1: d0 + DECK_LEN, name: NAMES[key] };
+    s.u2 = s.u1 + STAIR_LEN; s.u3 = s.u2 + FLOAT_LEN;
+    s.side = new V3(dir.z, 0, -dir.x);
+    s.at = (u, v = 0, y = 0) => new V3(isl.x + dir.x * u + s.side.x * v, y, isl.z + dir.z * u + s.side.z * v);
+    s.uv = (x, z) => { const dx = x - isl.x, dz = z - isl.z; return [dx * dir.x + dz * dir.z, dx * s.side.x + dz * s.side.z]; };
+    s.berth = s.at(s.u3 + RAFT_HALF + 0.14);                  // 竹筏靠岸時的中心：筏頭離浮台 0.14，不插進去
+    ST[key] = s;
+  }
+
+  /* ================= 棧橋、階梯、浮台（用了幾年的樣子：板子長短不一、補過、有青苔） ================= */
+  for (const g of K.ladders) scene.remove(g);                  // 原本的直梯棧橋，這一頁換成走得下去的階梯
+  const M = {
+    wood: [lam('#a87d55'), lam('#9b724c'), lam('#b48a60'), lam('#8f6a48')], fresh: lam('#cfa574'), dark: lam('#6d4c33'), post: lam('#7a583c'), rope: lam('#d8c49a'), moss: lam('#7f9a55'),
+    stone: [lam('#a8a294', { flatShading: true }), lam('#968f82', { flatShading: true }), lam('#b9b3a5', { flatShading: true })], barrel: lam('#7c6a4a'), hoop: lam('#5a5348'), iron: lam('#5b5a56'), net: lam('#9fb3a4'), cloth: lam('#c0503f'),
+  };
+  const boxG = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+  function rope(g, a, b, sag, r = 0.035) {
+    const m = a.clone().add(b).multiplyScalar(0.5); m.y -= sag;
+    return mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, m, b), 8, r, 5), M.rope, 0, 0, 0, g, false);
+  }
+  function buildLanding(s) {
+    const g = new THREE.Group(); g.position.set(s.isl.x, 0, s.isl.z); g.rotation.y = s.ang; scene.add(g); s.group = g;   // 區域座標：+z 往海、x 左右
+    // 橫板一片一片鋪：每片寬窄、顏色、角度有一點不同；其中一片斷了一角、一片是新補的
+    const planks = (z0, z1, hw, top, broken, fresh) => {
+      const n = Math.round((z1 - z0) / 0.3), w = (z1 - z0) / n;
+      for (let i = 0; i < n; i++) {
+        const z = z0 + (i + 0.5) * w, br = i === broken, L = hw * 2 + (rnd() - 0.5) * 0.12;
+        const m = mesh(boxG(br ? L - 0.34 : L, 0.09, w - 0.035), i === fresh ? M.fresh : M.wood[(rnd() * 4) | 0], br ? -0.17 : (rnd() - 0.5) * 0.05, top - 0.045 - rnd() * 0.008, z, g);
+        m.rotation.y = (rnd() - 0.5) * 0.02;
+        if (rnd() < 0.18) { const ms = mesh(boxG(0.2 + rnd() * 0.25, 0.02, w - 0.06), M.moss, (rnd() < 0.5 ? -1 : 1) * (hw - 0.2), top + 0.002, z, g, false); ms.rotation.y = rnd() * 0.3; }
+      }
+    };
+    planks(s.d0 - 0.75, s.u1, DECK_HW, DECK_TOP, 5, 8);
+    for (const x of [-0.85, 0.85]) mesh(boxG(0.14, 0.16, DECK_LEN + 0.5), M.dark, x, DECK_TOP - 0.17, s.d0 + DECK_LEN / 2 - 0.1, g);   // 底下的縱樑
+    for (const x of [-0.85, 0.85]) for (const z of [s.d0 + 0.9, s.u1 - 0.12]) { const p = mesh(new THREE.CylinderGeometry(0.1, 0.12, 3.9, 7), M.post, x, DECK_TOP - 0.25 - 1.95, z, g); p.rotation.z = (rnd() - 0.5) * 0.03; }
+    // 階梯：兩側斜樑＋踏板，踏板下面透空
+    const rise = (DECK_TOP - FLOAT_TOP) / STEPS, run = STAIR_LEN / STEPS;
+    for (let i = 1; i < STEPS; i++) mesh(boxG(2.0 + (rnd() - 0.5) * 0.05, 0.08, run + 0.05), i === 8 ? M.fresh : M.wood[(rnd() * 4) | 0], 0, DECK_TOP - i * rise - 0.04, s.u1 + (i - 0.5) * run, g);
+    const L = Math.hypot(STAIR_LEN, DECK_TOP - FLOAT_TOP), tilt = Math.atan2(DECK_TOP - FLOAT_TOP, STAIR_LEN);
+    for (const x of [-1.05, 1.05]) { const b = mesh(boxG(0.1, 0.3, L + 0.15), M.dark, x, (DECK_TOP + FLOAT_TOP) / 2 - 0.12, (s.u1 + s.u2) / 2, g); b.rotation.x = tilt; }
+    // 浮台：底下四個木桶浮著，上面鋪板
+    planks(s.u2, s.u3, FLOAT_HW, FLOAT_TOP, 2, 6);
+    for (const z of [s.u2 + 0.15, s.u3 - 0.15]) mesh(boxG(FLOAT_HW * 2, 0.16, 0.16), M.dark, 0, FLOAT_TOP - 0.17, z, g);
+    for (const x of [-1.15, 1.15]) for (const z of [s.u2 + 0.7, s.u3 - 0.7]) { const b = mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.95, 10), M.barrel, x, FLOAT_TOP - 0.42, z, g); b.rotation.x = Math.PI / 2; for (const dz of [-0.3, 0.3]) { const h = mesh(new THREE.TorusGeometry(0.325, 0.025, 5, 14), M.hoop, x, FLOAT_TOP - 0.42, z + dz, g, false); h.rotation.z = 0.1; } }
+    // 欄杆柱和麻繩：棧橋兩側、階梯兩側、浮台兩側；繩子有一段鬆了垂下來
+    for (const sx of [-1, 1]) {
+      const X = DECK_HW - 0.07, tops = [];
+      const post = (z, y, h = 0.85, x = X) => { const p = mesh(new THREE.CylinderGeometry(0.055, 0.07, h, 7), M.post, sx * x, y + h / 2, z, g); p.rotation.z = (rnd() - 0.5) * 0.06; mesh(new THREE.SphereGeometry(0.075, 7, 5), M.post, sx * x, y + h, z, g, false); tops.push(new V3(sx * x, y + h - 0.1, z)); };
+      post(s.d0 + 0.5, DECK_TOP); post(s.d0 + 1.9, DECK_TOP); post(s.u1 - 0.1, DECK_TOP);
+      for (const k of [5, 10]) post(s.u1 + (k - 0.5) * run, DECK_TOP - k * rise);
+      post(s.u2 + 0.12, FLOAT_TOP, 0.85, DECK_HW - 0.07);
+      for (let i = 1; i < tops.length; i++) rope(g, tops[i - 1], tops[i], sx > 0 && i === 2 ? 0.34 : 0.12);
+      // 浮台外側的繫船柱，繞著幾圈繩子
+      const bx = sx * (FLOAT_HW - 0.22), bz = s.u3 - 0.28;
+      mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.62, 8), M.post, bx, FLOAT_TOP + 0.31, bz, g);
+      for (let k = 0; k < 3; k++) { const r = mesh(new THREE.TorusGeometry(0.14, 0.032, 5, 14), M.rope, bx, FLOAT_TOP + 0.2 + k * 0.06, bz, g, false); r.rotation.x = Math.PI / 2 + (rnd() - 0.5) * 0.2; }
+    }
+    // 角落的雜物：一圈繩、一口木箱、一張補到一半的網（都在走道外）
+    const coil = -1; for (let k = 0; k < 3; k++) { const r = mesh(new THREE.TorusGeometry(0.2 - k * 0.03, 0.035, 5, 16), M.rope, coil * (FLOAT_HW - 0.32), FLOAT_TOP + 0.035 + k * 0.05, s.u2 + 0.55, g, false); r.rotation.x = Math.PI / 2; }
+    const cr = new THREE.Group(); cr.position.set(FLOAT_HW - 0.36, FLOAT_TOP, s.u2 + 0.5); cr.rotation.y = 0.2; g.add(cr);
+    mesh(boxG(0.5, 0.4, 0.5), M.wood[2], 0, 0.2, 0, cr); for (const y of [0.06, 0.34]) mesh(boxG(0.53, 0.05, 0.53), M.dark, 0, y, 0, cr, false);
+  }
+  for (const s of Object.values(ST)) buildLanding(s);
+
+  // 走得到的地面高度（棧橋、階梯、浮台）；不在上面回傳 null
+  function pierY(s, u) {
+    if (u < s.u1) return DECK_TOP;
+    if (u < s.u2) return Math.max(FLOAT_TOP, Math.min(DECK_TOP, DECK_TOP - ((u - s.u1) / STAIR_LEN) * (DECK_TOP - FLOAT_TOP) - 0.02));
+    return FLOAT_TOP;
+  }
+
+  /* ================= 近看才需要的細節：島岸的石頭、草叢、小花、路標、施工木柵 ================= */
+  const grassM = [lam('#7fae4c', { side: THREE.DoubleSide }), lam('#93bd57', { side: THREE.DoubleSide }), lam('#6b9a45', { side: THREE.DoubleSide })];
+  const tuftG = (() => { const gs = []; for (let k = 0; k < 5; k++) { const t = new THREE.ConeGeometry(0.035, 0.26 + (k % 3) * 0.08, 3); t.translate(0, 0.13 + (k % 3) * 0.04, 0); t.rotateX(((k % 2) - 0.5) * 0.5); t.rotateZ((k - 2) * 0.22); t.translate((k - 2) * 0.045, 0, ((k * 7) % 3 - 1) * 0.04); gs.push(t); } return K.mergeGeometries(gs, false); })();
+  const inst = [];   // 草叢用 InstancedMesh：每座島每種顏色只畫一次
+  function dress(s, blocked) {
+    const { isl } = s, tufts = [[], [], []];
+    const N = Math.round(isl.R * isl.R * 1.5);
+    for (let i = 0; i < N; i++) {
+      const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()) * (hexEdge(isl.R, a) - 0.25), x = Math.sin(a) * r, z = Math.cos(a) * r;
+      if (blocked(isl.x + x, isl.z + z, 0.22)) continue;
+      const [u, v] = s.uv(isl.x + x, isl.z + z); if (u > s.d0 - 1.0 && Math.abs(v) < DECK_HW + 0.15) continue;
+      tufts[(rnd() * 3) | 0].push([x, z, 0.7 + rnd() * 0.7, rnd() * 6.28]);
+    }
+    const o = new THREE.Object3D();
+    tufts.forEach((list, k) => { if (!list.length) return; const im = new THREE.InstancedMesh(tuftG, grassM[k], list.length);
+      list.forEach(([x, z, sc, ry], i) => { o.position.set(x, 0, z); o.scale.setScalar(sc); o.rotation.set(0, ry, 0); o.updateMatrix(); im.setMatrixAt(i, o.matrix); });
+      im.userData.noMerge = true; im.receiveShadow = true; im.computeBoundingSphere(); isl.group.add(im); inst.push(im); });
+    // 水線附近一圈亂石：島的土牆插進海裡的地方不再是一刀切；棧橋那一段讓開
+    const RB = isl.R * 0.86;
+    for (let k = 0; k < Math.round(isl.R * 4.2); k++) {
+      const a = (k / Math.round(isl.R * 4.2)) * Math.PI * 2 + (rnd() - 0.5) * 0.12, r = 0.35 + rnd() * 0.55, d = hexEdge(RB, a) + 0.25 + rnd() * 0.35;
+      const x = isl.x + Math.sin(a) * d, z = isl.z + Math.cos(a) * d, [u, v] = s.uv(x, z); if (u > 0 && Math.abs(v) < 1.9 + r) continue;
+      const m = mesh(new THREE.DodecahedronGeometry(r, 0), M.stone[(rnd() * 3) | 0], x - isl.x, SEA_Y + 0.02 + rnd() * 0.12, z - isl.z, isl.group); m.scale.set(1.15, 0.7 + rnd() * 0.3, 1); m.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
+      if (rnd() < 0.3) { const ms = mesh(new THREE.SphereGeometry(r * 0.6, 7, 4), M.moss, x - isl.x, SEA_Y + r * 0.62, z - isl.z, isl.group, false); ms.scale.y = 0.35; }
+    }
+  }
+  // 路標：木柱加一片箭頭板，指向棧橋或機關
+  function signpost(x, z, ry, text, parent) {
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; parent.add(g);
+    const p = mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.5, 7), M.post, 0, 0.75, -0.06, g); p.rotation.z = 0.03;
+    const w = 1.5, h = 0.46, sh = new THREE.Shape(); sh.moveTo(-w / 2, -h / 2); sh.lineTo(w / 2 - 0.2, -h / 2); sh.lineTo(w / 2 + 0.06, 0); sh.lineTo(w / 2 - 0.2, h / 2); sh.lineTo(-w / 2, h / 2); sh.closePath();
+    mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.06, bevelEnabled: false }), M.wood[2], 0, 1.18, 0, g);
+    const tex = canvasTex(384, 118, (c) => { c.clearRect(0, 0, 384, 118); c.fillStyle = '#4a2f1d'; c.font = 'bold 62px "LXGW WenKai TC", "Noto Sans TC", "PingFang TC", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, 178, 62, 330); });
+    mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: tex, transparent: true }), 0, 1.18, 0.068, g, false);
+    return g;
+  }
+  // 木柵：迎賓島兩頭的木橋打樣還沒開放，用看得到的東西擋住，不用隱形牆
+  function barricade(x, z, ry, parent) {
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; parent.add(g);
+    for (const sx of [-0.85, 0.85]) for (const k of [-1, 1]) { const l = mesh(boxG(0.09, 1.0, 0.09), M.post, sx, 0.46, k * 0.2, g); l.rotation.x = -k * 0.38; }
+    const b1 = mesh(boxG(2.1, 0.16, 0.07), M.wood[0], 0, 0.86, 0.06, g); b1.rotation.z = 0.02; const b2 = mesh(boxG(2.0, 0.14, 0.07), M.wood[3], 0.02, 0.5, 0.17, g); b2.rotation.z = -0.03;
+    const tex = canvasTex(384, 128, (c) => { c.fillStyle = '#f3dfb4'; c.fillRect(0, 0, 384, 128); c.fillStyle = '#7a3a2c'; c.font = 'bold 56px "LXGW WenKai TC", "Noto Sans TC", "PingFang TC", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('前面整理中', 192, 68, 350); });
+    const brd = mesh(boxG(1.2, 0.4, 0.04), [M.wood[2], M.wood[2], M.wood[2], M.wood[2], new THREE.MeshLambertMaterial({ map: tex }), M.wood[2]], 0, 0.84, 0.13, g); brd.rotation.z = -0.02;
+    return g;
+  }
+  {
+    const G = ST.gate, D = ST.dock, F = ST.fuchen, e = hexEdge(G.isl.R, 0) - 0.55;
+    barricade(0, -e, 0, G.isl.group); barricade(0, e, Math.PI, G.isl.group);
+    // 牌面朝著走過來的人，箭頭指向走道
+    const sp = (s, u, v, text, ry) => { const p = s.at(u, v), x = p.x - s.isl.x, z = p.z - s.isl.z; signpost(x, z, ry, text, s.isl.group); K.addObst(s.isl.group, { x, z, r: 0.7 }); };
+    sp(D, D.d0 - 1.1, 1.9, '搭竹筏', D.ang + Math.PI); sp(G, G.d0 - 1.0, 1.9, '搭竹筏', G.ang + Math.PI); sp(F, F.d0 - 0.2, -1.95, '石中拂塵', F.ang);
+  }
+
+  /* ================= 不能穿過的東西：把島上每個模型的三角形量進一張立體格子 =================
+     walk：擋路的（腳踝以上、頭頂以下）；cam：鏡頭不能鑽進去的。人偶（幹部、訪客）另外每一幀看他們站在哪裡。 */
+  const CS = 0.2, CY = 0.25, Y0 = -3.75, NY = 54;
+  function voxelize(s) {
+    const isl = s.isl, half = Math.max(isl.R + 1, s.u3 + 1), n = Math.ceil((half * 2) / CS), ox = isl.x - half, oz = isl.z - half;
+    const vox = new Uint8Array(n * n * NY), low = new Float32Array(n * n);
+    const a = new V3(), b = new V3(), c = new V3(), p = new V3(), ab = new V3(), ac = new V3(), cr = new V3();
+    const put = (q, bit) => { const i = ((q.x - ox) / CS) | 0, j = ((q.z - oz) / CS) | 0; if (i < 0 || j < 0 || i >= n || j >= n) return; if ((bit & 1) && q.y < 0.33) { if (q.y > low[j * n + i]) low[j * n + i] = q.y; if (q.y < 0.3) bit &= 2; } const k = Math.floor((q.y - Y0) / CY); if (k >= 0 && k < NY && bit) vox[(j * n + i) * NY + k] |= bit; };
+    const doMesh = (o, bit) => {
+      const mt = o.material; if (!Array.isArray(mt) && mt.transparent && mt.opacity < 0.6) return;
+      const pos = o.geometry.attributes.position, idx = o.geometry.index, cnt = idx ? idx.count : pos.count;
+      for (let t = 0; t < cnt; t += 3) {
+        const g = (v, k) => v.fromBufferAttribute(pos, idx ? idx.getX(t + k) : t + k).applyMatrix4(o.matrixWorld);
+        g(a, 0); g(b, 1); g(c, 2); ab.subVectors(b, a); ac.subVectors(c, a);
+        const m = Math.ceil(Math.max(ab.length(), ac.length(), b.distanceTo(c)) / 0.14) || 1;
+        for (let i = 0; i <= m; i++) for (let j = 0; j <= m - i; j++) put(p.copy(a).addScaledVector(ab, i / m).addScaledVector(ac, j / m), bit);
+      }
+    };
+    const walk = (o, bit) => { if (o.visible === false || (o !== isl.group && o.userData.arms) || o.isInstancedMesh || o === isl.flowers) return; if (o.isMesh) doMesh(o, bit); for (const ch of o.children) walk(ch, bit); };
+    isl.group.updateMatrixWorld(true); s.group.updateMatrixWorld(true);
+    walk(isl.group, 3); walk(s.group, 2);
+    // 每一格「站在這裡會不會碰到」先算好：身體半徑內有擋路的東西就不行
+    const col = new Uint8Array(n * n), k0 = Math.floor((0.36 - Y0) / CY), k1 = Math.floor((PLAYER_H - Y0) / CY);
+    for (let q = 0; q < n * n; q++) for (let k = k0; k <= k1; k++) if (vox[q * NY + k] & 1) { col[q] = 1; break; }
+    Object.assign(s, { vox, low, col, n, ox, oz });
+  }
+  const colHit = (s, x, z, r) => { const { n, ox, oz, col } = s; for (let i = Math.floor((x - r - ox) / CS); i <= Math.floor((x + r - ox) / CS); i++) for (let j = Math.floor((z - r - oz) / CS); j <= Math.floor((z + r - oz) / CS); j++) { if (i < 0 || j < 0 || i >= n || j >= n || !col[j * n + i]) continue; const cx = clamp(x, ox + i * CS, ox + (i + 1) * CS), cz = clamp(z, oz + j * CS, oz + (j + 1) * CS); if (Math.hypot(cx - x, cz - z) < r) return true; } return false; };
+  // 島上的人偶：幹部、訪客；走來走去的那一小段路整段算佔用，玩家站定後他們也不會走進來
+  const folk = (s) => s.isl.group.children.filter((o) => o.userData.arms && o !== me);
+  function folkHit(s, x, z, r) {
+    for (const f of folk(s)) { const u = f.userData, h = u.home, roam = u.roam || 0, R = 0.34 * (u.grow || 1.2) + r; const hx = s.isl.x + (h ? h.x : f.position.x), hz = s.isl.z + (h ? h.z : f.position.z); const dx = x - clamp(x, hx - roam, hx + roam), dz = z - hz; if (dx * dx + dz * dz < R * R) return true; }
+    return false;
+  }
+  const inHex = (isl, x, z, pad) => { const dx = x - isl.x, dz = z - isl.z; return Math.hypot(dx, dz) < hexEdge(isl.R, Math.atan2(dx, dz)) - pad; };
+  function zone(s, x, z) {   // 'pier'｜'isle'｜''：站在棧橋、島上、或走不到的地方
+    const [u, v] = s.uv(x, z);
+    if (u >= s.d0 - 0.75 && u <= s.u3 - 0.25) { const hw = u < s.u2 + 1.15 ? DECK_HW - 0.07 : FLOAT_HW - 0.21; if (Math.abs(v) <= hw - PLAYER_R - 0.06) return 'pier'; }
+    if (inHex(s.isl, x, z, 0.3)) { if (u > s.d0 - 0.75 - 0.2 && Math.abs(v) < DECK_HW + PLAYER_R + 0.02 && u > s.d0 - 0.1) return ''; return 'isle'; }   // 欄杆外側、棧橋邊的草地：不能從側面鑽進棧橋
+    return '';
+  }
+  function canStand(s, x, z) { const k = zone(s, x, z); if (!k) return false; return !((k === 'isle' || s.uv(x, z)[0] < s.d0 + 0.45) && colHit(s, x, z, PLAYER_R)) && !folkHit(s, x, z, PLAYER_R); }
+  function groundY(s, x, z) {
+    const [u, v] = s.uv(x, z);
+    if (u >= s.d0 - 0.75 && Math.abs(v) < DECK_HW) return pierY(s, u);
+    if (u >= s.u2) return FLOAT_TOP;
+    let h = 0; const { n, ox, oz, low } = s, r = 0.24;
+    for (let i = Math.floor((x - r - ox) / CS); i <= Math.floor((x + r - ox) / CS); i++) for (let j = Math.floor((z - r - oz) / CS); j <= Math.floor((z + r - oz) / CS); j++) if (i >= 0 && j >= 0 && i < n && j < n) h = Math.max(h, low[j * n + i]);
+    return h;
+  }
+  const camHit = (s, x, y, z) => { const { n, ox, oz, vox } = s, i = ((x - ox) / CS) | 0, j = ((z - oz) / CS) | 0, k = Math.floor((y - Y0) / CY); if (i < 0 || j < 0 || i >= n || j >= n || k < 0 || k >= NY) return false; return vox[(j * n + i) * NY + k] !== 0; };
+
+  /* ================= 我的小人偶 ================= */
+  const SAVE = 'islands-walk'; let saved = null; try { saved = JSON.parse(sessionStorage.getItem(SAVE) || 'null'); } catch (e) {}
+  let me = null, look = { kun: false, scarf: '#e0a632' }; try { look = { ...look, ...JSON.parse(localStorage.getItem('islands-walk-look') || '{}') }; } catch (e) {}
+  const P = { st: 'dock', x: 0, z: 0, y: 0, yaw: 0, v: 0, phase: 0, on: 'isle', wave: 0, auto: null, land: 0 };
+  function dressMe() {
+    const old = me; me = figure(look.kun ? K.kunMat : K.qianMat, '', look.kun, { pack: '#c98a4b', scarf: look.scarf });
+    me.userData.noMerge = true; me.scale.setScalar(PLAYER_S);
+    me.userData.legs = me.children[0].children.filter((o) => o.geometry === legGeo);
+    if (old) { old.parent.add(me); me.position.copy(old.position); me.rotation.copy(old.rotation); old.parent.remove(old); } else scene.add(me);
+  }
+  dressMe();
+  // 棧橋口剛好有一棵小樹擋路（渡口島）：往旁邊移一步，路才走得順；之後到的訪客也不會站在橋口
+  for (const s of Object.values(ST)) {
+    const hit = s.isl.group.children.filter((o) => o.isMesh && /^(Icosahedron|Cylinder)Geometry$/.test(o.geometry.type) && o.position.y < 1.4 && !hitTop(o)).filter((o) => { const [u, v] = s.uv(s.isl.x + o.position.x, s.isl.z + o.position.z); return u > s.d0 - 2.6 && u < s.d0 && Math.abs(v) < 1.6; });
+    if (hit.length) { const [, v] = s.uv(s.isl.x + hit[0].position.x, s.isl.z + hit[0].position.z), k = -2.1 - v; for (const o of hit) o.position.addScaledVector(s.side, k); }
+    const e = s.at(s.d0 - 0.9); K.addObst(s.isl.group, { x: e.x - s.isl.x, z: e.z - s.isl.z, r: 1.1 });
+  }
+  function hitTop(o) { return o.userData.key != null || (o.geometry.parameters.radiusTop || 0) > 1; }   // 島的底座不算
+  for (const s of Object.values(ST)) { voxelize(s); dress(s, (x, z, r) => colHit(s, x, z, r) || groundY(s, x, z) > 0.03); }
+
+  // 島的側面近看是一片平的咖啡色：依高度和位置加上一層層的土、碎石和不整齊的草邊（只改顏色，不加模型）
+  const NOISE = 'float wkH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat wkN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(wkH(i), wkH(i + vec2(1.0, 0.0)), f.x), mix(wkH(i + vec2(0.0, 1.0)), wkH(i + vec2(1.0, 1.0)), f.x), f.y); }\n';
+  const earthy = (m, body) => { m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 wkP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nwkP = (modelMatrix * vec4(position, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 wkP;\n' + NOISE).replace('#include <color_fragment>', '#include <color_fragment>\n{ float h = wkP.y; vec2 q = vec2(wkP.x * 0.8 + wkP.z * 0.6, wkP.z * 0.8 - wkP.x * 0.6);\n' + body + '\n}'); }; m.customProgramCacheKey = () => body; m.needsUpdate = true; };
+  const soilBody = `float a = q.x + q.y; float w = wkN(vec2(a * 0.55, h * 0.8)) * 0.7; float band = wkN(vec2(a * 0.12 + 3.0, (h + w) * 2.6)); diffuseColor.rgb *= 0.8 + 0.42 * band;
+    vec2 c = vec2(a * 1.5, h * 2.1), ci = floor(c); vec2 cf = fract(c) - vec2(0.3 + 0.4 * wkH(ci), 0.3 + 0.4 * wkH(ci + 9.0)); float st = step(0.74, wkH(ci + 4.0)) * smoothstep(0.3, 0.22, length(cf * vec2(1.0, 1.35))); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.36, 0.28) * (0.8 + 0.5 * wkH(ci + 2.0)), st * 0.85);
+    float wet = smoothstep(-2.75 + 0.25 * wkN(vec2(a * 1.3, 1.0)), -3.2, h); diffuseColor.rgb *= 1.0 - 0.45 * wet;`;
+  earthy(K.soilMat, soilBody); earthy(K.soilDarkMat, soilBody);
+  earthy(K.grassSideMat, `float a = q.x + q.y; float e = -0.5 + 0.3 * wkN(vec2(a * 2.6, 0.0)) - 0.16 * wkN(vec2(a * 9.0, 4.0)); float k = smoothstep(e + 0.03, e - 0.03, h); diffuseColor.rgb *= 0.9 + 0.2 * wkN(vec2(a * 14.0, h * 1.5)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${K.soilMat.color.toArray().map((v) => v.toFixed(3)).join(',')}) * 0.78, k);`);
+
+  /* ================= 天空、海 ================= */
+  const skyU = { top: { value: new THREE.Color() }, mid: { value: new THREE.Color() }, low: { value: new THREE.Color() } };
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(340, 24, 14), new THREE.ShaderMaterial({ uniforms: skyU, side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false,
+    vertexShader: 'varying vec3 d; void main(){ d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: 'uniform vec3 top; uniform vec3 mid; uniform vec3 low; varying vec3 d; void main(){ float h = clamp(normalize(d).y, 0.0, 1.0); vec3 c = mix(low, mid, smoothstep(0.0, 0.16, h)); c = mix(c, top, smoothstep(0.12, 0.75, h)); gl_FragColor = vec4(c, 1.0);\n#include <colorspace_fragment>\n}' }));
+  dome.renderOrder = -10; dome.frustumCulled = false; dome.userData.noMerge = true; scene.add(dome);
+  // 遠方的積雲：幾張畫好的雲貼在天邊，慢慢飄
+  const cloudTex = [0, 1, 2].map((q) => canvasTex(512, 256, (c) => { let sd = 77 + q * 131; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647); c.clearRect(0, 0, 512, 256);
+    const puffs = []; for (let i = 0; i < 26; i++) { const x = 70 + r() * 372, k = 1 - Math.abs(x - 256) / 230; puffs.push([x, 190 - r() * 110 * k, 26 + r() * 40 * (0.4 + k)]); }
+    for (const [dx, dy, col] of [[0, 14, 'rgba(188,208,222,'], [0, 0, 'rgba(255,255,255,']]) for (const [x, y, rad] of puffs) { const g = c.createRadialGradient(x + dx - rad * 0.2, y + dy - rad * 0.3, rad * 0.1, x + dx, y + dy, rad); g.addColorStop(0, col + '0.95)'); g.addColorStop(0.72, col + '0.8)'); g.addColorStop(1, col + '0)'); c.fillStyle = g; c.beginPath(); c.arc(x + dx, y + dy, rad, 0, 7); c.fill(); }
+    c.globalCompositeOperation = 'destination-out'; const fl = c.createLinearGradient(0, 176, 0, 236); fl.addColorStop(0, 'rgba(0,0,0,0)'); fl.addColorStop(1, 'rgba(0,0,0,1)'); c.fillStyle = fl; c.fillRect(0, 170, 512, 86); }));
+  const cloudG = new THREE.Group(); cloudG.userData.noMerge = true; scene.add(cloudG); const cloudMs = [];
+  for (let i = 0; i < 9; i++) { const m = new THREE.MeshBasicMaterial({ map: cloudTex[i % 3], transparent: true, depthWrite: false, fog: false, toneMapped: false }); cloudMs.push(m); const a = i * 0.7 + rnd() * 0.4, w = 70 + rnd() * 70, c = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 0.5), m); c.position.set(Math.sin(a) * 300, 34 + rnd() * 52, Math.cos(a) * 300); c.lookAt(0, c.position.y, 0); c.renderOrder = -9; cloudG.add(c); }
+  // 海：俯瞰時一片平色就好看，貼近水面會空空的，所以疊上慢慢流動的水紋；遠處融進天邊
+  const seaTex = canvasTex(512, 512, (c) => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, 512, 512); let sd = 5; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647); c.lineCap = 'round';
+    for (let i = 0; i < 150; i++) { const x = r() * 512, y = r() * 512, L = 18 + r() * 52, dk = r() < 0.62; c.strokeStyle = dk ? `rgba(120,160,190,${0.18 + r() * 0.2})` : `rgba(255,255,255,1)`; if (!dk) c.strokeStyle = `rgba(226,240,246,${0.5 + r() * 0.4})`; c.lineWidth = 2 + r() * 4;
+      for (const dx of [-512, 0, 512]) for (const dy of [-512, 0, 512]) { c.beginPath(); c.moveTo(x + dx, y + dy); c.quadraticCurveTo(x + dx + L / 2, y + dy - 5 - (i % 5), x + dx + L, y + dy); c.stroke(); } } }, true);
+  seaTex.repeat.set(1400 / 11, 1400 / 11); seaTex.anisotropy = 4;
+  const PAL = { top: ['#5fa9d8', '#141c3c'], mid: ['#a9d3e8', '#2a3565'], low: ['#e3f0ee', '#4a5486'] }, cT = new THREE.Color(), WARM = new THREE.Color('#ffb98a'), WARMT = new THREE.Color('#8f86c4');
+  function sky() {
+    const n = K.islandsNight(), w = K.islandsWarm();
+    for (const k of ['top', 'mid', 'low']) { skyU[k].value.set(PAL[k][0]).lerp(cT.set(PAL[k][1]), n).lerp(k === 'top' ? WARMT : WARM, w * (k === 'low' ? 0.75 : 0.5)); }
+    scene.fog.near = 45; scene.fog.far = 300; scene.fog.color.copy(skyU.low.value); scene.background.copy(skyU.low.value);
+    for (const m of cloudMs) { m.color.set('#ffffff').lerp(cT.set('#4b5684'), n).lerp(cT.set('#ffd2b0'), w * 0.5); m.opacity = 0.92 - n * 0.35; }
+  }
+
+  // 浪花遠看是一片片小白圓，近看邊緣太硬：換成邊緣暈開的泡沫
+  const foamTex = canvasTex(128, 128, (c) => { c.fillStyle = '#000'; c.fillRect(0, 0, 128, 128); let sd = 9; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647); for (let i = 0; i < 46; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * 40, x = 64 + Math.cos(a) * d, y = 64 + Math.sin(a) * d, q = 7 + r() * 13, g = c.createRadialGradient(x, y, 0, x, y, q); g.addColorStop(0, 'rgba(255,255,255,.8)'); g.addColorStop(0.6, 'rgba(255,255,255,.4)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); } });
+  scene.traverse((o) => { const m = o.isMesh && !Array.isArray(o.material) && o.material; if (m && m.isMeshBasicMaterial && m.transparent && !m.depthWrite && /^(Circle|Plane)Geometry$/.test(o.geometry.type) && !m.map && m.color.getHex() === 0xffffff && o.position.y > -99) { m.alphaMap = foamTex; m.needsUpdate = true; } });
+
+  /* ================= 航線：在海圖上找路，避開每座島、木橋、高鐵橋墩和別的棧橋，再磨成平滑的弧線 ================= */
+  const segD = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1); return Math.hypot(ax + dx * t - x, az + dz * t - z); };
+  const piers = []; for (let q = -K.VL / 2 + 4; q < K.VL / 2; q += 9) piers.push([K.VNORMAL.x * 22 + K.VDIR.x * q, K.VNORMAL.z * 22 + K.VDIR.z * q]);
+  function seaClear(x, z, skip = []) {   // 離最近障礙還有多遠（竹筏中心算起）
+    let d = 1e9;
+    for (const i of Object.values(islands)) d = Math.min(d, Math.hypot(i.x - x, i.z - z) - i.R);
+    for (const [a, b] of K.bridges) d = Math.min(d, segD(x, z, a.x, a.z, b.x, b.z) - 1.1);
+    for (const [a, b] of piers) d = Math.min(d, Math.hypot(a - x, b - z) - 0.9);
+    for (const s of Object.values(ST)) if (!skip.includes(s.key)) { const e = s.at(s.u3); d = Math.min(d, segD(x, z, s.isl.x, s.isl.z, e.x, e.z) - 1.8); }
+    return d;
+  }
+  const landNear = (x, z) => { let d = 1e9; for (const i of Object.values(islands)) d = Math.min(d, Math.hypot(i.x - x, i.z - z) - i.R); for (const [a, b] of K.bridges) d = Math.min(d, segD(x, z, a.x, a.z, b.x, b.z) - 1.2); for (const [a, b] of piers) d = Math.min(d, Math.hypot(a - x, b - z) - 0.9); return d; };
+  const routes = {};
+  function route(from, to) {
+    const id = from + '>' + to; if (routes[id]) return routes[id];
+    const A = ST[from], B = ST[to], G = 2, N = 160, o = -N * G / 2, a0 = A.at(A.u3 + RAFT_HALF + 7), b0 = B.at(B.u3 + RAFT_HALF + 7);
+    const cell = (p) => [Math.round((p.x - o) / G), Math.round((p.z - o) / G)], pt = (i, j) => [o + i * G, o + j * G];
+    const cost = new Float32Array(N * N).fill(-1), dist = new Float32Array(N * N).fill(1e9), prev = new Int32Array(N * N).fill(-1);
+    const costOf = (i, j) => { const q = j * N + i; if (cost[q] < 0) { const [x, z] = pt(i, j), d = seaClear(x, z); cost[q] = d < 3.4 ? 1e6 : 1 + Math.max(0, 8 - d) * 0.35; } return cost[q]; };
+    const [ai, aj] = cell(a0), [bi, bj] = cell(b0), heap = [[0, aj * N + ai]]; dist[aj * N + ai] = 0;
+    const push = (e) => { heap.push(e); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+    const pop = () => { const r = heap[0], l = heap.pop(); if (heap.length) { heap[0] = l; let i = 0; for (;;) { let m = i; for (const c of [i * 2 + 1, i * 2 + 2]) if (c < heap.length && heap[c][0] < heap[m][0]) m = c; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return r; };
+    while (heap.length) { const [, q] = pop(), i = q % N, j = (q / N) | 0; if (i === bi && j === bj) break;
+      for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) { if (!dx && !dz) continue; const x = i + dx, z = j + dz; if (x < 0 || z < 0 || x >= N || z >= N) continue; const c = costOf(x, z); if (c > 1e5) continue; const nd = dist[q] + Math.hypot(dx, dz) * c, k = z * N + x; if (nd < dist[k]) { dist[k] = nd; prev[k] = q; push([nd + Math.hypot(x - bi, z - bj), k]); } } }
+    let pts = [], q = bj * N + bi; while (q >= 0 && pts.length < 5000) { const [x, z] = pt(q % N, (q / N) | 0); pts.unshift([x, z]); q = prev[q]; }
+    pts = pts.slice(1, -1);
+    for (let k = 0; k < 14; k++) pts = pts.map((p, i) => { if (!i || i === pts.length - 1) return p; const nx = (pts[i - 1][0] + p[0] * 2 + pts[i + 1][0]) / 4, nz = (pts[i - 1][1] + p[1] * 2 + pts[i + 1][1]) / 4; return seaClear(nx, nz) > 3.4 ? [nx, nz] : p; });   // 磨平鋸齒，磨過頭會太靠近島的就不動
+    const line = [A.berth, A.at(A.u3 + RAFT_HALF + 3), A.at(A.u3 + RAFT_HALF + 6)].map((p) => p.clone()); pts.filter((_, i) => i % 4 === 2).forEach(([x, z]) => { const p = new V3(x, 0, z); if (p.distanceTo(line[2]) > 5 && p.distanceTo(b0) > 5) line.push(p); });
+    line.push(B.at(B.u3 + RAFT_HALF + 6), B.at(B.u3 + RAFT_HALF + 3), B.berth.clone());
+    const curve = new THREE.CatmullRomCurve3(line, false, 'centripetal'); curve.arcLengthDivisions = 400;
+    return (routes[id] = { curve, len: curve.getLength(), from, to });
+  }
+
+  /* ================= 竹筏 ================= */
+  const R = { at: 'dock', sail: null, s: 0, v: 0, fast: false, yaw: 0, prevT: null, turn: 0 };
+  const yawOf = (f) => Math.atan2(-f.x, -f.z);   // 筏頭是 -z
+  raft.children.filter((o) => o.userData.arms && Math.abs(o.position.z) < 1).forEach((o) => { o.visible = false; });   // 篷子裡原本兩位乘客讓位；船夫留著
+  // 篷子原本是反著裝的（開口朝上，像吊床），俯瞰時看不太出來；近看要是拱起來遮陽的
+  raft.children.filter((o) => o.isMesh && o.geometry.type === 'CylinderGeometry' && o.geometry.parameters.openEnded).forEach((o) => { o.rotation.x = -Math.PI / 2; o.scale.y = 0.65; o.position.z = 0.03; });
+  raft.children.filter((o) => o.isMesh && Math.abs(o.position.z + 1.1) < 0.01 && Math.abs(o.position.x) < 0.9).forEach((o) => { o.position.z = -0.5; });   // 篷子縮短、前柱後移：筏頭留給自己站
+  const boatman = raft.children.find((o) => o.userData.arms && o.position.z > 1);
+  const moor = (key) => { R.at = key; R.sail = null; R.s = R.v = 0; raft.position.copy(ST[key].berth); R.yaw = yawOf(ST[key].dir.clone().negate()); };
+  const tan = new V3(), tan2 = new V3();
+  function raftTick(t) {
+    const dt = R.prevT == null ? 0 : clamp(t - R.prevT, 0, 0.05); R.prevT = t;
+    if (R.sail) {
+      const { curve, len } = R.sail, left = len - R.s, top = SAIL_V * (R.fast ? 2.4 : 1);
+      const want = Math.min(top, 0.7 + R.s * 0.75, 0.45 + left * 0.55);   // 慢慢離岸、慢慢靠岸
+      R.v = damp(R.v, want, 2.2, dt); R.v = Math.min(R.v, 0.45 + left * 0.6); R.s = Math.min(len, R.s + R.v * dt);
+      curve.getPointAt(R.s / len, raft.position); curve.getTangentAt(clamp(R.s / len, 0.0005, 0.9995), tan);
+      const fwd = yawOf(tan), back = yawOf(ST[R.sail.from].dir.clone().negate());
+      const end = Math.min(14, len * 0.62);   // 先倒退離岸，再慢慢轉身；往哪邊轉在出發時決定，不會中途換邊
+      if (R.s < end) { const q = (R.s - 2.4) / (end - 2.4), k = ss(q), aim = yawOf(curve.getTangentAt(end / len, tan2)); if (R.turn == null) R.turn = wrap(aim - back); R.yaw = back + (R.turn + wrap(fwd - aim)) * k; } else R.yaw = fwd;
+      if (len - R.s < 0.04) { const to = R.sail.to; moor(to); arrive(to); }
+    }
+    raft.position.y = -3.22 + Math.sin(t * 1.3) * 0.05;
+    raft.rotation.y = R.yaw; raft.rotation.z = Math.sin(t * 0.9) * 0.02; raft.rotation.x = 0;
+    raft.userData.flag.rotation.y = Math.sin(t * 3) * 0.25;
+    const row = R.sail ? 1 : 0.15; raft.userData.pole.rotation.x = 0.5 + Math.sin(t * 1.6) * 0.25 * row;
+    return true;
+  }
+  /* ================= 流程：上船 → 航行 → 靠岸 → 上岸 → 機關 ================= */
+  const S = { mode: 'start', near: '', msg: '', played: false, tipT: 0 };   // mode：start 選人偶｜walk 走路｜auto 自動走幾步上下船｜sail 在船上｜game 遊戲中
+  function board(to) {
+    const s = ST[P.st]; closeSheet(); S.mode = 'auto'; S.dest = to;
+    const bow = raft.localToWorld(new V3(-0.1, RAFT_TOP, -1.5));
+    P.auto = { pts: [s.at(s.u3 - 0.5, 0), bow], done: () => { raft.attach(me); me.position.set(-0.1, RAFT_TOP, -1.5); P.on = 'raft'; P.v = 0; S.mode = 'sail'; R.sail = route(P.st, to); R.turn = null; R.s = R.v = 0; R.fast = false; R.at = ''; me.rotation.set(0, Math.PI, 0); C.look = 0; C.lookP = 0; save(); ui(); snd('push'); } };
+    ui();
+  }
+  function arrive(key) {
+    P.st = key; const s = ST[key]; scene.attach(me); me.rotation.set(0, 0, 0); me.scale.setScalar(PLAYER_S);
+    P.x = me.position.x; P.z = me.position.z; P.y = me.position.y; P.yaw = Math.atan2(-s.dir.x, -s.dir.z); C.yaw = P.yaw; P.on = 'isle'; C.trans = 2.4;
+    S.mode = 'auto'; snd('dock'); if (key === 'gate') s.isl.members.forEach((f, i) => { if (f.userData.cone) f.userData.nextPop = clockT + 0.4 + i * 0.12; });   // 公關組拉拉炮歡迎
+    P.auto = { pts: [s.at(s.u3 - 0.75, 0), s.at(s.u2 + 0.3, 0)], done: () => { P.on = 'isle'; S.mode = 'walk'; P.land = clockT; C.settle = 1.2; save(); ui(); } };
+    ui();
+  }
+  const save = () => { try { sessionStorage.setItem(SAVE, JSON.stringify({ st: P.st, x: P.x, z: P.z, yaw: P.yaw, sail: S.mode === 'sail' ? S.dest : '', played: S.played, at: Date.now() })); } catch (e) {} };
+  function place(key, x, z, yaw) { if (me.parent !== scene) scene.attach(me); P.st = key; P.x = x; P.z = z; P.y = groundY(ST[key], x, z); P.yaw = yaw; P.v = 0; P.on = 'isle'; P.auto = null; me.scale.setScalar(PLAYER_S); me.position.set(x, P.y, z); me.rotation.set(0, yaw, 0); C.yaw = yaw; C.snap = true; }
+  const deviceR = 6.6;   // 走到岩石堆前面（岩石本身半徑約 5）就能進去玩
+  const deviceAt = K.fcIsl.mark.localToWorld(new V3(0, 0, -0.6));
+  function nearWhat() {
+    const s = ST[P.st], [u] = s.uv(P.x, P.z);
+    if (u > s.u2 + 0.85) return 'raft';
+    if (P.st === 'fuchen' && Math.hypot(P.x - deviceAt.x, P.z - deviceAt.z) < deviceR) return 'game';
+    return '';
+  }
+  async function play() {
+    if (S.mode !== 'walk') return; S.mode = 'game'; S.msg = ''; P.v = 0; save(); ui(); K.audioInit();
+    // 站好、面向拂塵；雷擊炸出的碎石會繞開玩家站的位置，不會穿過去
+    P.yaw = Math.atan2(deviceAt.x - P.x, deviceAt.z - P.z); const lp = K.fcIsl.mark.worldToLocal(new V3(P.x, 0, P.z)); const sts = K.statues(), mine = { x: lp.x, z: lp.z }; sts.push(mine);
+    controls.target.set(P.x, P.y + 1.2, P.z);
+    if (K.reduceMotion) {   // 減少動態效果：不演轉場，遊戲直接在同一頁打開，一樣回得到原位
+      const el = document.createElement('div'); el.className = 'fcT show dim'; el.style.pointerEvents = 'auto'; const f = document.createElement('iframe'); f.allow = 'accelerometer; gyroscope; autoplay; fullscreen; web-share'; f.title = '拂塵試煉'; f.src = 'fuchen-game/?embed=1'; el.append(f); document.body.append(el);
+      const T = K.fcT(); T.el = el; T.busy = true; setTimeout(() => { if (T.el) T.rafStop = true; }, 1300);
+    } else K.fcEnter(new URL('fuchen-game/', document.baseURI).href);
+    const wait = setInterval(() => { if (K.busy()) return; clearInterval(wait); const i = sts.indexOf(mine); if (i >= 0) sts.splice(i, 1); K.fcIsl.mark.children.filter((o) => o.isLine).forEach((o) => { K.fcIsl.mark.remove(o); o.geometry.dispose(); }); /* 轉場揮出的光痕會留在半空，走路時看得到，收掉 */ S.mode = 'walk'; S.played = true; S.backT = clockT; C.fromGame = true; controls.enabled = false; save(); ui(); }, 200);
+  }
+
+  /* ================= 鏡頭 ================= */
+  const C = { yaw: 0, pitch: 0.36, look: 0, lookP: 0, dist: 6, pos: new V3(), tgt: new V3(), snap: true, idle: 9, settle: 0, fromGame: false, orb: 0 };
+  const cw = new V3(), ct = new V3(), head = new V3(), wp = new V3();
+  const lens = () => { if (camera.view && camera.view.enabled) camera.clearViewOffset(); const tall = innerWidth < innerHeight, f = tall ? 56 : 44; if (Math.abs(camera.fov - f) > 0.01 || camera.near !== 0.15 || camera.far !== 900) { camera.fov = f; camera.near = 0.15; camera.far = 900; camera.updateProjectionMatrix(); } };
+  const rl = new V3();
+  const raftHit = (x, y, z) => { if (Math.abs(x - raft.position.x) + Math.abs(z - raft.position.z) > 5) return false; raft.worldToLocal(rl.set(x, y, z)); return Math.abs(rl.x) < 1.5 && rl.z > -1.6 && rl.z < 2.2 && rl.y > -0.3 && rl.y < 2.9; };   // 靠岸的竹筏（篷子、船夫）
+  function freeDist(s, hx, hy, hz, yaw, pitch, want) {   // 從頭部往鏡頭的方向走，碰到東西就停在前面
+    const dx = -Math.sin(yaw) * Math.cos(pitch), dy = Math.sin(pitch), dz = -Math.cos(yaw) * Math.cos(pitch);
+    const lx = Math.cos(yaw) * 0.5, lz = -Math.sin(yaw) * 0.5;   // 左右各多看半格寬：不讓石雕、柱子貼在鏡頭旁邊
+    for (let d = 0.7; d <= want + 0.4; d += 0.12) { const x = hx + dx * d, y = hy + dy * d, z = hz + dz * d, w = Math.min(1, d / 2.5); if (camHit(s, x, y, z) || raftHit(x, y, z) || y < SEA_Y + 0.5 || (d > 1.6 && (camHit(s, x + lx * w, y, z + lz * w) || camHit(s, x - lx * w, y, z - lz * w)))) return Math.max(0.6, d - 0.45); }
+    return want;
+  }
+  function cam(dt, t) {
+    lens(); const tall = innerWidth < innerHeight;
+    if (S.mode === 'start') {   // 開場：在渡口島前面慢慢晃，看得到自己的人偶和竹筏
+      const s = ST.dock, a = s.ang + 0.42 + Math.sin(t * 0.12) * 0.1; me.getWorldPosition(wp);
+      C.tgt.set(wp.x, wp.y + (tall ? -0.35 : 0.8), wp.z); const d = tall ? 7.4 : 6.2;
+      C.pos.set(wp.x + Math.sin(a) * d, wp.y + 2.6, wp.z + Math.cos(a) * d); if (!tall) { C.tgt.x += Math.cos(a) * 1.9; C.tgt.z -= Math.sin(a) * 1.9; }
+    } else if (P.on === 'raft') {
+      // 在船上：鏡頭在船尾斜後方、比篷子高，看得到自己、船夫和前面的海
+      if (!drag.id) { const b = Math.exp(-dt * 0.5); if (C.idle > 2.5) { C.look *= b; C.lookP *= b; } }
+      C.railYaw = C.railYaw == null || C.snap ? R.yaw : C.railYaw + wrap(R.yaw - C.railYaw) * (1 - Math.exp(-dt * 1.6));
+      const side = tall ? -1.3 : -1.35, yaw = C.railYaw + side + C.look, d0 = tall ? 11.5 : 9.6; let d = d0;
+      for (let q = 3; q <= d0; q += 0.4) if (landNear(raft.position.x + Math.sin(yaw) * q, raft.position.z + Math.cos(yaw) * q) < 0.7) { d = Math.max(3, q - 0.4); break; }   // 旁邊有島或橋：鏡頭拉近、抬高，不鑽進去
+      C.rd = C.snap || C.rd == null || d < C.rd ? d : damp(C.rd, d, 1.6, dt); d = C.rd; const h = (tall ? 5.6 : 4.4) + (d0 - d) * 0.55 + C.lookP * 6;
+      wp.copy(raft.position); cw.set(wp.x + Math.sin(yaw) * d, wp.y + h, wp.z + Math.cos(yaw) * d);
+      ct.set(wp.x - Math.sin(yaw) * 2.2 - Math.sin(C.railYaw) * 1.7, wp.y + (tall ? 1.7 : 1.9), wp.z - Math.cos(yaw) * 2.2 - Math.cos(C.railYaw) * 1.7);
+      follow(cw, ct, dt, 3.2);
+      if (C.pos.y < 9) for (let k = 0; k < 40 && landNear(C.pos.x, C.pos.z) < 0.35; k++) { C.pos.x += (raft.position.x - C.pos.x) * 0.05; C.pos.z += (raft.position.z - C.pos.z) * 0.05; C.pos.y += 0.06; }   // 轉彎時鏡頭慢半拍也不切過島角
+    } else {
+      const s = ST[P.st], moving = P.v > 0.3;
+      // 沒有拖曳、往前走時，鏡頭慢慢轉到背後；往鏡頭走過來時不轉，才不會天旋地轉
+      if (!drag.id && C.idle > 0.9 && (moving || C.settle > 0)) { const d = wrap(P.yaw - C.yaw); if (Math.abs(d) < 2.3 || C.settle > 0) C.yaw += d * (1 - Math.exp(-dt * (C.settle > 0 ? 2.4 : 1.1 * Math.min(1, P.v / RUN_V)))); }
+      C.settle = Math.max(0, C.settle - dt);
+      head.set(P.x, me.position.y + 1.15, P.z); // 走近石中拂塵時退遠、抬高一點，整支拂塵才看得到
+      const nr = P.st === 'fuchen' ? ss((11.5 - Math.hypot(P.x - deviceAt.x, P.z - deviceAt.z)) / 5) : 0; C.near = C.near == null || C.snap ? nr : damp(C.near, nr, 2, dt);
+      const want = (tall ? 7.6 : 6) + C.near * (tall ? 2.6 : 2.4);
+      // 背後有東西擋住：先試著把鏡頭抬高越過去，再不行才拉近
+      const pit = C.pitch + C.near * (tall ? 0.04 : 0.24); let best = 0, bp = pit; for (const add of [0, 0.18, 0.36, 0.55, 0.75]) { const p = Math.min(1.25, pit + add), d = freeDist(s, head.x, head.y, head.z, C.yaw, p, want); if (d > best + 0.6) { best = d; bp = p; } if (d >= want * 0.8) break; }
+      // 背貼著牆、頭上又有屋簷，抬高也沒用：鏡頭自己往空的那一邊繞
+      if (best < 1.8) for (const off of [0.6, -0.6, 1.2, -1.2, 1.8, -1.8]) { const d = freeDist(s, head.x, head.y, head.z, C.yaw + off, C.pitch + 0.15, want); if (d > best + 1) { C.yaw += C.snap ? off : Math.sign(off) * dt * 2.2; break; } }
+      C.pUse = C.snap || C.pUse == null ? bp : damp(C.pUse, bp, 5, dt);
+      const lim = freeDist(s, head.x, head.y, head.z, C.yaw, C.pUse, want); C.dist = C.snap || lim < C.dist ? lim : damp(C.dist, lim, 2.5, dt);
+      const cp = Math.cos(C.pUse); C.tgt.set(head.x, head.y + 0.25, head.z);
+      cw.set(head.x - Math.sin(C.yaw) * cp * C.dist, head.y + Math.sin(C.pUse) * C.dist + 0.1, head.z - Math.cos(C.yaw) * cp * C.dist);
+      ct.set(head.x + Math.sin(C.yaw) * 1.2, head.y + 0.3 + C.near * (tall ? 1.5 : 1.3), head.z + Math.cos(C.yaw) * 1.2);
+      if (C.trans > 0) { C.trans -= dt; follow(cw, ct, dt, 4); } else { C.pos.copy(cw); C.tgt.copy(ct); }
+    }
+    C.idle += dt; C.snap = false;
+    camera.position.copy(C.pos); controls.target.copy(C.tgt); camera.lookAt(C.tgt);
+  }
+  function follow(p, q, dt, k) { if (C.snap) { C.pos.copy(p); C.tgt.copy(q); return; } const e = 1 - Math.exp(-dt * k); C.pos.lerp(p, e); C.tgt.lerp(q, e); }
+
+  /* ================= 輸入：左邊搖桿（手指按下去的地方就是中心）、右邊拖曳轉頭、右下角大拇指弧形的按鍵；鍵盤也能玩 ================= */
+  const stick = { id: null, x0: 0, y0: 0, x: 0, y: 0 }, drag = { id: null, x: 0, y: 0 }, keys = new Set();
+  const el = document.createElement('div'); el.id = 'walkUI';
+  el.innerHTML = `<div class="wk-pad" aria-label="走路和轉頭"></div>
+    <div class="wk-top"><a class="wk-back" href="./" aria-label="回到俯瞰地圖">‹ 俯瞰地圖</a><div class="wk-say" role="status" aria-live="polite"></div><button class="wk-snd" type="button" aria-label="聲音開關"></button></div>
+    <div class="wk-stick" aria-hidden="true"><i></i></div>
+    <div class="wk-keys"><button type="button" class="wk-k wk-main" hidden></button><button type="button" class="wk-k wk-cam" aria-label="鏡頭轉到背後"><b>🎥</b><small>回正</small></button><button type="button" class="wk-k wk-fast" aria-pressed="false" hidden><b>⏩</b><small>快一點</small></button></div>
+    <div class="wk-sheet" role="dialog" aria-label="要去哪座島" hidden></div>
+    <div class="wk-start" role="dialog" aria-label="選好小人偶出發"><h1>搭船走走看<small>全真群島・打樣</small></h1>
+      <div class="wk-pick" role="group" aria-label="小人偶"><button type="button" data-kun="0">乾道</button><button type="button" data-kun="1">坤道</button></div>
+      <div class="wk-scarf" role="group" aria-label="圍巾顏色">${[['#e0a632', '金黃'], ['#c0503f', '磚紅'], ['#3f8a6a', '玉綠'], ['#6a62b8', '藤紫']].map(([c, n]) => `<button type="button" data-c="${c}" style="--c:${c}" aria-label="${n}"></button>`).join('')}</div>
+      <button type="button" class="wk-go">出發</button><button type="button" class="wk-resume" hidden>接著剛才走</button><p class="wk-ver">${VER}</p></div>`;
+  document.body.append(el); document.body.classList.add('walk');
+  const $ = (q) => el.querySelector(q), pad = $('.wk-pad'), knob = $('.wk-stick i'), stickEl = $('.wk-stick'), mainB = $('.wk-main'), fastB = $('.wk-fast'), say = $('.wk-say'), sheet = $('.wk-sheet');
+  // iPhone：不放大、不選字、不跳選單
+  for (const ev of ['touchstart', 'touchmove', 'touchend', 'gesturestart', 'dblclick', 'contextmenu']) el.addEventListener(ev, (e) => { if (ev === 'gesturestart' || !e.target.closest('a')) { if (e.cancelable && !(ev === 'touchstart' && e.target.closest('button'))) e.preventDefault(); } }, { passive: false });
+  const tap = (b, fn) => { let down = false; b.addEventListener('pointerdown', (e) => { down = true; b.classList.add('on'); try { b.setPointerCapture(e.pointerId); } catch (x) {} }); b.addEventListener('pointerup', (e) => { if (!down) return; down = false; b.classList.remove('on'); const r = b.getBoundingClientRect(); if (e.clientX > r.left - 14 && e.clientX < r.right + 14 && e.clientY > r.top - 14 && e.clientY < r.bottom + 14) { K.audioInit(); fn(e); } }); b.addEventListener('pointercancel', () => { down = false; b.classList.remove('on'); }); b.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); K.audioInit(); fn(e); } }); };
+  const SR = 52;
+  pad.addEventListener('pointerdown', (e) => {
+    const left = e.pointerType !== 'mouse' && e.clientX < innerWidth * 0.5 && e.clientY > innerHeight * 0.3;
+    if (left && stick.id == null && P.on !== 'raft') { stick.id = e.pointerId; stick.x0 = clamp(e.clientX, 70, innerWidth); stick.y0 = Math.min(e.clientY, innerHeight - 70); stick.x = stick.y = 0; stickEl.style.left = stick.x0 + 'px'; stickEl.style.top = stick.y0 + 'px'; stickEl.style.bottom = 'auto'; stickEl.classList.add('on'); moveStick(e); }
+    else if (drag.id == null) { drag.id = e.pointerId; drag.x = e.clientX; drag.y = e.clientY; }
+    try { pad.setPointerCapture(e.pointerId); } catch (x) {}
+  });
+  function moveStick(e) { let dx = e.clientX - stick.x0, dy = e.clientY - stick.y0; const d = Math.hypot(dx, dy) || 1, k = Math.min(1, SR / d); dx *= k; dy *= k; knob.style.transform = `translate(${dx}px,${dy}px)`; const m = Math.min(1, d / SR); stick.x = m < 0.16 ? 0 : (dx / SR); stick.y = m < 0.16 ? 0 : (dy / SR); }
+  pad.addEventListener('pointermove', (e) => {
+    if (e.pointerId === stick.id) moveStick(e);
+    else if (e.pointerId === drag.id) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; C.idle = 0; if (P.on === 'raft') { C.look = clamp(C.look - dx * 0.006, -2.9, 2.9); C.lookP = clamp(C.lookP + dy * 0.004, -0.45, 0.7); } else { C.yaw -= dx * 0.0062; C.pitch = clamp(C.pitch + dy * 0.0042, -0.02, 1.05); } }
+  });
+  const lift = (e) => { if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; knob.style.transform = ''; stickEl.classList.remove('on'); stickEl.style.left = stickEl.style.top = stickEl.style.bottom = ''; } if (e.pointerId === drag.id) drag.id = null; };
+  pad.addEventListener('pointerup', lift); pad.addEventListener('pointercancel', lift);
+  const reset = () => { stick.id = drag.id = null; stick.x = stick.y = 0; knob.style.transform = ''; stickEl.classList.remove('on'); stickEl.style.left = stickEl.style.top = stickEl.style.bottom = ''; keys.clear(); };
+  addEventListener('blur', reset); document.addEventListener('visibilitychange', () => { reset(); if (document.hidden) save(); }); addEventListener('orientationchange', reset);
+  addEventListener('keydown', (e) => { if (e.target.closest && e.target.closest('input,textarea,select')) return; const k = e.key.toLowerCase(); if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd', 'shift'].includes(k)) { keys.add(k); if (k.startsWith('arrow')) e.preventDefault(); } if ((k === 'e' || k === ' ' || k === 'enter') && !mainB.hidden && S.mode === 'walk' && !e.repeat && sheet.hidden) { e.preventDefault(); mainB.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); } });
+  addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
+  // 聲音切到別的 App 回來會停：正式版會自己接回來，這裡每次碰畫面再確認一次
+  el.addEventListener('pointerup', () => { if (K.SND.ctx && K.SND.ctx.state !== 'running' && (K.SND.sfx || K.SND.music)) K.audioInit(); }, true);
+
+  tap($('.wk-cam'), () => { C.idle = 0; if (P.on === 'raft') { C.look = C.lookP = 0; } else { C.settle = 0.9; C.idle = 2; C.pitch = 0.36; } });
+  tap(fastB, () => { R.fast = !R.fast; ui(); });
+  tap(mainB, () => { if (S.mode !== 'walk') return; if (S.near === 'raft') openSheet(); else if (S.near === 'game') play(); });
+  tap($('.wk-snd'), () => { const on = !(K.SND.sfx || K.SND.music); K.SND.sfx = K.SND.music = on; if (on) K.audioInit(); K.syncSound(); ui(); });
+  function openSheet() {
+    const opts = Object.keys(ST).filter((k) => k !== P.st), first = P.st === 'dock' ? 'gate' : P.st === 'gate' ? 'fuchen' : 'gate'; opts.sort((a) => (a === first ? -1 : 1));
+    sheet.innerHTML = `<p>搭竹筏去哪裡？</p>${opts.map((k, i) => `<button type="button" data-to="${k}" class="${i ? '' : 'first'}">${NAMES[k]}</button>`).join('')}<button type="button" data-to="" class="no">先不要</button>`; sheet.hidden = false; el.classList.add('sheeted');
+    sheet.querySelectorAll('button').forEach((b) => tap(b, () => { if (b.dataset.to) board(b.dataset.to); else closeSheet(); })); reset(); sheet.querySelector('button').focus({ preventScroll: true });
+  }
+  function closeSheet() { sheet.hidden = true; el.classList.remove('sheeted'); }
+  const syncPick = () => { el.querySelectorAll('[data-kun]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.kun === '1') === look.kun))); el.querySelectorAll('[data-c]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.c === look.scarf))); };
+  const pick = () => { try { localStorage.setItem('islands-walk-look', JSON.stringify(look)); } catch (e) {} dressMe(); syncPick(); };
+  el.querySelectorAll('[data-kun]').forEach((b) => tap(b, () => { look.kun = b.dataset.kun === '1'; pick(); })); el.querySelectorAll('[data-c]').forEach((b) => tap(b, () => { look.scarf = b.dataset.c; pick(); }));
+  function start(resume) {
+    if (S.mode !== 'start') return; $('.wk-start').remove(); S.mode = 'walk'; S.startT = clockT;
+    if (resume && saved && ST[saved.st]) { S.played = saved.played; if (saved.sail && ST[saved.sail]) saved.st = saved.sail; const s = ST[saved.st], ok = !saved.sail && canStand(s, saved.x, saved.z); moor(saved.st); if (ok) place(saved.st, saved.x, saved.z, saved.yaw); else { const p = s.at(s.d0 + 1.2); place(saved.st, p.x, p.z, Math.atan2(-s.dir.x, -s.dir.z)); } }
+    else { C.yaw = P.yaw = Math.atan2(ST.dock.dir.x, ST.dock.dir.z); C.trans = 1.6; }
+    save(); ui();
+  }
+  tap($('.wk-go'), () => start(false)); tap($('.wk-resume'), () => start(true)); if (saved && Date.now() - saved.at < 2 * 3600e3 && (saved.st !== 'dock' || saved.sail)) $('.wk-resume').hidden = false; syncPick();
+
+  /* ================= 提示和按鍵 ================= */
+  const uiState = { say: null, main: null };
+  function ui() {
+    const s = S.mode, near = s === 'walk' ? S.near : '';
+    let msg = '';
+    if (s === 'sail') msg = R.sail ? `航向${NAMES[R.sail.to]}` : ''; else if (s === 'auto') msg = P.on === 'raft' ? `${NAMES[P.st]}到了` : '上船囉';
+    else if (s === 'walk') { if (near === 'raft') msg = P.st === 'dock' ? '竹筏到了' : '要出發了嗎？'; else if (near === 'game') msg = S.played ? '歡迎回來' : '石中拂塵就在眼前'; else msg = P.st === 'dock' ? '走到棧橋盡頭搭竹筏' : P.st === 'gate' ? '四處走走，搭竹筏繼續' : S.played ? '四處走走，搭竹筏回去' : '沿著踏石走到拂塵前'; }
+    if (msg !== uiState.say) { uiState.say = msg; say.textContent = msg; say.classList.toggle('on', !!msg); }
+    const m = near === 'raft' ? '上船' : near === 'game' ? '進去玩' : ''; if (m !== uiState.main) { uiState.main = m; mainB.hidden = !m; mainB.innerHTML = m ? `<b>${near === 'raft' ? '🛶' : '🪶'}</b><small>${m}</small>` : ''; }
+    fastB.hidden = s !== 'sail'; fastB.setAttribute('aria-pressed', String(R.fast)); $('.wk-snd').textContent = K.SND.sfx || K.SND.music ? '🔊' : '🔇';
+    el.dataset.mode = s; stickEl.hidden = !(s === 'walk'); $('.wk-cam').hidden = !(s === 'walk' || s === 'sail'); el.classList.toggle('gone', s === 'game');
+  }
+
+  /* ================= 腳步聲、划水聲 ================= */
+  const sndOk = () => K.SND.ctx && K.SND.sfx && K.SND.ctx.state === 'running';
+  function snd(k, x = 1) { if (!sndOk()) return; const t = K.SND.ctx.currentTime + 0.01, o = K.panTo(0);
+    if (k === 'grass') K.noiseHit(t, o, { type: 'bandpass', f: 1500 + Math.random() * 500, q: 0.8, peak: 0.035 * x, dur: 0.09 }); else if (k === 'wood') { K.ping(t, o, 150 + Math.random() * 30, 0.1 * x, 0.08); K.noiseHit(t, o, { f: 700, q: 2, peak: 0.04 * x, dur: 0.05 }); }
+    else if (k === 'paddle') K.noiseHit(t, o, { type: 'lowpass', f: 800, peak: 0.05 * x, attack: 0.18, dur: 0.7 }); else if (k === 'push') { K.ping(t, o, 120, 0.12, 0.15); K.noiseHit(t + 0.1, o, { type: 'lowpass', f: 700, peak: 0.08, attack: 0.3, dur: 1.1 }); } else if (k === 'dock') { K.ping(t, o, 105, 0.16, 0.2); K.ping(t + 0.16, o, 140, 0.08, 0.16); } }
+
+  /* ================= 走路 ================= */
+  function stepPlayer(dt, t) {
+    const s = ST[P.st]; let ix = stick.x, iy = stick.y;
+    if (keys.has('a') || keys.has('arrowleft')) ix -= 1; if (keys.has('d') || keys.has('arrowright')) ix += 1; if (keys.has('w') || keys.has('arrowup')) iy -= 1; if (keys.has('s') || keys.has('arrowdown')) iy += 1;
+    let mag = Math.min(1, Math.hypot(ix, iy)), want = 0, dirYaw = P.yaw;
+    if (P.auto) {   // 上船、上岸的那幾步自動走
+      const q = P.auto.pts[0], dx = q.x - P.x, dz = q.z - P.z, d = Math.hypot(dx, dz), st = Math.min(d, WALK_V * dt);
+      if (d > 1e-4) { P.x += (dx / d) * st; P.z += (dz / d) * st; P.yaw += wrap(Math.atan2(dx, dz) - P.yaw) * (1 - Math.exp(-dt * 10)); } P.v = WALK_V;
+      const [u] = s.uv(P.x, P.z), k = clamp((u - (s.u3 - 0.1)) / 0.5, 0, 1); P.y = damp(P.y, FLOAT_TOP + (raft.position.y + RAFT_TOP - FLOAT_TOP) * k, 18, dt); me.position.set(P.x, P.y, P.z);
+      if (d - st < 0.03) { P.auto.pts.shift(); if (!P.auto.pts.length) { const f = P.auto.done; P.auto = null; P.v = 0; f(); if (P.on === 'raft') return; } }
+    } else if (S.mode === 'walk' && sheet.hidden) {
+      if (mag > 0.05) { dirYaw = C.yaw + Math.PI + Math.atan2(ix, iy); want = mag < 0.62 && !keys.size ? WALK_V * Math.max(0.45, mag / 0.62) : RUN_V; if (keys.has('shift')) want = WALK_V; }
+      P.v = damp(P.v, want, want > P.v ? 9 : 14, dt); if (want) { const d = wrap(dirYaw - P.yaw); P.yaw += d * (1 - Math.exp(-dt * 11)); }
+      const L = P.v * dt; if (L > 1e-4) { const n = Math.ceil(L / 0.08); for (let i = 0; i < n; i++) { let ok = false; const my = want ? dirYaw : P.yaw;
+        for (const a of [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.35, -1.35]) { const l = (L / n) * Math.cos(a), nx = P.x + Math.sin(my + a) * l, nz = P.z + Math.cos(my + a) * l; if (canStand(s, nx, nz)) { P.x = nx; P.z = nz; ok = true; break; } } if (!ok) { P.v *= 0.6; break; } } }
+      if (!canStand(s, P.x, P.z)) unstick(s);   // 有新的訪客剛好出現在腳邊：讓到旁邊的空位
+      P.y = damp(P.y, groundY(s, P.x, P.z), s.uv(P.x, P.z)[0] > s.u1 ? 60 : 16, dt); me.position.set(P.x, P.y, P.z);
+    } else { P.v = damp(P.v, 0, 12, dt); if (S.mode !== 'start') me.position.set(P.x, P.y, P.z); }
+    me.rotation.set(0, P.yaw, 0); gait(dt);
+  }
+  function unstick(s) { for (let r = 0.1; r < 3; r += 0.1) for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, x = P.x + Math.sin(a) * r, z = P.z + Math.cos(a) * r; if (canStand(s, x, z)) { P.x = x; P.z = z; return; } } }
+  function gait(dt) {   // 走路：兩隻腳前後擺、手反方向擺、身體輕輕上下；停下來就站好
+    const u = me.userData, k = Math.min(1, P.v / WALK_V), before = Math.sin(P.phase); P.phase += dt * (P.v * 3.1); const sn = Math.sin(P.phase), sw = 0.62 * k;
+    u.legs.forEach((l, i) => { const q = (i ? 1 : -1) * sn; l.rotation.x = -q * sw; l.position.z = 0.02 + q * 0.11 * k; l.position.y = 0.13 + Math.max(0, (i ? 1 : -1) * Math.cos(P.phase)) * 0.07 * k; });
+    u.arms.forEach((a, i) => { a.rotation.x = (i ? 1 : -1) * sn * sw * 1.1; }); const b = me.children[0]; b.position.y = Math.abs(Math.cos(P.phase)) * 0.045 * k; b.rotation.z = sn * 0.035 * k; b.rotation.x = 0.05 * k * (P.v / RUN_V);
+    if (k > 0.3 && before * sn < 0) { const [uu, v] = ST[P.st].uv(P.x, P.z); snd(uu > ST[P.st].d0 - 0.75 && Math.abs(v) < FLOAT_HW ? 'wood' : 'grass', k); }
+  }
+
+  /* ================= 地上的指引：下一個要去的地方有一圈光和上下跳的小箭頭 ================= */
+  const mk = new THREE.Group(); mk.userData.noMerge = true; scene.add(mk); const mkM = new THREE.MeshBasicMaterial({ color: '#ffcf5a', transparent: true, opacity: 0.9, depthWrite: false });
+  const mkRing = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.62, 32).rotateX(-Math.PI / 2), mkM), mkCone = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.36, 4).rotateX(Math.PI), new THREE.MeshLambertMaterial({ color: '#ffcf5a', emissive: '#a86c00' })); mk.add(mkRing, mkCone);
+  const fcFront = K.fcIsl.mark.localToWorld(new V3(0, 0, 5.55));
+  function marker(t) {
+    const s = ST[P.st]; mk.visible = S.mode === 'walk' && !S.near; if (!mk.visible) return; const p = P.st === 'fuchen' && !S.played ? fcFront : s.at(s.u2 + 1.1, 0, FLOAT_TOP);
+    if (Math.hypot(p.x - P.x, p.z - P.z) < 2.6 || t - P.land < 4) { mk.visible = false; return; }
+    mk.position.set(p.x, P.st === 'fuchen' && !S.played ? 0.17 : FLOAT_TOP + 0.03, p.z); mkRing.scale.setScalar(1 + Math.sin(t * 3) * 0.08); mkCone.position.y = 1.35 + Math.sin(t * 4) * 0.12; mkCone.rotation.y = t * 2;
+  }
+
+  /* ================= 每一幀 ================= */
+  let clockT = 0, paddleT = 0;
+  const sunOff = new V3(), shadowR = 34;
+  Object.assign(K.sun.shadow.camera, { left: -shadowR, right: shadowR, top: shadowR, bottom: -shadowR, near: 1, far: 260 }); K.sun.shadow.camera.updateProjectionMatrix(); K.sun.shadow.bias = -0.0004; K.sun.shadow.normalBias = 0.03; scene.add(K.sun.target);
+  controls.enabled = false; controls.autoRotate = false; controls.minDistance = 0.1; controls.maxPolarAngle = Math.PI; controls.enableDamping = false;
+  K.water.material.map = seaTex; K.water.material.needsUpdate = true;
+  moor('dock'); { const s = ST.dock, p = s.at(s.d0 + 1.0); place('dock', p.x, p.z, s.ang); P.yaw = s.ang; me.rotation.y = P.yaw; }
+  function frame(dt, t) {
+    clockT = t; sky(); seaTex.offset.set(t * 0.006, Math.sin(t * 0.08) * 0.03 + t * 0.003); cloudG.rotation.y = t * 0.0015;
+    if (S.mode === 'game') { if (camera.view && camera.view.enabled) camera.clearViewOffset(); dome.position.copy(camera.position); cloudG.position.set(camera.position.x, 0, camera.position.z); sunAt(P.x, P.z); if (!K.busy() || !C.held) C.held = true; C.trans = 1.4; C.pos.copy(camera.position); C.tgt.copy(controls.target); C.dist = 5; return true; }
+    if (P.on === 'raft') { if (S.mode === 'sail' && t > paddleT) { paddleT = t + 3.9; snd('paddle'); } P.v = 0; gait(dt); me.children[0].rotation.x = 0; } else stepPlayer(dt, t);
+    if (S.mode === 'walk') { const n = nearWhat(); if (n !== S.near) { S.near = n; ui(); if (n) save(); } }
+    marker(t); cam(dt, t);
+    dome.position.copy(camera.position); cloudG.position.set(camera.position.x, 0, camera.position.z);
+    me.getWorldPosition(wp); sunAt(wp.x, wp.z);
+    return true;
+  }
+  // 影子只算身邊這一區，近看才清楚；中心對齊影子圖的格子，走動時影子邊緣才不會一直抖
+  const lz = new V3(), lx = new V3(), ly = new V3(), UP = new V3(0, 1, 0);
+  function sunAt(x, z) {
+    const w = K.islandsWarm(); sunOff.set(60 + ((K.islandsAM() ? 110 : -130) - 60) * w, 110 - 70 * w, 50); lz.copy(sunOff).normalize(); lx.crossVectors(UP, lz).normalize(); ly.crossVectors(lz, lx);
+    const tx = (shadowR * 2) / K.sun.shadow.mapSize.x, p = wp.set(x, 0, z), a = Math.round(p.dot(lx) / tx) * tx, b = Math.round(p.dot(ly) / tx) * tx, c = p.dot(lz);
+    K.sun.target.position.set(0, 0, 0).addScaledVector(lx, a).addScaledVector(ly, b).addScaledVector(lz, c); K.sun.position.copy(K.sun.target.position).add(sunOff);
+  }
+  ui();
+  // 測試用：hold＝主迴圈先不動，由 sim(秒) 一格一格快轉（不畫畫面），再 shot() 畫一張
+  let simT = null;
+  const api = { VER, raft: (t) => (api.hold ? true : raftTick(t)), frame: (dt, t) => (api.hold ? true : frame(dt, t)), render: () => { if (!api.hold) renderer.render(scene, camera); }, hold: false,
+    sim(sec, each) { if (simT == null) simT = clockT; const dt = 1 / 60; for (let i = 0; i < Math.round(sec * 60); i++) { simT += dt; raftTick(simT); frame(dt, simT); if (each && each(api) === false) return false; } return true; },
+    shot() { sky(); if (S.mode !== 'game') { if (camera.view && camera.view.enabled) camera.clearViewOffset(); camera.position.copy(C.pos); camera.lookAt(C.tgt); } scene.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); }, S, P, R, C, ST, me: () => me, route, seaClear, landNear, canStand, colHit, folkHit, groundY, camHit, place, board, start, play, stick, drag, moor, nearWhat, voxel: (s) => s, boatman, raftG: raft, scene, camera, renderer, deviceAt, fcFront };
+  window.__walk = api;
+  return api;
+}
