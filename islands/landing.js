@@ -8,8 +8,9 @@ export const RAFT_HALF = 2.12;                                     // 竹筏半�
 const SEEDS = { dock: 20261229, gate: 7071227, fuchen: 5309 };      // 固定種子：每次打開都長一樣，三座長得不一樣
 
 /* 一座島的上岸點：各段離島中心多遠、換算座標、竹筏停在哪裡 */
-export function landingPlan(THREE, key, isl, dir, hexEdge) {
-  const V3 = THREE.Vector3, ang = Math.atan2(dir.x, dir.z), d0 = hexEdge(isl.R, ang) - 0.4;
+export function landingPlan(THREE, key, isl, toward, hexEdge) {
+  // toward 是大概的方向；從正上方看，棧橋一律從最靠近的那條邊正中間、垂直接出去（六角形的邊朝向 60 度的倍數）
+  const V3 = THREE.Vector3, ang = Math.round(Math.atan2(toward.x, toward.z) / (Math.PI / 3)) * (Math.PI / 3), dir = new V3(Math.sin(ang), 0, Math.cos(ang)), d0 = hexEdge(isl.R, ang) - 0.4;
   const s = { key, isl, dir, ang, d0, u1: d0 + DECK_LEN };
   s.u2 = s.u1 + STAIR_LEN; s.u3 = s.u2 + FLOAT_LEN;
   s.side = new V3(dir.z, 0, -dir.x);

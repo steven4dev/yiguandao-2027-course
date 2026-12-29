@@ -62,7 +62,7 @@ export function createWalk(K) {
   // 路標：箭頭板插在木柱頂端，兩面都有字，剛上岸和要離開的人都看得懂
   function signpost(x, z, ry, text, parent) {
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; parent.add(g);
-    mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.98, 7), M.post, 0, 0.49, 0.03, g); mesh(new THREE.CylinderGeometry(0.045, 0.06, 0.12, 7), M.post, 0, 1.45, 0.03, g);
+    g.userData.sign = text; mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.98, 7), M.post, 0, 0.49, 0.03, g); mesh(new THREE.CylinderGeometry(0.045, 0.06, 0.12, 7), M.post, 0, 1.45, 0.03, g);
     const w = 1.5, h = 0.46, sh = new THREE.Shape(); sh.moveTo(-w / 2, -h / 2); sh.lineTo(w / 2 - 0.2, -h / 2); sh.lineTo(w / 2 + 0.06, 0); sh.lineTo(w / 2 - 0.2, h / 2); sh.lineTo(-w / 2, h / 2); sh.closePath();
     mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.06, bevelEnabled: false }), M.wood[2], 0, 1.18, 0, g);
     const face = (cx) => new THREE.MeshLambertMaterial({ map: canvasTex(384, 118, (c) => { c.clearRect(0, 0, 384, 118); c.fillStyle = '#4a2f1d'; c.font = 'bold 62px "LXGW WenKai TC", "Noto Sans TC", "PingFang TC", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, cx, 62, 330); }), transparent: true });
@@ -83,7 +83,8 @@ export function createWalk(K) {
     barricade(0, -e, 0, G.isl.group); barricade(0, e, Math.PI, G.isl.group);
     // 牌面朝著走過來的人，箭頭指向走道
     const sp = (s, u, v, text, ry) => { const p = s.at(u, v), x = p.x - s.isl.x, z = p.z - s.isl.z; signpost(x, z, ry, text, s.isl.group); K.addObst(s.isl.group, { x, z, r: 0.7 }); };
-    sp(D, D.d0 - 1.1, 1.9, '搭竹筏', D.ang + Math.PI); sp(G, G.d0 - 1.0, 1.9, '搭竹筏', G.ang + Math.PI); sp(F, F.d0 - 0.2, -1.95, '石中拂塵', F.ang);
+    sp(D, D.d0 - 2.3, 1.8, '搭竹筏', D.ang + Math.PI); sp(G, G.d0 - 2.3, 1.7, '搭竹筏', G.ang + Math.PI);   // 離島角的火把遠一點，不疊在一起
+    sp(F, F.d0 - 0.2, -1.95, '石中拂塵', F.ang);
   }
 
   /* ================= 不能穿過的東西：把島上每個模型的三角形量進一張立體格子 =================
@@ -207,20 +208,22 @@ export function createWalk(K) {
   const routes = {};
   function route(from, to) {
     const id = from + '>' + to; if (routes[id]) return routes[id];
-    const A = ST[from], B = ST[to], G = 2, N = 160, o = -N * G / 2, a0 = A.at(A.u3 + RAFT_HALF + 7), b0 = B.at(B.u3 + RAFT_HALF + 7);
+    const A = ST[from], B = ST[to], G = 2, N = 160, o = -N * G / 2;
+    const out = (s) => { for (let d = 11; d > 2.5; d -= 0.5) { const p = s.at(s.u3 + RAFT_HALF + d); if (seaClear(p.x, p.z, [s.key]) > 3.5) return d; } return 2.5; };   // 直直離岸多遠才轉彎：對面有島就早一點轉
+    const da = out(A), db = out(B), a0 = A.at(A.u3 + RAFT_HALF + da), b0 = B.at(B.u3 + RAFT_HALF + db);
     const cell = (p) => [Math.round((p.x - o) / G), Math.round((p.z - o) / G)], pt = (i, j) => [o + i * G, o + j * G];
-    const cost = new Float32Array(N * N).fill(-1), dist = new Float32Array(N * N).fill(1e9), prev = new Int32Array(N * N).fill(-1);
+    const cost = new Float32Array(N * N).fill(-1), dist = new Float64Array(N * N).fill(1e9), prev = new Int32Array(N * N).fill(-1);
     const costOf = (i, j) => { const q = j * N + i; if (cost[q] < 0) { const [x, z] = pt(i, j), d = seaClear(x, z); cost[q] = d < 3.4 ? 1e6 : 1 + Math.max(0, 8 - d) * 0.35; } return cost[q]; };
     const [ai, aj] = cell(a0), [bi, bj] = cell(b0), heap = [[0, aj * N + ai]]; dist[aj * N + ai] = 0;
     const push = (e) => { heap.push(e); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
     const pop = () => { const r = heap[0], l = heap.pop(); if (heap.length) { heap[0] = l; let i = 0; for (;;) { let m = i; for (const c of [i * 2 + 1, i * 2 + 2]) if (c < heap.length && heap[c][0] < heap[m][0]) m = c; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return r; };
     while (heap.length) { const [, q] = pop(), i = q % N, j = (q / N) | 0; if (i === bi && j === bj) break;
-      for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) { if (!dx && !dz) continue; const x = i + dx, z = j + dz; if (x < 0 || z < 0 || x >= N || z >= N) continue; const c = costOf(x, z); if (c > 1e5) continue; const nd = dist[q] + Math.hypot(dx, dz) * c, k = z * N + x; if (nd < dist[k]) { dist[k] = nd; prev[k] = q; push([nd + Math.hypot(x - bi, z - bj), k]); } } }
+      for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) { if (!dx && !dz) continue; const x = i + dx, z = j + dz; if (x < 0 || z < 0 || x >= N || z >= N) continue; const c = x === bi && z === bj ? 1 : costOf(x, z); if (c > 1e5) continue; const nd = dist[q] + Math.hypot(dx, dz) * c, k = z * N + x; if (nd < dist[k]) { dist[k] = nd; prev[k] = q; push([nd + Math.hypot(x - bi, z - bj), k]); } } }
     let pts = [], q = bj * N + bi; while (q >= 0 && pts.length < 5000) { const [x, z] = pt(q % N, (q / N) | 0); pts.unshift([x, z]); q = prev[q]; }
     pts = pts.slice(1, -1);
     for (let k = 0; k < 14; k++) pts = pts.map((p, i) => { if (!i || i === pts.length - 1) return p; const nx = (pts[i - 1][0] + p[0] * 2 + pts[i + 1][0]) / 4, nz = (pts[i - 1][1] + p[1] * 2 + pts[i + 1][1]) / 4; return seaClear(nx, nz) > 3.4 ? [nx, nz] : p; });   // 磨平鋸齒，磨過頭會太靠近島的就不動
-    const line = [A.berth, A.at(A.u3 + RAFT_HALF + 3), A.at(A.u3 + RAFT_HALF + 6)].map((p) => p.clone()); pts.filter((_, i) => i % 4 === 2).forEach(([x, z]) => { const p = new V3(x, 0, z); if (p.distanceTo(line[2]) > 5 && p.distanceTo(b0) > 5) line.push(p); });
-    line.push(B.at(B.u3 + RAFT_HALF + 6), B.at(B.u3 + RAFT_HALF + 3), B.berth.clone());
+    const line = [A.berth, A.at(A.u3 + RAFT_HALF + da * 0.43), A.at(A.u3 + RAFT_HALF + da * 0.86)].map((p) => p.clone()); pts.filter((_, i) => i % 4 === 2).forEach(([x, z]) => { const p = new V3(x, 0, z); if (p.distanceTo(line[2]) > 5 && p.distanceTo(b0) > 5) line.push(p); });
+    line.push(B.at(B.u3 + RAFT_HALF + db * 0.86), B.at(B.u3 + RAFT_HALF + db * 0.43), B.berth.clone());
     const curve = new THREE.CatmullRomCurve3(line, false, 'centripetal'); curve.arcLengthDivisions = 400;
     return (routes[id] = { curve, len: curve.getLength(), from, to });
   }
@@ -247,7 +250,9 @@ export function createWalk(K) {
       curve.getPointAt(R.s / len, raft.position); curve.getTangentAt(clamp(R.s / len, 0.0005, 0.9995), tan);
       const fwd = yawOf(tan), back = yawOf(ST[R.sail.from].dir.clone().negate());
       const end = Math.min(14, len * 0.62);   // 先倒退離岸，再慢慢轉身；往哪邊轉在出發時決定，不會中途換邊
-      if (R.s < end) { const q = (R.s - 2.4) / (end - 2.4), k = ss(q), aim = yawOf(curve.getTangentAt(end / len, tan2)); if (R.turn == null) R.turn = wrap(aim - back); R.yaw = back + (R.turn + wrap(fwd - aim)) * k; } else R.yaw = fwd;
+      let want2 = fwd;
+      if (R.s < end) { const q = (R.s - 2.4) / (end - 2.4), k = ss(q), aim = yawOf(curve.getTangentAt(end / len, tan2)); if (R.turn == null) R.turn = wrap(aim - back); want2 = back + (R.turn + wrap(fwd - aim)) * k; } 
+      R.yaw += clamp(wrap(want2 - R.yaw), -1.25 * dt, 1.25 * dt);   // 竹筏笨重：每秒最多轉 72 度，彎再急也不會甩尾
       if (len - R.s < 0.04) { const to = R.sail.to; moor(to); arrive(to); }
     }
     raft.position.y = -3.22 + Math.sin(t * 1.3) * 0.05;

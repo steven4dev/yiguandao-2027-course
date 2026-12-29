@@ -2892,6 +2892,9 @@ const raftHit = [];
 raft.traverse((m) => { if (m.isMesh) raftHit.push(m); });
 // 航班：每趟約 12 秒、靠岸停 3 秒；從渡口島出發 → 穿過開口 → 迎賓島 → 再回去
 const LEG = 12, DWELL = 3, CYCLE = 2 * (LEG + DWELL);
+// 航線：棧橋垂直接在島邊，竹筏也直直離岸、直直靠岸，中間轉個彎穿過開口
+const raftWay = new THREE.CubicBezierCurve3(stopDock, stopDock.clone().addScaledVector(dockIsl.landing.dir, 9), stopGate.clone().addScaledVector(gateIsl.landing.dir, 9), stopGate);
+const raftLen = raftWay.getLength(), raftTan = new THREE.Vector3();
 // 竹筏靠岸迎賓島的那一刻，公關組一起拉拉炮歡迎新夥伴上岸
 let raftPrevC = 0;
 animators.push((t) => {
@@ -2910,10 +2913,12 @@ animators.push((t) => {
   else if (c < DWELL + LEG) { k = smooth((c - DWELL) / LEG); back = false; }
   else if (c < 2 * DWELL + LEG) { k = 1; back = true; }
   else { k = 1 - smooth((c - 2 * DWELL - LEG) / LEG); back = true; }
-  raft.position.lerpVectors(stopDock, stopGate, k);
+  raftWay.getPointAt(k, raft.position);
   raft.position.y = -3.22 + Math.sin(t * 1.3) * 0.06;
-  // 船頭朝著要去的方向：去程朝迎賓島，回程朝渡口島
-  raft.rotation.y = Math.atan2(ROUTE_DIR.x, ROUTE_DIR.z) + (back ? Math.PI : 0) + Math.PI;
+  // 船頭靠岸；離岸時先倒退出來，再慢慢轉身朝著要去的方向
+  raftWay.getTangentAt(k, raftTan);
+  const gone = (back ? 1 - k : k) * raftLen, turn = smooth(Math.min(1, Math.max(0, (gone - 1) / 15)));
+  raft.rotation.y = Math.atan2(raftTan.x, raftTan.z) + (back ? 0 : Math.PI) + Math.PI * (1 - turn);
   raft.rotation.z = Math.sin(t * 0.9) * 0.03;
   raft.userData.flag.rotation.y = Math.sin(t * 3) * 0.25;
   raft.userData.pole.rotation.x = 0.5 + Math.sin(t * 1.6) * 0.25;
@@ -11371,7 +11376,8 @@ const PAN_LIMIT = Math.max(...Object.values(islands).map((i) => Math.hypot(i.x, 
 {
   const SEA_Y = -3.36, foamM = [], crests = [];
   const foamGeo = new THREE.CircleGeometry(1, 10).rotateX(-Math.PI / 2);
-  const onIsland = (x, z, pad) => Object.values(islands).some((i) => Math.hypot(i.x - x, i.z - z) < i.R + pad);
+  // 島本身，還有伸出去的棧橋、停著的竹筏
+  const onIsland = (x, z, pad) => Object.values(islands).some((i) => { if (Math.hypot(i.x - x, i.z - z) < i.R + pad) return true; if (!i.landing) return false; const [u, v] = i.landing.uv(x, z); return u > 0 && u < i.landing.u3 + 4.5 + pad && Math.abs(v) < 1.8 + pad; });
   const seaSpot = (r0, r1, pad) => {
     for (let k = 0; k < 8; k++) {
       const a = Math.random() * Math.PI * 2, r = r0 + Math.random() * (r1 - r0);
@@ -11469,7 +11475,8 @@ const PAN_LIMIT = Math.max(...Object.values(islands).map((i) => Math.hypot(i.x, 
       nextFish = t + 5 + Math.random() * 7;
       const f = fish.find((q) => t - q.t0 > q.dur), sp = seaSpot(10, Math.min(120, far * 0.8), 8);
       if (f && sp) {
-        const a = Math.random() * Math.PI * 2, len = 14 + Math.random() * 12;
+        const len = 14 + Math.random() * 12; let a = 0;
+        for (let k = 0; k < 12; k++) { a = Math.random() * Math.PI * 2; if (![0.25, 0.5, 0.75, 1].some((q) => onIsland(sp[0] + Math.cos(a) * len * q, sp[1] + Math.sin(a) * len * q, 3))) break; }   // 整段飛行都不穿過島和棧橋
         f.t0 = t; f.dur = 1.6 + Math.random() * 0.8; f.h = 2.5 + Math.random() * 2;
         f.p0 = new THREE.Vector3(sp[0], SEA_Y, sp[1]); f.dir = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)); f.len = len;
         f.g.rotation.y = -a; f.g.visible = true; f.splashOut = false;
