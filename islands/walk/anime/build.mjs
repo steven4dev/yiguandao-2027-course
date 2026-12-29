@@ -1,0 +1,23 @@
+// 動畫風打樣的頁面產生器：讀 ../index.html（搭船走走看，只讀不改），接上 anime.js，寫成 walk/anime/index.html。
+// 走走看重新產生之後，這裡再跑一次就會跟上：node islands/walk/anime/build.mjs；找不到要接的地方會直接報錯。
+// node islands/walk/anime/build.mjs --check：只檢查是不是最新的，不寫檔。
+import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
+const here = path.dirname(fileURLToPath(import.meta.url));
+const VER = fs.readFileSync(path.join(here, 'anime.js'), 'utf8').match(/export const VER = '(v\d{6}\.\d+)'/)[1];
+let out = fs.readFileSync(path.join(here, '../index.html'), 'utf8');
+function patch(name, from, to) {
+  const n = out.split(from).length - 1;
+  if (n !== 1) throw new Error(`接點「${name}」在 walk/index.html 找到 ${n} 次（要剛好 1 次），請更新 anime/build.mjs`);
+  out = out.replace(from, () => to);
+}
+patch('註記', '<!-- 這個檔案由 walk/build.mjs 產生，請不要直接改 -->', '<!-- 這個檔案由 walk/anime/build.mjs 產生，請不要直接改 -->');
+patch('base', '<base href="../">', '<base href="../../">');
+patch('標題', '<title>全真群島・搭船走走看（打樣）</title>', '<title>全真群島・搭船走走看（動畫風打樣）</title>');
+patch('載入', "import { makeDragon } from './dragon.js';", `import { makeDragon } from './dragon.js';\nimport { createAnime } from './walk/anime/anime.js?v=${VER}';`);
+patch('開場', '\nWALK = createWalk({', '\nconst ANIME = createAnime({ THREE, scene, mesh, hexEdge, fcIsl, addObst, canvasTex, mergeGeometries, sun, reduceMotion, islandsNight: () => nightT, islandsWarm: () => warmT });\nANIME.plant();\nWALK = createWalk({');
+patch('種草', '\n});\ntick();\n', '\n});\nANIME.live(WALK);\ntick();\n');
+const file = path.join(here, 'index.html');
+if (process.argv.includes('--check')) {
+  if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== out) { console.error('walk/anime/index.html 不是最新的，請重跑 node islands/walk/anime/build.mjs'); process.exit(1); }
+  console.log('walk/anime/index.html 是最新的', VER);
+} else { fs.writeFileSync(file, out); console.log('已產生 walk/anime/index.html', VER, (out.length / 1024).toFixed(0) + ' KB'); }
