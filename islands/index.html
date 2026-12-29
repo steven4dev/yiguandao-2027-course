@@ -1077,7 +1077,7 @@ import { HorizontalTiltShiftShader } from 'three/addons/shaders/HorizontalTiltSh
 import { VerticalTiltShiftShader } from 'three/addons/shaders/VerticalTiltShiftShader.js';
 import { templeKit } from './temple-kit.js';
 import { makeDragon } from './dragon.js';
-import { landingPlan, buildLanding, landingMats } from './landing.js?v=2';
+import { landingPlan, buildLanding, landingMats, RAFT_HALF } from './landing.js?v=2';
 // 濟世靈山島的 108 支籤詩放在獨立檔案，審稿改字只要換這個檔案
 import { JS_FORTUNES, JS_TYPES } from './jishi/fortunes.js?v=1';
 
@@ -1376,10 +1376,11 @@ function makeIsland(key, R, x, z, kind) {
   for (const [a, qa, va, b, qb, vb] of CADRE_ROADS) { if (a === key) keepMouth(islands[key], qa, va); if (b === key) keepMouth(islands[key], qb, vb); }
   return islands[key];
 }
-/* 每座島從哪一條邊上岸（從正上方看，六角形的六條邊朝 0、60、120…300 度，0＝鏡頭這一側）。
-   挑法：那條邊沒有建築、大樹、立燈和人群，外面的海也夠寬；直拿、橫拿時有些島的朝向不同（濟世靈山島的牌樓），兩種都要空得出來。
+/* 每座島從哪一條邊上岸（從正上方看，六角形的六條邊朝 0、60、120…300 度，0＝一打開群島時面向你的那一側）。
+   Steven 2026/12/30：「斜坡位置應該盡可能在島嶼正前方」，所以盡量接在 0。
+   迎賓島的正前方是往好玩島的木橋，中一島的正前方是大樓的牆角（大門和廣場朝 60），這兩座接在旁邊那一條。
    清淨菩提島搭筋斗雲、忠恕島還在施工，不蓋。渡口島、迎賓島的在航班那一段。 */
-const PIER_SIDE = { bottle: 60, jishi: 0, fuchen: 0, touhu: 60, stage: 180, omg: 60, xinmo: 0, xuanguan: 60, truth: 60, zhongyi: 60 };
+const PIER_SIDE = { bottle: 0, jishi: 0, fuchen: 0, touhu: 0, stage: 0, omg: 0, xinmo: 0, xuanguan: 0, truth: 0, zhongyi: 60 };
 // 幹部島的木橋：[幹部島, 哪一條邊, 沿著邊偏多少, 接到哪座島, 哪一條邊, 偏多少]；接在邊上、不接在角上，避開立燈
 const CADRE_ROADS = [
   ['g1', 180, -0.7, 'chef', 0, -0.3], ['g2', 300, -0.8, 'c7', 60, 1.5], ['g4', 0, -0.5, 'p6', 180, -0.5], ['g5', 0, 0.5, 'c5', 180, 1.5],
@@ -1389,6 +1390,11 @@ const CADRE_ROADS = [
 function edgeAt(isl, deg, v = 0, inset = 0) {
   const a = (deg * Math.PI) / 180, u = isl.R * COS30 - inset;
   return new THREE.Vector3(isl.x + Math.sin(a) * u + Math.cos(a) * v, 0, isl.z + Math.cos(a) * u - Math.sin(a) * v);
+}
+// 島上 mark 裡的一點（區域座標）是不是在棧橋口的走道上：往島裡 depth、左右各 half
+function inMouth(isl, mark, x, z, depth = 3.2, half = 1.4) {
+  const a = (PIER_SIDE[isl.key] * Math.PI) / 180 - mark.rotation.y, u = x * Math.sin(a) + z * Math.cos(a), v = x * Math.cos(a) - z * Math.sin(a);
+  return u > isl.R * COS30 - depth && Math.abs(v) < half;
 }
 function keepMouth(isl, deg, v) { const p = edgeAt(isl, deg, v, 1.3); addObst(isl.group, { x: p.x - isl.x, z: p.z - isl.z, r: 1.2 }); }
 // 從島中心往某個方向，走到六角形邊緣的距離
@@ -2902,12 +2908,12 @@ function clearMouth(isl, p, dir, half = 1.25) {
     for (const k of [...o.children]) walk(k);
   };
   walk(isl.group);
-  const blocks = (b) => b.wild && b.u > -2.7 - b.r && b.u < 0.9 && Math.abs(b.v) < half + b.r * 0.9, done = new Set();
+  const blocks = (b) => b.wild && b.r < 1.05 && b.u > -2.7 - b.r && b.u < 0.9 && Math.abs(b.v) < half + b.r * 0.9, done = new Set();
   for (const b of bits) {
     if (done.has(b) || !blocks(b)) continue;
     // 同一叢：樹幹和樹冠、一把草的每一根，靠在一起的都算
     const tuft = [b]; done.add(b);
-    for (let k = 0; k < tuft.length; k++) for (const q of bits) if (!done.has(q) && Math.hypot(q.u - tuft[k].u, q.v - tuft[k].v) < 0.35 + Math.min(q.r, tuft[k].r) * 0.5) { tuft.push(q); done.add(q); }
+    for (let k = 0; k < tuft.length; k++) for (const q of bits) if (!done.has(q) && q.o.parent === b.o.parent && Math.hypot(q.u - tuft[k].u, q.v - tuft[k].v) < 0.35 + Math.min(q.r, tuft[k].r) * 0.5) { tuft.push(q); done.add(q); }
     // 往左或往右移，先試近的一邊；不能疊到別的東西，也不能超出島邊
     const lo = Math.min(...tuft.map((q) => q.v - q.r)), hi = Math.max(...tuft.map((q) => q.v + q.r)), A = half + 0.15 - lo, B = -(half + 0.15) - hi, by = [];
     for (let e = 0; e < 3; e += 0.25) by.push(...(Math.abs(A) <= Math.abs(B) ? [A + e, B - e] : [B - e, A + e]));
@@ -2919,7 +2925,7 @@ function clearMouth(isl, p, dir, half = 1.25) {
   AUTO_GRID.delete(isl.group);   // 東西移過位置，障礙格子重新算
 }
 const stopGate = pier('gate', gateIsl, ROUTE_DIR);
-const stopDock = pier('dock', dockIsl, ROUTE_DIR.clone().negate());
+const stopDock = pier('dock', dockIsl, new THREE.Vector3(0, 0, 1));
 
 // 竹筏：一排竹子、小篷子、「登島」小旗，船夫撐著長篙
 const raft = new THREE.Group();
@@ -2948,10 +2954,15 @@ scene.add(raft);
 }
 const raftHit = [];
 raft.traverse((m) => { if (m.isMesh) raftHit.push(m); });
-// 航班：每趟約 12 秒、靠岸停 3 秒；從渡口島出發 → 穿過開口 → 迎賓島 → 再回去
-const LEG = 12, DWELL = 3, CYCLE = 2 * (LEG + DWELL);
-// 航線：棧橋垂直接在島邊，竹筏也直直離岸、直直靠岸，中間轉個彎穿過開口
-const raftWay = new THREE.CubicBezierCurve3(stopDock, stopDock.clone().addScaledVector(dockIsl.landing.dir, 9), stopGate.clone().addScaledVector(gateIsl.landing.dir, 9), stopGate);
+// 航班：每趟約 18 秒、靠岸停 3 秒；從渡口島出發 → 穿過開口 → 迎賓島 → 再回去
+const LEG = 18, DWELL = 3, CYCLE = 2 * (LEG + DWELL);
+// 航線：渡口島的棧橋在正前方，竹筏直直離岸、從島的左邊繞上來、穿過好玩島和歡樂島中間的開口，再直直靠岸迎賓島
+const raftWay = (() => {
+  const D = dockIsl.landing, G = gateIsl.landing, V = (x, z) => new THREE.Vector3(dockIsl.x + x, 0, dockIsl.z + z), L = (u) => D.at(D.u3 + RAFT_HALF + 0.14 + u), E = (u) => G.at(G.u3 + RAFT_HALF + 0.14 + u);
+  const gap = (x, z) => new THREE.Vector3(gateIsl.x + x, 0, gateIsl.z + z);   // 兩座課程島中間的開口
+  const w = new THREE.CatmullRomCurve3([stopDock, L(2.8), ...[0, 30, 60, 90, 120, 150, 180].map((d) => V(-6.5 + 6.5 * Math.cos((d * Math.PI) / 180), 24.2 + 6.5 * Math.sin((d * Math.PI) / 180))), V(-13, 16), V(-12.8, 8), V(-13.8, -1.5), V(-17, -10.5), gap(22.6, 20.6), gap(20.2, 14.6), E(3), stopGate], false, 'centripetal');
+  w.arcLengthDivisions = 600; return w;
+})();
 const raftLen = raftWay.getLength(), raftTan = new THREE.Vector3();
 // 竹筏靠岸迎賓島的那一刻，公關組一起拉拉炮歡迎新夥伴上岸
 let raftPrevC = 0;
@@ -2974,8 +2985,8 @@ animators.push((t) => {
   raft.position.y = -3.22 + Math.sin(t * 1.3) * 0.06;
   // 船頭靠岸；離岸時先倒退出來，再慢慢轉身朝著要去的方向
   raftWay.getTangentAt(k, raftTan);
-  const gone = (back ? 1 - k : k) * raftLen, turn = smooth(Math.min(1, Math.max(0, (gone - 1) / 15)));
-  raft.rotation.y = Math.atan2(raftTan.x, raftTan.z) + (back ? 0 : Math.PI) + Math.PI * (1 - turn);
+  const gone = (back ? 1 - k : k) * raftLen, turn = smooth(Math.min(1, Math.max(0, (gone - 1) / (back ? 22 : 24))));   // 渡口島那一頭邊繞彎邊轉身，轉得慢一點
+  raft.rotation.y = Math.atan2(raftTan.x, raftTan.z) + (back ? 0 : Math.PI) + (back ? 1 : -1) * Math.PI * (1 - turn);   // 兩頭轉身的方向相反，都是往要去的那一邊轉
   raft.rotation.z = Math.sin(t * 0.9) * 0.03;
   raft.userData.flag.rotation.y = Math.sin(t * 3) * 0.25;
   raft.userData.pole.rotation.x = 0.5 + Math.sin(t * 1.6) * 0.25;
@@ -6589,6 +6600,7 @@ const thIsl = makeIsland('touhu', TH_R, Math.sin(TH_ANG) * 108, Math.cos(TH_ANG)
   { const bm = lam('#6fae5c'), bm2 = lam('#8cc06a'), bm3 = lam('#5e9a4d'), lfM = lam('#79b857', { side: THREE.DoubleSide }), lfM2 = lam('#68a94c', { side: THREE.DoubleSide });
     const blocked = (x, z) => Math.hypot(x - 6.4, z + 5.6) < 3.3 || Math.hypot(x + 5.2, z + 5.4) < 3.0 || Math.hypot(x + 8.0, z - 1.6) < 2.2 || (Math.abs(x) < 3.4 && z > -5.0 && z < 6.8);
     const stalk = (x, z, h, w) => {
+      if (inMouth(thIsl, mark, x, z, 3.4, 1.7)) return;   // 棧橋口不種竹子
       const P = new THREE.Group(); P.position.set(x, 0, z); mark.add(P);
       mesh(new THREE.CylinderGeometry(0.075 * w, 0.1 * w, h, 7), [bm, bm2, bm3][Math.floor(Math.random() * 3)], 0, h / 2, 0, P);
       for (let k = 1; k < 5; k++) mesh(new THREE.CylinderGeometry(0.11 * w, 0.11 * w, 0.04, 7), bm, 0, k * h / 5, 0, P, false);
@@ -7055,6 +7067,7 @@ addEventListener('message', (e) => {
       const z = 2.0 + Math.pow(rnd(), 1.35) * 7.9, x = (rnd() * 2 - 1) * 10.4 * (0.6 + 0.4 * Math.min(1, (z - 2) / 4));   // 前排偏中間（正對舞台，約跟舞台前緣同寬）、越後面越散開
       if (Math.hypot(x, z) > 10.6) continue;                                 // 不超出島的草地
       if (Math.hypot(x - 3.9, z - 9.35) < 1.9) continue;                    // 名牌那一帶不放人
+      if (inMouth(stIsl, mark, x, z, 3.6, 2.1)) continue;                   // 棧橋口留一條走道，剛上岸的人站得下
       const near = z < 4.6, minD = near ? 0.56 : 0.72 + (z - 4.6) * 0.04;     // 前排最擠
       if (pts.some((q) => Math.hypot(q[0] - x, q[1] - z) < minD)) continue;
       if (rnd() > 0.96 - (z - 2.0) * 0.045 - Math.abs(x) * 0.015) continue;  // 後面、邊邊稍微疏一點
@@ -7339,7 +7352,7 @@ const xgIsl = makeIsland('xuanguan', XG_R, Math.sin(XG_ANG) * 120, Math.cos(XG_A
     // 樹：松樹和銀杏
     const L = { trunk: [], top: [], cone: [], rock: [] };
     K.pineTree(L, -11, -8.4, 1.05); K.pineTree(L, 11.4, -8, 1.1); K.pineTree(L, -5.6, -12.2, 0.9); K.pineTree(L, 13.4, 3.6, 0.95);
-    K.ginTree(L, 6.2, -12, 0.85, true); K.ginTree(L, -13.4, 3.4, 0.9, true); K.ginTree(L, -12, 9.6, 0.75, true); K.ginTree(L, 12.2, 9.8, 0.75, false);
+    K.ginTree(L, 6.2, -12, 0.85, true); K.ginTree(L, -14.3, 0.4, 0.8, true); K.ginTree(L, -13.6, 6.7, 0.7, true); K.ginTree(L, 12.2, 9.8, 0.75, false);
     K.plantMeshes(L, world);
     // 主角：站在渡劫台上，手持孝光拂塵（再放大 1.25 倍，台子很大、人才不會太小）
     const D = K.heroDoll('n'); D.root.scale.setScalar(XG_BIG * 1.25); D.root.position.set(0, 0.62, 3.4); D.root.add(K.shadowBlob(2.6)); D.root.userData.noMerge = true; world.add(D.root);
@@ -7393,6 +7406,9 @@ const omIsl = makeIsland('omg', OM_R, Math.sin(OM_ANG) * OM_DIST, Math.cos(OM_AN
   const world = new THREE.Group(); world.scale.setScalar(OM_K); world.position.y = 0.02; W0.add(world); omIsl.world = world;
   Promise.all([import(`./omg/play/world.js?v=${OM_VER}`), import('./omg/play/packs/base/look.js?v=74'), import('./omg/play/packs/base/rules.js?v=78'), import('./omg/play/sim.js?v=80')]).then(([WM, LOOK, RULES, SIM]) => {
     const W = WM.createWorld(LOOK, world); omIsl.W = W;
+    // 棧橋口正下方剛好有一灘小岩漿，會從橋板中間冒出來：群島上收掉這一灘
+    { const L = omIsl.landing, bb = new THREE.Box3(), bc = new THREE.Vector3(), bz = new THREE.Vector3(); g.updateMatrixWorld(true);
+      if (L) world.traverse((m) => { if (!m.isMesh || m.isInstancedMesh) return; bb.setFromObject(m); bb.getCenter(bc); bb.getSize(bz); const [u, v] = L.uv(bc.x, bc.z); if (bz.x < 1.5 && bz.z < 1.5 && u > L.d0 - 1.1 && u < L.d0 + 0.6 && Math.abs(v) < 1.2) m.visible = false; }); }
     for (const z of W.zones) z.mesh.userData.noMerge = true;   // 進場轉場要讓外圈地台閃紅光、抖動（遊戲裡沉島前的警告），不能被合併
     // 七個角色站在遊戲的出生點（中央的熱血拳士站在擂台上，其他人在自己那一區的中線上），面向中央
     const dolls = RULES.default.roster.map((def) => {
