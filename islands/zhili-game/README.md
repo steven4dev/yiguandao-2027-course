@@ -34,6 +34,8 @@ node islands/zhili-game/tests/clip.mjs            # 穿模、卡在半空，七�
 node islands/zhili-game/tests/misfire.mjs         # 跑著跳過去碰到燈的比例
 node islands/zhili-game/tests/sfx.test.mjs        # 切走再切回來，聲音要接得回來
 node islands/zhili-game/tests/noline.mjs 402x874  # 提示字和「背過」不斷行（要瀏覽器）
+node islands/zhili-game/tests/chain.mjs 1 0 3     # 一章接一章走不走得到底（從第幾章、哪一遍、種子）
+node islands/zhili-game/tests/cover.mjs 874x402    # 名號有沒有被時間、章名、「背過」蓋到（要瀏覽器）
 node islands/zhili-game/tests/joins.mjs 1,2       # 建築、樹有沒有接好（要瀏覽器，套件見 tests/lib.mjs 開頭）
 ```
 網址參數（測試用）：`?ch=3&hint=0&seed=5` 直接開某一章、`&touch=1` 顯示觸控鈕、`&low=1` 省電畫面。
