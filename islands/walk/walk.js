@@ -2,9 +2,9 @@
    只在 walk/index.html（由 build.mjs 從正式版產生）裡執行；正式的俯瞰版完全沒有載入這個檔案。
    座標：島的 group 只有平移、沒有旋轉，所以這裡一律用世界座標；島面 y=0、海面 y=-3.4。 */
 import { landingMats, DECK_HW, DECK_TOP, STAIR_LEN, FLOAT_TOP, FLOAT_HW, RAFT_HALF } from '../landing.js?v=2';   // 棧橋、階梯、浮台：跟群島正式頁同一份
-import { MENU, NAMES as ALL_NAMES, inland, makeBridges, RAIL, makeCloud, CLOUD_TOP } from './isles.js?v=v261231.1';
+import { MENU, NAMES as ALL_NAMES, inland, makeBridges, RAIL, makeCloud, CLOUD_TOP } from './isles.js?v=v261231.2';
 
-export const VER = 'v261231.1';
+export const VER = 'v261231.2';
 
 const SEA_Y = -3.4, PLAYER_S = 1.4, PLAYER_R = 0.47, PLAYER_H = 1.35;
 const RAFT_TOP = 0.21;                                      // 筏面高
@@ -126,7 +126,7 @@ export function createWalk(K) {
     for (const [o, bit] of list) {
       if (!o.isInstancedMesh) {
         yield* doMesh(o, bit, o.matrixWorld);
-        if (foe(o)) for (const [q, w] of [[0.16, 0], [-0.16, 0], [0, 0.16], [0, -0.16]]) { im4.makeTranslation(q, 0, w).multiply(o.matrixWorld); yield* doMesh(o, bit, im4); }   // 玄關錄島的心魔一縮一放、手上的東西會晃：四周多留一點
+        if (foe(o)) for (let k = 0; k < 12; k++) { const r = k < 4 ? 0.16 : 0.3, q = Math.sin(k * Math.PI / (k < 4 ? 2 : 4)) * r, w = Math.cos(k * Math.PI / (k < 4 ? 2 : 4)) * r; im4.makeTranslation(q, 0, w).multiply(o.matrixWorld); yield* doMesh(o, bit, im4); }   // 玄關錄島的心魔一縮一放、手上的東西會晃：四周多留一點
         // 會原地轉的東西：轉得到的地方都算（氣球島的氣球狗左右轉 0.4，好玩島旋轉木馬的座位繞一整圈）
         if (s.key === 'c9' && o.position.x === 1.6 && Math.abs(o.position.y - 0.7) < 0.01) for (const q of [0.95, 1.08, 1.2, 1.32, 1.45]) { im4.makeTranslation(1.6, 0.7, q).premultiply(o.parent.matrixWorld); yield* doMesh(o, bit, im4); }   // 歡樂島的鞦韆前後盪
         const yaw = s.key === 'p2' && o.geometry.type === 'CapsuleGeometry' ? [-0.42, -0.21, 0, 0.21, 0.42] : s.key === 'c1' && Math.hypot(o.position.x, o.position.z) > 1.5 && o.parent.children.some((c) => c.userData.bob != null) ? Array.from({ length: 48 }, (_, q) => q * Math.PI / 24) : null;
