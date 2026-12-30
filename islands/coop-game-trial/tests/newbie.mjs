@@ -14,7 +14,7 @@ function mini(G, id) {
   return { out, M, press: (p, b) => out.set(p.id, (out.get(p.id) || 0) | b), tapA(p) { const m = M(p); if (m.aT <= 0) { this.press(p, BTN.A); m.aT = 0.35; } },
     begin() { out.clear(); for (const p of G.players) if (p.id === id) M(p).aT -= DT; }, end() { for (const p of G.players) if (p.id === id) { G.setInput(p.id, out.get(p.id) || 0); M(p).lastX = p.x; } } };
 }
-function newbie(G, B, h, st) {
+export function newbie(G, B, h, st) {
   const bs = G.players.filter((p) => p.bot), b = [...bs].sort((a, c) => Math.hypot(cx(a) - cx(h), a.y - h.y) - Math.hypot(cx(c) - cx(h), c.y - h.y))[0];
   const said = bs.map((q) => G.hints[q.id] || '').join(' '), near = (q) => Math.hypot(q.x - h.x, q.y - h.y) < PHYS.reach - 0.1;
   const l = G.lamp;
@@ -29,7 +29,7 @@ function newbie(G, B, h, st) {
   if (L.def.ownLamps && h.lit && (/回來幫我點/.test(said) || (!G.doorOpen && cx(h) > L.doorX - 12)) && bs.some((q) => !q.lit)) {   // 夥伴的燈熄了（或門開不了）：回頭去幫他點
     const q = bs.filter((p) => !p.lit).sort((a, c) => Math.abs(cx(a) - cx(h)) - Math.abs(cx(c) - cx(h)))[0]; st.act = 'help'; if (Math.abs(cx(q) - cx(h)) > 0.6) smart(G, B, h, cx(q) > cx(h) ? 1 : -1); return;
   }
-  if (L.boat && L.def.hazards && h.wasAboard && L.boat.x < L.boat.x1 && (L.boat.moving || L.boat.pauseT > 0)) { st.act = 'boat'; if (/一起跳！/.test(said) && h.ground) { st.jt = 0.32; B.press(h, BTN.J); } return; }   // 船開著：站好，喊跳才跳
+  if (L.boat && L.def.hazards && h.wasAboard && L.boat.x < L.boat.x1 && (L.boat.moving || L.boat.pauseT > 0)) { st.act = 'boat'; const c = G.boatCue; if ((/一起跳！/.test(said) || (c && c.k === 'log' && c.t < 0.25 && c.t > 0.02)) && h.ground) { st.jt = 0.32; B.press(h, BTN.J); } return; }   // 船開著：站好，畫面喊「跳」才跳
   const onLift = (f) => cx(h) >= f.x && cx(h) <= f.x + f.w && feet(h) <= f.y + 0.1 && feet(h) >= f.y - 3.8 && !(h.ground && h.ground.kind === 'tile' && Math.abs(feet(h) - f.y) > 0.15);
   const lf = L.lifts.find(onLift);
   const blockedL = h.ground && Math.abs(h.x - B.M(h).lastX) < 0.002; if (lf && !lf.top) st.onLT = (st.onLT || 0) + DT; else st.onLT = 0;

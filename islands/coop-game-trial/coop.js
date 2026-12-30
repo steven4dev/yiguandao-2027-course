@@ -133,7 +133,7 @@ export const LEVELS = [
   },
   {
     key: 'balance', name: '第五關・天秤橋', word: '中道', goal: '讓天秤平衡，打開大門', tip: '兩邊秤盤一樣重，天秤平了，門才會打開。人不夠重，就推木箱上去補。', par: 75,
-    panNeed: (n) => (n <= 1 ? 1 : Math.floor((n + 2) / 2)),   /* 12/31：每邊要多重（一人或一個木箱算 1）；人數不夠重就要推木箱上去補 */
+    panNeed: (n) => (n <= 1 ? 1 : Math.min(3, Math.floor((n + 2) / 2))),   /* 12/31：每邊要多重（一人或一個木箱算 1）；人數不夠重就要推木箱上去補 */
     hints: [[(G) => !G.gateOpen, (G) => `兩邊秤盤都要有 ${G.panK} 份重量，木箱也算一份`], [(G) => true, '拿著心燈碰門，門就開了']],
     map: [
       '################################################',
@@ -239,7 +239,7 @@ export const LEVELS = [
   },
   {
     key: 'bell', name: '第十關・鐘樓', word: '有恆', goal: '一層一層往上爬，鐘響以前點亮每一層的路燈', tip: '鐘樓有四層：壓板門、吊台、傳燈的台階、天秤。每一層點亮路燈，鐘就重新計時；鐘響了，回到上一盞路燈。', par: 240, allRespawn: true,
-    bell: 100, liftTop: 7, plates: { X: 'x' }, panNeed: (n) => (n <= 1 ? 1 : Math.floor((n + 2) / 2)),   /* 12/31：每一層 100 秒；長關，路燈就是存檔點 */
+    bell: 100, liftTop: 7, plates: { X: 'x' }, panNeed: (n) => (n <= 1 ? 1 : Math.min(3, Math.floor((n + 2) / 2))),   /* 12/31：每一層 100 秒；長關，路燈就是存檔點 */
     hints: [
       [(G) => G.maxX < 14, '一個人站壓板，其他人先過門；過去的人站門後的壓板'],
       [(G) => G.maxX < 28, '站上吊台，大家同時跳起來，吊台就往上升'],
@@ -254,7 +254,7 @@ export const LEVELS = [
       '#...........X...................................................g.........D........#',
       '#...........X........................C..........................g.........D........#',
       '#...........X......................##########...................g.........DEEEEEEEE#',
-      '#...........X.................C....##########..W.W.PPPP..QQQQ#..g.........DEEEEEEEE#',
+      '#...........X.................C...1##########..W.W.PPPP..QQQQ#..g.........DEEEEEEEE#',
       '#...........X...........#...########################################################',
       '#...........X...............########################################################',
       '#...........X...............########################################################',
@@ -654,13 +654,16 @@ export function createGame(opt = {}) {
         if (riders.length) f.idleT = 0;
         else { f.idleT += dt; if (f.idleT > 2.5 && f.y < f.y0) { const ny = Math.min(f.y0, f.y + LIFT_DOWN * dt), bx = { x: f.x, y: ny, w: f.w, h: f.h }; const under = G.players.filter((q) => overlap(q, bx));
           for (const q of under) { const d = q.x + q.w / 2 < f.x + f.w / 2 ? -1 : 1, x0 = q.x; moveX(q, d * 3 * dt); if (Math.abs(q.x - x0) < 1e-4) moveX(q, -d * 3 * dt); }   // 吊台降下來：把底下的人輕輕推開（那邊是牆就推另一邊）
-          if (!G.players.some((q) => overlap(q, bx))) f.y = ny; } }
+          const still = G.players.filter((q) => overlap(q, bx));
+          if (!still.length) { f.y = ny; f.blockT = 0; } else if ((f.blockT = (f.blockT || 0) + dt) > 1.2) { for (const q of still) { q.y = f.y - q.h; q.vy = 0; q.x = clamp(q.x, f.x + 0.02, f.x + f.w - q.w - 0.02); q.ground = null; } f.blockT = 0; }   // 推不開（牆邊、被鏡頭擋住）：吊台把他托上來，一起降下去
+        } }
       }
       if (f.y > f.y1 && f.y - f.y1 < 0.5 && riders.length) { const d = f.y - f.y1; f.y = f.y1; for (const q of grounded) q.y -= d; }   // 差一點點到頂：卡上去（不會停在比高台低一點點的地方，走不上去）
       f.dy = f.y - before; f.top = f.y <= f.y1 + 0.02;
       if (f.dy < 0) for (const q of G.players) {   // 升上來的吊台把跳在空中的人接住
         if (q.pull || q.knock || q.x + q.w <= f.x + 0.05 || q.x >= f.x + f.w - 0.05) continue;
         const ft = q.y + q.h; if (ft > f.y - 0.001 && ft < before + 0.25) { q.y = f.y - q.h; if (q.vy > 0) q.vy = 0; }
+        if (q.x + q.w / 2 >= f.x && q.x + q.w / 2 <= f.x + f.w && q.y + q.h <= f.y + 0.05 && q.y + q.h > f.y - 3.8) q.x = clamp(q.x, f.x + 0.02, f.x + f.w - q.w - 0.02);   // 吊台離開地面：站在邊邊的人收進吊台裡（不會頭頂著旁邊的牆跳不起來）
       }
     }
 
