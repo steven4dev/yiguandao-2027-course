@@ -7,19 +7,19 @@ export function createHouses({ THREE, K, paint, gl, rnd, rr, sst }) {
 
   /* ================= 瓦：一片一種深淺，邊緣磨亮、瓦溝積灰、背陰的地方長青苔 ================= */
   const T = { a: '#cf6d38', b: '#ee9a4c', c: '#ffc988', d: '#7c3d43', e: '#a85745', old: '#b9835c' };
-  const tileCol = `lit = mix(${gl(T.a)}, ${gl(T.b)}, vV.x); lit = mix(lit, ${gl(T.old)}, smoothstep(0.82, 0.97, vV.y) * 0.75); shade = mix(${gl(T.d)}, ${gl(T.e)}, vV.x);`;
+  const TINT = 'uniform vec3 uTint; ', tinted = ' lit *= uTint; shade *= uTint;', tint = (v) => ({ uTint: { value: v } }), tileCol = `lit = mix(${gl(T.a)}, ${gl(T.b)}, vV.x); lit = mix(lit, ${gl(T.old)}, smoothstep(0.82, 0.97, vV.y) * 0.75); shade = mix(${gl(T.d)}, ${gl(T.e)}, vV.x);`;
   const moss = `float mo = smoothstep(0.60, 0.68, nz(vP.xz * 0.23 + vP.y * 0.11).r * 0.72 + b.g * 0.34 - 0.03); lit = mix(lit, ${gl('#93ab4b')}, mo * 0.8); shade = mix(shade, ${gl('#46704a')}, mo * 0.75);`;
-  const tileM = paint('house-tile', { side: THREE.DoubleSide, lo: 0.05, hi: 0.42, vd: 'attribute vec3 aV; attribute vec2 aS; varying vec3 vV; varying vec2 vS;', vl: 'vV = aV; vS = aS;', fd: 'varying vec3 vV; varying vec2 vS;',
+  const tileMOf = (c) => paint('house-tile', { side: THREE.DoubleSide, lo: 0.05, hi: 0.42, vd: 'attribute vec3 aV; attribute vec2 aS; varying vec3 vV; varying vec2 vS;', vl: 'vV = aV; vS = aS;', u: tint(c), fd: TINT + 'varying vec3 vV; varying vec2 vS;',
     body: `vec4 a = nz(vP.xz * 0.6 + vP.y * 0.4), b = nz(vP.xz * 2.3 + vP.y * 1.7); ${tileCol}
     lit = mix(lit, ${gl(T.c)}, smoothstep(0.5, 0.75, b.r) * 0.3 * vS.x + smoothstep(0.7, 1.0, vS.x) * 0.22); lit *= 0.9 + 0.2 * b.g; ${moss}
-    float lip = 1.0 - smoothstep(0.03, 0.10, vS.y); lit = mix(lit, ${gl(T.c)}, lip * 0.45 * vS.x); float under = smoothstep(0.62, 0.98, vS.y); lit *= 1.0 - 0.45 * under; shade *= 1.0 - 0.35 * under; occ = 0.35 + 0.65 * smoothstep(0.0, 0.55, vS.x);` });
+    float lip = 1.0 - smoothstep(0.03, 0.10, vS.y); lit = mix(lit, ${gl(T.c)}, lip * 0.45 * vS.x); float under = smoothstep(0.62, 0.98, vS.y); lit *= 1.0 - 0.45 * under; shade *= 1.0 - 0.35 * under; occ = 0.35 + 0.65 * smoothstep(0.0, 0.55, vS.x); ${tinted}` });
   // 瓦當：圓盤，外圈一道邊、裡面八瓣花
-  const discM = paint('house-disc', { side: THREE.DoubleSide, lo: 0.0, hi: 0.4, vd: 'attribute vec3 aV; attribute vec2 aS; varying vec3 vV; varying vec2 vS;', vl: 'vV = aV; vS = aS;', fd: 'varying vec3 vV; varying vec2 vS;',
-    body: `vec4 b = nz(vP.xz * 2.3 + vP.y * 1.7); ${tileCol} float r = length(vS), an = atan(vS.y, vS.x), pt = smoothstep(0.0, 0.35, abs(cos(an * 4.0)) * 0.62 - abs(r - 0.42) * 1.7 + 0.12), rim = smoothstep(0.76, 0.82, r), ey = 1.0 - smoothstep(0.13, 0.17, r); float hi = max(max(pt, rim), ey); lit = mix(lit * 0.62, mix(lit, ${gl(T.c)}, 0.35), hi); shade *= 0.72 + 0.4 * hi; ${moss}` });
+  const discMOf = (c) => paint('house-disc', { side: THREE.DoubleSide, lo: 0.0, hi: 0.4, vd: 'attribute vec3 aV; attribute vec2 aS; varying vec3 vV; varying vec2 vS;', vl: 'vV = aV; vS = aS;', u: tint(c), fd: TINT + 'varying vec3 vV; varying vec2 vS;',
+    body: `vec4 b = nz(vP.xz * 2.3 + vP.y * 1.7); ${tileCol} float r = length(vS), an = atan(vS.y, vS.x), pt = smoothstep(0.0, 0.35, abs(cos(an * 4.0)) * 0.62 - abs(r - 0.42) * 1.7 + 0.12), rim = smoothstep(0.76, 0.82, r), ey = 1.0 - smoothstep(0.13, 0.17, r); float hi = max(max(pt, rim), ey); lit = mix(lit * 0.62, mix(lit, ${gl(T.c)}, 0.35), hi); shade *= 0.72 + 0.4 * hi; ${moss} ${tinted}` });
   // 屋頂底板：上面畫瓦溝（遠看用），底下是一條條的木板
-  const deckM = paint('house-deck', { side: THREE.DoubleSide, lo: 0.05, hi: 0.4, vd: 'attribute vec3 aD; varying vec3 vD;', vl: 'vD = aD;', fd: 'varying vec3 vD;',
+  const deckMOf = (c) => paint('house-deck', { side: THREE.DoubleSide, lo: 0.05, hi: 0.4, vd: 'attribute vec3 aD; varying vec3 vD;', vl: 'vD = aD;', u: tint(c), fd: TINT + 'varying vec3 vD;',
     body: `vec4 a = nz(vP.xz * 0.5 + vP.y * 0.3); if (gl_FrontFacing) { float f = abs(fract(vD.x) - 0.5) * 2.0, w = fwidth(vD.x), g = mix(smoothstep(0.25, 0.6, f), 0.68, smoothstep(0.35, 0.9, w)), c = fract(vD.y), cw = fwidth(vD.y), cl = mix(smoothstep(0.0, 0.16, c), 0.9, smoothstep(0.3, 0.8, cw)); lit = mix(${gl('#a9552f')}, ${gl(T.b)}, g) * (0.78 + 0.22 * cl) * (0.88 + 0.24 * a.g); shade = mix(${gl('#643339')}, ${gl(T.e)}, g) * (0.85 + 0.15 * cl); occ = 0.6 + 0.4 * g; }
-    else { float f = abs(fract(vD.x * 0.8) - 0.5) * 2.0, r = nz(vec2(vD.x * 0.31, vD.y * 0.05)).a; lit = mix(${gl('#7d4c33')}, ${gl('#b07a4e')}, r) * (0.55 + 0.45 * smoothstep(0.0, 0.14, f)); shade = lit * 0.52; n = vec3(0.0, -1.0, 0.0); occ = 0.6; }` });
+    else { float f = abs(fract(vD.x * 0.8) - 0.5) * 2.0, r = nz(vec2(vD.x * 0.31, vD.y * 0.05)).a; lit = mix(${gl('#7d4c33')}, ${gl('#b07a4e')}, r) * (0.55 + 0.45 * smoothstep(0.0, 0.14, f)); shade = lit * 0.52; n = vec3(0.0, -1.0, 0.0); occ = 0.6; } ${tinted}` });
 
   // 筒瓦：半圓的一段，前端有厚度；y 是瓦的前後（0 前緣、1 被上面那片壓住的一端），aS.x 是弧上的高度
   const arcGeo = (rad, seg, thick, taper) => { const P = [], N = [], S = [], I = [], ring = (r, y, rs) => { const o = P.length / 3; for (let i = 0; i <= seg; i++) { const a = Math.PI * i / seg, c = Math.cos(a), s = Math.sin(a); P.push(c * r, y, s * r * 1.05); N.push(c, 0, s); S.push(rs ?? s, y < 0.5 ? (rs != null ? 0.3 : 0) : 1); } return o; }; const a = ring(rad, 0), b = ring(rad * taper, 1), c = ring(rad - thick, 0, 0.12); for (let i = 0; i < seg; i++) { I.push(a + i, b + i, a + i + 1, a + i + 1, b + i, b + i + 1, a + i, a + i + 1, c + i, a + i + 1, c + i + 1, c + i); } return pack(P, N, S, I); };
@@ -36,8 +36,9 @@ export function createHouses({ THREE, K, paint, gl, rnd, rr, sst }) {
     const im = flag(new THREE.InstancedMesh(g, mat, L.length)); L.forEach((l, i) => im.setMatrixAt(i, l[0])); im.castShadow = false; im.receiveShadow = true; im.computeBoundingSphere(); parent.add(im); return im;
   }
   // 照 temple-kit 的 curvedRoof 算回這座屋頂的長寬高，再沿著曲面往上鋪
+  const sets = {}, setOf = (c) => { const k = c ? c.getHexString() : ''; return sets[k] || (sets[k] = (() => { const o = new THREE.Color('#df8344'), v = c ? new THREE.Vector3(...['r', 'g', 'b'].map((q) => Math.max(0.35, Math.min(1.6, c[q] / o[q])))) : new THREE.Vector3(1, 1, 1); return { tile: tileMOf(v), disc: discMOf(v), deck: deckMOf(v) }; })()); };
   const isRoof = (m) => m.isMesh && m.geometry.type === 'BufferGeometry' && m.geometry.attributes.position.count === 369 && m.geometry.attributes.uv;
-  function tileRoof(m, q0 = 1) {   // q0：瓦片放大幾倍（大屋頂離人遠，瓦大一點才看得出來）
+  function tileRoof(m, q0 = 1, c = null) { const { tile: tileM, disc: discM, deck: deckM } = setOf(c);   // q0：瓦片放大幾倍（大屋頂離人遠，瓦大一點才看得出來）
     const P = m.geometry.attributes.position, hw = Math.abs(P.getX(0)), hd = Math.abs(P.getZ(0)), lift = P.getY(0), h = P.getY(328), rh = Math.abs(P.getX(328)), g = m.parent;
     const S = (side, c, t, o) => {   // side 0、2 是前後坡，1、3 是兩側；c 是沿著簷口的位置，t 是往上走多少
       const hx = lerp(hw, rh, t), hz = hd * (1 - t), long = side % 2 === 0, half = long ? hx : hz, k = Math.min(1, Math.abs(c) / Math.max(half, 1e-3)), y = h * Math.pow(t, 1.7) + lift * Math.pow(1 - t, 2) * Math.pow(k, 4), s = side < 2 ? 1 : -1; return long ? o.set(c * s, y, hz * s) : o.set(hx * s, y, -c * s); };
@@ -169,5 +170,6 @@ export function createHouses({ THREE, K, paint, gl, rnd, rr, sst }) {
 
   // 離遠了一片片的瓦看不出來：收起來，只留底板上畫的瓦溝；中間的距離先少掉板瓦和滴水
   function lod(cam) { for (const r of roofs) { const d = cam.position.distanceTo(r.at) - r.r, near = d < 34; for (const [i, p] of r.parts.entries()) p.visible = near && (d < 18 || i !== 3); } night.uGlow.value = K.islandsNight() * 1.1; }
-  return { dress, finish, lod, roofs };
+  const roof = (m, d, c) => { m.updateWorldMatrix(true, false); tileRoof(m, Math.max(0.9, Math.min(1.7, Math.max(d[0], d[2]) / 7)), c); };
+  return { dress, finish, lod, roofs, roof };
 }

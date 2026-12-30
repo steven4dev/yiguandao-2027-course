@@ -4,7 +4,7 @@
 import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const VER = fs.readFileSync(path.join(here, 'anime.js'), 'utf8').match(/export const VER = '(v\d{6}\.\d+)'/)[1];
-if (!fs.readFileSync(path.join(here, 'anime.js'), 'utf8').includes(`./houses.js?v=${VER}'`)) throw new Error('anime.js 引入 houses.js 的版本要跟 VER 一樣，不然手機會拿到舊檔');
+for (const f of ['houses', 'props']) if (!fs.readFileSync(path.join(here, 'anime.js'), 'utf8').includes(`./${f}.js?v=${VER}'`)) throw new Error(`anime.js 引入 ${f}.js 的版本要跟 VER 一樣，不然手機會拿到舊檔`);
 let out = fs.readFileSync(path.join(here, '../index.html'), 'utf8');
 function patch(name, from, to) {
   const n = out.split(from).length - 1;
@@ -19,6 +19,10 @@ patch('載入', "import { makeDragon } from './dragon.js';", `import { makeDrago
 const BR = /\nconst ROADS = \[/.test(out) ? 'roads: ROADS, bridges: []' : 'roads: null, bridges: WALK_BRIDGES';
 patch('開場', '\nWALK = createWalk({', '\nconst ANIME = createAnime({ THREE, scene, mesh, hexEdge, fcIsl, dockIsl, gateIsl, islands, ROUTE_DIR, ' + BR + ', addObst, obstOf, canvasTex, mergeGeometries, sun, reduceMotion, islandsNight: () => nightT, islandsWarm: () => warmT });\nANIME.plant();\nWALK = createWalk({');
 patch('種草', '\n});\ntick();\n', '\n});\nANIME.live(WALK);\ntick();\n');
+// 頁面把不會動的零件合併成一塊時：換過材質的零件要留住自己的兩份資料，而且不管原本什麼顏色都併在一起
+patch('合併前', '\n    clearInterval(timer);\n', '\n    clearInterval(timer); ANIME.dressAll();\n');
+patch('合併分組', "const matKey = (m) => (mutable.has(m)", "const matKey = (m) => m.userData.mk ? m.userData.mk : (mutable.has(m)");
+patch('合併欄位', "if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);", "if (k !== 'position' && k !== 'normal' && !(o.material.userData.mk && (k === 'aL' || k === 'aC'))) g.deleteAttribute(k);");
 const file = path.join(here, 'index.html');
 if (process.argv.includes('--check')) {
   if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== out) { console.error('walk/anime/index.html 不是最新的，請重跑 node islands/walk/anime/build.mjs'); process.exit(1); }

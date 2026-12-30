@@ -1,18 +1,21 @@
-/* 動畫風打樣：換渡口島、迎賓島、拂塵淨心島的樹、草、石頭、地面和光線。小人偶、建築、拂塵、石雕的造型和位置都不變。
+/* 動畫風打樣：換島上的樹、草、石頭、地面和光線；建築和道具照材質加細節（houses.js、props.js）。小人偶、建築、拂塵、石雕的造型和位置都不變。
    只在 walk/anime/index.html（由 build.mjs 從 walk/index.html 產生）裡執行；正式頁和原本的試走頁都沒有載入這個檔案。
    分兩步：plant() 在 createWalk 之前換掉會擋路的東西（樹、石頭、石雕表面），走路頁量「哪裡不能穿過」時量到的就是新的模型；
            live() 在 createWalk 之後種草、換岸邊的石頭和天空，並依距離和順暢度自動減量。
    畫法：每種表面自己畫「亮面」和「暗面」兩套顏色（亮面暖、暗面冷），太陽照到多少決定用哪一套；葉子的受光看整團樹冠的方向，不看單片葉子。
    座標：拂塵淨心島用 mark（岩石堆那一組）的區域座標，+z 朝棧橋；另外兩座用島自己的區域座標，棧橋口、橋口、建築在哪裡都是現場量的，不寫死。 */
-export const VER = 'v261230.6';
+export const VER = 'v261230.7';
 
 // 換成動畫風的島（拂塵淨心島另外手工做，不在這裡）；一批一批加
-import { createHouses } from './houses.js?v=v261230.6';
+import { createHouses } from './houses.js?v=v261230.7';
+import { createProps } from './props.js?v=v261230.7';
 export const LIST = ['dock', 'gate'];
 // 還走不上去的島：只換自然景物，樹和草用減量的版本；一座一座慢慢鋪，不會卡住畫面
 export const FAR = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8', 'c9', 'p2', 'p4', 'p6', 'p8', 'g1', 'g2', 'g4', 'g5', 'g6', 'g7', 'g8', 'hope', 'yoga', 'chef', 'temple', 'newisle', 'zhongyi', 'truth', 'jishi', 'puti', 'stage', 'touhu', 'xuanguan', 'xinmo', 'bottle'];
 // 磚瓦打樣：先做這兩座島的建築
 const HOUSES = ['dock', 'g3', 'temple'];
+// 其他島：建築和道具照材質換畫法（props.js），一批一批加
+const PROPS = FAR.filter((k) => !['temple', 'xuanguan'].includes(k));
 const CORNER = { dock: 2, g3: 1 };
 
 export function createAnime(K) {
@@ -75,7 +78,7 @@ export function createAnime(K) {
   // 樹擋在鏡頭和小人偶中間時，整棵一起縮進地裡，讓開之後再長回來（地上的影子還在）。aE＝這棵樹冠的中心、它是第幾棵；0 號是不用讓開的（走不上去的島）
   const SEE = 'attribute vec4 aE; uniform float uK[64]; ', SINK = '{ float k = uK[int(aE.w + 0.5)]; k = k * k * (3.0 - 2.0 * k); wp.xyz = mix((modelMatrix * vec4(aE.x, 0.0, aE.z, 1.0)).xyz, wp.xyz, k); }', TR = [];
   const withE = (g, e) => { const n = g.attributes.position.count, a = new Float32Array(n * 4); for (let i = 0; i < n; i++) a.set(e, i * 4); g.setAttribute('aE', new THREE.BufferAttribute(a, 4)); return g; };
-  function paint(name, { vd = '', vl = '', vw = '', fd = '', body, side = THREE.FrontSide, lo = 0.16, hi = 0.42, u = null, em = '' }) {   // u：這座島自己的地圖和座標
+  function paint(name, { vd = '', vl = '', vw = '', fd = '', body, side = THREE.FrontSide, lo = 0.16, hi = 0.42, u = null, em = '', al = '1.0' }) {   // u：這座島自己的地圖和座標
     const m = new THREE.ShaderMaterial({ name: 'anime-' + name, side, lights: true, fog: true, uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.lights, THREE.UniformsLib.fog]),
       vertexShader: `#include <common>
 #include <fog_pars_vertex>
@@ -122,7 +125,7 @@ void main() {
   vec3 sun = directionalLights[0].color, amb = mix(hemisphereLights[0].groundColor, hemisphereLights[0].skyColor, 0.72 + 0.28 * n.y);
   vec3 c = mix(shade * amb * (0.42 + 0.34 * occ), lit * (amb * 0.2 + sun * (0.235 + 0.085 * top)), k);
   ${em}
-  gl_FragColor = vec4(c, 1.0);
+  gl_FragColor = vec4(c, ${al});
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
@@ -348,6 +351,9 @@ void main() {
     for (const m of all) { if (m.geometry.type !== 'CylinderGeometry') continue; const P = m.geometry.parameters, b = P.radialSegments === 7 && Math.abs(P.height / P.radiusTop - 6.923) < 0.02 && Math.abs(P.radiusBottom / P.radiusTop - 1.385) < 0.01, pi = P.radialSegments === 6 && P.radiusTop === 0.1 && P.radiusBottom === 0.12 && P.height === 0.5; if (!b && !pi) continue;
       const sib = m.parent.children, i = sib.indexOf(m), parts = sib.slice(i + 1, i + 4); if (parts.length < 3 || !parts.every((q) => q.isMesh && q.geometry.type === (b ? 'IcosahedronGeometry' : 'ConeGeometry'))) continue; v.setFromMatrixPosition(m.matrixWorld).applyMatrix4(inv); const k = m.matrixWorld.getMaxScaleOnAxis(), s = b ? P.height / 0.9 * k : parts[0].geometry.parameters.height / 0.45 * k, y0 = v.y - P.height * k / 2;
       plants.push({ x: v.x, z: v.z, y: y0, s, pine: pi, pal: pi ? 2 : palOf(parts[0].material.color), hidden: !m.visible }); for (const q of [m, ...parts]) used.add(q); }
+    /* —— 玄關錄島的松樹和銀杏：原本是一次畫很多棵的方塊樹（樹幹 8 根、圓錐和圓球各 12 顆），位置、高矮照舊 —— */
+    if (o.key === 'xuanguan') { const G3 = [], gold = (c) => { const h = {}; c.getHSL(h, THREE.SRGBColorSpace); return h.h * 360 > 34 && h.h * 360 < 66; }; g.traverse((m) => { if (m.isInstancedMesh && m !== o.G && /^(Cylinder|Cone|Icosahedron)G/.test(m.geometry.type) && m.count <= 12 && m.parent !== o.G) G3.push(m); }); const at = (m) => Array.from({ length: m.count }, (_, i) => { const M = new THREE.Matrix4(), c = new THREE.Color('#ffffff'); m.getMatrixAt(i, M); M.premultiply(m.matrixWorld).premultiply(inv); if (m.instanceColor) m.getColorAt(i, c); const q = new V3().setFromMatrixPosition(M), k = new V3().setFromMatrixScale(M); return { x: q.x, y: q.y, z: q.z, h: k.y, c }; });
+      const tr = G3.find((m) => m.geometry.type[1] === 'y'), cn = G3.find((m) => m.geometry.type[1] === 'o'), ic = G3.find((m) => m.geometry.type[0] === 'I'); if (tr && cn && ic) { const T3 = at(tr), hats = [...at(cn).map((q) => ({ ...q, pine: true, top: q.y + q.h / 2 })), ...at(ic).map((q) => ({ ...q, pine: false, top: q.y + q.h }))]; for (const t of T3) { const L = hats.filter((q) => Math.hypot(q.x - t.x, q.z - t.z) < 0.9); if (!L.length) continue; const top = Math.max(...L.map((q) => q.top)), y0 = t.y - t.h / 2, pine = L[0].pine; plants.push({ x: t.x, z: t.z, y: Math.max(0, y0), s: (top - y0) / (pine ? 1.25 : 2.05), pine, pal: pine ? 2 : gold(L[0].c) ? 4 : palOf(L[0].c) }); } for (const m of [tr, cn, ic]) m.parent.remove(m); } }
     /* —— 其他圓球拼成的大樹、小山丘（班樹、菩提樹、櫻花、後山）：每一顆球鋪上葉子，樹幹留著 —— */
     const mounds = []; if (o.far) { const L = []; for (const m of all) { if (used.has(m) || m.geometry.type !== 'IcosahedronGeometry' || m.geometry.parameters.detail < 1 || !m.visible || !m.material.color) continue; const h = {}; m.material.color.getHSL(h); const H = h.h * 360; if (h.s < 0.15 || !(H > 60 && H < 160 || H > 320 || H < 10)) continue; const k = new V3().setFromMatrixScale(m.matrixWorld), r = m.geometry.parameters.radius * k.x; if (r < 0.4) continue; v.setFromMatrixPosition(m.matrixWorld).applyMatrix4(inv); L.push({ m, r, c: [v.x, v.y, v.z, r, k.y / k.x], pal: palOf(m.material.color) }); }
       while (L.length) { const g1 = [L.pop()]; for (let i = 0; i < g1.length; i++) for (let j = L.length - 1; j >= 0; j--) { const a = g1[i].c, b = L[j].c; if (Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < (a[3] + b[3]) * 0.95) g1.push(...L.splice(j, 1)); } mounds.push(g1); for (const q of g1) used.add(q.m); } }
@@ -405,14 +411,14 @@ void main() {
     o.low = at(d1); o.high = at(d2);
     o.soil = (x, z) => { let d = 0.3 - o.low(x, z) * 1.1; for (const m of o.mouths) d = Math.max(d, (m === o.mouths[0] ? 0.95 : 0.8) - segDist(x, z, [m[0] * 0.25, m[1] * 0.25], [m[0], m[1]])); return d + wob(x + isl.x, z + isl.z) * (isl.R < 8 ? 0.42 : 0.6); };
   }
-  const HS = createHouses({ THREE, K, paint, gl, rnd, rr, sst }), ms = {};
+  const HS = createHouses({ THREE, K, paint, gl, rnd, rr, sst }), PR = createProps({ THREE, K, paint, gl }), ms = {};
+  const place = (o) => { o.root.updateWorldMatrix(true, false); for (const t of TR) if (!t.w) { if (t.off) { t.c.x += t.off[0]; t.c.z += t.off[1]; } t.w = t.c.clone().applyMatrix4(o.root.matrixWorld); } };
   function plant() {
     const t0 = performance.now();
-    const place = (o) => { o.root.updateWorldMatrix(true, false); for (const t of TR) if (!t.w) { if (t.off) { t.c.x += t.off[0]; t.c.z += t.off[1]; } t.w = t.c.clone().applyMatrix4(o.root.matrixWorld); } };
     use(FC); plantFuchen(); place(FC); for (const o of SMALL) { use(o); if (HOUSES.includes(o.key)) { const sd = seed; HS.dress(o.isl); if (o.far) seed = sd; } plantIsle(o); HS.finish(); place(o); } ms.種樹 = Math.round(performance.now() - t0);
   }
 
-  const grass = [], extra = [];
+  const grass = [], extra = []; let dressAll = () => {};
   const flowerG = (() => {
     const P = [], N = [], T = [], I = []; for (let i = 0; i < 5; i++) { const a = i * 1.2566, b = P.length / 3, q = (r, d, y) => P.push(Math.cos(a + d) * r, y, Math.sin(a + d) * r); q(0.02, 0, 1); q(0.1, 0.42, 1.03); q(0.14, 0, 1.05); q(0.1, -0.42, 1.03); T.push(1, 0, 1, 0.5, 1, 1, 1, 0.5); I.push(b, b + 1, b + 2, b, b + 2, b + 3); }
       { const b = P.length / 3; for (let i = 0; i < 5; i++) { const a = i * 1.2566 + 0.6; P.push(Math.cos(a) * 0.036, 1.07, Math.sin(a) * 0.036); T.push(2, 0); } I.push(b, b + 2, b + 1, b, b + 3, b + 2, b, b + 4, b + 3); } { const b = P.length / 3; P.push(-0.008, 0, 0, 0.008, 0, 0, 0, 1.02, 0); T.push(0, 0, 0, 0, 0, 1); I.push(b, b + 1, b + 2); }
@@ -452,8 +458,16 @@ void main() {
     for (const t of TR) if (!t.w) throw new Error('樹沒有登記位置');
     for (const c of cores) c.visible = true; for (const m of solid) { m.parent.remove(m); m.geometry.dispose(); }
     for (const o of SITES) { use(o); if (o !== FC) census(o); base(o); } for (const o of SITES) if (!o.far) { use(o); for (const _ of dressIsle(o, W)); }
+    /* 鏡頭：走路頁算好的位置偶爾剛好落在屋簷、柱子的格子裡（渡口亭旁邊），往小人偶的頭靠近一點點，直到離開為止 */
+    { const cp = W.C.pos, hd = new V3(), q = new V3(), st = () => W.ST[W.P.st], hit = (v) => W.camHit(st(), v.x, v.y, v.z); cp.copy = function (v) { V3.prototype.copy.call(this, v); if (W.S.mode !== 'walk' || W.P.on === 'raft' || !st() || !hit(this)) return this; hd.set(W.P.x, W.me().position.y + 1.15, W.P.z); q.copy(this); q.y -= 0.12; if (!hit(q)) return V3.prototype.copy.call(this, q); const d = this.distanceTo(hd); for (let e = d - 0.06; e > 0.3; e -= 0.06) { q.copy(v).sub(hd).multiplyScalar(e / d).add(hd); if (!hit(q)) return V3.prototype.copy.call(this, q); } return this; }; }
     const todo = SITES.filter((o) => o.far).sort((a, b) => Math.hypot(a.isl.x - K.dockIsl.x, a.isl.z - K.dockIsl.z) - Math.hypot(b.isl.x - K.dockIsl.x, b.isl.z - K.dockIsl.z)); let job = null;
     const work = (ms) => { const t = performance.now(); while (todo.length || job) { if (!job) { job = { o: todo.shift() }; job.it = dressIsle(job.o, W); } use(job.o); if (job.it.next().done) job = null; if (performance.now() - t > ms) break; } use(FC); return !!(todo.length || job); };
+    // 建築和道具換材質：離渡口近的先，一次一座；頁面合併零件之前由 dressAll 做完剩下的
+    const sea = scene.children.filter((g) => g.isGroup && !SITES.some((o) => o.isl.group === g) && !['arms', 'isle', 'noMerge', 'noGhibli', 'cloud'].some((k) => g.userData[k]));
+    const wear = SITES.filter((o) => PROPS.includes(o.key)).sort((a, b) => Math.hypot(a.isl.x - K.dockIsl.x, a.isl.z - K.dockIsl.z) - Math.hypot(b.isl.x - K.dockIsl.x, b.isl.z - K.dockIsl.z)), one = () => { const o = wear.shift(); if (!o && sea.length) { const t = performance.now(); for (const g of sea.splice(0, 6)) PR.dress('sea', g, {}); ms.換材質 = Math.round((ms.換材質 || 0) + performance.now() - t); } if (o) { const t = performance.now(); use(o); PR.dress(o.key, o.root, { roof: HS.roof }); use(FC); ms.換材質 = Math.round((ms.換材質 || 0) + performance.now() - t); } }; dressAll = () => { while (wear.length || sea.length) one(); };
+    // 玄關錄島的牌樓和樹是另外下載的遊戲模型，等它蓋好才換；小人偶、怪物、法陣不動
+    let wait = 0; const late = () => { const o = SITES.find((q) => q.key === 'xuanguan'), w = o && o.isl.world; if (!w) return; if (w.children.length < 6) { if (++wait < 120) setTimeout(late, 500); return; } use(o); const n = cores.length; plantIsle(o); place(o); for (const c of cores.slice(n)) c.visible = true; PR.dress('xuanguan', o.root, { only: true, skip: o.G }); use(FC); ms.玄關錄 = true; }; setTimeout(late, 1500);
+    const step = () => { one(); if (wear.length || sea.length) setTimeout(step, 40); }; setTimeout(step, 1700);
     const later = () => { if (work(5)) setTimeout(later, 12); }; setTimeout(later, 300);
     use(FC); const s = W.ST.fuchen;
     const ab = new V3(), ac = new V3(); let kt = 0;
@@ -491,7 +505,7 @@ void main() {
     scene.onBeforeRender = (rd, sc, cam) => {
       const now = performance.now() / 1000; watch(now); part(cam, now); const day = (1 - K.islandsNight()) * (1 - K.islandsWarm()); sunTurn(day); if (!K.reduceMotion) U.uT.value = now % 3600; U.uSun.value.copy(K.sun.position).sub(K.sun.target.position).normalize(); U.uFoot.value.set(P.x, P.on !== 'raft' ? P.y : -99, P.z); 
       const u = dome.material.uniforms; for (const n in sky) u[n].value.lerp(sky[n], day); sc.fog.color.copy(u.low.value); if (oldClouds) for (const m of oldClouds.children) m.material.opacity *= 1 - day; CG.visible = day > 0.01; CG.position.set(cam.position.x, 0, cam.position.z); for (const m of cm) m.opacity = day;
-      HS.lod(cam); const n0 = T.level === 0, f = Q[T.level], cx = cam.position.x, cz = cam.position.z;
+      HS.lod(cam); PR.glow(); const n0 = T.level === 0, f = Q[T.level], cx = cam.position.x, cz = cam.position.z;
       for (const im of leaves) { const u = im.userData, d = cam.position.distanceTo(q3.copy(u.at).applyMatrix4(u.site.root.matrixWorld)), q = Math.max(0, d - u.r), F = u.site.far, g = F ? lerp(1.35, 3.3, sst(8, 72, d - u.site.isl.R * 0.7)) : lerp(1, 2.9, sst(12, 92, u.far ? q : 0)); im.count = Math.ceil(u.full * f * (u.far ? 1 / Math.pow(g, 1.8) : lerp(1, 0.33, sst(12, 46, q)) * lerp(1, 0.4, sst(50, 95, q)))); if (n0) im.castShadow = d < 45 + u.r; }
       for (const im of grass) { const u = im.userData, F = u.site.far, q = Math.max(0, cam.position.distanceTo(q3.copy(u.at).applyMatrix4(u.site.root.matrixWorld)) - u.r * 0.8); im.count = Math.ceil(u.full * f * (F ? lerp(1, 0.3, sst(5, 26, q)) : lerp(1, 0.4, sst(5, 22, q))) * (1 - sst(45, F ? 70 : 80, q))); im.visible = q < (F ? 70 : 80); }
       for (const im of extra) { const u = im.userData, d = Math.hypot(u.site.isl.x - cx, u.site.isl.z - cz) - u.site.isl.R; if (u.full) { im.visible = d < (u.site.far ? 26 : 47); im.count = Math.ceil(u.full * Math.sqrt(f)); } else im.visible = d < (u.site.far ? 70 : 110); }
@@ -500,7 +514,7 @@ void main() {
     const v = document.querySelector('.wk-ver'), h = document.querySelector('.wk-start h1 small'); if (v) v.textContent = `動畫風 ${VER}`; if (h) h.textContent = '全真群島・動畫風打樣';
     // 直接上島：打樣只看這一座，不想從渡口島搭船的話可以直接開始
     const go = document.querySelector('.wk-go'); if (go) { const b = document.createElement('button'); b.type = 'button'; b.className = 'wk-resume wk-direct'; b.textContent = '直接上拂塵淨心島'; go.after(b); let used = false; for (const ev of ['pointerup', 'click']) b.addEventListener(ev, () => { if (used) return; used = true; const p = s.at(s.d0 + 1.2), on = () => W.place('fuchen', p.x, p.z, s.ang + Math.PI); W.moor('fuchen'); on(); W.start(false); on(); W.C.trans = 0; }); }
-    ms.鋪草 = Math.round(performance.now() - t0); window.__anime = { VER, ms, HS, flush: () => work(1e9), T, setLevel, grass, leaves, extra, G: FC.G, SITES, info: () => ({ 草: grass.reduce((a, m) => a + m.userData.full, 0), 葉簇: leaves.reduce((a, m) => a + m.userData.full, 0), 小花: extra.reduce((a, m) => a + (m.userData.full || 0), 0) }) };
+    ms.鋪草 = Math.round(performance.now() - t0); window.__anime = { VER, ms, HS, PR, flush: () => work(1e9), T, setLevel, grass, leaves, extra, G: FC.G, SITES, info: () => ({ 草: grass.reduce((a, m) => a + m.userData.full, 0), 葉簇: leaves.reduce((a, m) => a + m.userData.full, 0), 小花: extra.reduce((a, m) => a + (m.userData.full || 0), 0) }) };
   }
-  return { plant, live, SITES };
+  return { plant, live, SITES, dressAll: () => dressAll() };
 }
