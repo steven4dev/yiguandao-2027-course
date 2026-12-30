@@ -4,15 +4,15 @@
            live() 在 createWalk 之後種草、換岸邊的石頭和天空，並依距離和順暢度自動減量。
    畫法：每種表面自己畫「亮面」和「暗面」兩套顏色（亮面暖、暗面冷），太陽照到多少決定用哪一套；葉子的受光看整團樹冠的方向，不看單片葉子。
    座標：拂塵淨心島用 mark（岩石堆那一組）的區域座標，+z 朝棧橋；另外兩座用島自己的區域座標，棧橋口、橋口、建築在哪裡都是現場量的，不寫死。 */
-export const VER = 'v261230.4';
+export const VER = 'v261230.5';
 
 // 換成動畫風的島（拂塵淨心島另外手工做，不在這裡）；一批一批加
-import { createHouses } from './houses.js?v=v261230.4';
+import { createHouses } from './houses.js?v=v261230.5';
 export const LIST = ['dock', 'gate'];
 // 還走不上去的島：只換自然景物，樹和草用減量的版本；一座一座慢慢鋪，不會卡住畫面
 export const FAR = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8', 'c9', 'p2', 'p4', 'p6', 'p8', 'g1', 'g2', 'g4', 'g5', 'g6', 'g7', 'g8', 'hope', 'yoga', 'chef', 'temple', 'newisle', 'zhongyi', 'truth', 'jishi', 'puti', 'stage', 'touhu', 'xuanguan', 'xinmo', 'bottle'];
 // 磚瓦打樣：先做這兩座島的建築
-const HOUSES = ['dock', 'g3'];
+const HOUSES = ['dock', 'g3', 'temple'];
 const CORNER = { dock: 2, g3: 1 };
 
 export function createAnime(K) {
@@ -75,7 +75,7 @@ export function createAnime(K) {
   // 樹擋在鏡頭和小人偶中間時，整棵一起縮進地裡，讓開之後再長回來（地上的影子還在）。aE＝這棵樹冠的中心、它是第幾棵；0 號是不用讓開的（走不上去的島）
   const SEE = 'attribute vec4 aE; uniform float uK[64]; ', SINK = '{ float k = uK[int(aE.w + 0.5)]; k = k * k * (3.0 - 2.0 * k); wp.xyz = mix((modelMatrix * vec4(aE.x, 0.0, aE.z, 1.0)).xyz, wp.xyz, k); }', TR = [];
   const withE = (g, e) => { const n = g.attributes.position.count, a = new Float32Array(n * 4); for (let i = 0; i < n; i++) a.set(e, i * 4); g.setAttribute('aE', new THREE.BufferAttribute(a, 4)); return g; };
-  function paint(name, { vd = '', vl = '', vw = '', fd = '', body, side = THREE.FrontSide, lo = 0.16, hi = 0.42, u = null }) {   // u：這座島自己的地圖和座標
+  function paint(name, { vd = '', vl = '', vw = '', fd = '', body, side = THREE.FrontSide, lo = 0.16, hi = 0.42, u = null, em = '' }) {   // u：這座島自己的地圖和座標
     const m = new THREE.ShaderMaterial({ name: 'anime-' + name, side, lights: true, fog: true, uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.lights, THREE.UniformsLib.fog]),
       vertexShader: `#include <common>
 #include <fog_pars_vertex>
@@ -121,6 +121,7 @@ void main() {
   float ndl = (dot(n, uSun) + wrapK) / (1.0 + wrapK), k = smoothstep(${lo.toFixed(2)}, ${hi.toFixed(2)}, ndl * (0.35 + 0.65 * occ)) * sh, top = smoothstep(0.45, 0.95, ndl);
   vec3 sun = directionalLights[0].color, amb = mix(hemisphereLights[0].groundColor, hemisphereLights[0].skyColor, 0.72 + 0.28 * n.y);
   vec3 c = mix(shade * amb * (0.42 + 0.34 * occ), lit * (amb * 0.2 + sun * (0.235 + 0.085 * top)), k);
+  ${em}
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -357,7 +358,10 @@ void main() {
     const sign = isl.landing || isl === K.dockIsl || isl === K.gateIsl ? o.mouths[0] : null; if (sign) { const m = sign, P = [[-2.7, 1.1], [-2.7, 2.8], [-0.6, 1.1], [-0.6, 2.8]].map(([u, v]) => [m[0] + m[2] * u + m[3] * v, m[1] + m[3] * u - m[2] * v]), X = P.map((q) => q[0]), Z = P.map((q) => q[1]); box.push([Math.min(...X), 0, Math.min(...Z), Math.max(...X), 2.1, Math.max(...Z)]); }
     // 高樹不擋建築的正面和招牌：離高過 1.8 的東西、有字有圖的牌子都要一段距離，而且要在島的外圈
     const tall = box.filter((b) => b[4] > (o.far ? 1.2 : 1.8) && Math.max(b[3] - b[0], b[5] - b[2]) > 0.35), roomy = (p, r) => Math.hypot(p.x, p.z) > R0 * 0.55 && tall.every((b) => Math.hypot(Math.max(b[0] - p.x, 0, p.x - b[3]), Math.max(b[2] - p.z, 0, p.z - b[5])) > r + (b[6] ? 1.6 : o.far ? 1.5 : 0.9));
-    const gap = (x, y, z) => { let d = 9; for (const b of box) { const q = Math.hypot(Math.max(b[0] - x, 0, x - b[3]), Math.max(b[1] - y, 0, y - b[4]), Math.max(b[2] - z, 0, z - b[5])); if (q < d) d = q; } return d; };
+    // 會動的人偶：繞著島慢跑的跑道、來回走動的範圍，頭頂以下都不能有葉子
+    const lanes = K.obstOf(g).filter((q) => q.ring || q.walker), ring = lanes.find((q) => q.ring); o.lanes = lanes;   // 種在跑道外側的樹留在外側，寧可縮小
+    const lane = (x, y, z) => { let d = 9; for (const q of lanes) { const k = q.ring ? Math.max(q.r0 - 0.12 - Math.hypot(x, z), 0, Math.hypot(x, z) - q.r1 - 0.12) : q.r != null ? Math.max(0, Math.hypot(x - q.x, z - q.z) - q.r) : Math.hypot(Math.max(q.x0 - x, 0, x - q.x1), Math.max(q.z0 - z, 0, z - q.z1)); d = Math.min(d, Math.hypot(k, Math.max(0, y - (q.ring ? 2.0 : 1.5)))); } return d; };
+    const gap = (x, y, z) => { let d = lanes.length ? lane(x, y, z) : 9; for (const b of box) { const q = Math.hypot(Math.max(b[0] - x, 0, x - b[3]), Math.max(b[1] - y, 0, y - b[4]), Math.max(b[2] - z, 0, z - b[5])); if (q < d) d = q; } return d; };
     // 剛好長在棧橋口、橋口正前方的樹叢，往旁邊讓開（挑比較空的那一邊）
     for (const p of plants) for (const m of o.mouths) { const u = (p.x - m[0]) * m[2] + (p.z - m[1]) * m[3], v = (p.x - m[0]) * m[3] - (p.z - m[1]) * m[2], w = 1.45 + 0.7 * p.s; if (u < -3.2 || u > 0.5 || Math.abs(v) > w) continue;
       const at = (q) => [p.x + m[3] * (q - v), p.z - m[2] * (q - v)], sc = (m === sign ? [-w, -w - 0.3, -w - 0.6] : [w, -w, w + 0.5, -w - 0.5]).map((q) => { const [x, z] = at(q); return [Math.min(1, gap(x, 0.8, z) - p.s * 0.8) + Math.min(0.6, hexEdge(R0, Math.atan2(x, z)) - Math.hypot(x, z) - 0.3) * 2 - Math.abs(q) * 0.1, x, z]; }).sort((a, b) => b[0] - a[0])[0]; p.x = sc[1]; p.z = sc[2]; }
@@ -371,7 +375,7 @@ void main() {
     for (const p of plants) { let f = 1; const mg = Math.min(9, ...o.mouths.map((m) => segDist(p.x, p.z, [m[0] * 0.5, m[1] * 0.5], [m[0] + m[2] * 4, m[1] + m[3] * 4])));
       if (p.corner) f = 2.5; else if (!p.y || p.y < 0.2) for (const t of p.pine ? (o.far ? [1.45, 1.2] : [1.7, 1.45, 1.2]) : o.far ? [2, 1.7, 1.45, 1.2] : [2.5, 2.2, 1.9, 1.6, 1.3]) { if (p.s * t * (p.pine ? 1 : 2.1) > 4.4 + isl.R * 0.08) continue; if (t > 1.4 && !roomy(p, 1.05 * p.s * t)) continue; const C = shape(p, t), r = (p.pine ? 0.9 : 1.05 * p.s * t); if (mg < 1.3 + r * 0.6) continue; if (!C.every(([a, b, c, q]) => gap(p.x + a, p.y + b, p.z + c) > q * 1.12 + 0.18)) continue; if (done.some((d) => Math.hypot(d[0] - p.x, d[1] - p.z) < 0.8 * (d[2] + r))) continue; f = t; break; }
       // 旁邊站了人偶或擺了東西：先縮小一點，還是碰到就往旁邊挪
-      if (f === 1) { const x0 = p.x, z0 = p.z; let fine = false; f = 0.72; out: for (const d of p.y > 0.2 ? [0] : [0, 0.3, 0.6, 0.9, 1.3, 1.9, 2.7, 3.6]) for (let a = 0; a < (d ? 8 : 1); a++) for (const t of p.pine ? [1, 0.85] : [1, 0.86, 0.72]) { const x = x0 + Math.sin(a * 0.785) * d, z = z0 + Math.cos(a * 0.785) * d; if (d && (hexEdge(R0, Math.atan2(x, z)) - Math.hypot(x, z) < 0.5 || o.mouths.some((m) => segDist(x, z, [m[0] * 0.5, m[1] * 0.5], [m[0] + m[2] * 4, m[1] + m[3] * 4]) < 1.3 + p.s * 0.6) || done.some((q) => Math.hypot(q[0] - x, q[1] - z) < q[2]))) continue; if (shape(p, t).every(([a, b, c, q]) => gap(x + a, p.y + b, z + c) > q * (p.pine ? 0.95 : 1) + 0.04)) { p.x = x; p.z = z; f = t; fine = true; break out; } } if (!fine) { f = p.y > 0.2 ? 1 : 0.72; if (o.far && p.y <= 0.2) p.hidden = true; } }   // 附近都沒有空位（擠在觀眾、音箱中間）就不種
+      if (f === 1) { const x0 = p.x, z0 = p.z; let fine = false; f = 0.72; out: for (const d of p.y > 0.2 ? [0] : [0, 0.3, 0.6, 0.9, 1.3, 1.9, 2.7, 3.6]) for (let a = 0; a < (d ? 8 : 1); a++) for (const t of p.pine ? [1, 0.85] : ring ? [1, 0.86, 0.74, 0.62, 0.52] : [1, 0.86, 0.72]) { const x = x0 + Math.sin(a * 0.785) * d, z = z0 + Math.cos(a * 0.785) * d; if (d && (ring && Math.hypot(x0, z0) > ring.r1 && Math.hypot(x, z) < ring.r1 || hexEdge(R0, Math.atan2(x, z)) - Math.hypot(x, z) < 0.5 || o.mouths.some((m) => segDist(x, z, [m[0] * 0.5, m[1] * 0.5], [m[0] + m[2] * 4, m[1] + m[3] * 4]) < 1.3 + p.s * 0.6) || done.some((q) => Math.hypot(q[0] - x, q[1] - z) < q[2]))) continue; if (shape(p, t).every(([a, b, c, q]) => gap(x + a, p.y + b, z + c) > q * (p.pine ? 0.95 : 1) + 0.04)) { p.x = x; p.z = z; f = t; fine = true; break out; } } if (!fine) { f = p.y > 0.2 ? 1 : 0.72; if (o.far && p.y <= 0.2) p.hidden = true; } }   // 附近都沒有空位（擠在觀眾、音箱中間）就不種
       const C = shape(p, f), s = p.s * f, sc = clamp(s * 0.55 + 0.35, 0.62, 1), h = p.pine ? s * 0.95 : (f > 1.4 ? 1.25 : 0.95) * s, r0 = p.pine ? 0.1 * Math.min(1.6, f) : 0.12 * s; done.push([p.x, p.z, p.pine ? 0.9 : 1.05 * s]); if (p.hidden) continue;
       const { items: it, core } = crownItems(C.slice(0, o.far && !p.pine ? 4 : 9).map((c) => [c[0], c[1] + p.y, c[2], c[3], c[4]]), { dens: o.far ? 27 : p.pine ? 44 : 40, scale: o.far ? sc * 1.4 : sc, flower: 0, coreK: o.far && f < 1.4 ? 0.95 : 0.87, detail: o.far && f < 1.4 ? 0 : 1, pal: p.pal, ox: p.x, oz: p.z }); items.push(...it); core.geo.setAttribute('aPal', new THREE.BufferAttribute(new Float32Array(core.geo.attributes.position.count).fill(p.pal), 1)); geos.push(core.geo); if (Math.min(...C.map((c) => p.y + c[1] - c[3] * c[4])) < 1.42) low.push(core.geo);
       const tr = [V(0, -0.1, 0), V(rr(-0.06, 0.06) * s, h * 0.45, rr(-0.06, 0.06) * s), V(0, h, 0)], put = (q) => { q.translate(p.x, p.y, p.z); wood.push(withE(q, core.E)); }; put(limb(tr, r0, r0 * (p.pine ? 0.3 : 0.55), 5, 7, f > 1.4 ? r0 * 1.0 : r0 * 0.5)); if (!p.pine && !(o.far && f < 1.3)) for (const c of C.slice(1, 4)) put(limb([V(0, h * 0.72, 0), V(c[0] * 0.45, h * 0.95, c[2] * 0.45), V(c[0] * 0.95, c[1], c[2] * 0.95)], r0 * 0.5, r0 * 0.2, 3, 5));
@@ -405,7 +409,7 @@ void main() {
   function plant() {
     const t0 = performance.now();
     const place = (o) => { o.root.updateWorldMatrix(true, false); for (const t of TR) if (!t.w) { if (t.off) { t.c.x += t.off[0]; t.c.z += t.off[1]; } t.w = t.c.clone().applyMatrix4(o.root.matrixWorld); } };
-    use(FC); plantFuchen(); place(FC); for (const o of SMALL) { use(o); if (HOUSES.includes(o.key)) HS.dress(o.isl); plantIsle(o); place(o); } ms.種樹 = Math.round(performance.now() - t0);
+    use(FC); plantFuchen(); place(FC); for (const o of SMALL) { use(o); if (HOUSES.includes(o.key)) { const sd = seed; HS.dress(o.isl); if (o.far) seed = sd; } plantIsle(o); HS.finish(); place(o); } ms.種樹 = Math.round(performance.now() - t0);
   }
 
   const grass = [], extra = [];

@@ -17,7 +17,7 @@ patch('標題', '<title>全真群島・搭船走走看（打樣）</title>', '<t
 patch('載入', "import { makeDragon } from './dragon.js';", `import { makeDragon } from './dragon.js';\nimport { createAnime } from './walk/anime/anime.js?v=${VER}';`);
 // 木橋接在哪一邊：新的群島有 ROADS 表，舊的只有走路頁記下來的兩頭
 const BR = /\nconst ROADS = \[/.test(out) ? 'roads: ROADS, bridges: []' : 'roads: null, bridges: WALK_BRIDGES';
-patch('開場', '\nWALK = createWalk({', '\nconst ANIME = createAnime({ THREE, scene, mesh, hexEdge, fcIsl, dockIsl, gateIsl, islands, ROUTE_DIR, ' + BR + ', addObst, canvasTex, mergeGeometries, sun, reduceMotion, islandsNight: () => nightT, islandsWarm: () => warmT });\nANIME.plant();\nWALK = createWalk({');
+patch('開場', '\nWALK = createWalk({', '\nconst ANIME = createAnime({ THREE, scene, mesh, hexEdge, fcIsl, dockIsl, gateIsl, islands, ROUTE_DIR, ' + BR + ', addObst, obstOf, canvasTex, mergeGeometries, sun, reduceMotion, islandsNight: () => nightT, islandsWarm: () => warmT });\nANIME.plant();\nWALK = createWalk({');
 patch('種草', '\n});\ntick();\n', '\n});\nANIME.live(WALK);\ntick();\n');
 const file = path.join(here, 'index.html');
 if (process.argv.includes('--check')) {
