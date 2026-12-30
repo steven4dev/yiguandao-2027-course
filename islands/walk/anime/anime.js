@@ -4,12 +4,15 @@
            live() 在 createWalk 之後種草、換岸邊的石頭和天空，並依距離和順暢度自動減量。
    畫法：每種表面自己畫「亮面」和「暗面」兩套顏色（亮面暖、暗面冷），太陽照到多少決定用哪一套；葉子的受光看整團樹冠的方向，不看單片葉子。
    座標：拂塵淨心島用 mark（岩石堆那一組）的區域座標，+z 朝棧橋；另外兩座用島自己的區域座標，棧橋口、橋口、建築在哪裡都是現場量的，不寫死。 */
-export const VER = 'v261230.3';
+export const VER = 'v261230.4';
 
 // 換成動畫風的島（拂塵淨心島另外手工做，不在這裡）；一批一批加
+import { createHouses } from './houses.js?v=v261230.4';
 export const LIST = ['dock', 'gate'];
 // 還走不上去的島：只換自然景物，樹和草用減量的版本；一座一座慢慢鋪，不會卡住畫面
 export const FAR = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8', 'c9', 'p2', 'p4', 'p6', 'p8', 'g1', 'g2', 'g4', 'g5', 'g6', 'g7', 'g8', 'hope', 'yoga', 'chef', 'temple', 'newisle', 'zhongyi', 'truth', 'jishi', 'puti', 'stage', 'touhu', 'xuanguan', 'xinmo', 'bottle'];
+// 磚瓦打樣：先做這兩座島的建築
+const HOUSES = ['dock', 'g3'];
 const CORNER = { dock: 2, g3: 1 };
 
 export function createAnime(K) {
@@ -398,11 +401,11 @@ void main() {
     o.low = at(d1); o.high = at(d2);
     o.soil = (x, z) => { let d = 0.3 - o.low(x, z) * 1.1; for (const m of o.mouths) d = Math.max(d, (m === o.mouths[0] ? 0.95 : 0.8) - segDist(x, z, [m[0] * 0.25, m[1] * 0.25], [m[0], m[1]])); return d + wob(x + isl.x, z + isl.z) * (isl.R < 8 ? 0.42 : 0.6); };
   }
-  const ms = {};
+  const HS = createHouses({ THREE, K, paint, gl, rnd, rr, sst }), ms = {};
   function plant() {
     const t0 = performance.now();
     const place = (o) => { o.root.updateWorldMatrix(true, false); for (const t of TR) if (!t.w) { if (t.off) { t.c.x += t.off[0]; t.c.z += t.off[1]; } t.w = t.c.clone().applyMatrix4(o.root.matrixWorld); } };
-    use(FC); plantFuchen(); place(FC); for (const o of SMALL) { use(o); plantIsle(o); place(o); } ms.種樹 = Math.round(performance.now() - t0);
+    use(FC); plantFuchen(); place(FC); for (const o of SMALL) { use(o); if (HOUSES.includes(o.key)) HS.dress(o.isl); plantIsle(o); place(o); } ms.種樹 = Math.round(performance.now() - t0);
   }
 
   const grass = [], extra = [];
@@ -484,7 +487,7 @@ void main() {
     scene.onBeforeRender = (rd, sc, cam) => {
       const now = performance.now() / 1000; watch(now); part(cam, now); const day = (1 - K.islandsNight()) * (1 - K.islandsWarm()); sunTurn(day); if (!K.reduceMotion) U.uT.value = now % 3600; U.uSun.value.copy(K.sun.position).sub(K.sun.target.position).normalize(); U.uFoot.value.set(P.x, P.on !== 'raft' ? P.y : -99, P.z); 
       const u = dome.material.uniforms; for (const n in sky) u[n].value.lerp(sky[n], day); sc.fog.color.copy(u.low.value); if (oldClouds) for (const m of oldClouds.children) m.material.opacity *= 1 - day; CG.visible = day > 0.01; CG.position.set(cam.position.x, 0, cam.position.z); for (const m of cm) m.opacity = day;
-      const n0 = T.level === 0, f = Q[T.level], cx = cam.position.x, cz = cam.position.z;
+      HS.lod(cam); const n0 = T.level === 0, f = Q[T.level], cx = cam.position.x, cz = cam.position.z;
       for (const im of leaves) { const u = im.userData, d = cam.position.distanceTo(q3.copy(u.at).applyMatrix4(u.site.root.matrixWorld)), q = Math.max(0, d - u.r), F = u.site.far, g = F ? lerp(1.35, 3.3, sst(8, 72, d - u.site.isl.R * 0.7)) : lerp(1, 2.9, sst(12, 92, u.far ? q : 0)); im.count = Math.ceil(u.full * f * (u.far ? 1 / Math.pow(g, 1.8) : lerp(1, 0.33, sst(12, 46, q)) * lerp(1, 0.4, sst(50, 95, q)))); if (n0) im.castShadow = d < 45 + u.r; }
       for (const im of grass) { const u = im.userData, F = u.site.far, q = Math.max(0, cam.position.distanceTo(q3.copy(u.at).applyMatrix4(u.site.root.matrixWorld)) - u.r * 0.8); im.count = Math.ceil(u.full * f * (F ? lerp(1, 0.3, sst(5, 26, q)) : lerp(1, 0.4, sst(5, 22, q))) * (1 - sst(45, F ? 70 : 80, q))); im.visible = q < (F ? 70 : 80); }
       for (const im of extra) { const u = im.userData, d = Math.hypot(u.site.isl.x - cx, u.site.isl.z - cz) - u.site.isl.R; if (u.full) { im.visible = d < (u.site.far ? 26 : 47); im.count = Math.ceil(u.full * Math.sqrt(f)); } else im.visible = d < (u.site.far ? 70 : 110); }
@@ -493,7 +496,7 @@ void main() {
     const v = document.querySelector('.wk-ver'), h = document.querySelector('.wk-start h1 small'); if (v) v.textContent = `動畫風 ${VER}`; if (h) h.textContent = '全真群島・動畫風打樣';
     // 直接上島：打樣只看這一座，不想從渡口島搭船的話可以直接開始
     const go = document.querySelector('.wk-go'); if (go) { const b = document.createElement('button'); b.type = 'button'; b.className = 'wk-resume wk-direct'; b.textContent = '直接上拂塵淨心島'; go.after(b); let used = false; for (const ev of ['pointerup', 'click']) b.addEventListener(ev, () => { if (used) return; used = true; const p = s.at(s.d0 + 1.2), on = () => W.place('fuchen', p.x, p.z, s.ang + Math.PI); W.moor('fuchen'); on(); W.start(false); on(); W.C.trans = 0; }); }
-    ms.鋪草 = Math.round(performance.now() - t0); window.__anime = { VER, ms, flush: () => work(1e9), T, setLevel, grass, leaves, extra, G: FC.G, SITES, info: () => ({ 草: grass.reduce((a, m) => a + m.userData.full, 0), 葉簇: leaves.reduce((a, m) => a + m.userData.full, 0), 小花: extra.reduce((a, m) => a + (m.userData.full || 0), 0) }) };
+    ms.鋪草 = Math.round(performance.now() - t0); window.__anime = { VER, ms, HS, flush: () => work(1e9), T, setLevel, grass, leaves, extra, G: FC.G, SITES, info: () => ({ 草: grass.reduce((a, m) => a + m.userData.full, 0), 葉簇: leaves.reduce((a, m) => a + m.userData.full, 0), 小花: extra.reduce((a, m) => a + (m.userData.full || 0), 0) }) };
   }
   return { plant, live, SITES };
 }

@@ -4,6 +4,7 @@
 import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const VER = fs.readFileSync(path.join(here, 'anime.js'), 'utf8').match(/export const VER = '(v\d{6}\.\d+)'/)[1];
+if (!fs.readFileSync(path.join(here, 'anime.js'), 'utf8').includes(`./houses.js?v=${VER}'`)) throw new Error('anime.js 引入 houses.js 的版本要跟 VER 一樣，不然手機會拿到舊檔');
 let out = fs.readFileSync(path.join(here, '../index.html'), 'utf8');
 function patch(name, from, to) {
   const n = out.split(from).length - 1;
