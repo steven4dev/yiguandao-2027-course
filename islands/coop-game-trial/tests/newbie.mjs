@@ -19,6 +19,29 @@ function newbie(G, B, h, st) {
   const said = bs.map((q) => G.hints[q.id] || '').join(' '), near = (q) => Math.hypot(q.x - h.x, q.y - h.y) < PHYS.reach - 0.1;
   const l = G.lamp;
   if (l.holder == null && !l.gone && Math.abs(feet(h) - (l.y + l.h)) < 1.2) { st.act = 'lamp'; const d = l.x + l.w / 2 - cx(h); if (Math.abs(d) < 0.5 && h.ground) B.tapA(h); else smart(G, B, h, d > 0 ? 1 : -1); return; }
+  // 12/31 新關卡：新手看畫面上的提示照做（跳的時候按住跳鍵）
+  if (st.jt > 0) { st.jt -= DT; B.press(h, BTN.J); return; }
+  const L = G.L;
+  if (L.def.ownLamps && !h.lit) {   // 自己的燈熄了（或還沒點）：走向最近的火（火盆、點亮的夥伴、點亮的路燈）
+    const ls = [...bs.filter((q) => q.lit).map((q) => cx(q)), ...L.fires.map((f) => f.x + 0.5), ...L.checks.filter((c) => c.lit).map((c) => c.x + 0.5)].sort((a, c) => Math.abs(a - cx(h)) - Math.abs(c - cx(h)));
+    if (ls.length) { st.act = 'relight'; if (Math.abs(ls[0] - cx(h)) > 0.6) smart(G, B, h, ls[0] > cx(h) ? 1 : -1); return; }
+  }
+  if (L.def.ownLamps && h.lit && (/回來幫我點/.test(said) || (!G.doorOpen && cx(h) > L.doorX - 12)) && bs.some((q) => !q.lit)) {   // 夥伴的燈熄了（或門開不了）：回頭去幫他點
+    const q = bs.filter((p) => !p.lit).sort((a, c) => Math.abs(cx(a) - cx(h)) - Math.abs(cx(c) - cx(h)))[0]; st.act = 'help'; if (Math.abs(cx(q) - cx(h)) > 0.6) smart(G, B, h, cx(q) > cx(h) ? 1 : -1); return;
+  }
+  if (L.boat && L.def.hazards && h.wasAboard && L.boat.x < L.boat.x1 && (L.boat.moving || L.boat.pauseT > 0)) { st.act = 'boat'; if (/一起跳！/.test(said) && h.ground) { st.jt = 0.32; B.press(h, BTN.J); } return; }   // 船開著：站好，喊跳才跳
+  const onLift = (f) => cx(h) >= f.x && cx(h) <= f.x + f.w && feet(h) <= f.y + 0.1 && feet(h) >= f.y - 3.8 && !(h.ground && h.ground.kind === 'tile' && Math.abs(feet(h) - f.y) > 0.15);
+  const lf = L.lifts.find(onLift);
+  const blockedL = h.ground && Math.abs(h.x - B.M(h).lastX) < 0.002; if (lf && !lf.top) st.onLT = (st.onLT || 0) + DT; else st.onLT = 0;
+  if (lf && !lf.top && (blockedL || st.onLT > 1.5 || lf.y < lf.y0 - 0.2 || /一起跳|站到裡面/.test(said) || G.botAsk)) {   // 站在吊台上（走到底了）：聽口令一起跳；只有自己在上面就自己跳
+    st.act = 'lift';
+    if (G.botAsk && L.lifts.some((f) => G.botAsk.x >= f.x && G.botAsk.x <= f.x + f.w) && Math.abs(G.botAsk.x - cx(h)) > 0.3 && h.ground) { walk(G, B, h, G.botAsk.x, 0.25); return; }   // 它指吊台上的位置：走過去站
+    if (/一起跳！/.test(said) && h.ground) { st.jt = 0.32; B.press(h, BTN.J); return; }
+    const others = G.players.some((q) => q !== h && cx(q) >= lf.x && cx(q) <= lf.x + lf.w && Math.abs(feet(q) - lf.y) < 3.8);
+    const coming = bs.some((q) => Math.abs(cx(q) - (lf.x + lf.w / 2)) < 5 && feet(q) > lf.y0 - 0.5 && !(cx(q) >= lf.x && cx(q) <= lf.x + lf.w)) && /站上吊台/.test(said);   // 夥伴正要上來：等它
+    if (h.ground) { st.lw = (st.lw || 0) + DT; if (st.lw > (others ? 2.6 : coming ? 3 : 0.5)) { st.lw = 0; st.jt = 0.32; B.press(h, BTN.J); } }
+    return;
+  }
   if (/燈給我/.test(said) && h.lamp) { st.act = 'give'; const q = bs.find((p) => near(p)); if (q && h.ground) { B.tapA(h); st.gave = 1; } return; }
   if (h.lamp) st.gave = 0;
   if (/回來拿燈/.test(said) && !h.lamp) { const q = bs.find((p) => p.lamp); if (q && !near(q)) { st.act = 'getlamp'; smart(G, B, h, cx(q) > cx(h) ? 1 : -1); return; } if (q) { st.act = 'waitlamp'; return; } }
@@ -39,6 +62,19 @@ function newbie(G, B, h, st) {
   if (/讓我站到牆邊/.test(said) && !st.back) st.back = 1;
   if (st.back) { const q = bs.find((p) => /讓我站到牆邊|踩我的頭/.test(G.hints[p.id] || '')) || b; if (cx(h) > cx(q) - 0.7 || !h.ground) { st.act = 'back'; smart(G, B, h, -1); return; } st.back = 0; }   // 它要站到牆邊：退到它後面（擋到就跳過它）
   if (/踩著，你先過門|門開了|繩梯放下來了|踩我的頭|跳！/.test(said)) { st.act = 'go'; smart(G, B, h); return; }
+  // 12/31 風口：風要來了，拿燈的人有石頭或夥伴擋著就停下來
+  if (L.def.wind && G.gust && (G.gust.warn || G.gust.on) && cx(h) >= L.def.wind.x0 - 2 && cx(h) <= L.def.wind.x1 && (L.def.ownLamps ? h.lit : h.lamp)) {
+    const front = bs.some((q) => cx(q) > cx(h) && cx(q) - cx(h) < 1.4 && Math.abs(feet(q) - feet(h)) < 0.5);
+    if (G.isSheltered(h) || (front && /躲在我後面|我擋著|別動/.test(said))) { st.act = 'shelter'; return; }
+    // 沒人擋：跑到最近的石頭後面（看得到石頭的真人會這樣做）
+    const fr = Math.round(feet(h)) - 1; let best = null;
+    for (const r of [fr, fr + 1]) for (let c = Math.floor(cx(h)) - 6; c <= Math.floor(cx(h)) + 7; c++) if (G.solidAt(c, r) && !G.solidAt(c, r - 1) && !G.solidAt(c - 1, r) && G.solidAt(c - 1, r + 1)) { const x = c - 0.45; if (best == null || Math.abs(x - cx(h)) < Math.abs(best - cx(h))) best = x; }   // 站在石頭上也算沒擋：下來躲在石頭左邊
+    if (best != null) { st.act = 'torock'; if (Math.abs(best - cx(h)) > 0.12) walk(G, B, h, best, 0.1); return; }
+    st.act = 'shelter'; return;
+  }
+  if (L.def.dark && /燈走慢一點|前面太暗了/.test(said) && (h.lamp || h.lit) && h.ground) { st.act = 'darkwait'; const q = bs.find((p) => /燈走慢一點|前面太暗了/.test(G.hints[p.id] || '')); if (q && Math.abs(cx(q) - cx(h)) > 3) smart(G, B, h, cx(q) > cx(h) ? 1 : -1); return; }   // 夥伴說看不到路：拿燈的人等他（離太遠就走回去一點）
+  // 12/31 暗夜：沒拿燈的人不走到燈照不到的地方
+  if (L.def.dark && !L.def.ownLamps && !h.lamp && !l.gone && h.ground && cx(h) > l.x + l.w / 2 + 2.4) { st.act = 'dark'; return; }
   // 推石頭：貼著石頭就一直推，不跳
   const rock = G.L.boulders.find((q) => Math.abs(feet(q) - feet(h)) < 0.3 && Math.abs(q.x - (h.x + h.w)) < 0.1 && !q.inPit);
   if (rock) { if (st.rock !== rock) { st.rock = rock; st.rx = rock.x; st.rt = 0; } st.rt += DT; if (st.rt > 1.2) { if (Math.abs(rock.x - st.rx) < 0.05) st.rockStuck = rock; st.rx = rock.x; st.rt = 0; } }
