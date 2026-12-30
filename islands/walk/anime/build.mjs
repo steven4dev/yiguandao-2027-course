@@ -4,6 +4,7 @@
 import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const VER = fs.readFileSync(path.join(here, 'anime.js'), 'utf8').match(/export const VER = '(v\d{6}\.\d+)'/)[1];
+if (!fs.readFileSync(path.join(here, 'anime.js'), 'utf8').includes(`./houses.js?v=${VER}'`)) throw new Error('anime.js 引入 houses.js 的版本要跟 VER 一樣，不然手機會拿到舊檔');
 let out = fs.readFileSync(path.join(here, '../index.html'), 'utf8');
 function patch(name, from, to) {
   const n = out.split(from).length - 1;
@@ -14,7 +15,9 @@ patch('註記', '<!-- 這個檔案由 walk/build.mjs 產生，請不要直接改
 patch('base', '<base href="../">', '<base href="../../">');
 patch('標題', '<title>全真群島・搭船走走看（打樣）</title>', '<title>全真群島・搭船走走看（動畫風打樣）</title>');
 patch('載入', "import { makeDragon } from './dragon.js';", `import { makeDragon } from './dragon.js';\nimport { createAnime } from './walk/anime/anime.js?v=${VER}';`);
-patch('開場', '\nWALK = createWalk({', '\nconst ANIME = createAnime({ THREE, scene, mesh, hexEdge, fcIsl, addObst, canvasTex, mergeGeometries, sun, reduceMotion, islandsNight: () => nightT, islandsWarm: () => warmT });\nANIME.plant();\nWALK = createWalk({');
+// 木橋接在哪一邊：新的群島有 ROADS 表，舊的只有走路頁記下來的兩頭
+const BR = /\nconst ROADS = \[/.test(out) ? 'roads: ROADS, bridges: []' : 'roads: null, bridges: WALK_BRIDGES';
+patch('開場', '\nWALK = createWalk({', '\nconst ANIME = createAnime({ THREE, scene, mesh, hexEdge, fcIsl, dockIsl, gateIsl, islands, ROUTE_DIR, ' + BR + ', addObst, canvasTex, mergeGeometries, sun, reduceMotion, islandsNight: () => nightT, islandsWarm: () => warmT });\nANIME.plant();\nWALK = createWalk({');
 patch('種草', '\n});\ntick();\n', '\n});\nANIME.live(WALK);\ntick();\n');
 const file = path.join(here, 'index.html');
 if (process.argv.includes('--check')) {
