@@ -99,7 +99,7 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
     for (let k = 0; k < 90; k++) { const x = R2() * w, y = R2() * h, lw = 10 + R2() * 46, lh = 1.5 + R2() * 2.5, bright = R2() < 0.55;
       for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) { g.fillStyle = bright ? 'rgba(255,255,255,0.75)' : 'rgba(150,170,180,0.45)'; g.beginPath(); g.ellipse(x + ox, y + oy, lw, lh, 0, 0, 7); g.fill(); } }
   }, true);
-  const waterNear = () => S.mix('#2f8796', mood.sky[3] || mood.sky[2], 0.12 + mood.dusk * 0.12), waterFar = () => S.mix(S.mix('#5fb4c2', mood.sky[2], 0.45), '#ffffff', 0.08);
+  const waterNear = () => (mood.night ? '#0e2236' : S.mix('#2f8796', mood.sky[3] || mood.sky[2], 0.12 + mood.dusk * 0.12)), waterFar = () => (mood.night ? '#16304a' : S.mix(S.mix('#5fb4c2', mood.sky[2], 0.45), '#ffffff', 0.08));   // 1/1：夜裡的水是深藍色
   const waterTexs = [], chimneys = [];
   const glowStrip = tex(64, 128, (g, w, h) => { const id = g.createImageData(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const ax = Math.exp(-(((x / w - 0.5) / 0.2) ** 2)), v = y / h, ay = Math.min(1, v / 0.25) * Math.min(1, (1 - v) / 0.2), a = Math.round(255 * ax * ay), k = (y * w + x) * 4; id.data[k] = id.data[k + 1] = id.data[k + 2] = a; id.data[k + 3] = 255; } g.putImageData(id, 0, 0); });   // 中間亮、四邊慢慢淡掉的遮罩（不會有硬邊）
   const flagTex = () => tex(128, 64, (g, w, h) => { g.fillStyle = '#d8463a'; g.fillRect(0, 0, w, h); g.fillStyle = '#f6c45a'; g.fillRect(0, 0, w, 6); g.fillRect(0, h - 6, w, 6); g.fillStyle = '#fff4dc'; g.font = 'bold 40px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('心', w * 0.68, h / 2 + 2); });   // 船旗：紅底、金邊、一個「心」字，字放在靠桅桿那半邊（窄的那頭不會切到字）
@@ -128,15 +128,16 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
     waterTexs.length = 0;
     if (built) { scene.remove(built.root); built.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.shadow && o.shadow.map) { o.shadow.map.dispose(); o.shadow.map = null; }   // 太陽的陰影貼圖每關一張，不丟會一直累積（重玩幾輪就吃掉幾百 MB）
       const ms = o.material ? [].concat(o.material) : []; for (const m of ms) if (m.map && !baseTex.has(m.map)) m.map.dispose(); }); if (scene.background && scene.background.dispose) scene.background.dispose(); }   // 換關：舊網格和貼圖都還給顯示卡（共用的貼圖下次用到會自己重新上傳）
-    mood = S.MOODS[((lv % S.MOODS.length) + S.MOODS.length) % S.MOODS.length];
+    mood = L.def.dark ? S.NIGHT : S.MOODS[((lv % S.MOODS.length) + S.MOODS.length) % S.MOODS.length];   // 1/1：暗夜的關卡是夜景
     const root = new THREE.Group(); scene.add(root);
     const at = (c, r) => r >= 1 && r < L.H && c >= 0 && c < L.W && L.solid[r][c];
     // 天空（漸層貼在背景）、霧
-    scene.background = tex(64, 512, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); mood.sky.forEach((c, i) => gr.addColorStop([0, 0.45, 0.78, 1][i], c)); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+    scene.background = tex(mood.night ? 512 : 64, 512, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); mood.sky.forEach((c, i) => gr.addColorStop([0, 0.45, 0.78, 1][i], c)); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      if (mood.night) { const R = S.rng(97); for (let i = 0; i < 260; i++) { const x = R() * w, y = Math.pow(R(), 1.6) * h * 0.72, r = R() < 0.08 ? 1.4 : 0.6 + R() * 0.5; g.fillStyle = `rgba(255,250,235,${(0.35 + R() * 0.6) * (1 - y / h)})`; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } } });   // 夜景：天上一點一點的星星
     scene.fog = new THREE.Fog(new THREE.Color(S.mix(mood.haze, mood.sky[2], 0.4)), 26, 90);
     // 光：天光＋太陽（有影子）
-    const dusk = mood.dusk, hemi = new THREE.HemisphereLight(new THREE.Color(S.mix(S.mix(mood.sky[1], '#fff1dc', 0.55), mood.sky[0], dusk * 0.35)), new THREE.Color(S.mix('#e2c290', '#b88a78', dusk)), 2.1 * (1 - 0.32 * dusk)); root.add(hemi);   // 時段：傍晚天光偏紫、比較暗   // 暖色環境光：影子帶一點暖，不會灰灰髒髒
-    const sun = new THREE.DirectionalLight(new THREE.Color(S.mix(mood.sun[2], dusk > 0.5 ? '#ffb070' : '#fff0d6', 0.3 + dusk * 0.3)), 2.4 * (1 - 0.4 * dusk)); sun.position.set(-14, 22, 18);
+    const dusk = mood.dusk, NT = mood.night, hemi = new THREE.HemisphereLight(new THREE.Color(NT ? '#5a6fae' : S.mix(S.mix(mood.sky[1], '#fff1dc', 0.55), mood.sky[0], dusk * 0.35)), new THREE.Color(NT ? '#2a2a3a' : S.mix('#e2c290', '#b88a78', dusk)), NT ? 0.75 : 2.1 * (1 - 0.32 * dusk)); root.add(hemi);   // 夜裡：天光很暗、偏藍   // 時段：傍晚天光偏紫、比較暗   // 暖色環境光：影子帶一點暖，不會灰灰髒髒
+    const sun = new THREE.DirectionalLight(new THREE.Color(NT ? '#9fb2ff' : S.mix(mood.sun[2], dusk > 0.5 ? '#ffb070' : '#fff0d6', 0.3 + dusk * 0.3)), NT ? 0.55 : 2.4 * (1 - 0.4 * dusk)); sun.position.set(-14, 22, 18);   // 夜裡是淡淡的月光
     sunOff = [(mood.sun[0] - 0.5) * 40, 5 + (1 - Math.min(1, mood.sun[1] * 1.7)) * 18, 16];   // 太陽方向跟著時段：清晨從左邊低低照、正午高、黃昏傍晚從右邊斜斜照，影子變長
     sun.castShadow = !low;
     sun.shadow.mapSize.set(2048, 2048); const sc = sun.shadow.camera; sc.left = -16; sc.right = 16; sc.top = 12; sc.bottom = -12; sc.near = 1; sc.far = 80; sun.shadow.bias = -0.0008; sun.shadow.radius = 4; sun.shadow.normalBias = 0.02;
@@ -439,14 +440,14 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
     const RC = S.rng(9 + lv), puffs = [];
     for (let k = 0; k < 9; k++) { const cx = -30 + k * 14 + RC() * 10, cy = ground + 8 + RC() * 7, cz = -76 - RC() * 16, sz = 0.55 + RC() * 0.7, np = 3 + Math.floor(RC() * 5); for (let q = 0; q < np; q++) { const t = q / Math.max(1, np - 1); puffs.push([cx + (q - np / 2) * 1.4 * sz + RC(), cy + Math.sin(t * Math.PI) * 1.2 * sz, cz, (1.0 + Math.sin(t * Math.PI) * 1.1) * sz]); } }   // 雲大小、高低、遠近都不同，不排成一列
     const cg = mergeGeos(THREE, puffs.map(([x, y, z, r]) => new THREE.IcosahedronGeometry(r, 2).scale(1.35, 0.8, 0.6).translate(x, y, z)));
-    root.add(new THREE.Mesh(cg, new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#e8eef4', emissiveIntensity: 0.6, fog: false })));
-    const sun = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: mood.dusk > 0.3 ? '#ffc890' : '#fff3d0', transparent: true, depthWrite: false, fog: false })); sun.scale.set(26 + mood.dusk * 14, 26 + mood.dusk * 14, 1); sun.position.set(-20 + mood.sun[0] * (L.W + 40), ground + 20 - mood.sun[1] * 22, -100); root.add(sun);   // 太陽在天空的位置跟 2D 版同一個時段
+    root.add(new THREE.Mesh(cg, new THREE.MeshLambertMaterial({ color: mood.night ? '#2c3556' : '#ffffff', emissive: mood.night ? '#151b33' : '#e8eef4', emissiveIntensity: mood.night ? 0.5 : 0.6, fog: false })));   // 夜裡的雲是深藍色
+    const sun = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: mood.night ? '#c8d4ff' : mood.dusk > 0.3 ? '#ffc890' : '#fff3d0', transparent: true, depthWrite: false, fog: false, opacity: mood.night ? 0.55 : 1 })); sun.scale.set(mood.night ? 9 : 26 + mood.dusk * 14, mood.night ? 9 : 26 + mood.dusk * 14, 1); sun.position.set(-20 + mood.sun[0] * (L.W + 40), ground + 20 - mood.sun[1] * 22, -100); root.add(sun);   // 太陽在天空的位置跟 2D 版同一個時段   // 夜裡是小小的月亮
     // 遠山：三層起伏的山脊剪影，越遠越淡越藍（空氣感），不再是三角錐
     const ridge = (z, base, amp, col, seed, step) => { const R4 = S.rng(seed), sh = new THREE.Shape(), x0 = -90, x1 = L.W + 90; sh.moveTo(x0, base - 30); let ph = R4() * 6;
       for (let x = x0; x <= x1; x += step) { const y = base + amp * (0.55 * Math.sin(x * 0.045 + ph) + 0.3 * Math.sin(x * 0.11 + ph * 2) + 0.15 * Math.sin(x * 0.27 + ph * 3)); sh.lineTo(x, y); }
       sh.lineTo(x1, base - 30); sh.closePath(); const m = new THREE.Mesh(new THREE.ShapeGeometry(sh), new THREE.MeshBasicMaterial({ color: col, fog: false })); m.position.z = z; root.add(m); };
-    ridge(-118, ground + 9, 4.5, S.mix(S.mix(mood.hill[1], '#7f9fb8', 0.5), mood.sky[1], 0.62), 3, 3);   // 越遠越偏天空的藍（空氣感），不要灰
-    ridge(-104, ground + 6, 3.5, S.mix(S.mix(mood.hill[1], '#7f9fb8', 0.35), mood.sky[1], 0.42), 5, 2.5);
+    ridge(-118, ground + 9, 4.5, S.mix(S.mix(mood.hill[1], mood.night ? '#2a3656' : '#7f9fb8', 0.5), mood.sky[1], 0.62), 3, 3);   // 越遠越偏天空的藍（空氣感），不要灰
+    ridge(-104, ground + 6, 3.5, S.mix(S.mix(mood.hill[1], mood.night ? '#2a3656' : '#7f9fb8', 0.35), mood.sky[1], 0.42), 5, 2.5);
     ridge(-92, ground + 3.5, 2.5, S.mix(mood.hill[1], mood.sky[1], 0.25), 8, 2);
   }
 
@@ -903,6 +904,8 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
       else if (lp && !lp.gone) { const pp = built.props.lamp.position; src.push([pp.x, pp.y + 0.3, 1]); }
       ov.save(); ov.fillStyle = 'rgba(12,14,34,0.86)'; ov.fillRect(0, 0, W, H); ov.globalCompositeOperation = 'destination-out';
       for (const [x, y, k] of src) { const [sx, sy] = toScreen(x, y, 0), r = L.def.dark * u * k * (1 + Math.sin(t * 9 + x) * 0.015), gr = ov.createRadialGradient(sx, sy, r * 0.25, sx, sy, r); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.7, 'rgba(0,0,0,0.85)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); ov.fillStyle = gr; ov.beginPath(); ov.arc(sx, sy, r, 0, 7); ov.fill(); }
+      ov.globalCompositeOperation = 'source-over';   // 1/1：燈照到的地方（地面、房子、人）染上暖暖的燈光
+      for (const [x, y, k] of src) { const [sx, sy] = toScreen(x, y, 0), r = L.def.dark * u * k * 0.95, gr = ov.createRadialGradient(sx, sy, 0, sx, sy, r); gr.addColorStop(0, 'rgba(255,184,96,0.26)'); gr.addColorStop(0.55, 'rgba(255,160,80,0.14)'); gr.addColorStop(1, 'rgba(255,150,70,0)'); ov.fillStyle = gr; ov.beginPath(); ov.arc(sx, sy, r, 0, 7); ov.fill(); }
       ov.restore(); }
     if (L.def.wind && G.gust) {   // 12/31 風口：風來的時候一條條風線從右邊吹過來；要來之前先說
       const Wd = L.def.wind, [x0] = toScreen(Wd.x0, -6, 0), [x1] = toScreen(Wd.x1, -6, 0), on = G.gust.on, n = on ? 46 : G.gust.warn ? 12 : 0;
@@ -933,7 +936,9 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
       const call = G.call && G.call.from === l.p.id ? nameOf(G.call.to) + '，回來接燈！' : '', hint0 = call || (G.hints && G.hints[l.p.id]), hint = cueBig && hint0 && /浮木|低橋|一起跳/.test(hint0) ? '' : hint0;   // 畫面中間已經有大字：同一句不再冒泡泡
       if (hint) { font(700, fs); const tw = ov.measureText(hint).width + fs * 1.2, bh = fs * 1.6; let bx = Math.max(4 + sL, Math.min(W - tw - 4 - sR, l.x - tw / 2)); let by = Math.max(58, l.y - h - fs * 0.6 - bh); const K = SG.keys; if (K && bx + tw > K.l && by + bh > K.t) { if (K.l - tw - 8 >= 4 + sL) bx = K.l - tw - 8; else by = K.t - bh - 8; }   // 手機橫拿：泡泡不鑽到右手按鍵底下
         if (bellR && bx < bellR.x1 + 4 && bx + tw > bellR.x0 - 4 && by < bellR.y1 + 4) by = bellR.y1 + 6;   // 不蓋住左上角的鐘樓倒數
+        { const BN = SG.banner; if (BN && bx < BN.x1 + 4 && bx + tw > BN.x0 - 4 && by < BN.y1 + 4 && by + bh > BN.y0 - 4) { by = BN.y1 + 6; if (by + bh > l.y - h - 2) by = -1e4; } }   // 1/1：上方的通知出現時：泡泡移到通知底下；放不下就等通知收起來再出現
         for (const o of labels) { if (o === l) continue; const ow = ov.measureText(o.nm).width + fs * 1.1, oh = fs * 1.45; if (bx < o.x + ow / 2 + 4 && bx + tw > o.x - ow / 2 - 4 && by < o.y + 2 && by + bh > o.y - oh - 2) by = Math.max(58, o.y - oh - bh - fs * 0.5); }   // 12/31：泡泡不蓋住旁邊夥伴的名字牌
+        if (by < -1e3) continue;   // 等上方的通知收起來
         ov.fillStyle = '#fffdf6'; ov.strokeStyle = S.shade(l.col, 0.6); ov.lineWidth = 2; rr(ov, bx, by, tw, bh, bh / 2); ov.fill(); ov.stroke(); ov.beginPath(); ov.moveTo(l.x - fs * 0.25, by + bh); ov.lineTo(l.x, by + bh + fs * 0.4); ov.lineTo(l.x + fs * 0.25, by + bh); ov.fill();
         ov.fillStyle = '#2c2f62'; ov.fillText(hint, bx + tw / 2, by + bh / 2 + 1); font(800, fs); BUBS.push({ x: bx, y: by, w: tw, h: bh }); } }
     // 箭頭
@@ -943,7 +948,11 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
     const inView = (wx, wy) => { const [x] = toScreen(wx, wy, Z_FRONT); return x >= fs && x <= W - fs; };
     if (G.call) { const q = G.players.find((r) => r.id === G.call.to); if (q) { const [x, y] = toScreen(q.x + q.w / 2, -q.y + 0.9, 0); point(x, y, '', '#e8a93a'); } }
     const leverTodo = L.lever && !L.lever.on && !G.ladderOn;
-    if (G.botAsk) { const A = G.botAsk; if (inView(A.x, -A.y)) { const [x, y] = toScreen(A.x, -A.y - 0.2, Z_FRONT); point(x, y, A.t, '#e8a93a'); } else edge(A.x, -A.y, A.t, fs * 2.6); }   // 12/27（畫面外：箭頭放在「門在前面」下面，不疊在一起） 電腦夥伴指給你看：站這裡、踩這裡
+    if (G.botAsk) { const A = G.botAsk, there = G.players.some((q) => !q.bot && q.ground && Math.abs(q.x + q.w / 2 - A.x) < 0.5 && Math.abs(q.y + q.h - (A.y + 1)) < 0.4);   // 1/1 協調者驗收：你已經站到它指的位置：箭頭收起來
+      if (!there) { if (inView(A.x, -A.y)) { let [x, y] = toScreen(A.x, -A.y - 0.2, Z_FRONT); font(800, fs); const hw = Math.max(fs * 0.8, ov.measureText(A.t || '').width / 2 + fs * 0.3);
+          const hit = (yy) => { const x0 = x - hw, x1 = x + hw, y0 = yy - fs * 2.7 - Math.abs(b), y1 = yy - fs * 0.2 + Math.abs(b); if (labels.some((o) => { const ow = ov.measureText(o.nm).width / 2 + fs * 0.5, oh = fs * 1.45; return x0 < o.x + ow && x1 > o.x - ow && y0 < o.y + 2 && y1 > o.y - oh - 2; })) return true; return BUBS.some((q) => x0 < q.x + q.w && x1 > q.x && y0 < q.y + q.h && y1 > q.y); };
+          for (let k = 0; k < 8 && hit(y); k++) y -= fs * 0.9;   // 沒站到：箭頭和字往上挪，不蓋住名字牌和對話框
+          point(x, y, A.t, '#e8a93a'); } else edge(A.x, -A.y, A.t, fs * 2.6); } }   // 12/27（畫面外：箭頭放在「門在前面」下面，不疊在一起） 電腦夥伴指給你看：站這裡、踩這裡
     if (leverTodo) { if (inView(L.lever.x + 0.5, -L.lever.y)) { const [x, y] = toScreen(L.lever.x + 0.5, -L.lever.y - 0.2, Z_FRONT); point(x, y, '踩這裡', '#e8453c'); } else edge(L.lever.x + 0.5, -L.lever.y, '開關在前面'); }
     else if (!G.doorOpen && L.doorX >= 0 && !(L.boat && L.boat.x < L.boat.x1) && !inView(L.doorX + 0.5, -Math.max(...L.doorRows))) edge(L.doorX + 0.5, -Math.max(...L.doorRows), '門在前面');
     const lp = G.lamp, r1 = L.doorX >= 0 ? Math.max(...L.doorRows) : 0;

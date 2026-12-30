@@ -162,7 +162,7 @@ function drawPointers(L, t) {
   if (L.lever && !L.lever.on && !G.ladderOn && off(L.lever.x + 0.5)) edgeArrow(L.lever.x + 0.5, L.lever.y, t, '開關在前面');
   else if (!G.doorOpen && L.doorX >= 0 && off(L.doorX + 0.5) && !(L.lever && !L.lever.on && !G.ladderOn) && !(L.boat && L.boat.x < L.boat.x1)) edgeArrow(L.doorX + 0.5, Math.max(...L.doorRows) - 1, t, '門在前面');
   if (L.lever && !L.lever.on && !G.ladderOn) pointer(sx(L.lever.x + 0.5), L.lever.y * TS, t, '踩這裡');
-  if (G.botAsk) { if (off(G.botAsk.x)) edgeArrow(G.botAsk.x, G.botAsk.y, t, G.botAsk.t); else pointer(sx(G.botAsk.x), G.botAsk.y * TS, t, G.botAsk.t); }   // 12/27 電腦夥伴指給你看
+  if (G.botAsk && !G.players.some((q) => !q.bot && q.ground && Math.abs(q.x + q.w / 2 - G.botAsk.x) < 0.5 && Math.abs(q.y + q.h - (G.botAsk.y + 1)) < 0.4)) { if (off(G.botAsk.x)) edgeArrow(G.botAsk.x, G.botAsk.y, t, G.botAsk.t); else pointer(sx(G.botAsk.x), G.botAsk.y * TS, t, G.botAsk.t); }   // 12/27 電腦夥伴指給你看
   const l = G.lamp;
   if (!G.doorOpen && L.doorX >= 0 && l && l.holder != null && !l.gone) { const r0 = Math.min(...L.doorRows), r1 = Math.max(...L.doorRows); pointer(sx(L.doorX + 0.5), Math.max(camT * TS + TS * 1.25, (r1 + 1) * TS - Math.min(TS * 2.3, (r1 - r0 + 1) * TS - TS * 0.2) - TS * 0.5), t, '燈帶來這裡', '#e8a93a'); }   // 12/24：門上方的城牆上（不壓門樓屋頂、也不擋旁邊的人名）
   if (G.doorOpen && L.doorX >= 0) { const r1 = Math.max(...L.doorRows); pointer(sx(L.doorX + 2), (r1 - 1) * TS, t, '大家都進來', '#3aa76d'); }

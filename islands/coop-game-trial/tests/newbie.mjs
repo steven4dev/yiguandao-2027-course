@@ -72,10 +72,17 @@ export function newbie(G, B, h, st) {
     if (G.isSheltered(h) || (front && /躲在我後面|我擋著|別動/.test(said))) { st.act = 'shelter'; return; }
     // 沒人擋：跑到最近的石頭後面（看得到石頭的真人會這樣做）
     const fr = Math.round(feet(h)) - 1; let best = null;
-    for (const r of [fr, fr + 1]) for (let c = Math.floor(cx(h)) - 6; c <= Math.floor(cx(h)) + 7; c++) if (G.solidAt(c, r) && !G.solidAt(c, r - 1) && !G.solidAt(c - 1, r) && G.solidAt(c - 1, r + 1)) { const x = c - 0.45; if (best == null || Math.abs(x - cx(h)) < Math.abs(best - cx(h))) best = x; }   // 站在石頭上也算沒擋：下來躲在石頭左邊
-    if (best != null) { st.act = 'torock'; if (Math.abs(best - cx(h)) > 0.12) walk(G, B, h, best, 0.1); return; }
+    for (const r of [fr, fr + 1]) for (let c = Math.floor(cx(h)) - 6; c <= Math.floor(cx(h)) + 7; c++) if (G.solidAt(c, r) && !G.solidAt(c, r - 1) && !G.solidAt(c - 1, r) && G.solidAt(c - 1, r + 1)) { const x = c - 0.45, a0 = Math.min(x, cx(h)), a1 = Math.max(x, cx(h)); let gap = false; for (let k = Math.floor(a0); k <= Math.floor(a1); k++) { let s = false; for (let rr = Math.round(feet(h)); rr < L.H; rr++) if (G.solidAt(k, rr)) s = true; if (!s) gap = true; } if (gap) continue; if (best == null || Math.abs(x - cx(h)) < Math.abs(best - cx(h))) best = x; }   // 1/1：隔著水溝的石頭不算（不會為了躲風走下水）   // 站在石頭上也算沒擋：下來躲在石頭左邊
+    if (best != null) { st.act = 'torock'; if (Math.abs(best - cx(h)) > 0.12) { walk(G, B, h, best, 0.1); if (h.ground && Math.abs(h.x - B.M(h).lastX) < 0.002 && Math.abs(best - cx(h)) > 0.5) B.press(h, BTN.J); } return; }   // 1/1：被石頭擋住就跳過去
     st.act = 'shelter'; return;
   }
+  // 1/1 風口加長：風快來了，前面是水溝就先別跳（看得到風線的真人會等風過）
+  if (L.def.wind && G.gust && h.ground && cx(h) >= L.def.wind.x0 - 2 && cx(h) <= L.def.wind.x1 && (G.gust.warn || G.gust.on || G.gust.until < 0.9)) {
+    const fr = Math.round(feet(h)); let pit = false; for (let c = Math.floor(cx(h)); c <= Math.floor(cx(h)) + 2; c++) if (!G.solidAt(c, fr) && !G.solidAt(c, fr + 1)) pit = true;
+    if (pit) { st.act = 'windwait'; return; }
+  }
+  { const fr = Math.round(feet(h)), deep = (c) => { for (let r = fr; r < L.H; r++) if (G.solidAt(c, r)) return false; return true; }, c1 = Math.floor(h.x + h.w + 0.3);   // 1/1：前面是水溝、有人正跳在水溝上方：等他落地再跳（真人看得到）
+    if (!L.boat && h.ground && deep(c1) && G.players.some((q) => q !== h && !q.ground && !q.pull && cx(q) > cx(h) - 0.3 && cx(q) - cx(h) < 3.2 && feet(q) < fr + 1)) { st.act = 'pitwait'; return; } }
   if (L.def.dark && /燈走慢一點|前面太暗了/.test(said) && (h.lamp || h.lit) && h.ground) { st.act = 'darkwait'; const q = bs.find((p) => /燈走慢一點|前面太暗了/.test(G.hints[p.id] || '')); if (q && Math.abs(cx(q) - cx(h)) > 3) smart(G, B, h, cx(q) > cx(h) ? 1 : -1); return; }   // 夥伴說看不到路：拿燈的人等他（離太遠就走回去一點）
   // 12/31 暗夜：沒拿燈的人不走到燈照不到的地方
   if (L.def.dark && !L.def.ownLamps && !h.lamp && !l.gone && h.ground && cx(h) > l.x + l.w / 2 + 2.4) { st.act = 'dark'; return; }
@@ -109,10 +116,11 @@ export function runNewbie(level, nb = 1, maxSec = 240, trace, seed = 0) {
   for (let t = 0; t < maxSec / DT; t++) {
     const h = G.players.find((p) => p.id === 'h1');
     B.begin(); if (R) hesitant(G, B, h, st, R); else newbie(G, B, h, st); B.end(); H.step(DT); G.step(DT);
-    if (['waitlamp', 'give'].includes(st.act) || (['walk', 'ask'].includes(st.act) && Math.abs(h.x - B.M(h).lastX) < 0.002 && h.ground)) waitBot += DT;   // 12/31：照著「站這裡」走過去的時候不算在等電腦（站著不動才算）
+    const windNow = G.L.def.wind && G.gust && (G.gust.warn || G.gust.on);   // 1/1：躲風站著是在等風過，不算在等電腦
+    if (!windNow && (['waitlamp', 'give'].includes(st.act) || (['walk', 'ask'].includes(st.act) && Math.abs(h.x - B.M(h).lastX) < 0.002 && h.ground))) waitBot += DT;   // 12/31：照著「站這裡」走過去的時候不算在等電腦（站著不動才算）
     if (cx(h) > maxX + 0.5) { maxX = cx(h); lastProg = t; } else if ((t - lastProg) * DT > 6) { stuck++; lastProg = t; }
     if (trace && (t === 0 || t % (process.env.EVERY ? +process.env.EVERY : 30) === 0)) trace(G, t, st);
-    if (G.phase !== 'play') return { ok: true, sec: t * DT, stuck, waitBot, deaths: G.deaths };
+    if (G.phase !== 'play') return { ok: true, sec: t * DT, stuck, waitBot, deaths: G.deaths, fails: G.deaths + (G.lampOuts || 0) + (G.bells || 0) };   // 1/1：失誤＝掉下去＋燈熄＋鐘響
   }
   return { ok: false, sec: maxSec, stuck, waitBot, deaths: G.deaths, G };
 }

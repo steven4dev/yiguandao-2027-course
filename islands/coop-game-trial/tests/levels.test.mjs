@@ -278,8 +278,8 @@ check('第六關（12/31 暗夜）：木板橋只有心燈照得到才在；站�
   p.lamp = false; G.lamp.holder = null; G.lamp.x = 3; G.lamp.y = 11; run(G, 2); assert.ok(p.y < 12, '燈拿走了，腳下那塊還在（人不會掉下去）');
 });
 check('第七關（12/31 吊台）：站著不動吊台不動；上面的人全部同時跳，吊台才往上升；沒人 2.5 秒後降回地面', () => {
-  const G = newGame(2, LV('lift')), [a, b] = G.players, f = G.L.lifts.find((q) => q.x === 13);
-  stand(a, 13.5, 12); stand(b, 14.5, 12); run(G, 0.3); const y0 = f.y; run(G, 1); assert.equal(f.y, y0, '站著：不動'); assert.ok(f.y0 - y0 < 0.15, '站上去那一下最多動一點點');
+  const G = newGame(2, LV('lift')), [a, b] = G.players, f = [...G.L.lifts].sort((p, q) => p.x - q.x)[0];   // 1/1：第一座吊台（最左邊那座）
+  stand(a, f.x + 2.5, 12); stand(b, f.x + 3.5, 12); run(G, 0.3); const y0 = f.y; run(G, 1); assert.equal(f.y, y0, '站著：不動'); assert.ok(f.y0 - y0 < 0.15, '站上去那一下最多動一點點');
   run(G, 0.5, () => { G.setInput(a.id, BTN.J); G.setInput(b.id, 0); }); assert.ok(f.y > y0 - 0.05, '只有一個人跳：不升');
   run(G, 0.8, () => { G.setInput(a.id, 0); G.setInput(b.id, 0); });
   run(G, 0.6, (t) => { const j = t < 20 ? BTN.J : 0; G.setInput(a.id, j); G.setInput(b.id, j); }); assert.ok(f.y < y0 - 0.8, '兩個人一起跳：升上去 ' + (y0 - f.y).toFixed(2) + ' 格');
@@ -299,11 +299,12 @@ check('第八關（12/31 同心船）：大家和心燈都上船才開；浮木�
   run(G3, 2.2, (t) => G3.setInput(e.id, t % 40 < 20 ? BTN.J : 0)); assert.ok(G3.events.some((q) => q.k === 'knock' && q.why === 'bridge'), '經過低橋還在跳：撞到橋');
 });
 check('第九關（12/31 風口）：大風吹到沒被擋住的心燈就熄、全隊回路燈；前面有人或石頭擋著就沒事', () => {
-  const G = newGame(1, LV('wind')), p = G.players[0]; stand(p, 20, 12); p.lamp = true; G.lamp.holder = p.id; G.lamp.taken = true; G.windT = 3.4;
+  const WD = LEVELS[LV('wind')].wind, GS = WD.period - WD.gust;   // 1/1：風口加長（風的週期 5.5 秒）
+  const G = newGame(1, LV('wind')), p = G.players[0]; stand(p, 17, 12); p.lamp = true; G.lamp.holder = p.id; G.lamp.taken = true; G.windT = GS;
   run(G, 1.4); assert.ok(G.events.some((e) => e.k === 'lampout'), '沒人擋：燈熄了');
-  const G2 = newGame(2, LV('wind')), [a, b] = G2.players; stand(a, 20, 12); stand(b, 20.95, 12); a.lamp = true; G2.lamp.holder = a.id; G2.lamp.taken = true; G2.windT = 3.4;
-  run(G2, 1.4); assert.ok(!G2.events.some((e) => e.k === 'lampout'), '前面有人擋：燈沒事'); assert.ok(b.x < 20.6, '擋風的人被吹得往後退一點');
-  const G3 = newGame(1, LV('wind')), q = G3.players[0]; stand(q, 14.6, 12); q.lamp = true; G3.lamp.holder = q.id; G3.lamp.taken = true; G3.windT = 3.4;
+  const G2 = newGame(2, LV('wind')), [a, b] = G2.players; stand(a, 17, 12); stand(b, 17.95, 12); a.lamp = true; G2.lamp.holder = a.id; G2.lamp.taken = true; G2.windT = GS;
+  run(G2, 1.4); assert.ok(!G2.events.some((e) => e.k === 'lampout'), '前面有人擋：燈沒事'); assert.ok(b.x < 17.6, '擋風的人被吹得往後退一點');
+  const G3 = newGame(1, LV('wind')), q = G3.players[0]; stand(q, 13.6, 12); q.lamp = true; G3.lamp.holder = q.id; G3.lamp.taken = true; G3.windT = GS;
   run(G3, 1.4); assert.ok(!G3.events.some((e) => e.k === 'lampout'), '躲在石頭後面：燈沒事');
 });
 check('第十關（12/31 鐘樓）：鐘響以前要點亮下一盞路燈；鐘響了回到上一盞路燈', () => {
@@ -315,9 +316,9 @@ check('第十一關（12/31 薪火相傳）：碰火盆點亮自己的燈；點�
   const G = newGame(2, LV('fire')), [a, b] = G.players, L = G.L;
   stand(a, 3, 12); stand(b, 9, 12); run(G, 0.3); assert.ok(!a.lit && !b.lit, '還沒點');
   stand(a, L.fires[0].x + 0.5, 12); run(G, 0.1); assert.ok(a.lit, '碰火盆：點亮'); stand(b, a.x + a.w / 2 + 1.0, 12); run(G, 0.1); assert.ok(b.lit, '點亮的人碰到他：幫他點亮');
-  b.lit = false; G.camX = L.W - G.viewW / 2; stand(a, L.doorX - 0.3, 12); stand(b, L.doorX - 3, 12); run(G, 0.3); assert.equal(G.doorOpen, false, '還有人沒點亮：門不開');
+  b.lit = false; G.camX = L.W - G.viewW / 2; const fy = Math.max(...L.doorRows) + 1; stand(a, L.doorX - 0.3, fy); stand(b, L.doorX - 3, fy); run(G, 0.3); assert.equal(G.doorOpen, false, '還有人沒點亮：門不開');
   b.lit = true; run(G, 0.1); assert.equal(G.doorOpen, true, '全員點亮：門開');
-  const G2 = newGame(1, LV('fire')), q = G2.players[0]; stand(q, 30, 12); q.lit = true; G2.windT = 3.9; run(G2, 1.8); assert.equal(q.lit, false, '風吹到沒擋著的燈：熄了（不用全隊重來）'); assert.equal(G2.respawned || 0, 0);
+  const G2 = newGame(1, LV('fire')), q = G2.players[0]; stand(q, 46, 12); q.lit = true; G2.windT = 3.9; run(G2, 1.8); assert.equal(q.lit, false, '風吹到沒擋著的燈：熄了（不用全隊重來）'); assert.equal(G2.respawned || 0, 0);
 });
 check('傳燈：3 格內傳給夥伴；附近沒人時燈留在手上', () => {
   const G = newGame(2, 2), [a, b] = G.players;

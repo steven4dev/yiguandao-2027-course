@@ -59,7 +59,7 @@ export function createHelpers(G) {
       else { m.airT += 1 / 60; if (m.air.j > 0) { press(p, BTN.J); m.air.j -= 1 / 60; } const d = m.air.tx - cx(p); if (d > 0.08) press(p, BTN.R); else if (d < -0.08) press(p, BTN.L); return false; }
     }
     const d = tx - cx(p); if (Math.abs(d) <= tol) { m.stuck = 0; return true; }
-    if (!p.ground) { press(p, d > 0 ? BTN.R : BTN.L); return false; }
+    if (!p.ground) { if (!pitAhead(p, d > 0 ? 1 : -1, 0.2)) press(p, d > 0 ? BTN.R : BTN.L); return false; }   // 1/1：被撞得飛起來（不是自己要跳）：前面是水溝就不往那邊飄
     const dir = d > 0 ? 1 : -1;
     if (pitAhead(p, dir)) {
       if (!cross) return false;
@@ -68,6 +68,7 @@ export function createHelpers(G) {
       if (Math.abs(tx - cx(p)) < Math.abs(L.tx - cx(p)) - 0.6) return false;   // 目標在水溝這邊：不用跳
       const busy = (t) => G.players.some((q) => q !== p && ((Math.abs(cx(q) - t) < 0.9 && feet(q) > L.r - 3 && feet(q) < L.r + 0.5) || (q.bot && M(q).air && Math.abs(M(q).air.tx - t) < 0.9)));   // 落點有人（或有人正跳過去）
       const t = L.txs.find((x) => !busy(x)); if (t == null) return false;   // 落點都有人站著：等他走開
+      if (G.players.some((q) => q !== p && !q.bot && !q.ground && Math.abs(cx(q) - cx(p)) < 2.6)) return false;   // 1/1：你正跳在水溝上方：等你落地再跳（不會在半空撞到你，害你掉下去）
       if (G.players.some((q) => q !== p && Math.abs(cx(q) - cx(p)) < 0.85 && feet(q) <= p.y + 0.3 && feet(q) > p.y - 2.5 && (!q.ground || (q.ground.kind === 'player' && q.ground.ref === p)))) return false;   // 12/27 頭上有人（正要落下來、或站在它頭上）：先等，不然一跳就被壓回水溝
       m.air = { tx: t, j: L.rise > 0.5 ? 0.4 : 0.2 }; m.airT = 0; press(p, BTN.J | (dir > 0 ? BTN.R : BTN.L)); return false;
     }
@@ -88,6 +89,7 @@ export function createHelpers(G) {
   function follow(b, h) {
     { const L = G.L; if (G.doorOpen && L.doorX > 0 && cx(h) > L.doorX + 1 && b.x < L.doorX + 1.02 && cx(b) > L.doorX - 6) { nav(b, L.doorX + 1.5, { tol: 0.1, overPlayers: true }); if (b.x < L.doorX + 1.02 && b.ground && cx(b) > L.doorX + 0.6) press(b, BTN.R | BTN.J); return; } }   // 12/27 門開了、你進門了：它也整隻走進門裡（人多擠不下就跳到夥伴頭上）
     if (h.ground && h.ground.kind === 'player' && h.ground.ref === b) return;   // 你站在它頭上：不動
+    if (b.ground && b.ground.kind === 'player' && cx(b) > cx(h) && cx(b) - cx(h) < 2.5 && (h.btn & BTN.R) && feet(h) > feet(b) + 0.4) { press(b, BTN.R | BTN.J); return; }   // 1/1：它疊在夥伴頭上、擋在你前面（你拿著燈跳不過兩個人高）：往前跳下去讓路
     { // 它擋在你要走的路上：前面能走就往前讓，不能走（水溝、牆）就跳過你，退到你後面
       const m = M(b), f = h.face || 1, ahead = (cx(b) - cx(h)) * f > 0, dx = Math.abs(cx(b) - cx(h));
       if (!m.air && ahead && dx < 1.25 && h.idle < 0.2 && h.ground && b.ground && Math.abs(feet(h) - feet(b)) < 0.3 && h.btn & (f > 0 ? BTN.R : BTN.L)) {
@@ -203,9 +205,10 @@ export function createHelpers(G) {
     for (const [gk, need] of Object.entries(L.gateNeed || {})) {
       const gs = L.pgates.filter((g) => g.k === gk); if (!gs.length) continue;
       const gc = Math.min(...gs.map((g) => g.c)), kinds = [...need];
-      const behind = G.players.filter((q) => cx(q) < gc && cx(q) > gc - 9 && !q.pull), across = G.players.filter((q) => cx(q) > gc + 1.05 && cx(q) < gc + 12 && !q.pull);
+      const far = cx(h) >= gc + 12 && G.players.some((q) => q.bot && cx(q) < gc && cx(q) > gc - 9);   // 1/1：你已經走遠了、還有電腦關在門這邊：門後面的電腦回頭踩壓板
+      const behind = G.players.filter((q) => cx(q) < gc && cx(q) > gc - 9 && !q.pull), across = G.players.filter((q) => cx(q) > gc + 1.05 && cx(q) < gc + (far ? 60 : 12) && !q.pull && !(far && !q.bot));
       if (!behind.length) continue;
-      if (!(cx(h) > gc - 7 && cx(h) < gc + 12)) continue;
+      if (!(cx(h) > gc - 7 && (cx(h) < gc + 12 || far))) continue;
       if (G.players.some((q) => cx(q) < gc - 9)) continue;   // 還有人落在很後面：先等大家到門前
       const plate = (k, far) => L.plates.filter((z) => z.k === k && (far ? z.x > gc : z.x < gc && z.x > gc - 8)).sort((a, c) => (far ? a.x - c.x : c.x - a.x))[0];
       const roles = new Map(); let humanAsk = null;
@@ -325,7 +328,7 @@ export function createHelpers(G) {
     if (pan.ask) { ask(pan.ask.x, pan.ask.y, '站這裡'); if (speak) say(b, `秤盤一邊要 ${pan.K} 份重：你站那裡`, 1); }
     if (r.act === 'push') {
       const bx = r.box; if (cx(b) > bx.x + 0.2 || feet(b) < bx.y + bx.h - 0.3) { nav(b, bx.x - (feet(b) < bx.y + bx.h - 0.3 && cx(b) < bx.x ? 0.42 : 0.55), { tol: feet(b) < bx.y + bx.h - 0.3 && cx(b) < bx.x ? 0.04 : 0.15, overPlayers: true }); return true; }   // 在高處：走到箱子左邊那一格的正上方，掉下去
-      if (b.ground && Math.abs(feet(b) - (bx.y + bx.h)) < 0.3) press(b, BTN.R); else nav(b, bx.x - 0.45, { tol: 0.1 });
+      if (b.ground && Math.abs(feet(b) - (bx.y + bx.h)) < 0.3 && bx.x - (b.x + b.w) < 0.4) press(b, BTN.R); else nav(b, bx.x - 0.45, { tol: 0.1 });   // 1/1：離木箱還遠（中間可能有水溝）就照路走過去，貼著了才推
       if (speak && !pan.ask) say(b, '我把木箱推上秤盤', 1);
       return true;
     }
@@ -338,7 +341,7 @@ export function createHelpers(G) {
   }
   /* 吊台 */
   const riderOf = (q) => G.L.lifts.find((f) => cx(q) >= f.x && cx(q) <= f.x + f.w && feet(q) <= f.y + 0.1 && feet(q) >= f.y - 3.8 && !(q.ground && q.ground.kind === 'tile' && Math.abs(feet(q) - f.y) > 0.15)) || null;
-  const liftZone = (q) => { const fs = G.L.lifts; if (!fs.length) return false; if (riderOf(q)) return true; const x0 = Math.min(...fs.map((f) => f.x)), x1 = Math.max(...fs.map((f) => f.x + f.w)), y0 = Math.max(...fs.map((f) => f.y0)); return cx(q) > x0 - 5 && cx(q) < x1 + 0.6 && feet(q) > y0 - 4.5; };
+  const liftZone = (q, fs0) => { const fs = fs0 || G.L.lifts; if (!fs.length) return false; if (riderOf(q)) return true; const x0 = Math.min(...fs.map((f) => f.x)), x1 = Math.max(...fs.map((f) => f.x + f.w)), y0 = Math.max(...fs.map((f) => f.y0)); return cx(q) > x0 - 5 && cx(q) < x1 + 0.6 && feet(q) > y0 - 4.5; };
   const liftJ = new Map();   // 每座吊台：這一拍大家要不要一起跳、上一次跳的時間、倒數
   function liftPlan(h) {
     const L = G.L; if (!L.lifts.length) return;
@@ -353,19 +356,22 @@ export function createHelpers(G) {
         const hj = hr.some((q) => (q.btn & BTN.J) && !(q.prev & BTN.J) && q.ground) || hr.some((q) => !q.ground && q.vy < -5);
         if (hj && br.some((q) => q.ground)) { s.go = true; s.last = G.t; s.cnt = 0; continue; }
         if (allDown && !pending && G.t - s.last > 0.6) { s.cnt += 1 / 60; if (s.cnt >= 0.9) { s.go = true; s.last = G.t; s.cnt = 0; s.cue = G.t; } } else if (!allDown) s.cnt = 0;
-      } else if (allDown && !pending && G.t - s.last > 0.5 && feet(h) <= Math.min(...L.lifts.map((q) => q.y1)) + 0.05) { s.go = true; s.last = G.t; }   // 你已經上去了、只有電腦在上面：自己一起跳（你還在下面就等你）
+      } else if (allDown && !pending && G.t - s.last > 0.5 && feet(h) <= f.y1 + 0.05 && cx(h) > f.x - 1) { s.go = true; s.last = G.t; }   // 你已經上去了、只有電腦在上面：自己一起跳（你還在下面就等你）
     }
   }
   function liftDo(b, h) {
-    const L = G.L; if (!L.lifts.length) return false;
+    const L0 = G.L; if (!L0.lifts.length) return false;
+    const LS = L0.lifts.filter((f) => [b, h].some((q) => cx(q) > f.x - 6 && cx(q) < f.x + f.w + 2.5 && feet(q) <= f.y0 + 0.3 && feet(q) >= f.y1 - 0.3));   // 1/1：一關有好幾座吊台、分在不同地方：只看你們附近的那幾座
+    if (!LS.length) { M(b).liftF = null; return false; }
+    const L = { lifts: LS };
     const m = M(b), top = Math.min(...L.lifts.map((f) => f.y1)), atTop = (q) => feet(q) <= top + 0.05 && cx(q) > Math.min(...L.lifts.map((f) => f.x)) - 1 && !(riderOf(q) && !riderOf(q).top);
     if (m.ljt > 0) { m.ljt -= 1 / 60; press(b, BTN.J); return true; }   // 跳的時候按住跳鍵（跳滿）
-    { const on = riderOf(b); if (on && on.top && !atTop(h) && liftZone(h) && b.ground) { nav(b, on.x + on.w + 1.2, { tol: 0.3 }); say(b, '我下吊台，讓它降下去接你', 1); return true; } }   // 你還在下面、它在升到頂的吊台上：走下吊台，吊台才會降下去
-    if (atTop(b) || !liftZone(b)) { m.liftF = null; return false; }
+    { const on = riderOf(b); if (on && on.top && !atTop(h) && liftZone(h, LS) && b.ground) { nav(b, on.x + on.w + 1.2, { tol: 0.3 }); say(b, '我下吊台，讓它降下去接你', 1); return true; } }   // 你還在下面、它在升到頂的吊台上：走下吊台，吊台才會降下去
+    if (atTop(b) || !liftZone(b, LS)) { m.liftF = null; return false; }
     const mine = riderOf(b), down = (f) => Math.abs(f.y - f.y0) < 0.3, cnt = (f) => G.players.filter((q) => q !== b && riderOf(q) === f).length;
     let f = null, hl = null;
     if (atTop(h)) f = mine && !mine.top && (m.liftF === mine || !down(mine)) ? mine : L.lifts.filter(down).sort((a, c) => Math.abs(cx(b) - a.x - a.w / 2) - Math.abs(cx(b) - c.x - c.w / 2))[0] || null;   // 你已經上去了：自己找一座在下面的吊台坐上去
-    else if (liftZone(h)) {
+    else if (liftZone(h, LS)) {
       const best = L.lifts.filter(down).sort((a, c) => c.x - a.x)[0], hr = riderOf(h);   // 你和燈坐最裡面那座（貼著高台的那座，上去就走得到門口）
       const hs = liftJ.get('h') || { f: null, t: 0 }; liftJ.set('h', hs); if (hr !== hs.f) { hs.f = hr; hs.t = G.t; } const settled = hr && h.ground && G.t - hs.t > 2.5;   // 你在另一座吊台上站了 2.5 秒：就照你站的那座來，不一直叫你換
       hl = hr && (!best || hr === best || !down(hr) || cnt(best) >= best.w || settled) ? hr : (L.lifts.some((q) => cx(h) > q.x - 3 && down(q)) ? best : null);
@@ -376,7 +382,7 @@ export function createHelpers(G) {
       const o = L.lifts.find((q) => q !== f && down(q) && cnt(q) < q.w); if (o) f = o; else { nav(b, f.x - 1.2, { tol: 0.3 }); return true; }
     }
     if (!f) {   // 沒有在下面的吊台：站在不會被吊台壓到的地方等
-      liftAside(b); return true;
+      liftAside(b, LS); return true;
     }
     m.liftF = f;
     if (mine === f && b.ground && !f.top) {   // 在要坐的吊台上：站好，大家一起跳
@@ -398,7 +404,7 @@ export function createHelpers(G) {
     }
     if (!down(f) && mine !== f) {   // 吊台在上面：在旁邊等它下來（不站在吊台底下）
       if (f !== hl) say(b, '等吊台下來', 1);
-      liftAside(b); return true;
+      liftAside(b, LS); return true;
     }
     const used = G.players.filter((q) => q !== b && riderOf(q) === f).map((q) => cx(q));
     let slot = null; for (let k = f.w - 1; k >= 0; k--) { const x = f.x + 0.5 + k; if (f === hl && k === f.w - 1 && riderOf(h) !== f) continue; if (!used.some((u) => Math.abs(u - x) < 0.75)) { slot = x; break; } }   // 從裡面往外站（最裡面那格留給你），後面來的才不會被前面的擋住
@@ -407,8 +413,8 @@ export function createHelpers(G) {
     if (f === hl && speakLift(b, f) && (riderOf(h) !== f || cx(h) < f.x + f.w - 0.9)) { ask(f.x + f.w - 0.5, f.y - 1, '站這裡'); say(b, riderOf(h) && riderOf(h) !== f ? '站到裡面那座吊台' : '站上吊台，我們一起跳', 1); }   // 請你站到吊台最裡面，大家才站得下
     return true;
   }
-  function liftAside(b) {   // 站到不會被吊台壓到、腳下有地、不是牆的地方等
-    const L = G.L, fr = Math.round(feet(b)), under = (x) => L.lifts.some((q) => x > q.x - 0.45 && x < q.x + q.w + 0.45);
+  function liftAside(b, LS) {   // 站到不會被吊台壓到、腳下有地、不是牆的地方等
+    const L = { lifts: LS || G.L.lifts }, fr = Math.round(feet(b)), under = (x) => L.lifts.some((q) => x > q.x - 0.45 && x < q.x + q.w + 0.45);
     if (!under(cx(b))) return;
     const lo = Math.min(...L.lifts.map((q) => q.x)), hi = Math.max(...L.lifts.map((q) => q.x + q.w));
     const xs = []; for (let c = Math.floor(Math.min(...L.lifts.map((q) => q.x))) - 3; c <= Math.max(...L.lifts.map((q) => q.x + q.w)) + 1; c++) if (!under(c + 0.5) && G.solidAt(c, fr) && !G.solidAt(c, fr - 1) && !(c + 0.5 > lo && c + 0.5 < hi)) xs.push(c + 0.5);   // 兩座吊台中間那一格不站（會擋住要換吊台的人）
@@ -428,10 +434,13 @@ export function createHelpers(G) {
   /* 風口：拿燈的人（第十一關：點亮的你）前面要有人擋 */
   function windDo(b, h) {
     const L = G.L, Wd = L.def.wind; if (!Wd) return false;
+    if (!b.ground && M(b).air) { nav(b, M(b).air.tx, { tol: 0.06 }); return true; }   // 1/1：跳到一半（跳過水溝）：照原本的落點跳完，不會停在半空掉下去
     const P = L.def.ownLamps ? (h.lit ? h : null) : (G.players.find((q) => q.lamp) || null), g0 = G.gust || {};
     if (!P || P === b) { if (g0.on && cx(b) >= Wd.x0 - 1 && cx(b) <= Wd.x1 && !G.isSheltered(b) && b.ground) { if (!pitAhead(b, 1, 0.35)) press(b, BTN.R); return true; } return false; }   // 沒有要護的燈：風吹的時候頂著風站好
     if (cx(P) < Wd.x0 - 3 || cx(P) > Wd.x1 + 0.5 || Math.abs(feet(P) - feet(b)) > 2) return false;
     const g = G.gust || {}, soon = g.warn || g.on || (g.until != null && g.until < 1.0);
+    if (M(b).job && M(b).job.k === 'plate') return false;   // 1/1 風口的壓板門：踩著壓板的那隻照壓板門的分工（壓板旁邊有石頭擋風）
+    if (!soon && L.pgates.some((q) => Math.abs(cx(P) - q.c) < 7 && Math.abs(feet(P) - (q.r + 1)) < 3)) return false;   // 沒風、你在壓板門旁邊：先照壓板門的分工
     const team = bots().filter((q) => q !== P && Math.abs(feet(q) - feet(P)) < 1.5 && cx(q) > cx(P) - 6 && cx(q) < cx(P) + 5 && (!L.def.ownLamps || q.lit));
     const rockSafe = (() => { const r0 = Math.floor(P.y + 0.2), r1 = Math.floor(P.y + P.h - 0.2), c0 = Math.floor(P.x + P.w + 0.02), c1 = Math.floor(P.x + P.w + 0.95); for (let c = c0; c <= c1; c++) for (let r = r0; r <= r1; r++) if (G.solidAt(c, r)) return true; return false; })();
     const shield = rockSafe ? null : [...team].sort((a, c) => Math.abs(cx(a) - cx(P) - 0.95) - Math.abs(cx(c) - cx(P) - 0.95))[0];
@@ -441,7 +450,7 @@ export function createHelpers(G) {
       if (soon) { if (Math.abs(cx(b) - tx) > 0.08) nav(b, tx, { tol: 0.06, overPlayers: true }); const inFront = cx(b) > cx(P) && cx(b) - cx(P) < 1.4; say(b, inFront ? (g.on ? '我擋著，別動' : '風要來了，躲在我後面') : '風要來了，躲到石頭後面', 0.6); return true; }
       if (cx(b) < cx(P) && Math.abs(cx(b) - cx(P)) < 1.5 && P.idle < 0.3) { nav(b, tx, { tol: 0.2, overPlayers: true }); return true; }   // 沒風：走在你前面一點點，風一來就擋得住
       const d = tx - cx(b); if (d > 0.25 || (d < -0.6 && P.idle > 0.5)) { nav(b, tx, { tol: 0.25, overPlayers: true }); return true; }
-      if (P.btn & BTN.R) press(b, BTN.R);
+      if (P.btn & BTN.R) { if (pitAhead(b, 1, 0.3)) nav(b, cx(b) + 3, { tol: 0.2 }); else press(b, BTN.R); }   // 1/1：跟著你往前走，前面是水溝就跳過去（不會直接走下水）
       return true;
     }
     const k = behind.indexOf(b);
@@ -449,6 +458,7 @@ export function createHelpers(G) {
       let tx = cx(P) - 0.95 * (k + 1); while (tx > cx(P) - 8 && (() => { const c = Math.floor(tx), fr = Math.round(feet(P)); for (let r = fr; r < G.L.H; r++) if (G.solidAt(c, r)) return false; return true; })()) tx -= 0.95;   // 那一格是水溝：再往後一格
       if (rockSafe && b === behind[0] && !(b.sayT > 0)) say(b, '石頭擋著，別動', 0.6);
       if (Math.abs(cx(b) - tx) > 0.1) nav(b, tx, { tol: 0.08, overPlayers: false }); else if (g.on && !G.isSheltered(b) && !pitAhead(b, 1, 0.35)) press(b, BTN.R);
+      if (g.on && b.ground && !G.isSheltered(b) && pitAhead(b, -1, 0.35) && !pitAhead(b, 1, 0.35)) press(b, BTN.R);   // 1/1：隔著水溝、背後就是水：風吹的時候頂著風（不會被吹下水）
       return true;
     }
     if (g.on && cx(b) >= Wd.x0 - 1 && cx(b) <= Wd.x1 && !G.isSheltered(b) && b.ground) { if (!pitAhead(b, 1, 0.35)) press(b, BTN.R); else if (pitAhead(b, -1, 0.3)) press(b, BTN.R); return true; }   // 風吹的時候頂著風站好（不跳、不被吹進後面的水溝）
@@ -466,13 +476,16 @@ export function createHelpers(G) {
     const lights = [...G.players.filter((q) => q !== b && q.lit).map((q) => ({ x: cx(q), y: feet(q), q })), ...[...L.fires.map((f) => ({ x: f.x + 0.5, y: f.y + 1 })), ...L.checks.filter((c) => c.lit).map((c) => ({ x: c.x + 0.5, y: c.y + 1 }))].filter((t) => Math.abs(t.x - cx(b)) < 3 || !G.players.some((q) => q !== b && q.lit))];   // 有點亮的夥伴就去找夥伴（不要往回走去找很遠的路燈）
     if (!b.lit) {
       const t = lights.sort((a, c) => Math.abs(a.x - cx(b)) + Math.abs(a.y - feet(b)) * 2 - Math.abs(c.x - cx(b)) - Math.abs(c.y - feet(b)) * 2)[0];
-      if (!t) return false; nav(b, t.x, { tol: 0.3, overPlayers: true }); const st0 = b.ground && Math.abs(b.x - M(b).lastX) < 0.004; M(b).fwT = st0 ? (M(b).fwT || 0) + 1 / 60 : 0;
+      if (!t) return false;
+      { const g = G.gust, Wd = L.def.wind, d = t.x > cx(b) ? 1 : -1; if (g && Wd && (g.warn || g.on || g.until < 0.9) && cx(b) >= Wd.x0 - 2 && cx(b) <= Wd.x1 && pitAhead(b, d, 0.6)) { if (g.on && b.ground && !G.isSheltered(b) && !pitAhead(b, 1, 0.35)) press(b, BTN.R); return true; } }   // 1/1：燈熄了要回去點，可是風要來了、前面是水溝：先站好等風過
+      nav(b, t.x, { tol: 0.3, overPlayers: true }); const st0 = b.ground && Math.abs(b.x - M(b).lastX) < 0.004; M(b).fwT = st0 ? (M(b).fwT || 0) + 1 / 60 : 0;
       if (t.q && !t.q.bot && Math.abs(t.x - cx(b)) > 2) say(b, M(b).fwT > 0.8 ? '我的燈熄了，回來幫我點' : '我的燈熄了，等我一下', 1); return true;
     }
     if (!h.lit) { nav(b, cx(h), { tol: 0.3, overPlayers: true }); say(b, '我來幫你點燈', 1); return true; }
     return false;
   }
   function assist(b, h) {
+    { const g = G.gust, Wd = G.L.def.wind; if (g && g.on && Wd && b.ground && cx(b) >= Wd.x0 - 1 && cx(b) <= Wd.x1 && !G.isSheltered(b) && pitAhead(b, -1, 0.35) && !pitAhead(b, 1, 0.35)) { press(b, BTN.R); return true; } }   // 1/1：風吹的時候背後就是水溝：先頂著風站好（不管在忙什麼，都不會被吹下水）
     if (fireDo(b, h)) return true;
     if (darkDo(b, h)) return true;
     if (boatDo(b, h)) return true;
@@ -542,6 +555,8 @@ export function createHelpers(G) {
       }
     }
     if (m.jobDone && !L.pgates.some((g) => g.k === m.jobDone && cx(h) < g.c + 2)) m.jobDone = null;
+    if (m.jobDone && m.jobDone === m.jdK && G.t - m.jdT > 4) m.jobDone = null;   // 1/1：你走回頭又回來（猶豫的新手）：過 4 秒它又會幫你踩壓板
+    if (m.jobDone !== m.jdK) { m.jdK = m.jobDone; m.jdT = G.t; }
     // 繩梯：你在繩梯旁邊、繩梯還沒放下來：它去踩壓板；你爬上去之後它才離開
     if (L.ladderPlate.length) {
       const z = L.ladderPlate[0], top = Math.min(...L.ladder.map((q) => q.r));
