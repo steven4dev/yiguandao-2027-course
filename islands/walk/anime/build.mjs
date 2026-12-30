@@ -17,7 +17,7 @@ patch('標題', '<title>全真群島・搭船走走看（打樣）</title>', '<t
 patch('載入', "import { makeDragon } from './dragon.js';", `import { makeDragon } from './dragon.js';\nimport { createAnime } from './walk/anime/anime.js?v=${VER}';`);
 // 木橋接在哪一邊：新的群島有 ROADS 表，舊的只有走路頁記下來的兩頭
 const BR = /\nconst ROADS = \[/.test(out) ? 'roads: ROADS, bridges: []' : 'roads: null, bridges: WALK_BRIDGES';
-patch('開場', '\nWALK = createWalk({', '\nconst ANIME = createAnime({ THREE, scene, mesh, hexEdge, fcIsl, dockIsl, gateIsl, islands, ROUTE_DIR, ' + BR + ', addObst, obstOf, canvasTex, mergeGeometries, sun, reduceMotion, islandsNight: () => nightT, islandsWarm: () => warmT });\nANIME.plant();\nWALK = createWalk({');
+patch('開場', '\nWALK = createWalk({', '\nconst ANIME = createAnime({ THREE, scene, mesh, hexEdge, fcIsl, dockIsl, gateIsl, islands, ROUTE_DIR, ' + BR + ', addObst, obstOf, canvasTex, mergeGeometries, sun, reduceMotion, islandsNight: () => nightT, islandsWarm: () => warmT });\nANIME.plant();\nWALK = createWalk({ allIsles: true, roads: ROADS, edgeAt, kintoCloud: () => kinto.userData.cloud.clone(),');
 patch('種草', '\n});\ntick();\n', '\n});\nANIME.live(WALK);\ntick();\n');
 // 頁面把不會動的零件合併成一塊時：換過材質的零件要留住自己的兩份資料，而且不管原本什麼顏色都併在一起
 patch('合併前', '\n    clearInterval(timer);\n', '\n    clearInterval(timer); ANIME.dressAll();\n');
