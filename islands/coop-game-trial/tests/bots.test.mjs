@@ -2,7 +2,7 @@
    執行：node islands/coop-game/tests/bots.test.mjs
    12/25 起電腦夥伴只聽指揮（跟我來／站這裡／接燈），不會自己解題。
    「真人」用 solo.mjs 的指揮法玩：給燈、叫它站好當墊腳或踩壓板、叫它跟上來。
-   檢查 1 個真人＋1 隻、2 隻電腦，六關都過得去；也檢查三個指揮鍵各自做對的事。 */
+   檢查 1 個真人＋1 隻、2 隻電腦，十一關都過得去；也檢查三個指揮鍵各自做對的事。 */
 import assert from 'node:assert/strict';
 import { createGame, LEVELS, BTN } from '../coop.js';
 import { createHelpers } from '../bot.js';
@@ -35,9 +35,9 @@ check('你站著不動：它待在你旁邊，不會自己跑走', () => {
   const { G, H, b } = setup(0); tick(G, H, 600);
   assert.equal(G.ladderOn, false); assert.ok(b.x < 9, '它不會自己跑去過水溝：' + b.x.toFixed(1));
 });
-/* 12/27 Steven：「電腦很笨無法合作耶」。協調者：用「一個不按任何指揮鍵的新手」六關逐關走完 */
+/* 12/27 Steven：「電腦很笨無法合作耶」。協調者：用「一個不按任何指揮鍵的新手」每一關逐關走完 */
 const { runNewbie } = await import('./newbie.mjs');
-for (const nb of [1, 2, 3]) check(`12/27 不按指揮鍵的新手＋${nb} 隻電腦：六關都過，卡住不超過 2 次、等電腦不超過 10 秒、不掉下去`, () => {
+for (const nb of [1, 2, 3]) check(`12/27 不按指揮鍵的新手＋${nb} 隻電腦：每一關都過，卡住不超過 2 次、等電腦不超過 10 秒、不掉下去`, () => {
   const res = [];
   for (let lv = 0; lv < LEVELS.length; lv++) {
     const r = runNewbie(lv, nb, 120); res.push(`${lv + 1}關 ${r.ok ? Math.round(r.sec) + '秒' : '沒過'} 卡${r.stuck} 等${Math.round(r.waitBot)}秒`);
@@ -46,7 +46,7 @@ for (const nb of [1, 2, 3]) check(`12/27 不按指揮鍵的新手＋${nb} 隻電
   console.log('   ', res.join('、'));
 });
 /* 12/27 協調者：「猶豫的新手」（每 1～5 秒換狀態：七成照新手走，其他發呆、往左走、亂跳），配 1、2、3 隻，每關 6 個固定種子都要過 */
-for (const nb of [1, 2, 3]) check(`12/27 猶豫的新手＋${nb} 隻電腦：六關 × 6 個種子都過（240 秒內）`, () => {
+for (const nb of [1, 2, 3]) check(`12/27 猶豫的新手＋${nb} 隻電腦：每一關 × 6 個種子都過（240 秒內）`, () => {
   const res = [];
   for (let lv = 0; lv < LEVELS.length; lv++) {
     const ts = [];
@@ -91,7 +91,7 @@ check('12/26 跟得上就不喊：你在平地上走走停停（13 走到 19 格
   assert.ok(h.x > 18 && G.deaths === 0, '你要真的走到 19 格：' + h.x.toFixed(2) + ' 摔' + G.deaths);
   assert.equal(said, 0, '跟得上的時候不要喊'); assert.ok(maxGap < 2.4, '每次你停下來它都在你旁邊：最遠 ' + maxGap.toFixed(2));
 });
-/* 12/26 協調者驗收：「站這裡」當墊腳，你爬上去走開，它一句話也不說。六關都跑一次「先站這裡、再走開」 */
+/* 12/26 協調者驗收：「站這裡」當墊腳，你爬上去走開，它一句話也不說。每一關都跑一次「先站這裡、再走開」 */
 const STAY = [   // 每關：它站的位置、你走開去的位置（x, 腳下那一格的 y）
   [0, 16.2, [21.6, 9]], [1, 4.2, [10.6, 12]], [2, 6.2, [24.6, 4]], [3, 5.2, [16.6, 12]], [4, 3.2, [12.6, 12]], [5, 5.2, [8.6, 12]],
 ];

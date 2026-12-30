@@ -8,7 +8,7 @@ export function crew(G, B) {
   const m = B.crew || (B.crew = {});
   if (m.G !== G || m.level !== G.level || m.n !== G.players.length) {
     m.G = G; m.level = G.level; m.n = G.players.length; m.st = {};
-    G.players.forEach((p, i) => { p.bot = i > 0; }); if (!G.hints) G.hints = {};
+    G.players.forEach((p, i) => { p.bot = i > 0; }); G.hints = {}; G.botAsk = null;   // 換了一組新的電腦夥伴：上一關留下的話先清掉
     G.startLevel(G.level); G.events.length = 0;   // 主畫面上電腦夥伴是加入時就標好的：出發點電腦排在後面、你在前面
     m.H = createHelpers(G);
   }

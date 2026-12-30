@@ -1,5 +1,5 @@
 // 穿模檢查（12/24 建築與物理顧問，比照心魔島「人不能穿過石頭」的規則）：
-// 模擬四種玩家組合把五關各玩幾次，每一格畫面都檢查人偶有沒有陷進石牆、關著的門、柵門、大石頭超過 0.08 格。
+// 模擬四種玩家組合把每一關各玩幾次，每一格畫面都檢查人偶有沒有陷進石牆、關著的門、柵門、大石頭超過 0.08 格。
 process.env.COOP_NOAUTO = '1'; process.env.EVERY = '1';
 const { LEVELS } = await import('../coop.js');
 const H = await import('./humans.mjs');

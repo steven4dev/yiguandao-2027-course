@@ -311,7 +311,8 @@ export function createHelpers(G) {
     }
     const free = bs.filter((q) => !roles.has(q));
     const take = (arr, need, side) => { for (let k = 0; k < need && arr.length; k++) { const carry = (p) => (G.players.some((o) => o.ground && o.ground.ref === p) ? 30 : 0);   // 頭上有人的別叫他走遠
-      const q = [...free].filter((p) => !roles.has(p)).sort((a, c) => Math.min(...arr.map((x) => Math.abs(cx(a) - x))) + carry(a) - Math.min(...arr.map((x) => Math.abs(cx(c) - x))) - carry(c))[0]; if (!q) return; const x = [...arr].sort((a, c) => Math.abs(a - cx(q)) - Math.abs(c - cx(q)))[0]; arr.splice(arr.indexOf(x), 1); roles.set(q, { act: 'pan', x, side }); } };
+      const key = (p) => (side === 'R' ? -cx(p) : cx(p)) + carry(p);   // 右邊的秤盤找最右邊的電腦、左邊找最左邊的（大家不用互相穿過去）
+      const q = [...free].filter((p) => !roles.has(p)).sort((a, c) => key(a) - key(c))[0]; if (!q) return; const x = [...arr].sort((a, c) => Math.abs(a - cx(q)) - Math.abs(c - cx(q)))[0]; arr.splice(arr.indexOf(x), 1); roles.set(q, { act: 'pan', x, side }); } };
     take(needL >= needR ? sL : sR, needL >= needR ? needL : needR, needL >= needR ? 'L' : 'R'); take(needL >= needR ? sR : sL, needL >= needR ? needR : needL, needL >= needR ? 'R' : 'L');
     const mid = (Math.max(...L.panL.map((z) => z.x)) + 1 + Math.min(...L.panR.map((z) => z.x))) / 2;
     for (const q of free) if (!roles.has(q)) roles.set(q, { act: 'wait', x: mid });
@@ -366,7 +367,8 @@ export function createHelpers(G) {
     if (atTop(h)) f = mine && !mine.top && (m.liftF === mine || !down(mine)) ? mine : L.lifts.filter(down).sort((a, c) => Math.abs(cx(b) - a.x - a.w / 2) - Math.abs(cx(b) - c.x - c.w / 2))[0] || null;   // 你已經上去了：自己找一座在下面的吊台坐上去
     else if (liftZone(h)) {
       const best = L.lifts.filter(down).sort((a, c) => c.x - a.x)[0], hr = riderOf(h);   // 你和燈坐最裡面那座（貼著高台的那座，上去就走得到門口）
-      hl = hr && (!best || hr === best || !down(hr) || cnt(best) >= best.w) ? hr : (L.lifts.some((q) => cx(h) > q.x - 3 && down(q)) ? best : null);
+      const hs = liftJ.get('h') || { f: null, t: 0 }; liftJ.set('h', hs); if (hr !== hs.f) { hs.f = hr; hs.t = G.t; } const settled = hr && h.ground && G.t - hs.t > 2.5;   // 你在另一座吊台上站了 2.5 秒：就照你站的那座來，不一直叫你換
+      hl = hr && (!best || hr === best || !down(hr) || cnt(best) >= best.w || settled) ? hr : (L.lifts.some((q) => cx(h) > q.x - 3 && down(q)) ? best : null);
       if (!hl) { m.liftF = null; return false; }
       f = m.liftF && mine === m.liftF && !mine.top ? mine : cnt(hl) < hl.w ? hl : L.lifts.find((q) => q !== hl && cnt(q) < q.w && down(q)) || hl;
     } else { m.liftF = null; return false; }
@@ -408,7 +410,8 @@ export function createHelpers(G) {
   function liftAside(b) {   // 站到不會被吊台壓到、腳下有地、不是牆的地方等
     const L = G.L, fr = Math.round(feet(b)), under = (x) => L.lifts.some((q) => x > q.x - 0.45 && x < q.x + q.w + 0.45);
     if (!under(cx(b))) return;
-    const xs = []; for (let c = Math.floor(Math.min(...L.lifts.map((q) => q.x))) - 3; c <= Math.max(...L.lifts.map((q) => q.x + q.w)) + 1; c++) if (!under(c + 0.5) && G.solidAt(c, fr) && !G.solidAt(c, fr - 1)) xs.push(c + 0.5);
+    const lo = Math.min(...L.lifts.map((q) => q.x)), hi = Math.max(...L.lifts.map((q) => q.x + q.w));
+    const xs = []; for (let c = Math.floor(Math.min(...L.lifts.map((q) => q.x))) - 3; c <= Math.max(...L.lifts.map((q) => q.x + q.w)) + 1; c++) if (!under(c + 0.5) && G.solidAt(c, fr) && !G.solidAt(c, fr - 1) && !(c + 0.5 > lo && c + 0.5 < hi)) xs.push(c + 0.5);   // 兩座吊台中間那一格不站（會擋住要換吊台的人）
     const x = xs.sort((a, c) => Math.abs(a - cx(b)) - Math.abs(c - cx(b)))[0]; if (x != null) nav(b, x, { tol: 0.2 });
   }
   const speakLift = (b, f) => bots().filter((q) => riderOf(q) === f || (Math.abs(cx(q) - f.x - f.w / 2) < 4))[0] === b;

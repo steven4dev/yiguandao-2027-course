@@ -231,8 +231,13 @@ function drawGate(L, t) {
   if (!G.gateOpen && G.balT > 0) { cx.fillStyle = '#fff8ea'; roundRect(mx - TS, my - TS * 1.1, TS * 2, TS * 0.3, 6); cx.fill(); cx.fillStyle = '#e8a93a'; roundRect(mx - TS, my - TS * 1.1, TS * 2 * Math.min(1, G.balT / BAL_HOLD), TS * 0.3, 6); cx.fill(); }
 }
 function drawBoulders(L) {
+  // 12/31 簡易畫面也畫得出新機關：暗夜木板（照得到才畫）、吊台、火盆
+  for (const k of L.planks || []) { if (!(L.plankOn && L.plankOn.has(k.c * 1000 + k.r))) continue; cx.fillStyle = '#b8864e'; cx.fillRect(sx(k.c), k.r * TS, TS, TS * 0.22); }
+  for (const f of L.lifts || []) { cx.fillStyle = '#c99a5e'; cx.fillRect(sx(f.x), f.y * TS, f.w * TS, f.h * TS); cx.strokeStyle = '#d8c39a'; cx.lineWidth = Math.max(1, TS * 0.04); cx.beginPath(); for (const ex of [0.25, f.w - 0.25]) { cx.moveTo(sx(f.x + ex), f.y * TS); cx.lineTo(sx(f.x + ex), (f.y1 - 1.6) * TS); } cx.stroke(); }
+  for (const F of L.fires || []) { cx.fillStyle = '#b8742e'; cx.fillRect(sx(F.x + 0.2), (F.y + 0.6) * TS, TS * 0.6, TS * 0.4); cx.fillStyle = '#ffb23a'; cx.beginPath(); cx.moveTo(sx(F.x + 0.5), (F.y - 0.1) * TS); cx.lineTo(sx(F.x + 0.78), (F.y + 0.6) * TS); cx.lineTo(sx(F.x + 0.22), (F.y + 0.6) * TS); cx.fill(); }
   for (const b of L.boulders) {
     const x = sx(b.x), y = b.y * TS, w = b.w * TS, h = b.h * TS;
+    if (b.box) { cx.fillStyle = '#c8925a'; cx.fillRect(x, y, w, h); cx.strokeStyle = '#7a4a26'; cx.lineWidth = Math.max(2, TS * 0.08); cx.strokeRect(x + 2, y + 2, w - 4, h - 4); cx.beginPath(); cx.moveTo(x + 3, y + h - 3); cx.lineTo(x + w - 3, y + 3); cx.stroke(); continue; }
     cx.fillStyle = '#5a5148'; roundRect(x, y, w, h, TS * 0.62); cx.fill(); { const bgr = cx.createRadialGradient(x + w * 0.35, y + h * 0.3, TS * 0.1, x + w * 0.5, y + h * 0.5, w * 0.7); bgr.addColorStop(0, '#c9c2b4'); bgr.addColorStop(1, '#8a8276'); cx.fillStyle = bgr; } roundRect(x + 3, y + 3, w - 6, h - 6, TS * 0.58); cx.fill();
     cx.strokeStyle = 'rgba(60,50,40,0.5)'; cx.lineWidth = Math.max(1, TS * 0.03); cx.beginPath(); cx.moveTo(x + w * 0.6, y + h * 0.2); cx.lineTo(x + w * 0.66, y + h * 0.48); cx.lineTo(x + w * 0.58, y + h * 0.7); cx.stroke();
     cx.fillStyle = '#a9a69e'; cx.beginPath(); cx.ellipse(x + w * 0.38, y + h * 0.35, w * 0.22, h * 0.14, -0.4, 0, 7); cx.fill();

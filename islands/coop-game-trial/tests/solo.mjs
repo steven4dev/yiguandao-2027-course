@@ -128,6 +128,7 @@ function lampFirst(G, B, h) {
   return true;
 }
 
+const { newbie } = await import('./newbie.mjs'); const NEWB = (G, B, H, h, b, st) => { if (!G.hints) G.hints = {}; newbie(G, B, h, st); }, NEWK = new Set(['balance', 'dark', 'lift', 'boat', 'wind', 'bell', 'fire']);   // 12/31 改過、新做的關卡
 export function runSolo(level, nb = 1, maxSec = 240, trace) {
   const G = createGame({ viewW: 24.9 });
   G.addPlayer('h1', '#fff');
@@ -138,7 +139,7 @@ export function runSolo(level, nb = 1, maxSec = 240, trace) {
   for (let t = 0; t < maxSec / DT; t++) {
     const h = G.players.find((p) => p.id === 'h1'), bs = G.players.filter((p) => p.bot), b = bs.find((p) => p.lamp) || [...bs].sort((a, c) => Math.abs(cx(a) - cx(h)) - Math.abs(cx(c) - cx(h)))[0];   // b：拿著燈的電腦，不然就是最近的
     if ((G.respawned || 0) !== seen) { seen = G.respawned; for (const k of Object.keys(st)) delete st[k]; H.command('follow', 'h1'); }   // 全隊重來：從這一段重新開始
-    B.begin(); SOLO[key](G, B, H, h, b, st, bs); B.end(); H.step(DT); G.step(DT);
+    B.begin(); (NEWK.has(key) ? NEWB : SOLO[key])(G, B, H, h, b, st, bs); B.end(); H.step(DT); G.step(DT);   // 12/31 第五～十一關：電腦夥伴自己合作，真人照畫面提示玩（tests/newbie.mjs）
     if (trace && t % 30 === 0) trace(G, t, st);
     if (G.phase !== 'play') return { ok: true, sec: t * DT, G };
   }

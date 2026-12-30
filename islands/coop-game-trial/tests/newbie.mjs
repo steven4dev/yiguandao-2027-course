@@ -33,6 +33,10 @@ export function newbie(G, B, h, st) {
   const onLift = (f) => cx(h) >= f.x && cx(h) <= f.x + f.w && feet(h) <= f.y + 0.1 && feet(h) >= f.y - 3.8 && !(h.ground && h.ground.kind === 'tile' && Math.abs(feet(h) - f.y) > 0.15);
   const lf = L.lifts.find(onLift);
   const blockedL = h.ground && Math.abs(h.x - B.M(h).lastX) < 0.002; if (lf && !lf.top) st.onLT = (st.onLT || 0) + DT; else st.onLT = 0;
+  if (lf && !lf.top && lf.y < lf.y0 - 0.2 && h.ground) {   // 吊台升到一半，旁邊的高台已經一步跳得上去：直接走上去（真人看得到）
+    const c = lf.x + lf.w; let r = 1; while (r < L.H && !G.solidAt(c, r)) r++;
+    if (r < L.H && r >= feet(h) - 1.2 && r <= feet(h) + 0.3 && !G.solidAt(c, r - 1)) { st.act = 'offlift'; smart(G, B, h, 1); return; }
+  }
   if (lf && !lf.top && (blockedL || st.onLT > 1.5 || lf.y < lf.y0 - 0.2 || /一起跳|站到裡面/.test(said) || G.botAsk)) {   // 站在吊台上（走到底了）：聽口令一起跳；只有自己在上面就自己跳
     st.act = 'lift';
     if (G.botAsk && L.lifts.some((f) => G.botAsk.x >= f.x && G.botAsk.x <= f.x + f.w) && Math.abs(G.botAsk.x - cx(h)) > 0.3 && h.ground) { walk(G, B, h, G.botAsk.x, 0.25); return; }   // 它指吊台上的位置：走過去站
@@ -105,7 +109,7 @@ export function runNewbie(level, nb = 1, maxSec = 240, trace, seed = 0) {
   for (let t = 0; t < maxSec / DT; t++) {
     const h = G.players.find((p) => p.id === 'h1');
     B.begin(); if (R) hesitant(G, B, h, st, R); else newbie(G, B, h, st); B.end(); H.step(DT); G.step(DT);
-    if (['waitlamp', 'ask', 'give'].includes(st.act) || (st.act === 'walk' && Math.abs(h.x - B.M(h).lastX) < 0.002 && h.ground)) waitBot += DT;
+    if (['waitlamp', 'give'].includes(st.act) || (['walk', 'ask'].includes(st.act) && Math.abs(h.x - B.M(h).lastX) < 0.002 && h.ground)) waitBot += DT;   // 12/31：照著「站這裡」走過去的時候不算在等電腦（站著不動才算）
     if (cx(h) > maxX + 0.5) { maxX = cx(h); lastProg = t; } else if ((t - lastProg) * DT > 6) { stuck++; lastProg = t; }
     if (trace && (t === 0 || t % (process.env.EVERY ? +process.env.EVERY : 30) === 0)) trace(G, t, st);
     if (G.phase !== 'play') return { ok: true, sec: t * DT, stuck, waitBot, deaths: G.deaths };

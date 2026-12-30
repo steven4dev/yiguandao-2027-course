@@ -3,7 +3,7 @@
    座標以「格」為單位，y 往下為正。每關 14 格高。
    按鍵位元：1 左、2 右、4 跳、8 動作（拿燈、傳燈、放燈） */
 
-export const VER = 'v261228.1';
+export const VER = 'v261231.1';
 export const MAXP = 6;
 export const BTN = { L: 1, R: 2, J: 4, A: 8 };
 export const PHYS = { g: 40, run: 6, jumpH: 2.5, lampJumpH: 1.3, maxFall: 22, pw: 0.8, ph: 0.8, reach: 3.2, pushSpeed: 2.2, boatSpeed: 2.6 };
@@ -255,12 +255,12 @@ export const LEVELS = [
       '#...........X........................C..........................g.........D........#',
       '#...........X......................##########...................g.........DEEEEEEEE#',
       '#...........X.................C...1##########..W.W.PPPP..QQQQ#..g.........DEEEEEEEE#',
-      '#...........X...........#...########################################################',
+      '#...........X...............########################################################',
       '#...........X...............########################################################',
       '#...........X...............########################################################',
       '#...........X...............########################################################',
       '#.S.K....x..X..x.C..........########################################################',
-      '#####################UUU#uuu########################################################',
+      '#####################UUUUUUU########################################################',
       '####################################################################################',
     ],
   },
@@ -367,7 +367,8 @@ export function createGame(opt = {}) {
     for (let k = 0, mx = G.L.def.spots || 5; spots.length < mx && k < 11; k++) {   // 12/25：第一關最多排 6 個位置（6 個人回起點不會疊在頭上）
       const off = k === 0 ? 0 : (k % 2 ? 1 : -1) * Math.ceil(k / 2), x = c.x + 0.1 + off * 0.9;
       const col = Math.floor(x + 0.4), r = c.y + 1;
-      if (col >= 1 && col < G.L.W - 1 && G.L.solid[r] && G.L.solid[r][col] && !G.L.solid[c.y][col]) spots.push(x);
+      const c0 = Math.floor(x), c1 = Math.floor(x + PHYS.pw - 0.01);   // 12/31：人偶左右兩邊都不能在牆裡（風口的擋風石頭旁邊）
+      if (col >= 1 && col < G.L.W - 1 && G.L.solid[r] && G.L.solid[r][col] && !G.L.solid[c.y][col] && !G.L.solid[c.y][c0] && !G.L.solid[c.y][c1]) spots.push(x);
     }
     if (!spots.length) spots.push(c.x + 0.1);
     spots.sort((a, b) => a - b);
@@ -709,7 +710,8 @@ export function createGame(opt = {}) {
       if (p.pull || p.knock || !overlap(p, b)) continue;
       const pl = p.x + p.w - b.x, pr = b.x + b.w - p.x, pu = p.y + p.h - b.y;
       if (Math.min(pl, pr, pu) < 0.05) continue;
-      if (pu <= 0.4) { p.y = b.y - p.h; if (p.vy > 0) p.vy = 0; } else if (pl < pr) { const st0 = p.x; p.x = b.x - p.w; if (solidsNear(p, p).some((q) => q.kind === 'tile' && overlap(p, q))) { p.x = st0; p.y = b.y - p.h; } } else { const st0 = p.x; p.x = b.x + b.w; if (solidsNear(p, p).some((q) => q.kind === 'tile' && overlap(p, q))) { p.x = st0; p.y = b.y - p.h; } }
+      const blk = () => solidsNear(p, p).some((q) => (q.kind === 'tile' || (q.kind === 'boulder' && q.ref !== b)) && overlap(p, q));   // 旁邊是牆或另一個木箱（被兩個木箱夾住）：站到箱子上
+      if (pu <= 0.4) { p.y = b.y - p.h; if (p.vy > 0) p.vy = 0; } else if (pl < pr) { const st0 = p.x; p.x = b.x - p.w; if (blk()) { p.x = st0; p.y = b.y - p.h; } } else { const st0 = p.x; p.x = b.x + b.w; if (blk()) { p.x = st0; p.y = b.y - p.h; } }
       p.ground = groundUnder(p);
     }
     for (const p of G.players) { if (p.ground && p.ground.kind === 'player') st(p.ground.ref).carry += dt; if (p.pushing && p.pushing.kind === 'boulder') st(p).push += dt; }
