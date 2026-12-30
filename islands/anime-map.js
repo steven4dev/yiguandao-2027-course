@@ -2,7 +2,7 @@
    島上的樹、草、石頭、地面和建築的畫法都在 walk/anime/anime.js，跟搭船走走看用同一份，兩邊看起來才會一樣；這裡只補上地圖需要的部分：
    沒有小人偶在走路、鏡頭很遠、天空只有一個底色、影子要照到整片群島。
    網址加 ?style=old 可以看換之前的樣子。 */
-import { createAnime } from './walk/anime/anime.js?v=v261230.7';
+import { createAnime } from './walk/anime/anime.js?v=v261231.2';
 
 export function animeMap(K) {
   const { THREE, scene, camera, renderer, fcIsl, fcPlan, obstOf } = K, V3 = THREE.Vector3;
