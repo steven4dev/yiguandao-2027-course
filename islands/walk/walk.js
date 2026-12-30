@@ -130,6 +130,7 @@ export function createWalk(K) {
         // 會原地轉的東西：轉得到的地方都算（氣球島的氣球狗左右轉 0.4，好玩島旋轉木馬的座位繞一整圈）
         if (s.key === 'c9' && o.position.x === 1.6 && Math.abs(o.position.y - 0.7) < 0.01) for (const q of [0.95, 1.08, 1.2, 1.32, 1.45]) { im4.makeTranslation(1.6, 0.7, q).premultiply(o.parent.matrixWorld); yield* doMesh(o, bit, im4); }   // 歡樂島的鞦韆前後盪
         const yaw = s.key === 'p2' && o.geometry.type === 'CapsuleGeometry' ? [-0.42, -0.21, 0, 0.21, 0.42] : s.key === 'c1' && Math.hypot(o.position.x, o.position.z) > 1.5 && o.parent.children.some((c) => c.userData.bob != null) ? Array.from({ length: 48 }, (_, q) => q * Math.PI / 24) : null;
+        if (s.key === 'p2' && o.parent.position.x === -1.4 && o.parent.position.z === 1.1) for (const q of [-0.13, -0.065, 0, 0.065, 0.13]) { const g = o.parent; im4.compose(g.position, qt.setFromAxisAngle(one.set(0, 0, 1), q), g.scale).premultiply(g.parent.matrixWorld).multiply(o.matrix); yield* doMesh(o, bit, im4); }   // 氣球島的氣球花左右搖
         if (yaw) for (const q of yaw) { const g = o.parent; im4.compose(g.position, qt.setFromAxisAngle(UPY, q), g.scale).premultiply(g.parent.matrixWorld).multiply(o.matrix); yield* doMesh(o, bit, im4); }
         continue;
       }
