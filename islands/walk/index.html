@@ -3033,10 +3033,13 @@ animators.push((t) => {
   raft.userData.pole.rotation.x = 0.5 + Math.sin(t * 1.6) * 0.25;
 });
 // 竹筏划過的水花：船尾一路留下白色浪花，兩側推出 V 字小尾浪，慢慢散開、淡掉；靠岸停著時就沒有
+// 浪花的顏色：白天是白的，晚上跟著海暗下來（所有浪花共用一個顏色，在 tick 裡調）
+const SEA_FOAM = new THREE.Color('#ffffff'), FOAM_DAY = new THREE.Color('#ffffff'), FOAM_NIGHT = new THREE.Color('#7c86bd');
+const foamMat = () => { const m = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false }); m.color = SEA_FOAM; return m; };
 const foamGeo = new THREE.CircleGeometry(0.5, 12).rotateX(-Math.PI / 2);
 const foam = [];
 for (let i = 0; i < 160; i++) {
-  const m = new THREE.Mesh(foamGeo, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false }));
+  const m = new THREE.Mesh(foamGeo, foamMat());
   m.visible = false;
   scene.add(m);
   foam.push({ m, age: 0, life: 1, size: 1, drift: new THREE.Vector3() });
@@ -11497,7 +11500,7 @@ const PAN_LIMIT = Math.max(...Object.values(islands).map((i) => Math.hypot(i.x, 
   };
   for (let i = 0; i < 26; i++) {
     const g = new THREE.Group(); g.visible = false; scene.add(g);
-    const m = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false });
+    const m = foamMat();
     foamM.push(m);
     // 一簇浪花＝一長條白浪＋兩三個小泡泡
     const main = new THREE.Mesh(foamGeo, m); main.scale.set(1.6, 1, 0.35); g.add(main);
@@ -11528,7 +11531,7 @@ const PAN_LIMIT = Math.max(...Object.values(islands).map((i) => Math.hypot(i.x, 
     const Rs = isl.R * 0.95;   // 島往下收窄，碰到海面的那一圈大約是島頂的 94%
     for (let k = 0; k < 6; k++) {
       const phi = ((k + 1) * Math.PI) / 3, n = new THREE.Vector2(Math.sin(phi), Math.cos(phi));   // 這條邊朝外的方向（跟六角島的邊對齊）
-      const m = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false });
+      const m = foamMat();
       const strip = new THREE.Mesh(stripGeo, m); strip.rotation.y = phi; strip.userData.noMerge = true; strip.visible = false;
       scene.add(strip);
       const mx = isl.x + n.x * Rs * COS30, mz = isl.z + n.y * Rs * COS30;
@@ -11624,6 +11627,7 @@ function tick() {
   water.material.color.copy(WATER_DAY).lerp(WATER_NIGHT, nightT).lerp(seaC, warmT * 0.65);
   hemi.intensity = 1.6 - 0.95 * nightT - 0.2 * warmT + ((typeof fcFx !== 'undefined' && fcFx.litBoost) || 0);   // 拂塵轉場的閃電會把整座島瞬間照亮
   hemi.color.copy(HEMI_DAY).lerp(warmC, warmT * 0.55);
+  SEA_FOAM.copy(FOAM_DAY).lerp(FOAM_NIGHT, nightT);
   sun.intensity = 2.4 - 1.75 * nightT;
   sun.color.copy(SUN_DAY).lerp(SUN_NIGHT, nightT).lerp(SUN_WARM, warmT * 0.9);
   // 日出、夕陽時太陽壓低，影子拉長；早上從右邊照過來，傍晚從左邊

@@ -13,7 +13,7 @@ function patch(name, from, to) {
 }
 // 正式頁自己接了動畫風（anime-map.js）；走路頁先拿掉，留給 walk/anime/build.mjs 接走路專用的版本
 { const A = "\n/* ---------- 動畫風（Steven 12/31", B = '\ntick();\n', i = out.indexOf(A), j = out.indexOf(B, i); if (i < 0 || j < 0) throw new Error('接點「動畫風」在 islands/index.html 找不到，請更新 build.mjs'); out = out.slice(0, i) + out.slice(j); }
-patch('動畫風載入', "\nimport { animeMap } from './anime-map.js?v=1';   // 動畫風", '');
+{ const n = out.length; out = out.replace(/\nconst animeFile = .*/, ''); if (out.length === n) throw new Error('接點「動畫風載入」在 islands/index.html 找不到，請更新 build.mjs'); }
 patch('動畫風合併前', '\n    if (ANIME) ANIME.dressAll();   // 動畫風：還沒換材質的建築先換完再合併', '');
 patch('動畫風合併分組', 'ANIME && m.userData.mk ? m.userData.mk : (mutable.has(m)', '(mutable.has(m)');
 patch('動畫風合併欄位', " && !(ANIME && o.material.userData.mk && (k === 'aL' || k === 'aC'))", '');

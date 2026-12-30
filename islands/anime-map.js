@@ -16,11 +16,21 @@ export function animeMap(K) {
   const rocks = obstOf(fcIsl.mark).filter((o) => o.r), q = new V3();
   const colHit = (s, x, z, r) => { q.set(x, 0, z); fcIsl.mark.worldToLocal(q); return rocks.some((o) => Math.hypot(q.x - o.x, q.z - o.z) < o.r - 0.35 + r); };
   const before = new Set(scene.children);
-  A.live({ ST: { fuchen: fcPlan }, P: { on: 'raft', st: '', x: 0, y: 0, z: 0 }, S: { mode: 'map' }, C: { pos: new V3() }, camHit: () => false, colHit, renderer, camera, me: () => center, place() {}, moor() {}, start() {} });
+  A.live({ ST: { fuchen: fcPlan }, P: { on: 'raft', st: '', x: 0, y: 0, z: 0 }, S: { mode: 'map' }, C: { pos: new V3() }, camHit: () => false, colHit, renderer: { compile() {} }, camera, me: () => center, place() {}, moor() {}, start() {} });
   // 走路頁的積雲是立在海平面上的，從上面看會浮在島的中間，拿掉
   for (const g of [...scene.children]) if (!before.has(g) && g.isGroup) scene.remove(g);
-  // 點島的時候不用去量幾萬片葉子和草，點到樹幹、樹心、地面就算點到島
-  const I = window.__anime; for (const im of I.leaves) im.raycast = () => {};
-  const add = Array.prototype.push; for (const L of [I.grass, I.extra]) { for (const im of L) im.raycast = () => {}; L.push = function (...a) { for (const im of a) im.raycast = () => {}; return add.apply(this, a); }; }
+  const I = window.__anime, uLod = { value: 1 }, seen = new WeakSet();
+  /* 粗葉子和細葉子照「看起來多近」切換。地圖的鏡頭是望遠的（視角 30 度），同樣的距離看起來比走路時近很多，所以距離要先打折再判斷，拉近任何一座島才會是細葉 */
+  const near = new V3(); near.distanceTo = function (p) { return V3.prototype.distanceTo.call(this, p) * uLod.value; };
+  const eye = { position: near }, each = scene.onBeforeRender;
+  scene.onBeforeRender = (rd, sc, cam) => { uLod.value = Math.tan(cam.fov * Math.PI / 360) / Math.tan((cam.aspect < 1 ? 56 : 44) * Math.PI / 360); near.copy(cam.position); each(rd, sc, eye); };
+  const tune = (im) => {
+    im.raycast = () => {};   // 點島的時候不用去量幾萬片葉子和草，點到樹幹、樹心、地面就算點到島
+    const m = im.material; if (seen.has(m) || !m.isShaderMaterial || !m.vertexShader.includes('distance(o, cameraPosition)')) return; seen.add(m);
+    m.uniforms.uLod = uLod; m.vertexShader = 'uniform float uLod;\n' + m.vertexShader.replaceAll('distance(o, cameraPosition)', '(distance(o, cameraPosition) * uLod)'); m.needsUpdate = true;
+  };
+  const add = Array.prototype.push; for (const L of [I.leaves, I.grass, I.extra]) { L.forEach(tune); L.push = function (...a) { a.forEach(tune); return add.apply(this, a); }; }
+  for (const o of A.SITES) try { renderer.compile(o.root, camera, scene); } catch (e) {}   // 先把著色器編好，拉近時才不會頓一下
+  I.tuned = () => uLod.value;
   return { dressAll: A.dressAll, setLevel: I.setLevel, SITES: A.SITES };
 }
