@@ -93,6 +93,8 @@ export function createWalk(K) {
   /* 人走得上去之後，兩座島的入口太窄：靈數島的數字方塊排得太開，把右邊的橋口圍住了，整圈往中間收一點；
      荒誕派對島的棧橋口擺滿小石頭，收掉中間那幾顆（只在走路頁，俯瞰頁不變） */
   if (ALL) {
+    // 走走島的熱氣球飄得很低，籃子會擦到人偶的頭：整顆往上掛一點
+    if (islands.c8) islands.c8.group.traverse((o) => { if (o.isGroup && o.children.some((c) => c.isMesh && c.geometry.type === 'BoxGeometry' && c.geometry.parameters.width === 0.6 && Math.abs(c.position.y + 2.7) < 0.01)) for (const c of o.children) { c.position.y += 0.35; c.updateMatrix(); } });
     if (islands.p4) islands.p4.mark.traverse((o) => { if (o.isMesh && o.geometry.type === 'BoxGeometry' && o.geometry.parameters.width === 0.6) { o.position.x *= 0.8; o.position.z *= 0.8; } });
     let tries = 0; const party = () => { const i = islands.omg, s = ST.omg; if (!i || !s || s.inland) return; if (!i.W) { if (++tries < 200) setTimeout(party, 300); return; }
       const c = new V3(), q = new V3(); i.group.updateMatrixWorld(true); i.world.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || o.geometry.type !== 'IcosahedronGeometry') return; o.getWorldPosition(c); const [u, v] = s.uv(c.x, c.z); if (o.getWorldScale(q).x < 0.5 && ((u > s.d0 - 3.4 && Math.abs(v) < 1) || (u > s.d0 - 4.8 && v > -1.75 && v < -0.45))) o.visible = false; }); if (s.col) { s.col = null; prep('omg'); } }; party();
@@ -103,9 +105,9 @@ export function createWalk(K) {
   const CS = 0.2, CY = 0.25, Y0 = -3.75, NY = 54;
   function* voxelSteps(s) {
     const isl = s.isl, half = s.inland ? isl.R + 1 : Math.max(isl.R + 1, s.u3 + 1), n = Math.ceil((half * 2) / CS), ox = isl.x - half, oz = isl.z - half;
-    const vox = new Uint8Array(n * n * NY), low = new Float32Array(n * n), step = new Float32Array(n * n), LOWS = HOME.includes(s.key);   // step：一階高的平台（瑜伽島的講台），踏得上去
-    const a = new V3(), b = new V3(), c = new V3(), p = new V3(), ab = new V3(), ac = new V3(), cr = new V3();
-    const put = (q, bit) => { const i = ((q.x - ox) / CS) | 0, j = ((q.z - oz) / CS) | 0; if (i < 0 || j < 0 || i >= n || j >= n) return; if ((bit & 1) && q.y < 0.33) { if (q.y > low[j * n + i]) low[j * n + i] = q.y; if (q.y < 0.3) bit &= 2; } const k = Math.floor((q.y - Y0) / CY); if (k >= 0 && k < NY && bit) vox[(j * n + i) * NY + k] |= bit; };
+    const vox = new Uint8Array(n * n * NY), low = new Float32Array(n * n), step = new Float32Array(n * n), top0 = new Float32Array(n * n), LOWS = HOME.includes(s.key);   // step：一階高的平台（瑜伽島的講台），踏得上去
+    const K0 = Math.floor((0.36 - Y0) / CY), a = new V3(), b = new V3(), c = new V3(), p = new V3(), ab = new V3(), ac = new V3(), cr = new V3();
+    const put = (q, bit) => { const i = ((q.x - ox) / CS) | 0, j = ((q.z - oz) / CS) | 0; if (i < 0 || j < 0 || i >= n || j >= n) return; if ((bit & 1) && q.y < 0.33) { if (q.y > low[j * n + i]) low[j * n + i] = q.y; if (q.y < 0.3) bit &= 2; } const k = Math.floor((q.y - Y0) / CY); if ((bit & 1) && k === K0 && q.y > top0[j * n + i]) top0[j * n + i] = q.y; if (k >= 0 && k < NY && bit) vox[(j * n + i) * NY + k] |= bit; };
     const doMesh = function* (o, bit, mw) {
       const mt = o.material; if (!Array.isArray(mt) && mt.transparent && (mt.opacity < 0.6 || (ALL && !mt.depthWrite))) return;
       const pos = o.geometry.attributes.position, idx = o.geometry.index, cnt = idx ? idx.count : pos.count;
@@ -120,15 +122,23 @@ export function createWalk(K) {
     const list = [], walk = (o, bit) => { if (o.visible === false || (o !== isl.group && o.userData.arms) || (o.isInstancedMesh && HOME.includes(s.key)) || o === isl.flowers) return; if (o.isMesh) list.push([o, bit]); for (const ch of o.children) walk(ch, bit); };
     isl.group.updateMatrixWorld(true); if (s.group) s.group.updateMatrixWorld(true);
     walk(isl.group, 3); if (s.group) walk(s.group, 2);
-    const one = new V3(), im4 = new THREE.Matrix4();
+    const foe = (o) => { if (!isl.foes) return false; for (let y = o; y && y !== isl.group; y = y.parent) if (isl.foes.some((e) => e.g === y)) return true; return false; }, one = new V3(), im4 = new THREE.Matrix4(), qt = new THREE.Quaternion(), UPY = new V3(0, 1, 0);
     for (const [o, bit] of list) {
-      if (!o.isInstancedMesh) { yield* doMesh(o, bit, o.matrixWorld); continue; }
+      if (!o.isInstancedMesh) {
+        yield* doMesh(o, bit, o.matrixWorld);
+        if (foe(o)) for (const [q, w] of [[0.16, 0], [-0.16, 0], [0, 0.16], [0, -0.16]]) { im4.makeTranslation(q, 0, w).multiply(o.matrixWorld); yield* doMesh(o, bit, im4); }   // 玄關錄島的心魔一縮一放、手上的東西會晃：四周多留一點
+        // 會原地轉的東西：轉得到的地方都算（氣球島的氣球狗左右轉 0.4，好玩島旋轉木馬的座位繞一整圈）
+        if (s.key === 'c9' && o.position.x === 1.6 && Math.abs(o.position.y - 0.7) < 0.01) for (const q of [0.95, 1.08, 1.2, 1.32, 1.45]) { im4.makeTranslation(1.6, 0.7, q).premultiply(o.parent.matrixWorld); yield* doMesh(o, bit, im4); }   // 歡樂島的鞦韆前後盪
+        const yaw = s.key === 'p2' && o.geometry.type === 'CapsuleGeometry' ? [-0.42, -0.21, 0, 0.21, 0.42] : s.key === 'c1' && Math.hypot(o.position.x, o.position.z) > 1.5 && o.parent.children.some((c) => c.userData.bob != null) ? Array.from({ length: 48 }, (_, q) => q * Math.PI / 24) : null;
+        if (yaw) for (const q of yaw) { const g = o.parent; im4.compose(g.position, qt.setFromAxisAngle(UPY, q), g.scale).premultiply(g.parent.matrixWorld).multiply(o.matrix); yield* doMesh(o, bit, im4); }
+        continue;
+      }
       if (o.count > 400 || o.userData.at || o.userData.site || o.userData.full || o.userData.at) continue;   // 草、葉子不擋路；石燈、欄杆柱這類重複的零件會擋
       for (let q = 0; q < o.count; q++) { o.getMatrixAt(q, im4); im4.premultiply(o.matrixWorld); if (one.setFromMatrixScale(im4).length() > 1e-3) yield* doMesh(o, bit, im4); }
     }
     // 每一格「站在這裡會不會碰到」先算好：身體半徑內有擋路的東西就不行
     const col = new Uint8Array(n * n), k0 = Math.floor((0.36 - Y0) / CY), k1 = Math.floor((PLAYER_H - Y0) / CY);
-    for (let q = 0; q < n * n; q++) for (let k = k0; k <= k1; k++) if (vox[q * NY + k] & 1) { if (k === k0 && !LOWS && (step[q] || step[q - 1] || step[q + 1] || step[q - n] || step[q + n])) continue; col[q] = 1; break; }
+    for (let q = 0; q < n * n; q++) for (let k = k0; k <= k1; k++) if (vox[q * NY + k] & 1) { if (k === k0 && !LOWS) { const h = Math.max(step[q], step[q - 1] || 0, step[q + 1] || 0, step[q - n] || 0, step[q + n] || 0); if (h && top0[q] < h + 0.03) continue; } col[q] = 1; break; }
     for (let q = 0; q < n * n; q++) if (step[q] && !col[q]) low[q] = Math.max(low[q], step[q]);
     Object.assign(s, { vox, low, col, n, ox, oz }); if (ALL) s.spawn = landSpot(s);
   }
@@ -162,7 +172,8 @@ export function createWalk(K) {
     if (ALL && !HOME.includes(s.key)) {   // 其他島的人偶有的掛在講台、地標底下，還有整圈慢跑的：每一格重新看他們在哪裡
       if (!s.fk || s.fkT !== clockT) { s.fkT = clockT; if (!s.fkL || !(s.fkN = ((s.fkN || 0) + 1) % 120)) { s.fkL = []; s.isl.group.traverse((o) => { if (o.userData.arms && o !== me) s.fkL.push(o); }); }
         s.fk = s.fkL.map((f) => { const h = f.userData.home, w = f.userData.roam || 0, c = h && w ? h : f.position; f.parent.localToWorld(fa.set(c.x - w, 0, c.z)); f.parent.localToWorld(fb.set(c.x + w, 0, c.z)); let vis = true; for (let o = f; o && o !== s.isl.group; o = o.parent) if (!o.visible) vis = false; if (!vis || f.getWorldPosition(fbx.min).y > 1.4) return null; const ax = fa.x, az = fa.z;   // 樓上、天上的不擋路
-          return [ax, az, fb.x, fb.z, girth(f)]; }).filter(Boolean); }
+          return [ax, az, fb.x, fb.z, girth(f)]; }).filter(Boolean);
+        for (const e of s.isl.foes || []) { e.body.getWorldPosition(fa); s.fk.push([fa.x, fa.z, fa.x, fa.z, e.body.getWorldScale(fb).x * 1.06]); } }   // 玄關錄島的三隻心魔會前後撲
       for (const [ax, az, bx, bz, R] of s.fk) if (Math.abs(ax - x) < 4 && segD(x, z, ax, az, bx, bz) < R + r) return true; return false;
     }
     for (const f of folk(s)) { const u = f.userData, h = u.home, roam = u.roam || 0, R = 0.34 * (u.grow || 1.2) + r; const hx = s.isl.x + (h ? h.x : f.position.x), hz = s.isl.z + (h ? h.z : f.position.z); const dx = x - clamp(x, hx - roam, hx + roam), dz = z - hz; if (dx * dx + dz * dz < R * R) return true; }
@@ -406,8 +417,8 @@ export function createWalk(K) {
     } else if (P.on === 'cloud') {   // 在雲上：跟在後面偏高一點，看得到前面的島
       if (!drag.id && C.idle > 2.5) { const b = Math.exp(-dt * 0.8); C.look *= b; C.lookP *= b; }
       C.railYaw = C.railYaw == null || F.t < 0.05 ? C.yaw : C.railYaw + wrap(F.yaw - C.railYaw) * (1 - Math.exp(-dt * 1.7));
-      const yaw = C.railYaw + C.look, d = tall ? 10.5 : 8.4, h = (tall ? 4.6 : 3.5) + C.lookP * 6; const hi = ss((P.y - 4) / 10), low = F.to ? ss((F.t - F.t0 - F.dur + 2.6) / 2.6) * hi : 0; cw.set(P.x - Math.sin(yaw) * d, P.y + h + 1.6 * low, P.z - Math.cos(yaw) * d); ct.set(P.x + Math.sin(yaw) * 4, P.y + (tall ? -0.6 : 0.2) - 1.7 * hi - 2.6 * low, P.z + Math.cos(yaw) * 4);   // 飛得高就往下看一點，快到的時候看得到要降落的島
-      follow(cw, ct, dt, 5); C.yaw = yaw; C.snap = false;
+      const yaw = C.railYaw + C.look, d = tall ? 10.5 : 8.4, h = (tall ? 4.6 : 3.5) + C.lookP * 6; const hi = ss((P.y - 4) / 10), low = F.to ? ss((F.t - F.t0 - F.dur + 2.6) / 2.6) * hi : 0; cw.set(P.x - Math.sin(yaw) * d, P.y + h + 1.6 * low, P.z - Math.cos(yaw) * d); ct.set(P.x + Math.sin(yaw) * 4, P.y + (tall ? -0.6 : 0.2) - (tall ? 1.7 : 0.4) * hi - (tall ? 2.6 : 2.2) * low, P.z + Math.cos(yaw) * 4);   // 飛得高就往下看一點，快到的時候看得到要降落的島
+      follow(cw, ct, dt, 5 + 6 * ss((F.t - 0.3) / 0.7)); C.yaw = yaw; C.snap = false;
     } else if (P.on === 'raft') {
       // 在船上：鏡頭在船尾斜後方、比篷子高，看得到自己、船夫和前面的海
       if (!drag.id) { const b = Math.exp(-dt * 0.5); if (C.idle > 2.5) { C.look *= b; C.lookP *= b; } }
@@ -517,7 +528,7 @@ export function createWalk(K) {
     let msg = '';
     if (s === 'fly') msg = `飛往${NAMES[S.dest]}`; else if (s === 'sail') msg = R.sail ? `航向${NAMES[R.sail.to]}` : ''; else if (s === 'auto') msg = P.on === 'raft' ? `${NAMES[P.st]}到了` : '上船囉';
     else if (s === 'walk') { if (ALL && !near && (S.here || !HOME.includes(P.st))) msg = S.here ? NAMES[P.st] : ''; else if (near === 'raft') msg = P.st === 'dock' ? '竹筏到了' : '要出發了嗎？'; else if (near === 'game') msg = S.played ? '歡迎回來' : '石中拂塵就在眼前'; else msg = P.st === 'dock' ? '走到棧橋盡頭搭竹筏' : P.st === 'gate' ? '四處走走，搭竹筏繼續' : S.played ? '四處走走，搭竹筏回去' : '沿著踏石走到拂塵前'; }
-    if (msg !== uiState.say) { uiState.say = msg; say.textContent = msg; say.classList.toggle('on', !!msg); }
+    if (msg !== uiState.say) { uiState.say = msg; if (msg) say.textContent = msg; say.classList.toggle('on', !!msg); }
     const m = near === 'raft' ? '上船' : near === 'game' ? '進去玩' : ''; if (m !== uiState.main) { uiState.main = m; mainB.hidden = !m; mainB.innerHTML = m ? `<b>${near === 'raft' ? '🛶' : '🪶'}</b><small>${m}</small>` : ''; }
     fastB.hidden = s !== 'sail'; fastB.setAttribute('aria-pressed', String(R.fast)); $('.wk-snd').textContent = K.SND.sfx || K.SND.music ? '🔊' : '🔇';
     el.dataset.mode = s; stickEl.hidden = !(s === 'walk'); $('.wk-cam').hidden = !(s === 'walk' || s === 'sail' || s === 'fly'); if (flyB) flyB.hidden = s !== 'walk'; el.classList.toggle('gone', s === 'game');

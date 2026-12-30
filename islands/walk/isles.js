@@ -38,7 +38,21 @@ export function makeBridges(K, roads) {
 
 /* 筋斗雲：跟清淨菩提島那朵同一個樣子，只借雲、不借大聖 */
 export function makeCloud(K) {
-  const g = new K.THREE.Group(), c = K.kintoCloud(); c.rotation.set(0, 0, 0); c.position.set(0, 0, 0); c.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; } }); g.add(c);
+  const { THREE } = K, V = THREE.Vector3; let sd = 29; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+  // 每一團：x、y、z、半徑、壓扁多少。+z 是往前飛的方向；扁扁寬寬的一朵，中間平、邊緣一圈鼓起來，後面拖一小段
+  const B = [[0, 0.30, 0.05, 0.86, 0.36], [-0.62, 0.30, 0.0, 0.62, 0.50], [0.62, 0.30, -0.02, 0.62, 0.50]];
+  for (let k = 0; k < 13; k++) { const a = k / 13 * Math.PI * 2 + (r() - 0.5) * 0.16, q = 0.30 + r() * 0.13, big = 0.85 + 0.3 * Math.abs(Math.sin(a * 1.5 + 0.6)); B.push([Math.sin(a) * 1.22, 0.30 + r() * 0.08, Math.cos(a) * 0.72, q * big, 0.86]); }
+  for (const [x, z, q] of [[-0.98, 0.18, 0.34], [-0.72, -0.42, 0.30], [0.95, 0.26, 0.32], [0.78, -0.38, 0.33], [-0.3, 0.62, 0.27], [0.36, 0.64, 0.26]]) B.push([x, 0.47, z, q, 0.88]);
+  for (let k = 0; k < 11; k++) { const t = k / 10, q = 0.36 * Math.pow(1 - t * 0.86, 0.9) * (k % 2 ? 0.93 : 1.06); B.push([0.10 + 0.86 * t * t * 0.9 + 0.04 * (k % 2), 0.24 + 0.14 * t * t + 0.02 * (k % 3), -0.86 - 1.02 * t + 0.16 * t * t, q, 0.80]); }
+  // 每一團是壓扁的球；法線用全部的團一起算，團和團之間的光影是連起來的，看起來是一朵雲而不是一堆球
+  const P = [], N = [], C = [], I = [], g0 = new THREE.SphereGeometry(1, 16, 11), at = g0.attributes.position, ix = g0.index, n = new V(), v = new V(), top = new THREE.Color('#fffaf0'), mid = new THREE.Color('#fff0cf'), low = new THREE.Color('#e3bf92'), c = new THREE.Color();
+  for (const [bx, by, bz, br, f] of B) { const base = P.length / 3; for (let i = 0; i < at.count; i++) {
+    v.set(bx + at.getX(i) * br, by + at.getY(i) * br * f, bz + at.getZ(i) * br); n.set(0, 0, 0); let deep = 0;
+    for (const [x, y, z, q, k] of B) { const dx = (v.x - x) / q, dy = (v.y - y) / (q * k), dz = (v.z - z) / q, d2 = dx * dx + dy * dy + dz * dz, w = Math.exp(-3.2 * Math.max(0, d2 - 0.6)); n.x += w * dx / q; n.y += w * dy / (q * k); n.z += w * dz / q; if (d2 < 1.25) deep += 1.25 - d2; }
+    n.normalize(); P.push(v.x, v.y, v.z); N.push(n.x, n.y, n.z); const u = Math.min(1, Math.max(0, (v.y - 0.02) / 0.75)); c.copy(low).lerp(mid, Math.min(1, u * 1.9)).lerp(top, Math.max(0, u * 1.6 - 0.6)).multiplyScalar(1 - Math.min(0.10, Math.max(0, deep - 0.35) * 0.09)); C.push(c.r, c.g, c.b); }
+    for (let i = 0; i < ix.count; i++) I.push(base + ix.getX(i)); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); geo.setIndex(I); g0.dispose();
+  const g = new THREE.Group(), m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#6b4f2c', emissiveIntensity: 0.35 })); m.castShadow = true; m.receiveShadow = false; g.add(m);
   g.userData.noMerge = true; g.visible = false; K.scene.add(g); return g;
 }
 export const CLOUD_TOP = 0.62;   // 腳踩在雲上的高度
