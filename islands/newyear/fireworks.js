@@ -2,10 +2,13 @@
    主島（全真島）是主秀：從三座煙火台升空 → 菊花、牡丹 → 雙環、蓮花 → 金色垂柳 → 無人機表演（drones.js）→ 跟無人機一起收尾齊放。
    其他島：歸零時一座接一座齊放，之後輪流各放一小朵；顏色和樣式每座島固定一種，主島收尾時讓位。
    畫法：每一朵只有一次繪製，火花的飛行全部在顯示卡上算（位置＝時間的公式），程式每一格只改幾個數字。 */
-import { createDance } from './dance.js?v=v261231.8';
-import { ZERO, DUR, LEAD, STEP } from './sound/score.js?v=v261231.8';
-import { createDrones } from './drones.js?v=v261231.8';
-export const VER = 'v261231.8';
+import { createDance } from './dance.js?v=v261231.9';
+import { ZERO, DUR, LEAD, STEP } from './sound/score.js?v=v261231.9';
+import { createDrones } from './drones.js?v=v261231.9';
+export const VER = 'v261231.9';
+/* 要演開場的人：這個檔案一到就開始下載配樂，跟蓋島同時進行，島蓋好時配樂通常也到了 */
+const track = () => fetch(new URL(`./sound/score.mp3?v=${VER}`, import.meta.url).href).then((r) => (r.ok ? r.arrayBuffer() : null)).then((b) => b && new Blob([b], { type: 'audio/mpeg' })).catch(() => null);
+const TRACK = window.__nyOpen ? track() : null;
 const SEA = -3.4;
 
 /* 煙火台放在島邊的海上：[角度, 離島中心多遠]。角度照島的邊算（0＝正前方），避開木橋、棧橋、竹筏航線和高架橋；用 newyear/tests/sites.mjs 算好、寫死在這裡 */
@@ -297,27 +300,32 @@ export function createFireworks(K) {
   const sound = (() => {
     const el = new Audio(), A = { el, blessed: false, blocked: false, stuck: false, plays: 0 }; el.preload = 'none'; el.setAttribute('playsinline', ''); try { el.volume = 0.9; } catch (e) {}
     let want = null, busyPlay = false, retry = 0, seekAt = -9, last = -1, still = 0, was = 0; const url = new URL(`./sound/score.mp3?v=${VER}`, import.meta.url).href, now = () => performance.now() / 1000;
-    const load = () => { if (el.src) return; el.preload = 'auto'; el.src = url; el.load(); };
-    const should = () => want !== null && want < 900 && want >= 0 && want < DUR + LEAD - 1 && SND.music && !document.hidden;
+    /* 配樂整首先下載好放在手機裡，按下去才能馬上出聲：iPhone 不會自己預先載配樂，按了才開始抓，慢的時候整場都沒聲音（Steven 12/31 22:04：「載入之後竟然沒有煙火的音樂」）。下載不到才用網址邊載邊播 */
+    let src = ''; const use = (u) => { if (src === u) return; src = u; el.preload = 'auto'; el.src = u; el.load(); };
+    let got = null; const fetchTrack = () => got || (got = (TRACK || track()).then((b) => { if (!b) return false; if (!src) use(URL.createObjectURL(b)); return true; }));
+    const load = () => { if (!src) use(url); };
+    const should = () => want !== null && want < 900 && want >= 0 && !A.hold && want < DUR + LEAD - 1 && SND.music && !document.hidden;
     function play() {
       if (busyPlay) return; load(); if (A.stuck) { A.stuck = false; el.load(); } busyPlay = true; if (el.readyState > 0 && Math.abs(el.currentTime - want) > 0.12) { el.currentTime = want + 0.05; seekAt = now(); }
       const done = (ok) => { busyPlay = false; if (ok) { A.blessed = true; A.blocked = false; A.plays++; still = 0; if (!should()) el.pause(); } else { A.blocked = true; } };
-      let p; try { p = el.play(); } catch (e) { return done(false); } if (p && p.then) p.then(() => done(true), (e) => { if (e && e.name === 'AbortError') busyPlay = false; else done(false); }); else done(true);
+      let p; try { p = el.play(); } catch (e) { return done(false); } if (p && p.then) p.then(() => done(true), (e) => { if (e && e.name === 'AbortError') busyPlay = false; else { if (e && e.name === 'NotSupportedError' && src !== url) { use(url); retry = 0; busyPlay = false; return; } done(false); } }); else done(true);
     }
-    function touch(e) {   // 手機要手指放開才算點；這一下就把配樂叫醒。沒在演的時候先靜靜地解鎖，整點那場才能自己出聲
-      if (e.type === 'pointerdown' && e.pointerType !== 'mouse') return; if (should()) { if (el.paused || A.stuck) { busyPlay = false; play(); } return; }
+    /* 按下啟動球那一刻直接開始播（檔案開頭多接了幾秒，後面的畫面跟著音樂走）。iPhone 只認這一下，不能先靜音播、晚一點再打開 */
+    function go() { want = 0; A.hold = false; A.blocked = false; busyPlay = false; retry = 0; load(); el.muted = false; if (el.readyState > 0) el.currentTime = 0; let p; try { p = el.play(); } catch (e) { return Promise.resolve(false); } return Promise.resolve(p).then(() => { A.blessed = true; A.plays++; return true; }, () => false); }
+    function touch(e) {   // 手指放開（touchend）或點擊才算數：iPhone 不認 pointerup，用它靜音解鎖會以為成功、其實沒有。沒在演的時候先靜靜地解鎖，整點那場才能自己出聲
+      if (K.asking && K.asking()) return; if (navigator.userActivation && !navigator.userActivation.isActive) return; if (should()) { if (el.paused || A.stuck) { busyPlay = false; play(); } return; }
       if (A.blessed || busyPlay || !SND.music || !inDates()) return; load(); busyPlay = true; el.muted = true; const end = () => { el.pause(); el.muted = false; busyPlay = false; }; try { el.play().then(() => { A.blessed = true; end(); }, end); } catch (e2) { end(); }
     }
-    for (const n of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(n, touch, true);
+    for (const n of ['touchend', 'click', 'keydown']) addEventListener(n, touch, true);
     const back = () => { if (document.hidden) { el.pause(); return; } A.blocked = false; retry = 0; still = 0; if (should() && el.paused) play(); };   // 切回來：先自己接著播，不行再請人點
     document.addEventListener('visibilitychange', back); addEventListener('pagehide', () => el.pause()); addEventListener('pageshow', back); addEventListener('focus', back);
     const inDates = () => root.visible;
     return {
-      A, load, get playing() { return !el.paused && SND.music; }, get needTap() { return should() && (el.paused || A.stuck) && (A.blocked || A.stuck); },
+      A, load, go, ready: fetchTrack, get playing() { return !el.paused && SND.music; }, get needTap() { return should() && (el.paused || A.stuck) && (A.blocked || A.stuck); },
       get pos() { return !el.paused && !el.seeking && el.readyState > 2 && A.blessed && !A.stuck ? el.currentTime - LEAD : null; },
       /* 每一格叫一次；m＝配樂應該播到第幾秒（可以是負的，最早 -LEAD），1000＝演完、讓尾音自己收，null＝沒在演 */
       sync(m) {
-        want = m === null || m > 900 ? m : m + LEAD; if (m > 900 && m !== null) return; const t = now();
+        want = m === null || m > 900 ? m : m + LEAD; if (want < 0 && want > -0.3 && want !== null) want = 0; if (m > 900 && m !== null) return; const t = now();
         if (!should()) { if (!el.paused && !busyPlay) el.pause(); return; }
         if (el.paused) { if (!A.blocked && !busyPlay && t > retry) { retry = t + 1; play(); } return; }
         if (el.currentTime !== last) { last = el.currentTime; still = 0; was = t; } else if (el.readyState > 2 && !el.seeking) { still += Math.min(0.25, t - was); was = t; if (still > 1.2) { A.stuck = true; still = 0; el.pause(); } }   // 說在播、其實沒往前走：當成沒聲音，請人點一下重來

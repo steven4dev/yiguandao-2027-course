@@ -1,8 +1,8 @@
 // 配樂：點一下就從畫面那一秒開始、一直對得上；切走就停、切回來從同一秒接著播；說在播其實沒動時會請人點一下。node sound.mjs play|back|blocked|stuck|engine
 import { open, sleep } from './open.mjs';
 const what = process.argv[2] || 'play'; let bad = 0; const ok = (c, m) => { console.log((c ? '✓ ' : '✗ ') + m); if (!c) bad++; };
-const p = await open(402, 874, { q: 'ny=1&t=20:00', dpr: 0.4, over: what === 'engine', init: () => {
-  const play = HTMLMediaElement.prototype.play; window.__deny = false; HTMLMediaElement.prototype.play = function () { return window.__deny ? Promise.reject(new DOMException('no', 'NotAllowedError')) : play.call(this); };
+const p = await open(402, 874, { q: 'ny=1&t=20:00' + (what === 'blocked' ? '&deny' : ''), dpr: 0.4, over: what === 'engine', init: () => {
+  const play = HTMLMediaElement.prototype.play; window.__deny = location.search.includes('deny'); HTMLMediaElement.prototype.play = function () { return window.__deny ? Promise.reject(new DOMException('no', 'NotAllowedError')) : play.call(this); };
   let hid = false; Object.defineProperty(document, 'hidden', { get: () => hid }); window.__hide = (v) => { hid = v; document.dispatchEvent(new Event('visibilitychange')); };
 } });
 if (what === 'engine') {   // 群島自己的聲音引擎：切走再回來，第一次放開手指就整組換新，時鐘有在走、頁面沒有錯誤
@@ -13,8 +13,8 @@ if (what === 'engine') {   // 群島自己的聲音引擎：切走再回來，�
 }
 const st = () => p.evaluate(() => { const A = __ny.F.sound.A, S = __ny.S, m = S.phase === 'go' ? S.t + __ny.F.ZERO : S.phase === 'count' ? S.t - __ny.F.STEP * 10 + __ny.F.ZERO : null; return { ph: S.phase, m, want: m === null ? null : m + __ny.F.LEAD, at: A.el.currentTime, paused: A.el.paused, blessed: A.blessed, blocked: A.blocked, stuck: A.stuck, hint: document.getElementById('soundHint').classList.contains('on') ? document.getElementById('soundHint').textContent : '' }; });
 const wait = async (f, s = 25) => { for (let i = 0; i < s * 4; i++) { const v = await st(); if (f(v)) return v; await sleep(250); } return st(); }, tap = () => p.touchscreen.tap(200, 500), near = (v) => Math.abs(v.at - v.want) < 0.6;
-if (what === 'blocked') await p.evaluate(() => { __deny = true; });
-let v = await wait((s) => s.ph === 'count'); if (what === 'blocked') { v = await wait((s) => s.hint); ok(v.hint.includes('打開配樂'), `還沒點過：提示「${v.hint}」`); await p.evaluate(() => { __deny = false; }); }
+let v; if (what === 'blocked') { await p.waitForFunction('window.__load && __load.asking && !document.getElementById("ldGo").disabled', { timeout: 60000 }); ok(await p.evaluate(() => !__ny.S.on), '系統不准自動出聲：停在啟動球，不會無聲開演'); await p.evaluate(() => { __deny = false; }); await p.tap('#ldGo'); }
+v = await wait((s) => s.ph === 'count');
 await tap(); v = await wait((s) => !s.paused && s.blessed && near(s)); ok(!v.paused && near(v), `點一下就播，跟畫面差 ${Math.abs(v.at - v.want).toFixed(2)} 秒`); ok(!v.hint, '提示收起來');
 if (what === 'play') { await p.evaluate(() => { const f = __ny.frame, A = __ny.F.sound.A; window.__d = []; __ny.frame = function (r) { f.call(__ny, r); const S = __ny.S; if (S.phase === 'go') __d.push(Math.abs(A.el.currentTime - S.t - __ny.F.ZERO - __ny.F.LEAD)); }; }); await sleep(16000); const d = (await p.evaluate(() => __d)).sort((x, y) => x - y); ok(d.length > 3 && d[(d.length * 0.9) | 0] < 0.25, `演出中每一格都量：九成的格子差 ${d[(d.length * 0.9) | 0]?.toFixed(2)} 秒以內（${d.length} 格）`); await p.evaluate(() => { const c = document.getElementById('musicOn'); c.checked = false; c.dispatchEvent(new Event('change')); }); await sleep(900); v = await st(); ok(v.paused, '關掉輕音樂，配樂就停'); }
 if (what === 'back') { await sleep(2000); const a = await st(); await p.evaluate(() => { __hide(true); }); await sleep(300); const h = await st(); ok(h.paused, '切走：配樂停'); await p.evaluate(() => { __hide(false); }); v = await wait((s) => !s.paused && near(s), 10); ok(!v.paused && near(v) && v.at >= a.at - 0.5, `切回來：不用點就接著播，差 ${Math.abs(v.at - v.want).toFixed(2)} 秒`);

@@ -7,7 +7,7 @@
    整點：頁面一直開著的人，整點再看一場；正在寫信、看資訊卡、搭乘或搜尋時不打擾；4 分鐘內剛看過也不重演。
    日期：台灣時間 2026/12/31 00:00 到 2027/1/3 24:00；過了就什麼都不做。
    網址（測試用）：?ny=1 不看日期｜?ny=hour 不演開場，打開 25 秒後當成整點｜?ny=0 整個關掉。 */
-import { createFireworks, VER } from './fireworks.js?v=v261231.8';
+import { createFireworks, VER } from './fireworks.js?v=v261231.9';
 export { VER };
 const FROM = Date.UTC(2026, 11, 30, 16), TO = Date.UTC(2027, 0, 3, 16);   // 台灣時間換成 UTC
 const NEWYEAR = Date.UTC(2026, 11, 31, 16), GAP = 4 * 60000;
@@ -75,9 +75,9 @@ export function createShow(K) {
   const busy = () => K.busy() || [...document.querySelectorAll('[role=dialog]:not([hidden])')].some((e) => !ui.contains(e) && shown(e)) || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '');
 
   function start(zeroIn = 0, first = false) {   // zeroIn：整點那場，幾秒後要剛好數到零
-    if (S.on && S.phase !== 'out') return; S.on = true; S.first = first; S.phase = 'dim'; S.pre = false; guide.hide(); S.t = 0; S.drag = -1e9; S.skip = false; S.q = []; S.n = -1; S.dimFor = zeroIn ? Math.max(0.6, zeroIn - COUNT) : K.night() > 0.7 ? 1 : 2.2; S.dark = true; S.home = K.pose(); led = null;
-    if (first) { S.k = 1; S.dimFor = 1.5; if (K.dusk) K.dusk(); }   // 開場那一次：天色在載入畫面裡就慢慢暗好了，收起來的時候直接是晚上，不閃白天
-    root.classList.add('ny-show'); ui.className = 'on'; wall.className = 'ny-wall'; S.eve = Date.now() < NEWYEAR; top.textContent = S.eve ? '一起倒數，迎接 2027' : '一起倒數，新年快樂';   /* 開演那一刻還在 12/31，就說迎接 2027 */ say.textContent = '新年煙火秀，倒數 10 秒'; K.quiet(); K.updateSky(); K.measureFree(); F.sound.load();
+    if (S.on && S.phase !== 'out') return; S.on = true; S.first = first; S.phase = 'dim'; S.pre = false; S.lead = false; guide.hide(); S.t = 0; S.drag = -1e9; S.skip = false; S.q = []; S.n = -1; S.dimFor = zeroIn ? Math.max(0.6, zeroIn - COUNT) : K.night() > 0.7 ? 1 : 2.2; S.dark = true; S.home = K.pose(); led = null;
+    if (first) { S.k = 1; S.lead = true; S.dimFor = F.LEAD - COUNT + ZERO; if (K.dusk) K.dusk(); }   // 開場那一次：天色在載入畫面裡就慢慢暗好了，收起來的時候直接是晚上，不閃白天
+    root.classList.add('ny-show'); ui.className = 'on'; wall.className = 'ny-wall'; S.eve = Date.now() < NEWYEAR; top.textContent = S.eve ? '一起倒數，迎接 2027' : '一起倒數，新年快樂';   /* 開演那一刻還在 12/31，就說迎接 2027 */ say.textContent = '新年煙火秀，倒數 10 秒'; K.quiet(); K.updateSky(); K.measureFree(); if (!first) F.sound.load();
     cam.id = ''; if (first) { cam.id = 'open'; cam.k = 1; } F.begin();
   }
   /* ---------- 運鏡 ----------
@@ -141,13 +141,23 @@ export function createShow(K) {
   })();
 
   /* 打開頁面後，等畫面順了才開始：連續 12 格都不太慢；最多等 3 秒（這段時間載入畫面還蓋著） */
-  let ok = 0, age = 0; if (opening) F.sound.load();   // 這時候程式都下載完了，配樂先下載；沒下載好也照樣開演，好了再跟上
+  let ok = 0, age = 0; const track = opening && SND.music ? F.sound.ready() : Promise.resolve(false);   // 配樂先下載好（後面會等它，最多等 12 秒）
   /* 瀏覽器規定：網頁要被點過一次才准發出聲音，iPhone 沒有例外。Steven 12/31：「有些人可能會忘記再按一次就完全聽不到聲音」→ 不能自己出聲的時候，載入畫面停在一顆大按鈕，
      按下去才開始倒數，聲音同時出來，不會有人漏掉。已經准許出聲的瀏覽器（部分電腦）、把輕音樂關掉的人，照樣自動開演。先用一小段沒有聲音的檔案試試看准不准 */
   let loud = null, asked = false; const QUIET = 'data:audio/wav;base64,UklGRiwAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQgAAACAgICAgICAgA==';
   if (opening) { try { const a = new Audio(QUIET), p = a.play(); if (p && p.then) p.then(() => { loud = true; a.pause(); }, () => { loud = false; }); } catch (e) { loud = false; } }
-  function waitSmooth(raw) { if (asked) return; age += Math.min(raw, 0.5); ok = raw < 0.09 ? ok + 1 : 0; if ((age > 0.8 && ok >= 12) || age > 3) { opening = false; if (busy()) { window.__nyOpen = true; S.on = true; S.home = K.pose(); S.skip = true; stop(true); S.skip = false; } else if (loud || !SND.music || !K.ask) start(0, true); else {   // 等人按的時候，後面的 3D 先不畫：手機不發燙，啟動球的電弧也才順
-      asked = opening = true; const c = K.composer, draw3 = c.render; c.render = () => {}; K.ask(() => { c.render = draw3; asked = opening = false; start(0, true); }); } } }
+  const soon = (p, sec, v) => Promise.race([p, new Promise((r) => setTimeout(() => r(v), sec * 1000))]);
+  let drawn = 0;
+  function waitSmooth(raw) {
+    if (asked) return; age += Math.min(raw, 0.5); drawn++; ok = raw < 0.09 ? ok + 1 : 0;
+    if (busy() && age > 0.8) { opening = false; window.__nyOpen = true; S.on = true; S.home = K.pose(); S.skip = true; stop(true); S.skip = false; return; }
+    if (!SND.music || !K.ask) { if ((age > 0.8 && ok >= 12) || age > 3) { opening = false; start(0, true); } return; }
+    if (loud === null ? age < 1 : drawn < 4) return;   // 准不准出聲馬上就知道；要停下來等人按的話，不用等畫面順
+    asked = opening = true; const c = K.composer, draw3 = c.render; c.render = () => {};   // 等配樂、等人按的時候，後面的 3D 先不畫：手機不發燙，啟動球的電弧也才順
+    const begin = () => { c.render = draw3; asked = opening = false; start(0, true); }, ask = () => K.ask(() => { F.sound.go(); begin(); }, soon(track, 12, false));   // 配樂好了球才亮起來可以按；12 秒還沒好就先讓人按，邊載邊播
+    if (!loud) return ask();
+    soon(track, 8, false).then(() => soon(F.sound.go(), 2.5, false)).then((yes) => { if (yes) return begin(); F.sound.A.hold = true; F.sound.A.el.pause(); ask(); });   // 可能准：直接播播看，真的有聲音才自動開演，不然一樣停在啟動球
+  }
   function checkHour() {
     const now = Date.now(); let left;
     if (hourAt) { left = (hourAt - performance.now()) / 1000; if (left < -1) hourAt = 0; } else { const next = Math.ceil(now / 3600000) * 3600000; left = (next - now) / 1000; if (next === lastHour || !inDates(next)) return; if (left < 12.4) lastHour = next; }
@@ -172,8 +182,8 @@ export function createShow(K) {
         if (S.phase === 'out' && S.t > 6) { S.on = false; F.clear(); }
       }
       /* 整場以配樂的時間為主：m＝配樂第幾秒（還沒開始是負的）；有在放音樂時，畫面的時鐘跟著音樂走 */
-      const song = () => (S.phase === 'go' ? S.t + ZERO : S.phase === 'count' ? S.t - COUNT + ZERO : -9), pos = F.sound.pos; let m = song();
-      if (pos !== null && (S.phase === 'go' || (S.phase === 'count' && !S.zeroAt))) { const d = pos - m; if (d > -0.6 && d < 8) { S.t += Math.abs(d) < 0.2 ? d * Math.min(1, raw * 3) : d; m = song(); } }   // 手機忙不過來、畫面慢了，就跳到音樂那一刻；音樂慢太多（剛載入）才去調音樂
+      const song = () => (S.phase === 'go' ? S.t + ZERO : S.phase === 'count' ? S.t - COUNT + ZERO : S.phase === 'dim' && S.lead ? S.t - S.dimFor - COUNT + ZERO : -9), pos = F.sound.pos; let m = song();
+      if (pos !== null && (S.phase === 'go' || ((S.phase === 'count' || (S.phase === 'dim' && S.lead)) && !S.zeroAt))) { const d = pos - m; if (d > -0.6 && d < 8) { S.t += Math.abs(d) < 0.2 ? d * Math.min(1, raw * 3) : d; m = song(); } }   // 手機忙不過來、畫面慢了，就跳到音樂那一刻；音樂慢太多（剛載入）才去調音樂
       if (S.on && S.phase !== 'out') direct(S.phase === 'dim' ? ZERO - COUNT - 0.01 : m, cap(raw));
       F.music = m > 0 ? m : S.phase === 'out' ? F.DUR : -1; F.sound.sync(S.phase === 'out' ? (S.on && !S.cut ? 1e3 : null) : S.on ? m : null);
       hint();
