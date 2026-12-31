@@ -7,7 +7,7 @@
    整點：頁面一直開著的人，整點再看一場；正在寫信、看資訊卡、搭乘或搜尋時不打擾；4 分鐘內剛看過也不重演。
    日期：台灣時間 2026/12/31 00:00 到 2027/1/3 24:00；過了就什麼都不做。
    網址（測試用）：?ny=1 不看日期｜?ny=hour 不演開場，打開 25 秒後當成整點｜?ny=0 整個關掉。 */
-import { createFireworks, VER } from './fireworks.js?v=v261231.6';
+import { createFireworks, VER } from './fireworks.js?v=v261231.7';
 export { VER };
 const FROM = Date.UTC(2026, 11, 30, 16), TO = Date.UTC(2027, 0, 3, 16);   // 台灣時間換成 UTC
 const NEWYEAR = Date.UTC(2026, 11, 31, 16), GAP = 4 * 60000;
@@ -16,8 +16,8 @@ export function createShow(K) {
   const { camera, target, reduceMotion: soft, SND, ping } = K, $ = (id) => document.getElementById(id), root = document.documentElement;
   const q = new URLSearchParams(location.search).get('ny'), forced = q === '1' || q === 'hour';
   const inDates = (ms) => q !== '0' && (forced || (ms >= FROM && ms < TO));
-  const F = createFireworks({ ...K, soft, watching: () => S.on && !S.touched }), ZERO = F.ZERO, STEP = F.STEP, COUNT = STEP * 10;   // ZERO：歸零是配樂的第幾秒；STEP：一個數字幾秒（配樂的兩拍，0.975 秒），數字跟著拍子換；COUNT：數完 10 個要幾秒
-  const S = { on: false, phase: '', t: 0, dark: false, k: 0, zeroAt: 0, last: -1e12, touched: false, n: -1, q: [], end: 0 };
+  const F = createFireworks({ ...K, soft, watching: () => S.on && idle() }), ZERO = F.ZERO, STEP = F.STEP, COUNT = STEP * 10;   // ZERO：歸零是配樂的第幾秒；STEP：一個數字幾秒（配樂的兩拍，0.975 秒），數字跟著拍子換；COUNT：數完 10 個要幾秒
+  const S = { on: false, phase: '', t: 0, dark: false, k: 0, zeroAt: 0, last: -1e12, drag: -1e9, skip: false, n: -1, q: [], end: 0 };
   let opening = !!window.__nyOpen && inDates(Date.now()), hourAt = q === 'hour' ? performance.now() + 25000 : 0, lastHour = 0;
 
   /* ---------- 倒數：大大的數字直接浮在夜空裡，沒有外框（Steven 12/31：「倒數不要有外框，感覺很像一個視窗」「倒數的數字再螢光燈效果一些」）。
@@ -75,35 +75,51 @@ export function createShow(K) {
   const busy = () => K.busy() || [...document.querySelectorAll('[role=dialog]:not([hidden])')].some((e) => !ui.contains(e) && shown(e)) || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '');
 
   function start(zeroIn = 0, first = false) {   // zeroIn：整點那場，幾秒後要剛好數到零
-    if (S.on && S.phase !== 'out') return; S.on = true; S.first = first; S.phase = 'dim'; S.pre = false; guide.hide(); S.t = 0; S.touched = false; S.q = []; S.n = -1; S.dimFor = zeroIn ? Math.max(0.6, zeroIn - COUNT) : K.night() > 0.7 ? 1 : 2.2; S.dark = true; S.home = K.pose(); led = null;
+    if (S.on && S.phase !== 'out') return; S.on = true; S.first = first; S.phase = 'dim'; S.pre = false; guide.hide(); S.t = 0; S.drag = -1e9; S.skip = false; S.q = []; S.n = -1; S.dimFor = zeroIn ? Math.max(0.6, zeroIn - COUNT) : K.night() > 0.7 ? 1 : 2.2; S.dark = true; S.home = K.pose(); led = null;
     if (first) { S.k = 1; S.dimFor = 1.5; if (K.dusk) K.dusk(); }   // 開場那一次：天色在載入畫面裡就慢慢暗好了，收起來的時候直接是晚上，不閃白天
     root.classList.add('ny-show'); ui.className = 'on'; wall.className = 'ny-wall'; S.eve = Date.now() < NEWYEAR; top.textContent = S.eve ? '一起倒數，迎接 2027' : '一起倒數，新年快樂';   /* 開演那一刻還在 12/31，就說迎接 2027 */ say.textContent = '新年煙火秀，倒數 10 秒'; K.quiet(); K.updateSky(); K.measureFree(); F.sound.load();
-    const v = view(); if (!soft) K.flyTo(v.t, v.p, Math.min(2.6, S.dimFor + 0.8)); F.begin();
+    cam.id = ''; F.begin();
   }
-  /* 看秀的鏡頭：壓低一點、抬頭一點，全真島上空留給煙火；方位跟原本打開群島時一樣 */
-  function view() {
-    const tall = innerWidth < innerHeight, h = K.home, az = Math.atan2(h.pos.x - h.target.x, h.pos.z - h.target.z), el = ((tall ? 21 : 15) * Math.PI) / 180, d = tall ? 440 : 226, t = h.target.clone(); t.y = tall ? 33 : 22;
-    const p = t.clone(); p.x += Math.sin(az) * Math.cos(el) * d; p.z += Math.cos(az) * Math.cos(el) * d; p.y += Math.sin(el) * d; return { t, p };
+  /* ---------- 運鏡 ----------
+     Steven 12/31 晚上：「視角可以對著全真島，周圍不要留白太多……可以看到中間的全真島，還有周圍的幾個群島都在施放。等到水舞的時候再運鏡到水舞區，燈光秀的時候再運鏡到燈光區，適當時機再運鏡回來全真群島做環景拍攝」
+     每一段寫成「第 m 秒看哪裡、從哪個方位、多高、多遠」，每一格照配樂的時間算，換段時用幾秒鐘順順地接過去。
+       開場～27.3  對著全真島慢慢靠近、微微繞著走　27.3～60.7 繞著希望島看水舞　60.7～84.3 青春舞台島燈光秀
+       84.3～168   回到全真島，繞一整圈環景，最後停在正面收尾 */
+  const V = (x, y, z) => K.home.target.clone().set(x, y, z), RAD = Math.PI / 180, H0 = Math.atan2(K.home.pos.x - K.home.target.x, K.home.pos.z - K.home.target.z) / RAD, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  function scene(m) {
+    const asp = innerWidth / innerHeight, tall = asp < 1, w = 2 * Math.tan((camera.fov * Math.PI) / 360), fit = (wide, high) => Math.max(wide / (w * asp), high / w), T = K.islands.temple;
+    if (m >= 27.3 && m < 60.7) { const I = K.islands.hope; return { id: 'hope', dur: 3.4, t: V(I.x, tall ? 9 : 5, I.z), az: 2 + (m - 27.3) * 3, el: tall ? 22 : 17, d: fit(32, 36) }; }
+    if (m >= 60.7 && m < 84.3) { const I = K.islands.stage; return { id: 'stage', dur: 3.2, t: V(I.x, tall ? 18 : 14, I.z), az: 24 - (m - 60.7) * 1.6, el: tall ? 10 : 8, d: fit(29, 40) }; }
+    const d = fit(52, 72), y = tall ? 21 : 19, el = tall ? 17 : 15;
+    if (m < 27.3) { const k = clamp((m + 8) / 12, 0, 1); return { id: 'open', dur: 2.6, t: V(T.x, y, T.z), az: H0 - 14 + Math.max(0, m + 6) * 1.7, el, d: d * (1.14 - 0.14 * k * k * (3 - 2 * k)) }; }
+    const u = clamp((m - 84.3) / 83, 0, 1), last = clamp((m - 150) / 14, 0, 1); return { id: 'round', dur: 3.8, t: V(T.x, y, T.z), az: H0 - 360 * (1 - u), el: el + 3 * Math.sin(u * Math.PI), d: d * (1 + 0.1 * last * last * (3 - 2 * last)) };
   }
-  /* 近景：希望島噴泉水舞、青春舞台島燈光秀。直拿照寬度、橫拿照高度算距離，整片水舞、整把光束都在畫面裡；a＝從哪個方位看 */
-  function shot(key, a) {
-    const tall = innerWidth < innerHeight, I = K.islands[key], w = 2 * Math.tan((camera.fov * Math.PI) / 360), hope = key === 'hope', d = Math.max((hope ? 27 : 34) / (w * innerWidth / innerHeight), (hope ? 34 : 42) / w), el = ((hope ? (tall ? 19 : 13) : (tall ? 9 : 8)) * Math.PI) / 180, az = (a * Math.PI) / 180;
-    const t = K.home.target.clone().set(I.x + (hope ? 2.5 : 0), hope ? (tall ? 13 : 6) : tall ? 17 : 14, I.z + (hope ? 3.5 : 0)), p = t.clone(); p.x += Math.sin(az) * Math.cos(el) * d; p.z += Math.cos(az) * Math.cos(el) * d; p.y += Math.sin(el) * d; return { t, p };
+  const cam = { id: '', from: null, k: 1, dur: 1 };
+  /* Steven 12/31 用手機看「在水舞的時候不會運鏡到水舞區」——手機要點一下才有配樂，那一下以前被當成自己轉過畫面，後面的運鏡就全停了。
+     現在點一下不算；真的拖曳、縮放、滾輪才讓開，手停下來 4 秒後鏡頭再接回去 */
+  const idle = () => performance.now() - S.drag > 4000;
+  function direct(m, dt) {
+    if (soft || S.skip) return; if (!idle()) { cam.id = ''; return; }
+    const q = scene(m); if (q.id !== cam.id) { const r = camera.position.clone().sub(target), d = r.length(); cam.from = { t: target.clone(), az: Math.atan2(r.x, r.z) / RAD, el: Math.asin(r.y / d) / RAD, d }; cam.from.az += Math.round((q.az - cam.from.az) / 360) * 360; cam.dur = cam.id ? q.dur : 3; cam.id = q.id; cam.k = 0; }
+    if (cam.k < 1) { cam.k = Math.min(1, cam.k + dt / cam.dur); const f = cam.from, k = cam.k * cam.k * cam.k * (cam.k * (6 * cam.k - 15) + 10), up = Math.sin(Math.PI * k) * Math.min(1, f.t.distanceTo(q.t) / 30); q.t.lerpVectors(f.t, q.t, k); q.az = f.az + (q.az - f.az) * k; q.el = f.el + (q.el - f.el) * k + up * 7; q.d = f.d * Math.pow(q.d / f.d, k) * (1 + up * 0.18); }   // 換地方時鏡頭先升高一點再落下，不從島上擦過去
+    const c = Math.cos(q.el * RAD) * q.d, p = q.t.clone(); p.x += Math.sin(q.az * RAD) * c; p.z += Math.cos(q.az * RAD) * c; p.y += Math.sin(q.el * RAD) * q.d; K.cam(q.t, p);
   }
-  const go = (v, dur) => { if (!S.touched && !soft) K.flyTo(v.t, v.p, dur); };   // 使用者自己轉過畫面，就不再搶鏡頭
+  { const P = new Map(), hold = () => { if (S.on && S.phase !== 'out') S.drag = performance.now(); }, out = (e) => { P.delete(e.pointerId); };
+    addEventListener('pointerdown', (e) => { if (e.isPrimary) P.clear(); if (!ui.contains(e.target)) P.set(e.pointerId, [e.clientX, e.clientY]); if (P.size > 1) hold(); }, true);
+    addEventListener('pointermove', (e) => { const a = P.get(e.pointerId); if (a && (e.buttons || e.pointerType === 'touch') && Math.hypot(e.clientX - a[0], e.clientY - a[1]) > 14) hold(); }, true);
+    addEventListener('pointerup', out, true); addEventListener('pointercancel', out, true); addEventListener('wheel', hold, { capture: true, passive: true }); }
   const at = (t, f) => S.q.push([t, f]);
   function zero() {
     S.phase = 'go'; S.t = 0; top.textContent = S.eve ? '新年快樂' : '歡迎來到新的一年'; say.textContent = '煙火秀開始'; S.n = '2027'; S.nAt = 0; wall.classList.add('party');
-    S.end = F.script(at); at(27.3 - ZERO, () => go(shot('hope', 14), 3.4)); at(30.9 - ZERO, () => go(shot('hope', 40), 29.4)); at(60.7 - ZERO, () => go(shot('stage', 22), 3.2)); at(64.1 - ZERO, () => go(shot('stage', 4), 20)); at(84.3 - ZERO, () => go(view(), 3.4)); at(2.6, () => wall.classList.add('gone')); at(4.3, () => wall.classList.add('off'));
+    S.end = F.script(at); at(2.6, () => wall.classList.add('gone')); at(4.3, () => wall.classList.add('off'));
   }
   function stop(fast) {   // fast：頁面切走、有別的事要忙，提早收掉
     if (!S.on || S.phase === 'out') return; S.phase = 'out'; S.cut = !!fast; S.t = 0; S.q = []; S.dark = false; F.finish(fast); wall.classList.add('off'); ui.classList.remove('on'); root.classList.remove('ny-show'); window.__nyOpen = false; K.updateSky(); K.measureFree(); S.last = Date.now();
-    if (!S.touched && !soft) { const h = S.home; K.flyTo(h.t, h.p, fast ? 1.4 : 2.4, () => { if (h.spin) K.spin(); }); }
+    if (!soft && !S.skip && idle()) { const h = S.home; K.flyTo(h.t, h.p, fast ? 1.4 : 2.4, () => { if (h.spin) K.spin(); }); }
     if (S.first && !fast) { window.__nyQ = []; guide.show(); return; }   // 引導小卡已經把第一次的操作說明合在一起，不再跳第二張
     const L = window.__nyQ || []; window.__nyQ = []; setTimeout(() => L.forEach((f) => { try { f(); } catch (e) {} }), 700);
   }
   addEventListener('keydown', (e) => { if (!S.on || S.phase === 'out') return; if (/^Arrow|^Escape$/.test(e.key)) e.stopImmediatePropagation(); }, true);
-  addEventListener('pointerdown', (e) => { if (S.on && !ui.contains(e.target)) S.touched = true; }, true);
   document.addEventListener('visibilitychange', () => { if (document.hidden && S.on && S.zeroAt && S.phase !== 'go') stop(true); });
 
   /* ---------- 引導小卡：煙火演完，一起去玩、也可以報名。已經報過名的人（有「登島成功」徽章）就不再催，改成引導去玩 ---------- */
@@ -126,7 +142,11 @@ export function createShow(K) {
 
   /* 打開頁面後，等畫面順了才開始：連續 12 格都不太慢；最多等 3 秒（這段時間載入畫面還蓋著） */
   let ok = 0, age = 0; if (opening) F.sound.load();   // 這時候程式都下載完了，配樂先下載；沒下載好也照樣開演，好了再跟上
-  function waitSmooth(raw) { age += Math.min(raw, 0.5); ok = raw < 0.09 ? ok + 1 : 0; if ((age > 0.8 && ok >= 12) || age > 3) { opening = false; if (busy()) { window.__nyOpen = true; S.on = true; S.home = K.pose(); S.touched = true; stop(true); } else start(0, true); } }
+  /* 瀏覽器規定：網頁要被點過一次才准發出聲音，iPhone 沒有例外。Steven 12/31：「有些人可能會忘記再按一次就完全聽不到聲音」→ 不能自己出聲的時候，載入畫面停在一顆大按鈕，
+     按下去才開始倒數，聲音同時出來，不會有人漏掉。已經准許出聲的瀏覽器（部分電腦）、把輕音樂關掉的人，照樣自動開演。先用一小段沒有聲音的檔案試試看准不准 */
+  let loud = null, asked = false; const QUIET = 'data:audio/wav;base64,UklGRiwAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQgAAACAgICAgICAgA==';
+  if (opening) { try { const a = new Audio(QUIET), p = a.play(); if (p && p.then) p.then(() => { loud = true; a.pause(); }, () => { loud = false; }); } catch (e) { loud = false; } }
+  function waitSmooth(raw) { if (asked) return; age += Math.min(raw, 0.5); ok = raw < 0.09 ? ok + 1 : 0; if ((age > 0.8 && ok >= 12) || age > 3) { opening = false; if (busy()) { window.__nyOpen = true; S.on = true; S.home = K.pose(); S.skip = true; stop(true); S.skip = false; } else if (loud || !SND.music || !K.ask) start(0, true); else { asked = opening = true; K.ask(() => { asked = opening = false; start(0, true); }); } } }
   function checkHour() {
     const now = Date.now(); let left;
     if (hourAt) { left = (hourAt - performance.now()) / 1000; if (left < -1) hourAt = 0; } else { const next = Math.ceil(now / 3600000) * 3600000; left = (next - now) / 1000; if (next === lastHour || !inDates(next)) return; if (left < 12.4) lastHour = next; }
@@ -136,7 +156,7 @@ export function createShow(K) {
   let wasOn = false;
   const cap = (raw) => Math.min(raw, 0.25);   // 卡一下就等一下，數字不會跳過去
   return {
-    F, S, K, start, stop, guide, get on() { return S.on && S.phase !== 'out'; }, get dark() { return S.dark; }, get slow() { return S.on; }, get opening() { return opening; }, inDates, view,
+    F, S, K, start, stop, guide, get on() { return S.on && S.phase !== 'out'; }, get dark() { return S.dark; }, get slow() { return S.on; }, get opening() { return opening; }, inDates, scene,
     frame(raw) {
       if (opening) waitSmooth(raw); else checkHour();
       F.decor(inDates(Date.now()));
@@ -153,9 +173,11 @@ export function createShow(K) {
       /* 整場以配樂的時間為主：m＝配樂第幾秒（還沒開始是負的）；有在放音樂時，畫面的時鐘跟著音樂走 */
       const song = () => (S.phase === 'go' ? S.t + ZERO : S.phase === 'count' ? S.t - COUNT + ZERO : -9), pos = F.sound.pos; let m = song();
       if (pos !== null && (S.phase === 'go' || (S.phase === 'count' && !S.zeroAt))) { const d = pos - m; if (d > -0.6 && d < 8) { S.t += Math.abs(d) < 0.2 ? d * Math.min(1, raw * 3) : d; m = song(); } }   // 手機忙不過來、畫面慢了，就跳到音樂那一刻；音樂慢太多（剛載入）才去調音樂
+      if (S.on && S.phase !== 'out') direct(S.phase === 'dim' ? ZERO - COUNT - 0.01 : m, cap(raw));
       F.music = m > 0 ? m : S.phase === 'out' ? F.DUR : -1; F.sound.sync(S.phase === 'out' ? (S.on && !S.cut ? 1e3 : null) : S.on ? m : null);
       hint();
       S.k += ((S.dark ? 1 : 0) - S.k) * (1 - Math.exp(-raw * 2.4)); if (!S.dark && S.k < 0.004) S.k = 0;
+      if (S.phase === 'go' && S.on && m > 126 && m < 158) { const e = (a, b) => { const x = clamp((m - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }; K.movers[0][0].position.y += 78 * (e(126, 135) - e(148, 158)); }   // 環景繞到瞭望氣球後面時，氣球先升高讓開，不擋住全真島（牠自己每一格都會回到原位，這裡只是加高）
       if (S.on || S.k > 0 || wasOn) F.frame(raw, S.k); wasOn = S.on || S.k > 0;   // 最後多叫一次，把霧和移軸還原
     },
   };

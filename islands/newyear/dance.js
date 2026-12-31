@@ -1,8 +1,8 @@
 /* 全真群島・希望島噴泉水舞＋青春舞台島燈光秀（Steven 12/31：「另增期望島噴泉水舞，還有青春舞台的燈光秀」「以配樂時間為主」）
    水柱多高、燈往哪裡轉，都照配樂那一刻的低音、中音、高音和拍子走（sound/score.js）。沒開聲音也照樣跟著配樂的時間跳。
-   水舞：希望島前面的海上一排 24 支水柱、外側 5 支大水柱，再加島中央噴泉的主水柱。每一滴水往回查「它離開噴嘴那一刻」的音樂強弱，水柱才會像真的一樣一節一節往上送。
+   水舞：希望島四周的海上一整圈水柱、外側一圈大水柱，再加島中央噴泉的主水柱。每一滴水往回查「它離開噴嘴那一刻」的音樂強弱，水柱才會像真的一樣一節一節往上送。
    燈光：電視牆鋼架上一排探照燈、舞台兩側各四支、兩把細光束扇，加上電視牆上的節拍畫面。顏色每 8 拍慢慢換一次，不會一閃一閃。 */
-import { ENV, BEATS, DUR, FPS } from './sound/score.js?v=v261231.6';
+import { ENV, BEATS, DUR, FPS } from './sound/score.js?v=v261231.7';
 export function createDance(K) {
   const { THREE, root, base, NOW, RES, PXR, SEA, islands, camera, soft, MOBILE } = K, V3 = THREE.Vector3, TAU = Math.PI * 2, clamp = THREE.MathUtils.clamp, sm = THREE.MathUtils.smoothstep;
   const nF = ENV.length / 4, env = new Float32Array(nF * 4); for (let i = 0; i < env.length; i++) env[i] = parseInt(ENV[i], 36) / 35;
@@ -15,8 +15,11 @@ export function createDance(K) {
 
   /* ---------- 噴泉水舞 ---------- */
   const H0 = islands.hope, noz = [], pos = (deg, r) => { const a = (deg * Math.PI) / 180; return new V3(H0.x + Math.sin(a) * r, SEA + 0.15, H0.z + Math.cos(a) * r); };
-  for (let i = 0; i < 24; i++) { const u = i / 23, a = -38 + u * 136; noz.push([pos(a, 10.6), a, 0, u, 46]); }
-  for (let i = 0; i < 5; i++) { const u = i / 4, a = -16 + u * 92; noz.push([pos(a, 13.6), a, 1, u, 90]); }
+  /* 繞著希望島一整圈（Steven 12/31：「水舞應該要一整圈，為什麼只有半圈而已？」）：小水柱每 6 度一支，大水柱每 24 度一支；往全真島的木橋兩邊留缺口，水不會穿過橋。
+     u＝排在哪裡：正面從左到右 0～1，背面同樣再來一次，海浪、交叉這些跳法繞一圈剛好接得起來 */
+  const BRIDGE = -60, gap = (a) => Math.abs(((a - BRIDGE + 540) % 360) - 180), seat = (a) => { const t = ((a - 30 + 540) % 360) - 180; return 0.5 + (Math.abs(t) <= 90 ? t : Math.sign(t) * (180 - Math.abs(t))) / 180; };
+  for (let i = 0; i < 60; i++) { const a = -150 + i * 6; if (gap(a) > 15) noz.push([pos(a, 10.6), a, 0, seat(a), 40]); }
+  for (let i = 0; i < 15; i++) { const a = -144 + i * 24; if (gap(a) > 34) noz.push([pos(a, 13.6), a, 1, seat(a), 80]); }
   { const f = H0.fountain ? H0.fountain.getWorldPosition(new V3()) : new V3(H0.x, 0, H0.z); noz.push([f.setY(1.8), 30, 2, 0.5, 170]); }
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
   { const J = [], T = [], S = [], k = MOBILE ? 0.8 : 1; for (const [p, deg, grp, u, n0] of noz) { const a = (deg * Math.PI) / 180, n = Math.round(n0 * k); for (let i = 0; i < n; i++) { J.push(p.x, p.y, p.z); T.push(Math.sin(a), Math.cos(a), grp, u); S.push((i + Math.random() * 0.6) / n, Math.random(), Math.random()); } }
@@ -30,7 +33,7 @@ export function createDance(K) {
       else if (grp > 0.5) { l = 0.12 + 0.95 * s.r; sway = sin(t * 1.61 + u * 3.0) * 0.22; }
       else if (k < 0.5) { l = (0.25 + 0.75 * s.r) * (0.55 + 0.45 * c); }                                                              // 跟著鼓一起往上，中間最高
       else if (k < 1.5) { l = 0.16 + 0.84 * pow(0.5 + 0.5 * sin(u * 12.57 - t * 3.22), 2.0) * (0.45 + 0.55 * s.g); }                  // 海浪一樣從左傳到右
-      else if (k < 2.5) { float o = mod(floor(u * 23.0 + 0.5), 2.0); l = 0.2 + 0.75 * s.g * (0.5 + 0.5 * sin(t * 3.22 + o * 3.1416)); sway = (o * 2.0 - 1.0) * 0.32; }   // 單數、雙數交叉
+      else if (k < 2.5) { float o = mod(floor(u * 30.0 + 0.5), 2.0); l = 0.2 + 0.75 * s.g * (0.5 + 0.5 * sin(t * 3.22 + o * 3.1416)); sway = (o * 2.0 - 1.0) * 0.32; }   // 單數、雙數交叉
       else { l = 0.2 + 0.8 * s.r * (0.4 + 0.6 * abs(u - 0.5) * 2.0); sway = sin(t * 1.61) * 0.42; }                                   // 兩邊高中間低，一起左右擺
       return clamp(l, 0.0, 1.15) * smoothstep(27.4, 31.2, t) * (1.0 - smoothstep(168.0, 170.2, t));
     }`;
