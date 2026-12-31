@@ -1,4 +1,4 @@
-import { el, nb, pic, isle, page, go, folio } from './kit.js?v=v261231.3';
+import { el, nb, pic, isle, page, go, folio } from './kit.js?v=v261231.4';
 const big = (k, name, tag, lead, list, href, btn) => `<section class="isle"><figure>${isle(k, name, 564, '100vw')}</figure><div class="txt"><p class="where">${tag}</p><h2>${name}</h2><p class="lead">${nb(lead)}</p><ul class="dl">${list.map(([b, s]) => `<li><b>${b}</b>${s}</li>`).join('')}</ul>${href ? `<a class="more" href="${href}">${btn}</a>` : ''}</div></section>`;
 const DUTY = [['g1', '班務島', '統籌全年班務，串聯各組，主持課程', '班旗指揮台'], ['g2', '人事島', '報名收件、簽到請假、全勤和結業名單', '大印章名冊'], ['g3', '迎賓島', '迎賓接待、引導入座，邀約和感謝講師', '迎賓牌樓'], ['g4', '學術島', '年度主題、課綱規劃，整理課後心得', '圖書館'], ['g5', '輔導島', '陪伴新學員，關心缺席或心情低落的人', '燈塔'], ['g6', '總務島', '場地和音響，早午餐、午餐，帳務和物資', '倉庫和大工具箱'], ['g7', '影音島', '拍照、攝影、投影，製作花絮和回顧影片', '三腳架和單眼相機'], ['g8', '活動島', '迎新、戶外和結班聯誼，破冰和遊戲', '大帳篷']];
 const cadre = (list) => `<ol class="duty">${list.map(([k, n, d, w]) => `<li>${isle(k, n, 250, '92vw')}<h3>${n}</h3><p>${d}</p><small>島上的標誌：${w}</small></li>`).join('')}</ol>`;
@@ -22,8 +22,8 @@ export const islePages = [
   { id: 'far', name: '外海兩座大島', make: (o) => page(o, 'pair sea3', '外海兩座大島', big('zhongyi', '中一島', '中一堂・全真青年部', '2026／11／28　|全真青年凝聚晚會|在這裡圓滿落幕，|謝謝每一位夥伴。', [['看什麼', '烤盤長桌、舞台、滿滿的燈串'], ['晚上去', '海上的紅燈籠會亮起來']], '../#zhongyi', '去中一島') + big('newisle', '忠恕島', '施工中', '忠恕道院正在興建，|整座島圍著施工圍籬，|完工後開放。', [['現在', '看得到吊車和蓋到一半的道院'], ['徽章', '跟中一島一起看，得「工地參觀」']], '../#newisle', '去忠恕島')) },
   { id: 'team', name: '幹部島', make: (o) => page(o, 'team', '幹部島（上）', `<header class="hd"><p class="where">八組夥伴，一組一座島</p><h2>幹部島</h2><p class="lead">${nb('一堂課從報名、|場地到午餐，|都有人先準備好。')}</p></header>${cadre(DUTY.slice(0, 4))}`) },
   { id: 'team-2', name: '幹部島', make: (o) => page(o, 'team t2', '幹部島（下）', `${cadre(DUTY.slice(4))}<section class="note-box"><b>島上的小人偶，就是幹部本人</b><p>${nb('點一下小人偶，|會看到職稱和負責的事，|有幾位還藏了小花招。')}</p></section>`) },
-  { id: 'badges', name: '徽章圖鑑', make: (o) => page(o, 'badges', '徽章圖鑑（上）', `<header class="hd"><h2>徽章圖鑑</h2><p class="lead">${nb('把群島逛遍，|一格一格點亮。|按右上角的徽章，|看自己收了幾枚。')}</p></header>${wall(BADGE.slice(0, 4))}`) },
-  { id: 'badges-2', name: '徽章圖鑑', make: (o) => page(o, 'badges b2', '徽章圖鑑（下）', `${wall(BADGE.slice(4))}<section class="note-box"><b>還有幾枚沒寫在這裡</b><p>${nb('隱藏徽章|解鎖前只會看到「？」。|徽章先存在這支手機，|用 LINE 登入可以保存。')}</p></section>`) },
+  { id: 'badges', name: '徽章圖鑑', make: (o) => page(o, 'badges', '徽章圖鑑（上）', `<header class="hd"><h2>徽章圖鑑</h2><p class="lead">${nb('把群島逛遍，|一格一格點亮。|按右上角的徽章，|看自己收了幾枚。')}</p></header>${wall(BADGE.slice(0, 3))}`) },
+  { id: 'badges-2', name: '徽章圖鑑', make: (o) => page(o, 'badges b2', '徽章圖鑑（下）', `${wall(BADGE.slice(3))}<section class="note-box"><b>還有幾枚沒寫在這裡</b><p>${nb('隱藏徽章|解鎖前只會看到「？」。|徽章先存在這支手機，|用 LINE 登入可以保存。')}</p></section>`) },
   { id: 'join', name: '登船報名', make: (o) => el(`<article class="page rear" aria-label="登船報名">
     ${pic('back', [1240, 2200], 620, '105vw', '渡口島和停在岸邊的竹筏', 'bleed')}
     <header><p class="where">2027 全真社青班　第四期</p><h2>登船吧</h2><p class="lead">${nb('每月給自己一天，|我們攜手同行。')}</p></header>

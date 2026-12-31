@@ -1,5 +1,5 @@
 /* 八座遊戲島：規則和數值都對過各遊戲的程式（2026/12/31 的版本） */
-import { nb, pic, gameL, gameR, tips } from './kit.js?v=v261231.3';
+import { nb, pic, gameL, gameR, tips } from './kit.js?v=v261231.4';
 import { WEPS, MOBS, ULTS } from '../data.js?v=2';
 const rows = (cls, list) => `<ol class="rows ${cls}">${list.map((r) => `<li${r.c ? ` style="--c:${r.c}"` : ''}>${r.h || `<b>${r.b}</b>${nb(r.t)}`}</li>`).join('')}</ol>`;
 const list = (s) => s.split('、').map((x, i, a) => `<span class="nb">${x}${i < a.length - 1 ? '、' : ''}</span>`).join('');
