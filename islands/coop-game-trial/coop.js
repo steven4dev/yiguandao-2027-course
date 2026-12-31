@@ -3,7 +3,7 @@
    座標以「格」為單位，y 往下為正。每關 14 格高。
    按鍵位元：1 左、2 右、4 跳、8 動作（拿燈、傳燈、放燈） */
 
-export const VER = 'v261228.1';
+export const VER = 'v261231.2';
 export const MAXP = 6;
 export const BTN = { L: 1, R: 2, J: 4, A: 8 };
 export const PHYS = { g: 40, run: 6, jumpH: 2.5, lampJumpH: 1.3, maxFall: 22, pw: 0.8, ph: 0.8, reach: 3.2, pushSpeed: 2.2, boatSpeed: 2.6 };
@@ -21,7 +21,9 @@ export const COLOR_NAMES = ['橘', '綠', '黃', '藍', '粉', '青'];
    C  路燈（存檔點：拿著心燈經過就點亮，之後全隊重來從這裡開始）
    v  繩梯壓板（有人站著繩梯 r 才放下來，人一走就收起來）
    x y z w  壓板；X Y Z  壓板門（def.plates 說哪個門要哪些壓板同時有人站；def.gateHold 秒：放開後門還開多久）
-   O  蓮花（藏起來的同心印，碰到就拿到）  */
+   O  蓮花（藏起來的同心印，碰到就拿到）
+   12/31 新關卡：W 木箱（1×1，一個人就推得動，上了秤盤算一份重量）  ~ 木板橋（心燈照得到才踩得上去）
+   U 吊台（一整排是一座，平常貼著這一格地面，最高升到 def.liftTop）  F 火盆（碰到就點亮自己的燈，第十一關） */
 export const LEVELS = [
   {
     key: 'ladder', name: '第一關・搭人梯', word: '互助', goal: '把心燈送到最上面的門口', par: 75, allRespawn: true, spots: 6,
@@ -130,44 +132,182 @@ export const LEVELS = [
     ],
   },
   {
-    key: 'balance', name: '第五關・天秤橋', word: '中道', goal: '讓天秤平衡，打開大門', tip: '兩邊秤盤上的人一樣多，天秤平了，門才會打開。', par: 60,
-    hints: [[(G) => !G.gateOpen, '兩邊秤盤上的人要一樣多'], [(G) => true, '拿著心燈碰門，門就開了']],
+    key: 'balance', name: '第五關・天秤橋', word: '中道', goal: '讓天秤平衡，打開大門', tip: '兩邊秤盤一樣重，天秤平了，門才會打開。人不夠重，就推木箱上去補。', par: 75,
+    panNeed: (n) => (n <= 1 ? 1 : Math.min(3, Math.floor((n + 2) / 2))),   /* 12/31：每邊要多重（一人或一個木箱算 1）；人數不夠重就要推木箱上去補 */
+    hints: [[(G) => !G.gateOpen, (G) => `兩邊秤盤都要有 ${G.panK} 份重量，木箱也算一份`], [(G) => true, '拿著心燈碰門，門就開了']],
     map: [
-      '########################################',
-      '#...................g...........D......#',
-      '#...................g...........D......#',
-      '#...................g...........D......#',
-      '#...................g...........D......#',
-      '#...................g...........D......#',
-      '#...................g...........D......#',
-      '#...................g.....O.....D......#',
-      '#...................g...........D......#',
-      '#...................g...........D......#',
-      '#...................g...........DEEEEEE#',
-      '#.S.K.PPPP...QQQQ...g...........DEEEEEE#',
-      '########################################',
-      '########################################',
+      '################################################',
+      '#..........................g............D......#',
+      '#..........................g............D......#',
+      '#..........................g............D......#',
+      '#..........................g............D......#',
+      '#..........................g............D......#',
+      '#..........................g............D......#',
+      '#..........................g....O.......D......#',
+      '#..........................g............D......#',
+      '#..........................g............D......#',
+      '#..........................g............DEEEEEE#',
+      '#.S.K..W.W..PPPP...QQQQ#...g............DEEEEEE#',
+      '################################################',
+      '################################################',
     ],
   },
   {
-    key: 'boat', name: '第六關・一個都不能少', word: '同舟', goal: '大家一起坐船到對岸', tip: '同心船要大家都上船才會開。有人掉下水，大家會把他拉回船上，船停一下再走。', par: 60,
-    allRespawn: true,
-    hints: [[(G) => G.L.boat.x < G.L.boat.x1, '心燈和每個人都要上船，船才會開'], [(G) => true, '拿著心燈碰門，門就開了']],
+    key: 'dark', name: '第六關・暗夜小巷', word: '照亮', goal: '天黑了，靠心燈照路走到門口', tip: '天黑了，只有心燈周圍看得到路，木板橋也只有燈照到才走得上去。一路上有傳燈的台階、壓板門、天秤和吊台，大家跟緊拿燈的人。', par: 150, allRespawn: true,
+    dark: 4.2, plates: { X: 'x' }, liftRise: 3, panNeed: (n) => (n <= 1 ? 1 : Math.min(3, Math.floor((n + 2) / 2))),    /* 心燈照得到的距離（格）：木板橋 ~ 在這個距離內才踩得到；1/1 加長：兩段木板橋、兩段傳燈台階、中間一道壓板門 */
+    hints: [
+      [(G) => G.maxX < 18, '跟緊拿燈的人，燈照到的木板才走得上去'],
+      [(G) => G.maxX < G.L.pgates[0].c - 2, '台階太高、拿著燈跳不上去：先把燈交給夥伴，自己上去再接燈'],
+      [(G) => G.maxX < G.L.pgates[0].c + 1, '一個人站壓板，其他人先過門；過去的人站門後的壓板'],
+      [(G) => !G.gateOpen, (G) => `兩邊秤盤都要有 ${G.panK} 份重量，木箱也算一份`],
+      [(G) => G.maxX < [...G.L.lifts].sort((a, b) => a.x - b.x)[0].x + [...G.L.lifts].sort((a, b) => a.x - b.x)[0].w + 1, '站上吊台，大家同時跳起來，吊台就往上升'],
+      [(G) => true, '台階太高、拿著燈跳不上去：先把燈交給夥伴，自己上去再接燈'],
+    ],
     map: [
-      '########################################',
-      '#................................D.....#',
-      '#................................D.....#',
-      '#................................D.....#',
-      '#................................D.....#',
-      '#................................D.....#',
-      '#................................D.....#',
-      '#...................O............D.....#',
-      '#................................D.....#',
-      '#................................D.....#',
-      '#................................DEEEEE#',
-      '#.SC.K...M................m......DEEEEE#',
-      '#########......................#########',
-      '#########......................#########',
+      '#########################################################################################################################',
+      '#.................................................X...............................g...............................D.....#',
+      '#.................................................X...............................g...............................D.....#',
+      '#.................................................X...............................g...............................D.....#',
+      '#.................................................X...............................g...............................D.....#',
+      '#.................................................X...............................g...............................DEEEEE#',
+      '#..................................O..............X...............................g...................C...........DEEEEE#',
+      '#.................................................X...............................g.................#####~~~~~###########',
+      '#.................................................X...............................g.............C..1#####.....###########',
+      '#..........................C......................X...............................g............##########.....###########',
+      '#.......................########~~~~~~####........X...............................g............##########.....###########',
+      '#.S.K..............C...1########......####....x...X..x..C....W.W..PPPP...QQQQ##...g...C........##########.....###########',
+      '##########~~~~~~~###############......##################################################UUUUUUU##########.....###########',
+      '##########.......###############......###################################################################.....###########',
+    ],
+  },
+  {
+    key: 'lift', name: '第七關・滑輪吊台', word: '同步', goal: '坐吊台上高台，把心燈送到門口', tip: '吊台上的人全部同時跳起來，吊台就往上升一段；有人沒跳，吊台就停住。一共三座吊台，中間還有壓板門、深溝、傳燈的台階和天秤。', par: 150,
+    liftRise: 3, plates: { X: 'x' }, allRespawn: true, panNeed: (n) => (n <= 1 ? 1 : Math.min(3, Math.floor((n + 2) / 2))),    /* 1/1 加長：兩座吊台各升 3 格；中間有壓板門、深溝、傳燈台階；沒人站的吊台 2.5 秒後慢慢降回地面 */
+    hints: [
+      [(G) => G.maxX < [...G.L.lifts].sort((a, b) => a.x - b.x)[0].x + [...G.L.lifts].sort((a, b) => a.x - b.x)[0].w + 1, '站上吊台，大家同時跳起來，吊台就往上升'],
+      [(G) => G.maxX < G.L.pgates[0].c + 1, '一個人站壓板，其他人先過門；過去的人站門後的壓板'],
+      [(G) => !G.gateOpen, (G) => `兩邊秤盤都要有 ${G.panK} 份重量，木箱也算一份`],
+      [(G) => true, '站上吊台，大家同時跳起來，吊台就往上升；台階太高就把燈傳上去'],
+    ],
+    map: [
+      '#####################################################################################################################',
+      '#........................X....................................................g...............................D.....#',
+      '#........................X....................................................g...............................D.....#',
+      '#........................X....................................................g...............................D.....#',
+      '#........................X....................................................g...............................DEEEEE#',
+      '#........................X......O.............................................g............................C..DEEEEE#',
+      '#........................X..............C.....................................g...........................###########',
+      '#........................X............######..................................g...........................###########',
+      '#................C....x..X..x........1######..................................g............C..............###########',
+      '#...............################..##########..................................g...........#####..##UUUUUUU###########',
+      '#...............################..##########..................................g...........#####..####################',
+      '#.S.K...........################..##########.........C...W.W..PPPP...QQQQ##...g...........#####..####################',
+      '#########UUUUUUU################..################..###############################UUUUUUU#####..####################',
+      '################################..################..###########################################..####################',
+    ],
+  },
+  {
+    key: 'boat', name: '第八關・同心船', word: '同舟', goal: '大家一起坐船到對岸', tip: '大家都上船，船才會開。河上有七個浮木和低橋：浮木撞上來的時候大家一起跳；經過低橋的時候大家都不要跳。有一個人掉下水，全船回到岸邊重來。上岸以後還有壓板門和台階。', par: 150,
+    allRespawn: true, boatReset: true, plates: { X: 'x' },
+    hazards: [{ k: 'log', x: 24 }, { k: 'bridge', x: 33 }, { k: 'log', x: 42 }, { k: 'log', x: 49 }, { k: 'bridge', x: 58 }, { k: 'log', x: 67 }, { k: 'bridge', x: 72 }],   /* 1/1 加長：河變長、浮木和低橋多到七個（兩根浮木連著來、浮木後馬上低橋）；上岸以後還有壓板門和傳燈台階 */   /* 12/31：船頭碰到 x 的時候：浮木（站在船上的人被撞下水）、低橋（跳起來、疊高的人撞到橋） */
+    hints: [
+      [(G) => G.L.boat.x < G.L.boat.x0 + 0.5, '心燈和每個人都要上船，船才會開'],
+      [(G) => G.L.boat.x < G.L.boat.x1, '浮木來了一起跳，低橋來了都別跳'],
+      [(G) => G.maxX < G.L.pgates[0].c + 1, '一個人站壓板，其他人先過門；過去的人站門後的壓板'],
+      [(G) => true, '台階太高、拿著燈跳不上去：先把燈交給夥伴，自己上去再接燈'],
+    ],
+    map: [
+      '####################################################################################################################',
+      '#...............................................................................................X...........D......#',
+      '#...............................................................................................X...........D......#',
+      '#...............................................................................................X...........D......#',
+      '#...............................................................................................X...........D......#',
+      '#...............................................................................................X...........D......#',
+      '#...............................................................................................X...........D......#',
+      '#......................................O........................................................X...........D......#',
+      '#...............................................................................................X...........DEEEEEE#',
+      '#...............................................................................................X...........DEEEEEE#',
+      '#...............................................................................................X.......############',
+      '#.SC.K...M.......................................................................m......C...x...X..x...1############',
+      '#########..............................................................................#############################',
+      '#########..............................................................................#############################',
+    ],
+  },
+  {
+    key: 'wind', name: '第九關・風口', word: '守護', goal: '頂著大風，把心燈送到門口', tip: '大風一陣一陣吹來，拿燈的人前面要有人（或石頭）擋著，燈才不會被吹熄。風要來的時候不要跳水溝，跳到一半會被吹回水裡。中間還有一道壓板門。', par: 180, allRespawn: true,
+    wind: { x0: 9, x1: 88, period: 5.5, warn: 1.3, gust: 1.6, push: 4.5 }, plates: { X: 'x' },   /* 每 5 秒一陣風：先 1.3 秒預告，再吹 1.6 秒；沒被擋住的人往左推 */
+    hints: [
+      [(G) => G.maxX >= G.L.pgates[0].c - 7 && G.maxX < G.L.pgates[0].c + 1, '一個人站壓板（壓板旁邊有石頭擋風），其他人先過門；過去的人站門後的壓板'],
+      [(G) => true, '風要來了就停下來，拿燈的人躲在夥伴或石頭後面'],
+    ],
+    map: [
+      '############################################################################################################',
+      '#................................................................X..................................D......#',
+      '#................................................................X..................................D......#',
+      '#................................................................X..................................D......#',
+      '#................................................................X..................................D......#',
+      '#................................................................X..................................D......#',
+      '#.............................................O..................X..................................D......#',
+      '#................................................................X..................................D......#',
+      '#................................................................X..................................D......#',
+      '#................................................................X..................................D......#',
+      '#................................................................X..................................DEEEEEE#',
+      '#.S.K.........#......#.........C...#.........#......#....C...x#..X..x#...#.......C..#....#......#...DEEEEEE#',
+      '###########################..#################..############################..############..################',
+      '###########################..#################..############################..############..################',
+    ],
+  },
+  {
+    key: 'bell', name: '第十關・鐘樓', word: '有恆', goal: '一層一層往上爬，鐘響以前點亮每一層的路燈', tip: '鐘樓很高：壓板門、吊台、傳燈的台階、天秤，最後再坐一次吊台到頂。點亮路燈，鐘就重新計時；每一段只有 22 秒，鐘響了就回到上一盞路燈。', par: 180, allRespawn: true,
+    bell: 22, liftRise: 3, plates: { X: 'x' }, panNeed: (n) => (n <= 1 ? 1 : Math.min(3, Math.floor((n + 2) / 2))),   /* 1/1 收緊：每一段 22 秒（12/31 是 100 秒，新手 30 秒就過、鐘沒有壓力）；路燈就是存檔點 */
+    hints: [
+      [(G) => G.maxX < G.L.pgates[0].c + 1, '一個人站壓板，其他人先過門；過去的人站門後的壓板'],
+      [(G) => G.maxX < [...G.L.lifts].sort((a, b) => a.x - b.x)[0].x + [...G.L.lifts].sort((a, b) => a.x - b.x)[0].w + 1, '站上吊台，大家同時跳起來，吊台就往上升'],
+      [(G) => !G.gateOpen && G.maxX < Math.min(...G.L.panL.map((z) => z.x)) - 1, '台階太高、拿著燈跳不上去：先把燈交給夥伴，自己上去再接燈'],
+      [(G) => !G.gateOpen, (G) => `兩邊秤盤都要有 ${G.panK} 份重量，木箱也算一份`],
+      [(G) => true, '站上吊台一起跳，到了頂上拿著心燈碰門'],
+    ],
+    map: [
+      '#################################################################################################',
+      '#.............X...........................................................g...............D.....#',
+      '#.............X...........................................................g...............DEEEEE#',
+      '#.............X...........................................................g............C..DEEEEE#',
+      '#.............X.........................O.................................g...........###########',
+      '#.............X...........................................................g...........###########',
+      '#.............X......................................W.W..PPPP...QQQQ##...g...........###########',
+      '#.............X...............................#################################UUUUUUU###########',
+      '#.............X.....................C........1###################################################',
+      '#.............X....................#####..#######################################################',
+      '#.............X....................#####..#######################################################',
+      '#.S.K.....x...X..x.................#####..#######################################################',
+      '######################..####UUUUUUU#####..#######################################################',
+      '######################..################..#######################################################',
+    ],
+  },
+  {
+    key: 'fire', name: '第十一關・薪火相傳', word: '薪傳', goal: '每個人都點亮自己的燈，一起走進門', tip: '先碰火盆點亮自己的燈；點亮的人碰到沒點亮的人，就幫他點亮。一路上有暗巷的木板、壓板門、風口（中間還有一個火盆）、吊台和高台上的木板。風會吹熄沒被擋住的燈，熄了就回頭幫他再點一次。全員點亮，門才會開。', par: 200, allRespawn: true,
+    ownLamps: true, dark: 3.6, wind: { x0: 35, x1: 74, period: 5.5, warn: 1.3, gust: 1.5, push: 4 }, plates: { X: 'x' }, liftRise: 3,   /* 1/1 加長：暗巷木板、壓板門、風口（中間多一個火盆）、吊台、高台上的木板、最後要搭人梯的高牆 */
+    hints: [
+      [(G) => G.players.some((p) => !p.lit), '還有人的燈沒點亮：點亮的人走過去碰他一下'],
+      [(G) => G.maxX < G.L.pgates[0].c + 1, '一個人站壓板，其他人先過門；過去的人站門後的壓板'],
+      [(G) => G.maxX < [...G.L.lifts].sort((a, b) => a.x - b.x)[0].x + [...G.L.lifts].sort((a, b) => a.x - b.x)[0].w + 1, '站上吊台，大家同時跳起來，吊台就往上升'],
+      [(G) => true, '全員點亮了：一起走進門'],
+    ],
+    map: [
+      '######################################################################################################################',
+      '#..........................X..................................................................................D......#',
+      '#..........................X..................................................................................D......#',
+      '#..........................X..................................................................................D......#',
+      '#..........................X..................................................................................D......#',
+      '#..........................X...............................................................O..................DEEEEEE#',
+      '#..........................X........................................................................C.........DEEEEEE#',
+      '#..........................X......................................................................#####~~~~###########',
+      '#..........................X..........................................................C...........#####....###########',
+      '#..........................X.........................................................####~~~~~#########....###########',
+      '#..........................X.........................................................####.....#########....###########',
+      '#.S..F.............C...x...X..x..C.........#.....#...F...#....#.......#....C.........####.....#########....###########',
+      '##########~~~~~~~#################################..###########..#############UUUUUUU####.....#########....###########',
+      '##########.......#################################..###########..########################.....#########....###########',
     ],
   },
 ];
@@ -179,6 +319,7 @@ const jumpV = (h) => Math.sqrt(2 * PHYS.g * h);
 export const needToPush = (n) => (n <= 1 ? 1 : Math.max(2, Math.ceil(n / 2)));
 export const HINT_AFTER = 40;   // 卡住幾秒才出提示（12/25 關卡檢討會）
 export const BAL_HOLD = 1.0;   // 天秤要平穩幾秒門才開（12/24 改善會議：1.5 → 1.0，6 個人時才不會一晃就重來）
+export const LIFT_UP = 6, LIFT_DOWN = 3;   // 12/31 吊台：大家一起跳起來時每秒升幾格；沒人時每秒降幾格
 export const balanced = (l, r, n) => (n <= 1 ? l + r === 1 : l === r && l >= 1);
 
 /* 把地圖字串讀成關卡資料（依人數決定「1」台階在不在） */
@@ -186,12 +327,12 @@ export function parseLevel(def, n) {
   const MW = Math.max(40, ...def.map.map((r) => r.length));   // 12/25 起關卡可以比 40 格寬
   const rows = def.map.map((r) => r.padEnd(MW, '#').slice(0, MW));
   const H = rows.length, W = rows[0].length;
-  const L = { def, W, H, solid: [], extra: [], spawn: { x: 2, y: 11 }, lampHome: null, doorX: -1, doorRows: [], end: [], lever: null, ladder: [], boulders: [], panL: [], panR: [], gate: [], boat: null, plates: [], pgates: [], checks: [], lotus: null, ladderPlate: [] };
+  const L = { def, W, H, solid: [], extra: [], spawn: { x: 2, y: 11 }, lampHome: null, doorX: -1, doorRows: [], end: [], lever: null, ladder: [], boulders: [], panL: [], panR: [], gate: [], boat: null, plates: [], pgates: [], checks: [], lotus: null, ladderPlate: [], planks: [], plankSet: new Set(), plankOn: new Set(), lifts: [], fires: [], hazards: (def.hazards || []).map((h) => ({ ...h, done: false, t: -1 })) };
   for (let r = 0; r < H; r++) {
     L.solid.push([]);
     for (let c = 0; c < W; c++) {
       const ch = rows[r][c];
-      let s = ch === '#' || (ch === '1' && n <= 1);
+      let s = ch === '#' || (ch === '1' && n <= 1) || ch === 'U' || ch === 'u';   // 12/31 吊台底下是地面（吊台升上去以後地上不會留一個洞）
       if (ch === 'S') L.spawn = { x: c, y: r };
       if (ch === 'C') L.checks.push({ x: c, y: r, lit: false });
       if (ch === 'K') L.lampHome = { x: c + 0.15, y: r + 0.3 };
@@ -200,6 +341,9 @@ export function parseLevel(def, n) {
       if (ch === 'L') L.lever = { x: c, y: r, w: 1, h: 1, on: false };
       if (ch === 'r') L.ladder.push({ c, r });
       if (ch === 'B' && n > 1 && rows[r][c - 1] !== 'B' && (r === 0 || rows[r - 1][c] !== 'B')) L.boulders.push({ x: c, y: r, x0: c, y0: r, w: 2, h: 2, vx: 0, vy: 0, need: needToPush(n), pushers: 0, push: 0 });
+      if (ch === 'W') L.boulders.push({ x: c, y: r, x0: c, y0: r, w: 1, h: 1, vx: 0, vy: 0, need: 1, pushers: 0, push: 0, box: true });   // 12/31 木箱：一個人推得動
+      if (ch === '~') { L.planks.push({ c, r }); L.plankSet.add(c * 1000 + r); }
+      if (ch === 'F') L.fires.push({ x: c, y: r, w: 1, h: 1 });
       if (ch === 'P') L.panL.push({ x: c, y: r, w: 1, h: 1 });
       if (ch === 'Q') L.panR.push({ x: c, y: r, w: 1, h: 1 });
       if (ch === 'g') L.gate.push({ c, r });
@@ -213,6 +357,10 @@ export function parseLevel(def, n) {
     }
   }
   if (L.boat) { for (let r = 0; r < H; r++) { const c = rows[r].indexOf('m'); if (c >= 0) L.boat.x1 = c; } }
+  for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) if ('Uu'.includes(rows[r][c]) && rows[r][c - 1] !== rows[r][c]) {   // 吊台：一整排 U（或 u，兩座並排時）是一座；頂面跟這一列的地面一樣高
+    let w = 0; while (rows[r][c + w] === rows[r][c]) w++;
+    L.lifts.push({ x: c, w, y: r, h: 0.4, y0: r, y1: def.liftTop != null ? def.liftTop : r - (def.liftRise || 4), dx: 0, dy: 0, idleT: 0, riders: 0, grounded: 0 });
+  }
   if (L.boat && n >= 6) { L.boat.w = 6; L.boat.x1 -= 1; }   // 6 個人：船加長一格，大家都站得下（到岸時船頭還是貼著對岸）
   L.checks.sort((a, b) => a.x - b.x);
   // 只有一個人玩、又沒有電腦夥伴：壓板門、繩梯都一直開著（不然一個人過不去）
@@ -244,20 +392,22 @@ export function createGame(opt = {}) {
     for (let k = 0, mx = G.L.def.spots || 5; spots.length < mx && k < 11; k++) {   // 12/25：第一關最多排 6 個位置（6 個人回起點不會疊在頭上）
       const off = k === 0 ? 0 : (k % 2 ? 1 : -1) * Math.ceil(k / 2), x = c.x + 0.1 + off * 0.9;
       const col = Math.floor(x + 0.4), r = c.y + 1;
-      if (col >= 1 && col < G.L.W - 1 && G.L.solid[r] && G.L.solid[r][col] && !G.L.solid[c.y][col]) spots.push(x);
+      const c0 = Math.floor(x), c1 = Math.floor(x + PHYS.pw - 0.01);   // 12/31：人偶左右兩邊都不能在牆裡（風口的擋風石頭旁邊）
+      if (col >= 1 && col < G.L.W - 1 && G.L.solid[r] && G.L.solid[r][col] && !G.L.solid[c.y][col] && !G.L.solid[c.y][c0] && !G.L.solid[c.y][c1]) spots.push(x);
     }
     if (!spots.length) spots.push(c.x + 0.1);
     spots.sort((a, b) => a - b);
     p.x = spots[i % spots.length]; p.y = c.y + 1 - p.h - Math.floor(i / spots.length) * 1; p.vx = 0; p.vy = 0; p.ground = null;
   }
-  function resetLamp() { const h = (G.L.check && G.L.check.lamp) || G.L.lampHome; G.lamp = { x: h.x, y: h.y, w: 0.7, h: 0.7, vy: 0, holder: null, taken: false, groundT: 0, handT: 0 }; }
+  function resetLamp() { const h = (G.L.check && G.L.check.lamp) || G.L.lampHome || { x: -99, y: -99 }; G.lamp = { x: h.x, y: h.y, w: 0.7, h: 0.7, vy: 0, holder: null, taken: false, groundT: 0, handT: 0, gone: !!G.L.def.ownLamps }; }
 
   G.startLevel = (i) => {
     G.level = clamp(i, 0, LEVELS.length - 1); G.n = Math.max(1, G.players.length);
     G.L = parseLevel(LEVELS[G.level], G.n);
     G.doorOpen = false; G.gateOpen = false; G.balT = 0; G.call = null; G.ladderOn = G.n <= 1 && G.L.ladder.length > 0;   // 一個人玩：繩梯一開始就放好
     G.pg = {}; G.pgT = {}; G.hint = null; G.progT = 0; G.hintT = 0; G.maxX = 0; G.deaths = 0; G.lampOuts = 0; G.seals = [];
-    G.clearT = 0; G.phase = 'play'; G.t = 0;   // 12/24：這一句原本接在上一行的註解後面被吃掉，過完第一關會每一格都再跳一關
+    G.clearT = 0; G.phase = 'play'; G.t = 0; G.windT = -3; G.gust = null; G.boatCue = null; G.flameT = 0; G.bellT = LEVELS[G.level].bell || 0; G.bells = 0;
+    for (const p of G.players) { p.lit = false; p.knock = null; p.flameT = 0; p.exposed = false; }   // 12/24：這一句原本接在上一行的註解後面被吃掉，過完第一關會每一格都再跳一關
     spawnOrder().forEach((p, k) => { p.lamp = false; placeAtCheck(p, k); }); G.stats = {};
     resetLamp(); G.camX = G.players.length ? avgX() : G.L.spawn.x + 6; G.camX = clampCam(G.camX);
     emit('level', { i: G.level });
@@ -281,6 +431,7 @@ export function createGame(opt = {}) {
   function tileSolid(c, r) {
     const L = G.L; if (c < 0 || c >= L.W) return true; if (r < 0) return true; if (r >= L.H) return false;
     if (L.solid[r][c]) return true;
+    if (L.planks.length && L.plankOn.has(c * 1000 + r)) return true;   // 木板橋：被燈照到（或有人正站在上面）才踩得上去
     if (c === L.doorX && !G.doorOpen && L.doorRows.includes(r)) return true;
     if (!G.gateOpen && L.gate.some((g) => g.c === c && g.r === r)) return true;
     if (G.ladderOn && L.ladder.some((g) => g.c === c && g.r === r)) return true;
@@ -292,6 +443,7 @@ export function createGame(opt = {}) {
     const c0 = Math.floor(a.x) - 1, c1 = Math.floor(a.x + a.w) + 1, r0 = Math.floor(a.y) - 1, r1 = Math.floor(a.y + a.h) + 1;
     for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (tileSolid(c, r)) out.push({ x: c, y: r, w: 1, h: 1, kind: 'tile' });
     for (const b of L.boulders) if (b !== self) out.push({ x: b.x, y: b.y, w: b.w, h: b.h, kind: 'boulder', ref: b });
+    for (const f of L.lifts) if (f !== self) out.push({ x: f.x, y: f.y, w: f.w, h: f.h, kind: 'lift', ref: f });
     if (L.boat && L.boat !== self) {
       const B = L.boat; out.push({ x: B.x, y: B.y, w: B.w, h: B.h, kind: 'boat', ref: B });
       // 船頭的桅杆：船到岸以前擋住，跑太快也不會衝下水；船開了船尾也升起欄杆
@@ -322,6 +474,26 @@ export function createGame(opt = {}) {
     for (const s of solidsNear(a, a)) if (s.kind !== 'rail' && overlap(probe, s) && Math.abs(s.y - (a.y + a.h)) < 0.05) { if (!best || s.kind !== 'tile') best = s; }
     return best;
   }
+  /* 12/31 新機關的小工具 */
+  function lightSources() {   // 照得到木板橋的光：心燈（拿著或放在地上）；第十一關是每個點亮的人
+    if (G.L.def.ownLamps) return G.players.filter((q) => q.lit).map((q) => ({ x: q.x + q.w / 2, y: q.y + 0.2 }));
+    const l = G.lamp; return l && !l.gone ? [{ x: l.x + l.w / 2, y: l.y + l.h / 2 }] : [];
+  }
+  const inWind = (a) => { const Wd = G.L.def.wind, c = a.x + a.w / 2; return !!Wd && c >= Wd.x0 && c <= Wd.x1; };
+  function sheltered(a) {   // 風從右邊吹來：右手邊一格內有牆（擋得住身體）或有人擋著
+    const r0 = Math.floor(a.y + 0.2), r1 = Math.floor(a.y + a.h - 0.2), c0 = Math.floor(a.x + a.w + 0.02), c1 = Math.floor(a.x + a.w + 0.95);
+    for (let c = c0; c <= c1; c++) for (let r = r0; r <= r1; r++) if (tileSolid(c, r)) return true;
+    return G.players.some((q) => q !== a && q.x >= a.x + a.w - 0.2 && q.x <= a.x + a.w + 0.95 && q.y < a.y + a.h - 0.3 && q.y + q.h > a.y + 0.3);
+  }
+  function knock(p, why) { p.knock = { vx: -2.6, why }; p.vy = -6; p.ground = null; if (p.lamp) { p.lamp = false; G.lamp.holder = null; G.lamp.x = p.x; G.lamp.y = p.y; G.lamp.vy = -4; } emit('knock', { id: p.id, why }); }
+  function panWeight(zone) {   // 秤盤上有多重：站在上面的人（疊在別人頭上、站在木箱上的也算）＋木箱
+    const inZ = (x, yb) => zone.some((z) => x >= z.x && x <= z.x + 1 && Math.abs(yb - (z.y + 1)) < 0.12);
+    const boxOn = (b) => b.box && inZ(b.x + b.w / 2, b.y + b.h);
+    const sup = (q, d = 0) => { if (d > 8 || !q.ground || q.pull) return false; const g = q.ground; if (g.kind === 'tile') return inZ(q.x + q.w / 2, q.y + q.h); if (g.kind === 'boulder') return boxOn(g.ref); if (g.kind === 'player') return sup(g.ref, d + 1); return false; };
+    return G.L.boulders.filter(boxOn).length + G.players.filter((q) => sup(q)).length;
+  }
+  G.panWeight = (side) => panWeight(side === 'L' ? G.L.panL : G.L.panR);
+  G.isSheltered = (p) => sheltered(p);
   const avgX = () => G.players.reduce((s, p) => s + p.x + p.w / 2, 0) / Math.max(1, G.players.length);
   const clampCam = (x) => clamp(x, G.viewW / 2, Math.max(G.viewW / 2, G.L.W - G.viewW / 2));
 
@@ -405,17 +577,21 @@ export function createGame(opt = {}) {
     return pullTarget(p) ? 'pull' : 'none';
   };
   function respawnAll(why = 'fall') {   // 全隊回上一盞點亮的路燈（12/25：掉進水、心燈熄了都一樣）
-    if (why === 'out') G.lampOuts++; else G.deaths++;
+    if (why === 'out') G.lampOuts++; else if (why === 'bell') G.bells++; else G.deaths++;
     G.respawned = (G.respawned || 0) + 1;
-    emit(why === 'out' ? 'lampout' : 'fall', { all: true });
+    emit(why === 'out' ? 'lampout' : why === 'bell' ? 'bellrang' : 'fall', { all: true });
     if (G.lamp.holder != null) { const h = G.players.find((q) => q.id === G.lamp.holder); if (h) h.lamp = false; }
     if (!G.lamp.gone) resetLamp();
-    if (G.L.boat) { G.L.boat.x = G.L.boat.x0; G.L.boat.moving = false; }
+    if (G.L.boat) { G.L.boat.x = G.L.boat.x0; G.L.boat.moving = false; G.L.boat.pauseT = 0; }
+    for (const z of G.L.hazards) { z.done = false; z.t = -1; } G.boatCue = null;
+    for (const p of G.players) { p.knock = null; p.flameT = 0; }
+    if (G.L.def.wind) G.windT = -2;   // 重來：先給 2 秒沒風
+    if (G.L.def.bell) G.bellT = G.L.def.bell;
     spawnOrder().forEach((p, k) => { p.pull = null; placeAtCheck(p, k); });
     G.call = null; G.camX = clampCam(avgX());
   }
   function backToLamp(p) {   // 沒拿燈的人掉下去：一個人回到上一盞點亮的路燈
-    G.deaths++; emit('fall', { id: p.id, alone: true });
+    G.deaths++; emit('fall', { id: p.id, alone: true }); p.lit = false; p.knock = null;
     p.pull = null; placeAtCheck(p, G.players.filter((q) => q !== p && Math.abs(q.x - G.L.check.x) < 3).length);
   }
   // 同心船：掉下水的人被拉回船上（不再全隊重來；船停 1.2 秒等他站穩）
@@ -442,9 +618,11 @@ export function createGame(opt = {}) {
     const L = G.L, n = G.players.length;
     if (G.phase === 'clear') { G.clearT += dt; if (G.clearT > 3.2) { if (G.level < LEVELS.length - 1) G.startLevel(G.level + 1); else if (!G.done) { G.done = true; G.phase = 'done'; emit('alldone'); } } return; }
     if (G.phase === 'done') return;
+    if (L.def.bell) { G.bellT -= dt; if (G.bellT <= 0) { respawnAll('bell'); return; } }   // 12/31 鐘樓：鐘響之前要點亮下一盞路燈，不然回到上一盞路燈重來
 
     // ── 大石頭：上一拍有足夠的人一起推才動 ──
-    for (const b of L.boulders) {
+    // 木箱、石頭：從推的方向最前面的那個先動（後面的木箱推著前面的，一起往前）
+    for (const b of [...L.boulders].sort((a, c) => (c.push || 0) * c.x - (a.push || 0) * a.x)) {
       b.vx = b.pushers >= b.need ? b.push * PHYS.pushSpeed : 0;
       const before = b.x; moveX(b, b.vx * dt); b.dx = b.x - before;
       b.vy = Math.min(b.vy + PHYS.g * dt, PHYS.maxFall); const hy = moveY(b, b.vy * dt); if (hy) b.vy = 0;
@@ -464,6 +642,55 @@ export function createGame(opt = {}) {
       B.dx = B.x - before;
       // 船尾欄杆跟著船往前，會碰到站在船尾的人：把他往船裡推，不讓欄杆從人身上穿過去（人不會被留在水面上）
       if (B.dx > 0) for (const p of G.players) if (p.wasAboard && p.x < B.x + 0.12 && p.x + p.w > B.x - 0.6) p.x = B.x + 0.13;
+      // 12/31 浮木、低橋：船頭碰到浮木那一下（和 0.15 秒後），站在船上的人被撞下水；經過低橋時，跳起來或疊高的人撞到橋
+      if (L.hazards.length) {
+        const bow = B.x + B.w; let cue = null;
+        for (const z of L.hazards) {
+          if (z.done) continue;
+          if (z.k === 'log') {
+            if (bow >= z.x && z.t < 0) { z.t = 0; emit('log'); }
+            if (z.t >= 0) { const t0 = z.t; z.t += dt; if (t0 === 0 || (t0 < 0.15 && z.t >= 0.15)) for (let i = 0; i < G.players.length; i++) { const q = G.players[i]; if (flags[i] && q.ground && !q.knock) knock(q, 'log'); } if (z.t >= 0.15) z.done = true; }
+          } else if (z.k === 'bridge') {
+            if (bow >= z.x) { if (z.t < 0) { z.t = 0; emit('bridge'); } for (const q of G.players) if (!q.knock && q.wasAboard && q.x + q.w > z.x && q.x < z.x + 1.2 && q.y + q.h < B.y - 0.45) knock(q, 'bridge'); }
+            if (B.x > z.x + 1.3) z.done = true;
+          }
+          if (!cue && !z.done) cue = { k: z.k, dist: z.x - bow, t: (z.x - bow) / PHYS.boatSpeed, x: z.x, on: z.t >= 0 };
+        }
+        G.boatCue = cue && cue.dist < 9 ? cue : null;
+      }
+    }
+
+    // ── 12/31 木板橋：心燈（第十一關：點亮的人）照得到的木板才在；有人站著的那塊不會消失 ──
+    if (L.planks.length) {
+      const R = L.def.dark || 4, srcs = lightSources(), on = new Set(), seen = L.plankSeen || (L.plankSeen = new Map());
+      for (const k of L.planks) { const key = k.c * 1000 + k.r; if (G.doorOpen || srcs.some((q) => Math.abs(q.x - (k.c + 0.5)) <= R && Math.abs(q.y - (k.r + 0.5)) <= R * 0.8)) seen.set(key, G.t); if (G.t - (seen.get(key) ?? -9) < 1.5) on.add(key); }   // 燈走開以後木板還亮 1.5 秒；門開了，屋裡的光照亮整條巷子
+      for (const q of G.players) if (q.ground && q.ground.kind === 'tile' && L.plankSet.has(q.ground.x * 1000 + q.ground.y)) on.add(q.ground.x * 1000 + q.ground.y);
+      L.plankOn = on;
+    }
+    // ── 12/31 吊台：站在上面的人全部同時跳起來（沒有人踩著），吊台往上升；有人站著就停住；沒人在上面 2.5 秒後慢慢降回地面 ──
+    for (const f of L.lifts) {
+      const over = (q) => !q.pull && !q.knock && q.x + q.w / 2 >= f.x && q.x + q.w / 2 <= f.x + f.w && q.y + q.h <= f.y + 0.1 && q.y + q.h >= f.y - 3.8 && !(q.ground && q.ground.kind === 'tile' && Math.abs(q.y + q.h - f.y) > 0.15);   // 站在吊台上方高處地面的人不算
+      const onLift = (q, d = 0) => d < 8 && !!q.ground && (q.ground.ref === f || (q.ground.kind === 'player' && onLift(q.ground.ref, d + 1)));
+      const riders = G.players.filter(over), grounded = riders.filter((q) => onLift(q));
+      f.riders = riders.length; f.grounded = grounded.length;
+      const before = f.y;
+      if (riders.length && !grounded.length && f.y > f.y1 + 1e-6) { f.y = Math.max(f.y1, f.y - LIFT_UP * dt); f.idleT = 0; if (!f.rising) emit('liftup'); f.rising = true; }
+      else {
+        f.rising = false;
+        if (riders.length) f.idleT = 0;
+        else { f.idleT += dt; if (f.idleT > 2.5 && f.y < f.y0) { const ny = Math.min(f.y0, f.y + LIFT_DOWN * dt), bx = { x: f.x, y: ny, w: f.w, h: f.h }; const under = G.players.filter((q) => overlap(q, bx));
+          for (const q of under) { const d = q.x + q.w / 2 < f.x + f.w / 2 ? -1 : 1, x0 = q.x; moveX(q, d * 3 * dt); if (Math.abs(q.x - x0) < 1e-4) moveX(q, -d * 3 * dt); }   // 吊台降下來：把底下的人輕輕推開（那邊是牆就推另一邊）
+          const still = G.players.filter((q) => overlap(q, bx));
+          if (!still.length) { f.y = ny; f.blockT = 0; } else if ((f.blockT = (f.blockT || 0) + dt) > 1.2) { for (const q of still) { q.y = f.y - q.h; q.vy = 0; q.x = clamp(q.x, f.x + 0.02, f.x + f.w - q.w - 0.02); q.ground = null; } f.blockT = 0; }   // 推不開（牆邊、被鏡頭擋住）：吊台把他托上來，一起降下去
+        } }
+      }
+      if (f.y > f.y1 && f.y - f.y1 < 0.5 && riders.length) { const d = f.y - f.y1; f.y = f.y1; for (const q of grounded) q.y -= d; }   // 差一點點到頂：卡上去（不會停在比高台低一點點的地方，走不上去）
+      f.dy = f.y - before; f.top = f.y <= f.y1 + 0.02;
+      if (f.dy < 0) for (const q of G.players) {   // 升上來的吊台把跳在空中的人接住
+        if (q.pull || q.knock || q.x + q.w <= f.x + 0.05 || q.x >= f.x + f.w - 0.05) continue;
+        const ft = q.y + q.h; if (ft > f.y - 0.001 && ft < before + 0.25) { q.y = f.y - q.h; if (q.vy > 0) q.vy = 0; }
+        if (q.x + q.w / 2 >= f.x && q.x + q.w / 2 <= f.x + f.w && q.y + q.h <= f.y + 0.05 && q.y + q.h > f.y - 3.8) q.x = clamp(q.x, f.x + 0.02, f.x + f.w - q.w - 0.02);   // 吊台離開地面：站在邊邊的人收進吊台裡（不會頭頂著旁邊的牆跳不起來）
+      }
     }
 
     // ── 小燈靈：從最底下的開始動（被踩的人先動，站在頭上的跟著被載走） ──
@@ -476,6 +703,7 @@ export function createGame(opt = {}) {
         if (u.t >= 1) { p.x = u.tx; p.y = u.ty; p.pull = null; p.ground = groundUnder(p); }
         continue;
       }
+      if (p.knock) { p.vy = Math.min(p.vy + PHYS.g * dt, PHYS.maxFall); p.x += p.knock.vx * dt; p.y += p.vy * dt; p.dx = p.knock.vx * dt; p.ground = null; p.prev = p.btn; continue; }   // 被浮木、低橋撞下船：往後翻下水
       const btn = p.btn, pressed = btn & ~p.prev; p.prev = btn;
       let dir = (btn & BTN.R ? 1 : 0) - (btn & BTN.L ? 1 : 0);
       if (dir) p.face = dir;
@@ -484,6 +712,7 @@ export function createGame(opt = {}) {
       // 載著走：腳下那個東西這一拍動了多少
       let carry = 0;
       if (p.ground) { const g = p.ground.ref; if (g && typeof g.dx === 'number') carry = g.dx; }
+      else if (L.boat && p.wasAboard && L.def.hazards) carry = L.boat.dx;   // 12/31 在開動的船上跳起來：人跟著船一起往前（不會落到船後面）
       const before = p.x;
       p.vx = dir * PHYS.run;
       const hitX = moveX(p, p.vx * dt + carry);
@@ -501,6 +730,15 @@ export function createGame(opt = {}) {
       p.ground = groundUnder(p);
       p.dx = p.x - before;
     }
+    // 12/31 卡進木箱裡的人推出來（往上站到箱子上、或推到比較近的那一邊）
+    for (const b of L.boulders) if (b.box) for (const p of G.players) {
+      if (p.pull || p.knock || !overlap(p, b)) continue;
+      const pl = p.x + p.w - b.x, pr = b.x + b.w - p.x, pu = p.y + p.h - b.y;
+      if (Math.min(pl, pr, pu) < 0.05) continue;
+      const blk = () => solidsNear(p, p).some((q) => (q.kind === 'tile' || (q.kind === 'boulder' && q.ref !== b)) && overlap(p, q));   // 旁邊是牆或另一個木箱（被兩個木箱夾住）：站到箱子上
+      if (pu <= 0.4) { p.y = b.y - p.h; if (p.vy > 0) p.vy = 0; } else if (pl < pr) { const st0 = p.x; p.x = b.x - p.w; if (blk()) { p.x = st0; p.y = b.y - p.h; } } else { const st0 = p.x; p.x = b.x + b.w; if (blk()) { p.x = st0; p.y = b.y - p.h; } }
+      p.ground = groundUnder(p);
+    }
     for (const p of G.players) { if (p.ground && p.ground.kind === 'player') st(p.ground.ref).carry += dt; if (p.pushing && p.pushing.kind === 'boulder') st(p).push += dt; }
     // 鏡頭：大家的中間；跑太遠的人被鏡頭邊緣擋住（大家要一起走）
     if (n) {
@@ -514,6 +752,7 @@ export function createGame(opt = {}) {
     for (const b of L.boulders) {
       let best = 0, bdir = 0;
       for (const d of [1, -1]) {
+        if (b.box && d < 0) continue;   // 12/31 木箱只推得動往前（右邊）：不會被推回去卡在牆邊，誰也推不出來
         let face = d > 0 ? b.x : b.x + b.w, cnt = 0, frontier = [face];
         const used = new Set();
         for (let guard = 0; guard < 8 && frontier.length; guard++) {
@@ -531,6 +770,25 @@ export function createGame(opt = {}) {
       if (best !== b.pushers && best) emit('push', { cnt: best, need: b.need });
       b.pushers = best; b.push = bdir;
     }
+    for (let it = 0; it < 4; it++) for (const b of L.boulders) if (b.box && b.pushers >= b.need && b.push) for (const c of L.boulders) {   // 12/31 推著的木箱頂到下一個木箱：一起推
+      if (c === b || !c.box || c.pushers >= c.need || Math.abs(c.y - b.y) > 0.1) continue;
+      if (b.push > 0 ? Math.abs(c.x - (b.x + b.w)) < 0.08 : Math.abs(c.x + c.w - b.x) < 0.08) { c.pushers = b.pushers; c.push = b.push; }
+    }
+    // ── 12/31 風口：先預告，再吹一陣；沒被擋住的人往左推，拿燈的人被吹到燈就熄 ──
+    if (L.def.wind) {
+      const Wd = L.def.wind; G.windT += dt; const ph = ((G.windT % Wd.period) + Wd.period) % Wd.period, gs = Wd.period - Wd.gust, ws = gs - Wd.warn;
+      G.gust = { warn: G.windT >= 0 && ph >= ws && ph < gs, on: G.windT >= 0 && ph >= gs, until: G.windT < 0 ? ws - G.windT : ph < ws ? ws - ph : ph < gs ? gs - ph : 0 };
+      for (const p of G.players) {
+        p.exposed = G.gust.on && !p.pull && !p.knock && inWind(p) && !sheltered(p);
+        if (p.exposed) { const st0 = -Wd.push * dt; moveX(p, st0); }
+      }
+      if (G.gust.on) {
+        const l2 = G.lamp, h2 = l2.holder != null ? G.players.find((q) => q.id === l2.holder) : null;
+        const bare = !l2.gone && (h2 ? h2.exposed : (l2.taken || true) && inWind({ x: l2.x, y: l2.y, w: l2.w, h: l2.h }) && !sheltered({ x: l2.x, y: l2.y, w: l2.w, h: l2.h, id: -1 }));
+        if (L.def.ownLamps) { for (const p of G.players) if (p.lit && p.exposed) { p.flameT = (p.flameT || 0) + dt; if (p.flameT > 0.3) { p.lit = false; p.flameT = 0; G.lampOuts++; emit('blowout', { id: p.id }); } } }
+        else if (bare) { G.flameT = (G.flameT || 0) + dt; if (G.flameT > 0.3) { G.flameT = 0; respawnAll('out'); return; } } else G.flameT = Math.max(0, (G.flameT || 0) - dt);
+      } else { G.flameT = 0; for (const p of G.players) p.flameT = 0; }
+    }
 
     // ── 心燈 ──
     const l = G.lamp;
@@ -540,6 +798,17 @@ export function createGame(opt = {}) {
     if (!l.gone && l.taken) {
       if (l.holder != null) { l.handT += dt; l.groundT = 0; } else { l.groundT += dt; l.handT = 0; }
       if ((L.def.lampHand && !L.solo && l.handT >= L.def.lampHand) || (L.def.lampGround && l.groundT >= L.def.lampGround)) { respawnAll('out'); return; }
+    }
+    // 12/31 第十一關：每人一盞燈。碰到火盆（或點亮的路燈）就點亮；點亮的人碰到沒點亮的人，幫他點亮；全員點亮、有人碰到門，門就開
+    if (L.def.ownLamps) {
+      const near = (a, b2, d) => Math.abs(a.x + a.w / 2 - (b2.x + b2.w / 2)) < d && Math.abs(a.y + a.h / 2 - (b2.y + b2.h / 2)) < d;
+      for (const p of G.players) if (!p.lit && !p.knock && (L.fires.some((f) => near(p, f, 1.0)) || L.checks.some((c) => c.lit && near(p, { x: c.x, y: c.y, w: 1, h: 1 }, 1.0)))) { p.lit = true; emit('light', { id: p.id }); }
+      for (const p of G.players) if (p.lit) for (const q of G.players) if (q !== p && !q.lit && !q.pull && near(p, q, 1.15)) { q.lit = true; st(p).pass++; emit('light', { id: q.id, by: p.id }); }
+      if (!G.doorOpen && L.doorX >= 0 && G.players.length && G.players.every((p) => p.lit)) {
+        const door = { x: L.doorX - 0.1, y: Math.min(...L.doorRows), w: 1.2, h: L.doorRows.length };
+        if (G.players.some((p) => overlap(p, door))) { G.doorOpen = true; emit('door'); }
+      }
+      for (const c of L.checks) if (!c.lit && G.players.some((p) => p.lit && p.x + p.w / 2 >= c.x + 0.2 && Math.abs(p.y + p.h - (c.y + 1)) < 3)) { c.lit = true; L.check = { x: c.x, y: c.y, lamp: null, litByLamp: true }; emit('lit', { x: c.x }); }
     }
     // 開門：拿著心燈碰到門
     if (!G.doorOpen && l.holder != null && L.doorX >= 0) {
@@ -553,19 +822,19 @@ export function createGame(opt = {}) {
     if (L.lever && !L.lever.on && G.players.some((p) => overlap(p, L.lever))) { G.ladderOn = true; L.lever.on = true; emit('ladder'); liftOntoSteps(); }
     // 天秤
     if (L.panL.length && !G.gateOpen) {
-      const on = (zone) => G.players.filter((p) => p.ground && zone.some((z) => p.x + p.w / 2 >= z.x && p.x + p.w / 2 <= z.x + 1 && Math.abs(p.y + p.h - (z.y + 1)) < 0.1)).length;
-      G.balL = on(L.panL); G.balR = on(L.panR);
-      if (balanced(G.balL, G.balR, n)) { G.balT += dt; if (G.balT >= BAL_HOLD) { G.gateOpen = true; emit('gate'); } } else G.balT = Math.max(0, G.balT - dt);   // 有人晃一下下不會整個歸零，慢慢退回去
+      const K = L.def.panNeed ? L.def.panNeed(n) : 1; G.panK = K;
+      G.balL = panWeight(L.panL); G.balR = panWeight(L.panR);
+      if (L.def.panNeed ? (n <= 1 ? G.balL + G.balR >= 1 : G.balL === G.balR && G.balL >= K) : balanced(G.balL, G.balR, n)) { G.balT += dt; if (G.balT >= BAL_HOLD) { G.gateOpen = true; emit('gate'); } } else G.balT = Math.max(0, G.balT - dt);   // 有人晃一下下不會整個歸零，慢慢退回去
     }
     // 掉下去
     const fallen = G.players.filter((p) => p.y > L.H + 1.5);
     // 12/25 打樣試玩：拿燈的人掉下去（燈也掉了）才全隊回路燈；沒拿燈的人掉下去，自己回到上一盞點亮的路燈（6 個人時不會一直全隊重來）
-    if (fallen.length) { if (L.boat) fallen.forEach(rescueToBoat); else if (L.def.allRespawn) { if (fallen.some((p) => p.lamp)) { respawnAll(); return; } fallen.forEach(backToLamp); } else fallen.forEach(respawnOne); }
+    if (fallen.length) { if (L.boat && !L.def.boatReset) fallen.forEach(rescueToBoat); else if (L.def.boatReset) { respawnAll(); return; } else if (L.def.allRespawn) { if (fallen.some((p) => p.lamp)) { respawnAll(); return; } fallen.forEach(backToLamp); } else fallen.forEach(respawnOne); }
     // 路燈存檔點：拿著心燈走過路燈就點亮，之後全隊重來從這裡開始
     if (l.holder != null) {
       const h = G.players.find((q) => q.id === l.holder);
       for (const c of L.checks) if (!c.lit && h && h.x + h.w / 2 >= c.x + 0.2 && Math.abs(h.y + h.h - (c.y + 1)) < 3) {
-        c.lit = true; L.check = { x: c.x, y: c.y, lamp: { x: c.x + 0.9, y: c.y + 0.3 }, litByLamp: true }; emit('lit', { x: c.x });
+        c.lit = true; L.check = { x: c.x, y: c.y, lamp: { x: c.x + 0.9, y: c.y + 0.3 }, litByLamp: true }; emit('lit', { x: c.x }); if (L.def.bell) G.bellT = L.def.bell;
       }
     }
     // 蓮花（同心印）

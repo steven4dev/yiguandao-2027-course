@@ -1,4 +1,4 @@
-/* 同心島・薪火相傳｜從第一關連續玩到第五關（不用瀏覽器）
+/* 同心島・薪火相傳｜從第一關連續玩到最後一關（不用瀏覽器）
    執行：node islands/coop-game/tests/flow.test.mjs
    12/24：startLevel 裡「重設 phase、clearT、t」那一句接在註解後面被吃掉，過完第一關會每一格都再跳一關、3 秒內「全部過關」。
    其他測試都是每關各開一局，所以抓不到。這裡同一局從第一關玩到第五關，每次換關都檢查有沒有重設、有沒有停在新的一關；
@@ -43,7 +43,7 @@ export function playThrough(n, hook) {
 }
 
 if (!process.env.FLOW_NOAUTO) {
-  for (let n = 1; n <= MAXP; n++) check(`${n} 人：同一局從第一關連續玩到第五關，每次換關都重新開始、不會自己跳關`, () => { playThrough(n); });
+  for (let n = 1; n <= MAXP; n++) check(`${n} 人：同一局從第一關連續玩到第 ${LEVELS.length} 關，每次換關都重新開始、不會自己跳關`, () => { playThrough(n); });
   check('過關後 3.2 秒才換下一關，不會更早', () => {
     const G = newGame(2, 0); assert.ok(clearLevel(G));
     let s = 0; while (G.phase === 'clear') { G.step(DT); s += DT; } assert.ok(s > 3.1 && s < 3.4, `過關畫面 ${s.toFixed(2)} 秒`); fresh(G, 1, '換關');
@@ -57,7 +57,7 @@ if (!process.env.FLOW_NOAUTO) {
   check('「這關重來」在過關畫面按也不會亂跳關', () => {
     const G = newGame(2, 2); assert.ok(clearLevel(G)); G.startLevel(G.level); fresh(G, 2, '過關畫面時重來'); idle(G, 4); assert.equal(G.level, 2);
   });
-  check('玩完五關後「再玩一次」：回到第一關而且動得了（不會卡在全部過關）', () => {
+  check('玩完全部關卡後「再玩一次」：回到第一關而且動得了（不會卡在全部過關）', () => {
     const { G } = playThrough(2); assert.equal(G.phase, 'done');
     G.done = false; G.startLevel(0); fresh(G, 0, '再玩一次');
     const p = G.players[0], x0 = p.x; for (let k = 0; k < 60; k++) { G.setInput(p.id, 2); G.step(DT); } assert.ok(p.x > x0 + 0.5, `按右鍵應該會走（${x0.toFixed(1)} → ${p.x.toFixed(1)}）`);
