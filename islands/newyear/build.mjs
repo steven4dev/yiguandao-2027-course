@@ -3,7 +3,7 @@
 import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const VER = fs.readFileSync(path.join(here, 'fireworks.js'), 'utf8').match(/export const VER = '(v\d{6}\.\d+)'/)[1];
-for (const f of ['show.js', 'fireworks.js']) for (const m of fs.readFileSync(path.join(here, f), 'utf8').matchAll(/\.js\?v=(v[\d.]+)'/g)) if (m[1] !== VER) throw new Error(`${f} 裡載入的版本是 ${m[1]}，要跟 ${VER} 一樣`);
+for (const f of ['show.js', 'fireworks.js', 'dance.js']) for (const m of fs.readFileSync(path.join(here, f), 'utf8').matchAll(/\.js\?v=(v[\d.]+)'/g)) if (m[1] !== VER) throw new Error(`${f} 裡載入的版本是 ${m[1]}，要跟 ${VER} 一樣`);
 let out = fs.readFileSync(path.join(here, '../index.html'), 'utf8');
 function patch(name, from, to) {
   const n = typeof from === 'string' ? out.split(from).length - 1 : (out.match(new RegExp(from, 'g')) || []).length;
@@ -46,6 +46,17 @@ patch('品牌卡', "const foldable = panelMode !== 'closed' || searching,", "con
 patch('取景', "if (RIDE.on || BAL.on || window.__omView) {", "if (RIDE.on || BAL.on || window.__omView || (NY && NY.on)) {");
 patch('點島', "renderer.domElement.addEventListener('pointerup', (e) => {\n  if (!downXY", "renderer.domElement.addEventListener('pointerup', (e) => {\n  if (NY && NY.on) return;   // 看煙火時點畫面只開聲音，不跳到島上\n  if (!downXY");
 patch('輕音樂', 'SND.music ? 0.8 * duck : 0', 'SND.music && !(NY && NY.slow) ? 0.8 * duck : 0');   // 看秀時放交響樂，群島的輕音樂先停
+// 切到別的 App 再回來沒聲音（Steven 12/31：「切換回瀏覽器的時候聲音消失」）：iPhone 的聲音引擎有時叫不醒，有時回報「正在播放」其實沒聲音。
+// 離開過就記下來，回來後第一次放開手指時把聲音引擎整組換新（跟執禮之路、心魔島同一套做法）；正式頁和走走看用的是同一段程式，也有同樣的問題
+patch('離開記下來', "  if (document.hidden) SND.ctx.suspend(); else resumeAudio();\n", "  if (document.hidden) { SND.stale = matchMedia('(pointer: coarse)').matches; SND.ctx.suspend(); } else resumeAudio();\n");
+patch('被打斷', "ctx.addEventListener('statechange', () => { syncSoundHint();", "ctx.addEventListener('statechange', () => { if (ctx !== SND.ctx) return; if (ctx.state === 'interrupted') SND.stale = true; syncSoundHint();");
+patch('回來再等一次點擊', "  if (SND.ctx.state !== 'running') { armWake(); SND.ctx.resume().then(syncSoundHint, () => {}); }\n", "  if (SND.stale) armWake();\n  if (SND.ctx.state !== 'running') { armWake(); SND.ctx.resume().then(syncSoundHint, () => {}); }\n");
+patch('換新引擎', "  if (e && e.type === 'pointerdown' && e.pointerType !== 'mouse') return;\n  audioInit();\n", `  if (e && e.type === 'pointerdown' && e.pointerType !== 'mouse') return;
+  if (SND.stale && SND.ctx && !['perm', 'calib', 'blow'].includes(PT.phase)) {   // 開著麥克風時不換
+    const old = SND.ctx; SND.stale = false; SND.ctx = null; for (const tr of trains) tr.userData.snd = null; jsWaterNode = null; RIDE.wind = null; try { old.close().catch(() => {}); } catch (err) {}
+  }
+  audioInit();
+`);
 patch('每一幀', '  composer.render();\n  placeTags();', '  if (NY) NY.frame(rawDt);\n  composer.render();\n  placeTags();');
 patch('開場', '\ntick();\n', `
 /* ---------- 新年煙火秀：見 newyear/show.js ---------- */
@@ -54,7 +65,7 @@ try {
     target: controls.target, home: HOME_VIEW, brand, panel, tilt: [[hTilt, 'h', () => innerWidth], [vTilt, 'v', () => innerHeight]], night: () => nightT, level: () => qLevel, updateSky, measureFree,
     flyTo: (t, p, d, then) => { controls.autoRotateSpeed = 0.25; flyTo(t, p, d, then || null); }, pose: () => ({ t: controls.target.clone(), p: camera.position.clone(), spin: controls.autoRotate }), spin: () => { controls.autoRotate = true; }, refresh: () => setUI({}), touch: TOUCH,
     joined: () => !!BS.got.joined, join: () => openJoin(), play: () => { if (!navOpen) navOpen = new Set(); showNavPop(true); if (!navOpen.has('games')) navPop.querySelector('[data-tog=games]')?.click(); }, seen: () => { try { localStorage.setItem('islands-howto', '1'); } catch (e) {} },
-    busy: () => !!(fcT.busy || fcT.rafStop) || RIDE.on || BAL.on || searching || panelMode === 'open', quiet: () => { showNavPop(false); showSoundPop(false); showRidePop(false); setUI({ panel: 'closed', dock: false }); } });
+    syncHint: () => syncSoundHint(), busy: () => !!(fcT.busy || fcT.rafStop) || RIDE.on || BAL.on || searching || panelMode === 'open', quiet: () => { showNavPop(false); showSoundPop(false); showRidePop(false); setUI({ panel: 'closed', dock: false }); } });
   NY.F.compile(); window.__ny = NY;
   const nyLine = document.getElementById('nyLine'), again = () => NY.start(); nyLine.hidden = !NY.inDates(Date.now()); setInterval(() => { nyLine.hidden = !NY.inDates(Date.now()); }, 30000);
   nyLine.addEventListener('click', (e) => { e.stopPropagation(); again(); }); nyLine.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); again(); } });

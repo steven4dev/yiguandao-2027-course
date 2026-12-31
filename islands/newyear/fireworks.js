@@ -2,8 +2,10 @@
    主島（全真島）是主秀：從三座煙火台升空 → 菊花、牡丹 → 雙環、蓮花 → 金色垂柳 → 無人機表演（drones.js）→ 跟無人機一起收尾齊放。
    其他島：歸零時一座接一座齊放，之後輪流各放一小朵；顏色和樣式每座島固定一種，主島收尾時讓位。
    畫法：每一朵只有一次繪製，火花的飛行全部在顯示卡上算（位置＝時間的公式），程式每一格只改幾個數字。 */
-import { createDrones } from './drones.js?v=v261231.3';
-export const VER = 'v261231.3';
+import { createDance } from './dance.js?v=v261231.4';
+import { ZERO, DUR, LEAD, STEP } from './sound/score.js?v=v261231.4';
+import { createDrones } from './drones.js?v=v261231.4';
+export const VER = 'v261231.4';
 const SEA = -3.4;
 
 /* 煙火台放在島邊的海上：[角度, 離島中心多遠]。角度照島的邊算（0＝正前方），避開木橋、棧橋、竹筏航線和高架橋；用 newyear/tests/sites.mjs 算好、寫死在這裡 */
@@ -19,7 +21,7 @@ const STYLE = {
 const PALETTE = [['peony', '#ff6a5a', '#ffe08a'], ['ring', '#6ab8ff', '#a8dcff'], ['palm', '#ffb53a', '#ffdc80'], ['peony', '#b98cff', '#ff9be0'], ['ring', '#ff8a5a', '#ffcf80'], ['palm', '#64dcc0', '#a8f5dc']];
 
 export function createFireworks(K) {
-  const { THREE, scene, camera, renderer, islands, tops, SND, ping, night, level, target, MOBILE, soft } = K;
+  const { THREE, scene, camera, renderer, islands, tops, SND, night, level, target, MOBILE, soft } = K;
   const V3 = THREE.Vector3, rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[(Math.random() * a.length) | 0], clamp = THREE.MathUtils.clamp;
   const root = new THREE.Group(); root.name = 'newyear'; root.userData.noMerge = root.userData.noGhibli = true; scene.add(root);
 
@@ -194,20 +196,21 @@ export function createFireworks(K) {
   const scrY = (p) => (1 - tmp2.copy(p).project(camera).y) / 2, scrX = (p) => (tmp2.copy(p).project(camera).x + 1) / 2;
   const inView = (p, pad = 0.08) => { tmp2.copy(p).project(camera); return tmp2.z < 1 && Math.abs(tmp2.x) < 1 + pad && tmp2.y > -1.1 && tmp2.y < 1.25; };
   const zoom = () => clamp(camera.position.distanceTo(target) / 200, 0.42, 1);   // 拉近看一座島時，煙火跟著小一點、低一點，才留在畫面裡
-  function shoot(from, to, kind, c1, c2, R, { rise = 1.5, gain = 1, big = false, loud = 0.5 } = {}) {
+  function shoot(from, to, kind, c1, c2, R, { rise = 1.5, gain = 1, big = false } = {}) {
     const s = SLOTS.find((q) => !q.on); if (!s) return null; if (soft) rise = 0;
     if (camera.position.distanceTo(to) < R * 1.7 + 4) return null;   // 搭熱氣球、筋斗雲經過時，不在臉前面炸開
-    for (const [o, r, top, h] of K.movers) {   // 會移動的瞭望氣球、筋斗雲：小煙火改放別座島，主島的往旁邊讓
-      const p = o.position; if (!o.visible || to.y - R > p.y + top || to.y + R < p.y - h) continue; const dx = to.x - p.x, dz = to.z - p.z, d = Math.hypot(dx, dz), need = R + r; if (d >= need) continue; if (!big) return null; to.x += (dx / (d || 1)) * (need - d); to.z += (dz / (d || 1)) * (need - d); }
+    for (const [o, r, top, h] of K.movers) for (const ahead of [0.2, 0.9, 1.6]) {   // 會移動的瞭望氣球、筋斗雲：照牠現在飛的方向，算出炸開時會在哪裡；小煙火改放別座島，主島的往旁邊讓
+      if (!o.visible) continue; const v = o.userData.nyV, tt = rise + ahead, px = o.position.x + (v ? v.x * tt : 0), py = o.position.y + (v ? v.y * tt : 0), pz = o.position.z + (v ? v.z * tt : 0), dy = Math.max(0, py - h - to.y, to.y - py - top); if (dy >= R + 2) continue;
+      const need = Math.sqrt((R + 2) * (R + 2) - dy * dy) + r, dx = to.x - px, dz = to.z - pz, d = Math.hypot(dx, dz); if (d >= need) continue; if (!big) return null; to.x += (dx / (d || 1)) * (need - d); to.z += (dz / (d || 1)) * (need - d); }
     const k = KIND[kind], z = zoom(), { u, ur } = s;
-    s.on = true; s.kind = kind; s.big = big; s.t0 = clk; s.rise = rise; s.popped = false; s.loud = loud; s.R = R; s.from = from.clone().setY(SEA + 1.4); s.to = to.clone(); s.life = k.life;
+    s.on = true; s.kind = kind; s.big = big; s.t0 = clk; s.rise = rise; s.popped = false; s.R = R; s.from = from.clone().setY(SEA + 1.4); s.to = to.clone(); s.life = k.life;
     u.uO.value.copy(to); u.uR.value = R; u.uLife.value = k.life; u.uTrail.value = k.trail; u.uGrav.value = k.grav; u.uDrag.value = k.drag; u.uW.value = k.w * (big ? 1.15 : 0.8); u.uTw.value = k.tw; u.uSc.value = big ? z : z * 0.62; u.uGain.value = gain;
     u.uC1.value.set(c1); u.uC2.value.set(c2); s.ug.uR.value = R * 2.1; s.gain = gain;
     if (k.face) { camera.matrixWorld.extractBasis(right, upv, fwd); u.uB.value.set(right.x, upv.x, fwd.x, right.y, upv.y, fwd.y, right.z, upv.z, fwd.z); }
     else { const e = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(k.tilt ? rnd(-0.35, 0.35) : 0, rnd(0, 6.28), k.tilt ? rnd(-0.6, 0.6) : 0)); u.uB.value.setFromMatrix4(e); }
     ur.uO.value.copy(to); ur.uL.value.copy(s.from); ur.uRise.value = rise; ur.uW.value = big ? 0.36 : 0.24; ur.uSc.value = z; ur.uGain.value = big ? 1 : 0.8; ur.uC1.value.set('#ffb648'); ur.uC2.value.set('#ff7a3a');
     s.burst.geometry = s.mir.geometry = GEO[kind];
-    sndRise(s); return s;
+    return s;
   }
   /* 畫面上空出來的地方：品牌卡、右上角按鈕、資訊卡沒擋到，又在全真島附近的那一塊（像素）。煙火和無人機都排在這裡，手機才不會被卡片切掉一半 */
   let box = { l: 0, r: 100, t: 0, b: 100 }, boxAt = -9;
@@ -233,112 +236,136 @@ export function createFireworks(K) {
 
   const GOLD = '#ffb93c', RED = '#ff3d2e', HOT = '#ffd35c';
   const RICH = [['#ff3322', '#ffb833'], ['#ff9d1e', '#ffe08a'], ['#ff3f8e', '#ffb3d1'], ['#2fa8ff', '#a6e4ff'], ['#8a5cff', '#ff9be8'], ['#22d98a', '#ffe070']];
+  const LOWS = new Set(['boat', 'year2']);   // 這兩個隊形排在下半部，煙火讓到上面
   function main(kind, side, hk, rk, cols, o = {}) {   // side -1～1：左右；hk 0～1：高低；rk：大小（1＝主島最大的一朵）
-    const T = islands.temple, f = free(), bh = f.b - f.t, bw = f.r - f.l, full = Math.min(bh * (drone.key === 'boat' ? 0.4 : 0.56), bw * 0.3, innerHeight * (innerHeight > innerWidth ? 0.16 : 0.21) + 20); let R = full * rk, spot = null;
-    if (templeSeen()) { const px = midX(full * 1.05) + side * Math.min(bw / 2 - full * 0.8, full * 1.35), top = f.t + R * (kind === 'text' ? 0.4 : 0.92), fb = drone.key === 'boat' ? f.t + bh * 0.56 : f.b, low = Math.max(top, fb - R * (kind === 'willow' ? 1.1 : 0.75)), py = low + (top - low) * hk;
+    const T = islands.temple, f = free(), bh = f.b - f.t, bw = f.r - f.l, full = Math.min(bh * (LOWS.has(drone.key) ? 0.4 : 0.56), bw * 0.3, innerHeight * (innerHeight > innerWidth ? 0.16 : 0.21) + 20); let R = full * rk, spot = null;
+    if (templeSeen()) { const px = midX(full * 1.05) + side * Math.min(bw / 2 - full * 0.8, full * 1.35), top = f.t + R * (kind === 'text' ? 0.4 : 0.92), fb = LOWS.has(drone.key) ? f.t + bh * 0.56 : f.b, low = Math.max(top, fb - R * (kind === 'willow' ? 1.1 : 0.75)), py = low + (top - low) * hk;
       for (let i = 0; i < 3 && !(spot && spot.ok); i++) { const w = spot ? spot.wpp : 0.3, s = sky(px, py, 12 + R * w * (kind === 'willow' ? 1.25 : 0.95)); if (!s) break; spot = { ...s, ok: i > 0 }; } }
     const to = spot ? spot.p : new V3(T.x + side * 14, 46, T.z), RW = spot ? R * spot.wpp : 20 * rk;
     let best = MAIN[0], bd = 1e9; for (const p of MAIN) { const d = Math.hypot(p.x - to.x, p.z - to.z) + Math.random() * 6; if (d < bd) { bd = d; best = p; } }
-    return shoot(best, to, kind, cols[0], cols[1], RW, { big: true, rise: 1.55, loud: 0.8, ...o });
+    return shoot(best, to, kind, cols[0], cols[1], RW, { big: true, rise: 1.55 , ...o });
   }
-  /* 主秀前段：[第幾秒, 做什麼] */
-  function acts(at, t0) {
-    const c = () => pick(RICH), m = (t, f) => at(t0 + t, f);
-    // 一、開場：大菊花、兩朵牡丹，一朵一朵看清楚
-    m(0, () => main('chrys', 0, 0.8, 1, [RED, '#ffc23a']));
-    m(1.9, () => main('peony', -0.85, 0.4, 0.74, c())); m(2.6, () => main('peony', 0.85, 0.7, 0.74, c()));
-    // 二、花樣：雙環、蓮花
-    m(4.4, () => main('ring2', 0.55, 0.65, 0.85, ['#38b2ff', '#ffc845'])); m(5.6, () => main('lotus', -0.3, 0.5, 0.98, ['#ff4f9a', '#ffd9ea']));
-    // 三、垂柳：金色慢慢落下，光快落完時無人機起飛
-    m(7.9, () => main('willow', 0, 1, 1, [GOLD, HOT])); m(8.7, () => main('willow', -0.9, 0.8, 0.8, [GOLD, HOT])); m(9.2, () => main('willow', 0.9, 0.9, 0.8, [GOLD, HOT]));
-  }
-  let queue = [], finaleUntil = -1, rota = false, live = false, over = false;
-  function finale() {
-    const q = (t, f) => queue.push([clk + t, f]), c = () => pick(RICH); finaleUntil = clk + 9;
-    [[0, -1], [0.4, 1], [0.8, -0.5], [1.2, 0.5], [1.6, 0]].forEach(([t, s], i) => q(t, () => main(i % 2 ? 'peony' : 'chrys', s, 0.45 + (i % 3) * 0.27, 0.66, c(), { rise: 1.3 })));
-    [[2.7, -0.85], [3.1, 0.85]].forEach(([t, s]) => q(t, () => main('ring2', s, 0.75, 0.7, c(), { rise: 1.3 })));
-    [[3.9, -0.7], [4.3, 0.7], [5.8, 0]].forEach(([t, s], i) => q(t, () => main('willow', s, i === 2 ? 1 : 0.85, i === 2 ? 1.08 : 0.85, [GOLD, HOT], { rise: 1.4, loud: i === 2 ? 1 : 0.7 })));
-  }
+  let queue = [], rota = false, live = false, over = false;
   /* ---------- 無人機 ---------- */
-  const drone = createDrones({ soft, MOBILE, THREE, root, base, NOW, DAY, RES, PXR, SEA }); let dc = [0, 0], db = null;
+  const dance = createDance({ THREE, root, base, NOW, RES, PXR, SEA, islands, camera, soft, MOBILE });
+  const drone = createDrones({ soft, THREE, root, base, NOW, DAY, RES, PXR, SEA }); let dc = [0, 0], db = null;
   function droneBox() { const f = free(), w = Math.min(f.r - f.l, (f.b - f.t) * 2.1, 760), h = f.b - f.t, x = midX(w / 2), y = (f.t + f.b) / 2; let s = sky(x, y, 14); for (let i = 0; i < 2 && s; i++) s = sky(x, y, 13 + h * 0.5 * s.wpp * upv.y); if (s) { dc = [x, y]; db = { c: s.p, wpp: s.wpp, w, h }; } return db; }
-  function chime(k) { if (!sndOk() || sound.playing) return; const t = SND.ctx.currentTime + 0.03; ({ year: [523, 659, 784, 1047], temple: [392, 523, 659, 784], friends: [587, 740, 880, 1175], boat: [523, 784, 1047, 1319] })[k].forEach((f, i) => ping(t + i * 0.13, sound.out(), f, 0.07, 1.1)); }   // 隊形排好時，輕輕四個音（有配樂時就不用，配樂那一刻自己會推上去）
   const ring = Object.keys(PADS).sort((a, b) => Math.atan2(PADS[a].x, PADS[a].z) - Math.atan2(PADS[b].x, PADS[b].z)); let ringI = (Math.random() * ring.length) | 0, nextSmall = 0;
   function small(key) {   // 其他島：一座島一朵，小小的、低低的
     const isl = islands[key], pad = PADS[key], st = STYLE[key] || PALETTE[ring.indexOf(key) % PALETTE.length], z = zoom(), R = (camera.aspect < 0.8 ? 7.4 : 6.2) * z * (0.8 + isl.R / 40), top = (tops[key] || 6);
     const lo = top + R * 0.95 + 1.5, y = fitY(isl.x, isl.z, lo, lo + rnd(1, 5) * z, R);
-    return shoot(pad, new V3(isl.x + (pad.x - isl.x) * 0.22 + rnd(-1, 1), y, isl.z + (pad.z - isl.z) * 0.22 + rnd(-1, 1)), st[0], st[1], st[2], R, { rise: 1.15, gain: 0.8, loud: 0.22 });
+    return shoot(pad, new V3(isl.x + (pad.x - isl.x) * 0.22 + rnd(-1, 1), y, isl.z + (pad.z - isl.z) * 0.22 + rnd(-1, 1)), st[0], st[1], st[2], R, { rise: 1.15, gain: 0.8 });
   }
   function nextVisible() { for (let i = 0; i < ring.length; i++) { ringI = (ringI + 1) % ring.length; const k = ring[ringI], isl = islands[k]; if (inView(tmp.set(isl.x, 12, isl.z), -0.02)) return k; } return null; }
 
-  /* ---------- 聲音：煙火聲跟著「音效」開關、配樂跟著「輕音樂」開關。
-     Steven 12/31：「煙火不是會有一些比較震撼的音效？」「搭配的音樂通常也會像史詩級的那種交響樂」
-     煙火聲不走群島的音效音量（那條會隨鏡頭拉遠變小，看秀時只剩三分之一），自己有一條；聲音檔和配樂都是 sound/make.py 自己合成的。 ---------- */
-  const FX = { boomA: [0.05, 2.6], boomB: [2.75, 2.9], boomC: [5.75, 2.3], huge: [8.15, 4.2], pop1: [12.45, 1.1], pop2: [13.65, 1.0], crackle: [14.75, 2.6], sizzle: [17.45, 4.4], up1: [21.95, 1.5], up2: [23.55, 1.5] };
+  /* ---------- 聲音：只有配樂，跟著「輕音樂」開關。Steven 12/31 聽過後：「煙火的音效非常的搞笑，還不如不要有那些煙火的音效」「完整使用……配樂」→ 煙火、無人機、倒數都不另外出聲。
+     sound/score.mp3＝Steven 用 Suno 做的《Islands Alight》，從頭到尾完整一首；前面多接 LEAD 秒，是把它自己開頭的鐘擺聲重複三小節，讓音樂從數到 10 就開始。
+     用 <audio> 播，不走群島的聲音引擎（AudioContext）：iPhone 切到別的 App 再回來，AudioContext 常常叫不醒、或回報「正在播放」其實沒聲音；<audio> 只要點過一次，回來就可以直接接著播（Steven 12/31：「切換回瀏覽器的時候聲音消失」）。
+     切走時音樂和畫面一起停、回來從同一秒一起繼續。系統還是不讓播的話，畫面會提示點一下。 ---------- */
   const sound = (() => {
-    const A = { dip: 0, fx: null, score: null, raw: {}, playing: null, off: 0 }; let asked = false, wired = null, sfxG, musG, from = -1;
-    const live = () => SND.ctx && SND.ctx.state === 'running' && !document.hidden;
-    function wire() { if (wired === SND.ctx) return; wired = SND.ctx; const c = SND.ctx, lim = c.createDynamicsCompressor(); lim.threshold.value = -10; lim.knee.value = 8; lim.ratio.value = 8; lim.attack.value = 0.002; lim.release.value = 0.16; lim.connect(c.destination); sfxG = c.createGain(); musG = c.createGain(); sfxG.gain.value = musG.gain.value = 0; sfxG.connect(lim); musG.connect(lim); }
-    function decode() { for (const k of ['fx', 'score']) if (A.raw[k] && !A[k]) { const b = A.raw[k]; A.raw[k] = null; const p = SND.ctx.decodeAudioData(b, (d) => { A[k] = d; }, () => {}); if (p && p.catch) p.catch(() => {}); } }
+    const el = new Audio(), A = { el, blessed: false, blocked: false, stuck: false, plays: 0 }; el.preload = 'none'; el.setAttribute('playsinline', ''); try { el.volume = 0.9; } catch (e) {}
+    let want = null, busyPlay = false, retry = 0, seekAt = -9, last = -1, still = 0, was = 0; const url = new URL(`./sound/score.mp3?v=${VER}`, import.meta.url).href, now = () => performance.now() / 1000;
+    const load = () => { if (el.src) return; el.preload = 'auto'; el.src = url; el.load(); };
+    const should = () => want !== null && want < 900 && want >= 0 && want < DUR + LEAD - 1 && SND.music && !document.hidden;
+    function play() {
+      if (busyPlay) return; load(); if (A.stuck) { A.stuck = false; el.load(); } busyPlay = true; if (el.readyState > 0 && Math.abs(el.currentTime - want) > 0.12) { el.currentTime = want + 0.05; seekAt = now(); }
+      const done = (ok) => { busyPlay = false; if (ok) { A.blessed = true; A.blocked = false; A.plays++; still = 0; if (!should()) el.pause(); } else { A.blocked = true; } };
+      let p; try { p = el.play(); } catch (e) { return done(false); } if (p && p.then) p.then(() => done(true), (e) => { if (e && e.name === 'AbortError') busyPlay = false; else done(false); }); else done(true);
+    }
+    function touch(e) {   // 手機要手指放開才算點；這一下就把配樂叫醒。沒在演的時候先靜靜地解鎖，整點那場才能自己出聲
+      if (e.type === 'pointerdown' && e.pointerType !== 'mouse') return; if (should()) { if (el.paused || A.stuck) { busyPlay = false; play(); } return; }
+      if (A.blessed || busyPlay || !SND.music || !inDates()) return; load(); busyPlay = true; el.muted = true; const end = () => { el.pause(); el.muted = false; busyPlay = false; }; try { el.play().then(() => { A.blessed = true; end(); }, end); } catch (e2) { end(); }
+    }
+    for (const n of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(n, touch, true);
+    const back = () => { if (document.hidden) { el.pause(); return; } A.blocked = false; retry = 0; still = 0; if (should() && el.paused) play(); };   // 切回來：先自己接著播，不行再請人點
+    document.addEventListener('visibilitychange', back); addEventListener('pagehide', () => el.pause()); addEventListener('pageshow', back); addEventListener('focus', back);
+    const inDates = () => root.visible;
     return {
-      A, live, get playing() { return !!A.playing && SND.music; }, out() { wire(); return sfxG; },
-      load() { if (asked) return; asked = true; for (const k of ['fx', 'score']) fetch(new URL(`./sound/${k}.mp3?v=${VER}`, import.meta.url)).then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then((b) => { A.raw[k] = b; }).catch(() => { asked = false; }); },   // 抓不到就安靜地演，下一場再試一次
-      /* 每一格叫一次；t＝配樂應該播到第幾秒（0＝數到 10 那一刻），1000＝演完、讓尾音自己收，null＝沒在演 */
-      sync(t) {
-        if (!live()) { from = -1; return; } wire(); decode(); const c = SND.ctx, now = c.currentTime; if (from < 0) from = now;
-        sfxG.gain.setTargetAtTime(SND.sfx ? 0.95 * clamp((now - from) / 1.2 + 0.35, 0, 1) : 0, now, 0.08); musG.gain.setTargetAtTime(t !== null && SND.music ? 0.5 * (now < A.dip ? 0.5 : 1) : 0, now, t === null ? 0.35 : now < A.dip ? 0.03 : 0.28);
-        if (A.playing) { const at = now - A.off; if (t === null) { const s = A.playing; A.playing = null; s.onended = null; s.stop(now + 1.4); } else if (t < 900 && Math.abs(at - t) > 0.3) { const s = A.playing; A.playing = null; s.onended = null; s.stop(now + 0.03); } }   // 畫面卡住過、差太多才重新對時
-        if (!A.playing && A.score && t !== null && t > -0.5 && t < A.score.duration - 3) { const s = c.createBufferSource(); s.buffer = A.score; s.connect(musG); s.onended = () => { if (A.playing === s) A.playing = null; }; if (t >= 0) s.start(now + 0.02, t + 0.02); else s.start(now - t); A.playing = s; A.off = now - t; }
+      A, load, get playing() { return !el.paused && SND.music; }, get needTap() { return should() && (el.paused || A.stuck) && (A.blocked || A.stuck); },
+      get pos() { return !el.paused && !el.seeking && el.readyState > 2 && A.blessed && !A.stuck ? el.currentTime - LEAD : null; },
+      /* 每一格叫一次；m＝配樂應該播到第幾秒（可以是負的，最早 -LEAD），1000＝演完、讓尾音自己收，null＝沒在演 */
+      sync(m) {
+        want = m === null || m > 900 ? m : m + LEAD; if (m > 900 && m !== null) return; const t = now();
+        if (!should()) { if (!el.paused && !busyPlay) el.pause(); return; }
+        if (el.paused) { if (!A.blocked && !busyPlay && t > retry) { retry = t + 1; play(); } return; }
+        if (el.currentTime !== last) { last = el.currentTime; still = 0; was = t; } else if (el.readyState > 2 && !el.seeking) { still += Math.min(0.25, t - was); was = t; if (still > 1.2) { A.stuck = true; still = 0; el.pause(); } }   // 說在播、其實沒往前走：當成沒聲音，請人點一下重來
+        if (!el.seeking && el.readyState > 2 && t - seekAt > 1.5 && Math.abs(el.currentTime - want) > 0.6) { seekAt = t; el.currentTime = want + 0.08; }   // 差太多才重新對時，平常是畫面跟著音樂走
       },
-      duck(wait, len) { if (live()) A.dip = Math.max(A.dip, SND.ctx.currentTime + wait + len); },   // 主島那一聲轟下來時，音樂讓開半秒，才有震撼感
-      fx(name, x, g = 1, wait = 0, rate = 1) { if (!live() || !SND.sfx || !A.fx) return false; wire(); const c = SND.ctx, s = c.createBufferSource(), v = c.createGain(), [a, d] = FX[name]; s.buffer = A.fx; s.playbackRate.value = rate; v.gain.value = g; s.connect(v); if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = clamp((x - 0.5) * 1.3, -0.65, 0.65); v.connect(p).connect(sfxG); } else v.connect(sfxG); s.start(c.currentTime + 0.02 + wait, a, d); A.n = (A.n || 0) + 1; return true; },
     };
   })();
-  let lastBoom = -9, lastPop = -9, bi = 0;
-  const sndOk = () => sound.live() && SND.sfx;
-  function sndRise(s) { if (s.big && s.rise) sound.fx(Math.random() < 0.5 ? 'up1' : 'up2', scrX(s.to), 0.34, 0, 1.5 / s.rise); }   // 咻──（主島才有）
-  function sndBoom(s) {   // 主島：轟──，再劈里啪啦；其他島：遠遠的砰。光先到、聲音慢一點點到
-    const x = scrX(s.to), far = s.big ? 0.14 : 0.24;
-    if (!s.big) { if (clk - lastPop < 0.09) return; lastPop = clk; sound.fx(Math.random() < 0.5 ? 'pop1' : 'pop2', x, 0.45 + s.loud * 0.5, far, rnd(0.88, 1.14)); return; }
-    if (clk - lastBoom < 0.12) return; lastBoom = clk; const huge = s.loud >= 1 || s.kind === 'willow'; sound.fx(huge ? 'huge' : ['boomA', 'boomB', 'boomC'][bi++ % 3], x, huge ? 1 : 0.78 + s.loud * 0.2, far, rnd(0.94, 1.06)); sound.duck(far, huge ? 0.7 : 0.4);
-    if (s.kind === 'willow') sound.fx('sizzle', x, 0.42, 0.7, rnd(0.95, 1.05)); else if (s.kind === 'chrys' || s.kind === 'ring2') sound.fx('crackle', x, 0.42, 0.55, rnd(0.92, 1.1));
-  }
 
-  /* 各島齊放：從全真島旁邊往外，一座接一座，1.6 秒內全部升空 */
-  function salvo(half = -1) {
+  /* 各島齊放：從全真島旁邊往外，一座接一座 */
+  function salvo(half = -1, spread = 1.6) {
     const L = ring.filter((k, i) => (half < 0 || i % 2 === half) && inView(tmp.set(islands[k].x, 12, islands[k].z), -0.02)).map((k) => [Math.hypot(islands[k].x, islands[k].z), k]).sort((a, b) => a[0] - b[0]).slice(0, N_SLOT - 8), far = L.length ? L.at(-1)[0] : 1;
-    for (const [d, k] of L) queue.push([clk + (d / far) * 1.6 + rnd(0, 0.12), () => small(k)]);
+    for (const [d, k] of L) queue.push([clk + (d / far) * spread + rnd(0, 0.12), () => small(k)]);
   }
-  /* 一場的節目表；at(第幾秒, 做什麼) 由 show.js 計時，回傳總共幾秒 */
-  const DRONE = 12.2;   // 無人機第幾秒起飛；跟配樂對齊（見 drones.js 的 SHOW 和 sound/make.py）
+  /* ---------- 一場的節目表：全部照配樂的時間（Steven 12/31：「根據配樂調整煙火和空拍機」「以配樂時間為主」）。
+     m＝配樂第幾秒，第 3.9 秒是歸零的大爆點。煙火要提早升空，bang(m) 是「剛好在第 m 秒炸開」。
+       3.9～27.5   歸零齊放、全真島煙火，每個重音一朵
+      27.5～60.9   鏡頭到希望島，噴泉水舞
+      60.9～84.5   鏡頭到青春舞台島，燈光秀
+      84.6～127    空拍機：2027（90.9）→ 全真道院（100.6）→ 牽手的夥伴（109）→ 小船（119.8）
+     126.8～152    兩記重擊之後，全真島第二輪煙火，噴泉和燈光一起跳
+     152.2～162    停一下，再全部一起進來；空拍機第二次排出 2027
+     167           最後一擊：三朵大垂柳＋各島齊放，慢慢落完 */
+  const RISE = 1.55, SMALL = 1.15, c = () => pick(RICH);
   function script(at) {
-    if (soft) {   // 減少動態效果：煙火和隊形都是靜靜地淡入、淡出，沒有升空和飛行
-      at(0.2, () => main('chrys', 0, 0.8, 1, [RED, '#ffc23a'])); ring.filter((k) => inView(tmp.set(islands[k].x, 12, islands[k].z), -0.02)).forEach((k, i) => at(0.2 + (i % 3) * 5.4, () => small(k)));
-      at(5.6, () => main('lotus', 0, 0.6, 1, ['#ff4f9a', '#ffd9ea'])); at(11, () => drone.start(camera, droneBox(), MAIN)); return 11 + drone.total;
+    const T = (m, f) => at(Math.max(0, m - ZERO), f), bang = (m, kind, side, hk, rk, cols, o = {}) => T(m - (o.rise || RISE), () => main(kind, side, hk, rk, cols || c(), o)), all = (m, half = -1) => T(m - SMALL, () => salvo(half, 0.5));
+    if (soft) {   // 減少動態效果：煙火和隊形都是靜靜地淡入、淡出，沒有升空、飛行和運鏡
+      for (let i = 0; i < 24; i++) T(4 + i * 7, () => main(['chrys', 'lotus', 'ring2', 'peony'][i % 4], 0, 0.8, drone.on ? 0.7 : 1, c())); for (let i = 0; i < 8; i++) T(4 + i * 21, () => ring.filter((k) => inView(tmp.set(islands[k].x, 12, islands[k].z), -0.02)).forEach((k, n) => n % 3 === i % 3 && small(k)));
+      T(84.6, () => drone.start(camera, droneBox(), MAIN, DRONES)); T(154.4, () => drone.start(camera, droneBox(), MAIN, LAST)); return DUR - 1.2 - ZERO;
     }
-    at(0, () => salvo()); at(2.6, () => salvo(0)); at(4.2, () => { rota = true; nextSmall = clk + 0.4; }); acts(at, 1.4);
-    at(DRONE, () => { const b = droneBox(); if (b && templeSeen()) drone.start(camera, b, MAIN); }); at(32.7, finale);   // 使用者把鏡頭轉到看不見主島時，沒有無人機也照樣收尾
-    at(DRONE + drone.total - 3, () => { rota = false; });   // 最後 3 秒不再放新的，天亮時天空是乾淨的
-    return DRONE + drone.total;
+    // 一、歸零：prelude() 已經讓第一批在第 3.9 秒炸開
+    T(8, () => { rota = true; nextSmall = clk; });
+    bang(5.95, 'peony', -0.85, 0.45, 0.76); bang(6.45, 'peony', 0.85, 0.7, 0.76); bang(7.9, 'ring2', 0, 0.9, 0.95, ['#38b2ff', '#ffc845']); all(8.9, 0);
+    bang(10.83, 'lotus', -0.35, 0.55, 0.98, ['#ff4f9a', '#ffd9ea']); bang(11.9, 'palm', 0.85, 0.75, 0.8, [GOLD, HOT]); bang(13.3, 'chrys', 0.3, 0.95, 0.95, ['#2fa8ff', '#a6e4ff']); bang(14.8, 'peony', -0.8, 0.6, 0.78);
+    bang(16.1, 'heart', 0.6, 0.6, 0.72, ['#ff3f6e', '#ffb3c8']); bang(17.9, 'chrys', -0.25, 0.9, 1, [RED, '#ffc23a']); bang(19.62, 'ring2', 0.7, 0.55, 0.8); bang(21.0, 'peony', -0.85, 0.5, 0.74); bang(21.6, 'peony', 0.85, 0.75, 0.74);
+    bang(23.9, 'willow', 0, 1, 1, [GOLD, HOT]); bang(24.9, 'willow', -0.9, 0.8, 0.8, [GOLD, HOT]); bang(25.6, 'willow', 0.9, 0.9, 0.8, [GOLD, HOT]);
+    // 二、希望島噴泉水舞；三、青春舞台島燈光秀：近景裡，附近幾座島偶爾放一小朵當背景
+    for (const m of [36.83, 43.2, 51.82, 58.9, 60.87]) T(m - SMALL, () => backdrop('hope')); for (const m of [66.8, 69.92, 72.7, 74.11, 77.8, 81.98, 84.35]) T(m - SMALL, () => backdrop('stage'));
+    // 四、空拍機：鏡頭往回飛的時候就起飛
+    T(84.6, () => { pending = { list: DRONES, t: clk }; });
+    // 五、第二輪煙火：126.8、128.7 是整首最重的兩下
+    bang(126.77, 'chrys', -0.8, 0.6, 0.85, [RED, '#ffc23a']); bang(126.9, 'chrys', 0.8, 0.8, 0.85, ['#2fa8ff', '#a6e4ff']); all(126.77); bang(128.67, 'chrys', 0, 0.95, 1.15, [GOLD, HOT]); bang(128.75, 'ring2', 0, 0.95, 1.02, ['#ff3f8e', '#ffd9ea']); all(128.67);
+    [[131, 'peony', -0.85, 0.5, 0.78], [132.5, 'peony', 0.85, 0.7, 0.78], [134.45, 'ring2', 0, 0.85, 0.98], [136.42, 'lotus', -0.55, 0.5, 0.9, ['#ff4f9a', '#ffd9ea']], [138.4, 'palm', 0.8, 0.8, 0.85, [GOLD, HOT]], [139.35, 'peony', -0.8, 0.7, 0.8], [140.3, 'chrys', 0.1, 0.95, 1.08, [RED, '#ffc23a']], [142.2, 'heart', -0.6, 0.6, 0.75, ['#ff3f6e', '#ffb3c8']], [144.12, 'ring2', 0.65, 0.7, 0.88], [146.08, 'chrys', -0.5, 0.9, 0.95, ['#22d98a', '#ffe070']], [146.8, 'peony', 0.85, 0.5, 0.75], [148.47, 'chrys', 0, 0.8, 0.98, ['#8a5cff', '#ff9be8']], [149.6, 'willow', -0.8, 0.95, 0.85, [GOLD, HOT]], [150.4, 'willow', 0.8, 0.95, 0.85, [GOLD, HOT]]].forEach((a) => bang(...a));
+    T(150.6, () => { rota = false; });
+    // 六、停一下（152.2～153.2，各島左一批、右一批），再一起進來
+    all(152.2, 0); all(152.85, 1); all(153.8);
+    T(154.4, () => { pending = { list: LAST, t: clk }; });
+    [[153.8, 'chrys', 0, 0.95, 0.9, [RED, '#ffc23a']], [155.3, 'peony', -0.9, 0.7, 0.68], [156.2, 'peony', 0.9, 0.8, 0.68], [157.7, 'ring2', 0, 0.95, 0.8], [158.7, 'peony', -0.7, 0.8, 0.66], [159.58, 'chrys', 0.6, 0.85, 0.75, ['#2fa8ff', '#a6e4ff']], [160.6, 'chrys', -0.3, 0.95, 0.8, ['#ff3f8e', '#ffb3d1']], [161.5, 'peony', 0.9, 0.7, 0.66]].forEach((a) => bang(...a)); T(156, () => { rota = true; }); T(162.5, () => { rota = false; });
+    // 七、最後一擊
+    bang(167, 'willow', 0, 1, 1.2, [GOLD, HOT], { rise: 2.2 }); bang(167.05, 'willow', -0.95, 0.85, 0.95, [GOLD, HOT], { rise: 2 }); bang(167.1, 'willow', 0.95, 0.85, 0.95, [GOLD, HOT], { rise: 2 }); all(167); bang(167.6, 'ring2', 0, 0.98, 0.9, ['#fff0c0', '#ffd35c'], { rise: 2 });
+    return DUR - 1.2 - ZERO;
   }
+  const DRONES = [['year', 6.3, 7], ['temple', 2.7, 5.7], ['friends', 2.7, 7.6], ['boat', 3.2, 7.6]], LAST = [['year2', 6.2, 10.2]];   // [圖案, 飛幾秒, 停幾秒]
+  const watching = () => K.watching && K.watching();
+  function prelude() {   // 還在數「2、1」時就升空，歸零那一刻剛好炸開
+    if (soft) return; queue.push([clk, () => main('chrys', 0, 0.85, 1.1, [RED, '#ffc23a'], { rise: 1.6 })]); queue.push([clk + 0.1, () => main('peony', -0.9, 0.5, 0.72, [GOLD, HOT], { rise: 1.5 })]); queue.push([clk + 0.1, () => main('peony', 0.9, 0.6, 0.72, [GOLD, HOT], { rise: 1.5 })]);
+    queue.push([clk + 1.6 - SMALL, () => salvo(-1, 1.6)]);
+  }
+  /* 近景時的背景煙火：鏡頭看得到、離主角那座島遠一點的島 */
+  function backdrop(key) { const h = islands[key], L = ring.filter((k) => k !== key && Math.hypot(islands[k].x - h.x, islands[k].z - h.z) > 20 && inView(tmp.set(islands[k].x, 12, islands[k].z), -0.05)); for (let i = 0; i < 3 && L.length; i++) small(L.splice((Math.random() * L.length) | 0, 1)[0]); }
 
   /* ---------- 手機順不順：演出中每 2 秒量一次，不到 38 格就少畫一點（先拿掉倒影，再減火花），不動群島本身的畫質 ---------- */
   let own = 0, mT = 0, mN = 0;
   function gauge(raw) { if (raw > 0.4) { mT = mN = 0; return; } mT += raw; mN++; if (mT < 2) return; if (mN / mT < 38 && own < 2) own++; mT = mN = 0; }
 
-  let hold = false;
+  let pending = null, hold = false, musicT = -1, danceK = 0, ending = false;
   function step(dt) {
-    clk += dt; const n = night(), lv = Math.max(level(), own);
+    clk += dt; if (dt > 0) for (const [o] of K.movers) { const u = o.userData, q = o.position; if (u.nyP) { const v = u.nyV || (u.nyV = new V3()); v.lerp(tmp2.copy(q).sub(u.nyP).divideScalar(dt), 0.3); if (v.length() > 40) v.set(0, 0, 0); u.nyP.copy(q); } else u.nyP = q.clone(); }
+    const n = night(), lv = Math.max(level(), own);
     if (!soft) NOW.value = clk; DAY.value = 1 - THREE.MathUtils.smoothstep(n, 0.12, 0.6); renderer.getDrawingBufferSize(RES.value); PXR.value = renderer.getPixelRatio();
     if (live) {
       for (let i = 0; i < queue.length; i++) if (queue[i][0] <= clk) { const f = queue[i][1]; queue.splice(i--, 1); f(); }
-      if (rota && clk >= nextSmall && clk > finaleUntil) { nextSmall = clk + rnd(0.55, 1.1) * (lv ? 1.5 : 1) * (drone.on ? 1.9 : 1); const k = nextVisible(); if (k && SLOTS.filter((s) => s.on && !s.big).length < 6) small(k); }
+      if (rota && clk >= nextSmall) { nextSmall = clk + rnd(0.55, 1.1) * (1.5 - dance.at(dance.M.value, 3) * 0.8) * (lv ? 1.5 : 1) * (drone.on ? 1.9 : 1); const k = nextVisible(); if (k && SLOTS.filter((s) => s.on && !s.big).length < 6) small(k); }
     }
-    if (drone.on) drone.step(dt, camera, droneBox() || db, chime);
+    if (pending && !drone.on) { const b = droneBox(), late = clk - pending.t; if (b && (templeSeen() || watching())) { drone.start(camera, b, MAIN, pending.list.map((x, i) => (i ? x : [x[0], Math.max(2, x[1] - late), x[2]]))); pending = null; } else if (late > 5) pending = null; }   // 鏡頭還在飛回來、看不到天空時先等一下，飛行時間扣掉等的，排好的時刻不變
+    if (drone.on) drone.step(dt, camera, droneBox() || db);
+    danceK += ((live && !ending ? 1 : 0) - danceK) * (1 - Math.exp(-dt * (ending ? 3 : 20))); if (danceK > 0.01) dance.step(musicT, dt, danceK); else if (dance.water.visible || dance.beams.visible) dance.hide();
     let g = 0;
     for (const s of SLOTS) {
       if (!s.on) continue; const T = clk - s.t0, B = T - s.rise, life = soft ? 5.2 : s.life;
-      if (B >= 0 && !s.popped) { s.popped = true; sndBoom(s); }
+      if (B >= 0 && !s.popped) { s.popped = true; }
       if (B > life) { s.on = false; s.burst.visible = s.mir.visible = s.riser.visible = s.rmir.visible = s.glow.visible = false; continue; }
       s.ur.uT.value = T; s.u.uT.value = soft ? s.life * 0.3 : Math.max(0, B); const mir = !lv && !soft && s.big && DAY.value < 0.5, geo = s.burst.geometry; s.u.uAl.value = soft ? Math.min(1, B / 1.2, (life - B) / 1.6) : 1;
       s.riser.visible = !soft && T < s.rise + 0.8; s.rmir.visible = s.riser.visible && mir; s.burst.visible = B >= 0; s.mir.visible = s.burst.visible && mir;
@@ -349,23 +376,24 @@ export function createFireworks(K) {
     }
     glow.k += (Math.min(1, g) - glow.k) * Math.min(1, dt * 6);
   }
-  function clear() { queue = []; rota = live = over = false; finaleUntil = -1; drone.stop(); for (const s of SLOTS) { s.on = false; for (const k of ['burst', 'mir', 'riser', 'rmir', 'glow']) s[k].visible = false; } glow.k = 0; }
+  function clear() { queue = []; rota = live = over = false; pending = null; drone.stop(); dance.hide(); danceK = 0; for (const s of SLOTS) { s.on = false; for (const k of ['burst', 'mir', 'riser', 'rmir', 'glow']) s[k].visible = false; } glow.k = 0; }
   const FOG = { near: scene.fog.near, far: scene.fog.far, on: -1 }, NIGHT_SKY = new THREE.Color('#18203f'), NIGHT_SEA = new THREE.Color('#38407a'), warm = new THREE.Color();
   return {
     /* 紅燈籠和煙火台：這幾天一直都在；晚上燈籠亮起來 */
     decor(on) { root.visible = on; const n = night(); lanternM.emissiveIntensity = 0.12 + n * 0.75; capM.emissiveIntensity = 0.1 + n * 0.5; },
-    begin() { clear(); live = true; own = 0; mT = mN = 0; }, script, sound,
-    finish(fast) { queue = []; rota = false; if (fast) { drone.stop(); for (const s of SLOTS) if (s.on && s.t0 + s.rise > clk) { s.on = false; s.riser.visible = s.rmir.visible = false; } } }, clear,
+    ZERO, DUR, LEAD, STEP, prelude, dance, set music(m) { musicT = m; },
+    begin() { clear(); live = true; ending = false; musicT = -1; own = 0; mT = mN = 0; }, script, sound,
+    finish(fast) { queue = []; rota = false; ending = true; if (fast) { drone.stop(); for (const s of SLOTS) if (s.on && s.t0 + s.rise > clk) { s.on = false; s.riser.visible = s.rmir.visible = false; } } }, clear,
     /* 每一格叫一次（天色算完之後、畫面畫之前）；k：看秀的暗度 0～1 */
     frame(raw, k) {
-      if (!hold) { if (!K.noGauge) gauge(raw); step(Math.min(raw, 0.1)); }
+      if (!hold) { if (!K.noGauge) gauge(raw); step(Math.min(raw, 0.25)); }
       const n = night() * k; if (n > 0) { scene.background.lerp(NIGHT_SKY, n * 0.7); scene.fog.color.copy(scene.background); K.water.material.color.lerp(NIGHT_SEA, n * 0.7); K.hemi.intensity *= 1 - n * 0.22;   // 夜色再深一點，煙火才跳得出來
         }
       const far = camera.position.distanceTo(target); if (FOG.on !== k) { FOG.on = k; const c = Math.min(1, k * 1.2); scene.fog.near = FOG.near + (Math.min(FOG.near, far + 120) - FOG.near) * c; scene.fog.far = FOG.far + (Math.min(FOG.far, far + 390) - FOG.far) * c; }   // 橫拿時看得到海平面：霧拉近一點，海才會淡進夜空，不會有一條硬邊
       for (const [p, u, sz] of K.tilt) p.uniforms[u].value = (1.3 / sz()) * (1 - 0.78 * n);   // 看秀時移軸的模糊收起來，煙火和隊形才清楚；演完回到原本的值
       if (glow.k > 0.003) { K.hemi.intensity += glow.k * n * 0.4; warm.copy(glow.c).lerp(K.white, 0.45); K.hemi.color.lerp(warm, glow.k * n * 0.5); }   // 主島的煙火把島映亮一點點
     },
-    compile() { const L = [SLOTS[0].burst, SLOTS[0].riser, SLOTS[0].glow, drone.main.body, drone.main.lamp]; for (const m of L) m.visible = true; try { renderer.compile(root, camera, scene); } catch (e) {} for (const m of L) m.visible = false; },
-    dbg: { K, drone, free, SLOTS, PADS, MAIN, STYLE, KIND, GEO, root, main, small, finale, salvo, ring, step, lanterns, clear, get clk() { return clk; }, get queue() { return queue; }, get own() { return own; }, set hold(v) { hold = v; } },
+    compile() { const L = [SLOTS[0].burst, SLOTS[0].riser, SLOTS[0].glow, drone.body, ...dance.list]; for (const m of L) m.visible = true; try { renderer.compile(root, camera, scene); } catch (e) {} for (const m of L) m.visible = false; },
+    dbg: { K, drone, free, SLOTS, PADS, MAIN, STYLE, KIND, GEO, root, main, small, salvo, dance, ring, step, lanterns, clear, get clk() { return clk; }, get queue() { return queue; }, get own() { return own; }, set hold(v) { hold = v; } },
   };
 }

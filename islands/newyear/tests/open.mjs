@@ -14,7 +14,7 @@ export async function open(w, h, { q = '', page = 'newyear/', dpr = 1, touch = w
   await p.goto(`${p.base}${page}${q ? '?' + q : ''}${hash}`, { waitUntil: 'domcontentloaded', referer: ref ? p.base + ref : undefined });
   await p.waitForSelector('#labels .tag', { timeout: 30000 }).catch((e) => { console.log('沒跑起來', p.errs); process.exit(1); }); if (page.startsWith('newyear')) await p.waitForFunction('window.__ny || window.__nyfail', { timeout: 60000 });
   p.close2 = async () => { await b.close(); s.close(); };
-  p.stop = async () => { await p.evaluate(() => { __raf.stop = true; }); await p.waitForFunction('__raf.tick', { timeout: 60000 }); await p.evaluate(() => { __freeze(); __ny.F.dbg.K.noGauge = true; const c = __ny.K.composer; c.__r = c.render.bind(c); }); };
+  p.stop = async () => { await p.evaluate(() => { __raf.stop = true; }); await p.waitForFunction('__raf.tick', { timeout: 60000 }); await p.evaluate(() => { __freeze(); __ny.F.dbg.K.noGauge = true; __ny.K.SND.music = false; const c = __ny.K.composer; c.__r = c.render.bind(c); }); };
   p.run = (sec, dt = 0.05) => p.evaluate((sec, dt) => { const c = __ny.K.composer; c.render = () => {}; for (let t = 0; t < sec - 1e-6; t += dt) { __vt += dt * 1000; const f = __raf.tick; f(__vt); } c.render = c.__r; }, sec, dt);
   p.tick = () => p.evaluate(() => { __vt += 16; const f = __raf.tick; f(__vt); });
   return p;

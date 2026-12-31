@@ -863,7 +863,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   [hidden] { display: none !important; }
   .ver { font-size: 11px; color: var(--muted); opacity: 0.7; font-variant-numeric: tabular-nums; }
 </style>
-<link rel="stylesheet" href="newyear/show.css?v=v261231.3">
+<link rel="stylesheet" href="newyear/show.css?v=v261231.4">
 <script>
 /* 新年煙火秀（12/31～1/3）：從分享連結直接去某座島或某張卡（網址有 # 或指定參數）、從小遊戲或走走看回來、按上一頁的人，不演開場 */
 (function () { try {
@@ -897,7 +897,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine" hidden></p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v261231.3・新年煙火秀打樣</span>
+  <span class="ver">v261231.4・新年煙火秀打樣</span>
   </div></div>
 </div>
 
@@ -1094,7 +1094,7 @@ import { HorizontalTiltShiftShader } from 'three/addons/shaders/HorizontalTiltSh
 import { VerticalTiltShiftShader } from 'three/addons/shaders/VerticalTiltShiftShader.js';
 import { templeKit } from './temple-kit.js';
 import { makeDragon } from './dragon.js';
-import { createShow } from './newyear/show.js?v=v261231.3';
+import { createShow } from './newyear/show.js?v=v261231.4';
 let NY = null; const nyAfter = (f) => { if (window.__nyOpen) (window.__nyQ = window.__nyQ || []).push(f); else f(); };
 import { landingPlan, buildLanding, landingMats, RAFT_HALF } from './landing.js?v=2';
 const animeFile = new URLSearchParams(location.search).get('style') === 'old' ? null : await Promise.race([import('./anime-map.js?v=1'), new Promise((_, no) => setTimeout(() => no(new Error('等太久')), 12000))]).catch((e) => { console.warn('動畫風的檔案載不到，先用原本的畫風', e); return null; });   // 動畫風
@@ -10853,7 +10853,7 @@ function audioInit() {
   if (!AC) return;
   const ctx = (SND.ctx = new AC());
   unlockAudio(ctx);
-  ctx.addEventListener('statechange', () => { syncSoundHint(); if (ctx.state !== 'running' && !document.hidden && (SND.sfx || SND.music)) armWake(); });   // 被來電、Siri、別的 App 打斷：等下一次點畫面再恢復
+  ctx.addEventListener('statechange', () => { if (ctx !== SND.ctx) return; if (ctx.state === 'interrupted') SND.stale = true; syncSoundHint(); if (ctx.state !== 'running' && !document.hidden && (SND.sfx || SND.music)) armWake(); });   // 被來電、Siri、別的 App 打斷：等下一次點畫面再恢復
   const comp = ctx.createDynamicsCompressor();
   comp.connect(ctx.destination);
   const bus = () => { const g = ctx.createGain(); g.gain.value = 0; g.connect(comp); return g; };
@@ -11297,6 +11297,9 @@ function wakeEvs() { return ['pointerdown', 'pointerup', 'touchend', 'click', 'k
 function wake(e) {
   if (!SND.sfx && !SND.music) return;
   if (e && e.type === 'pointerdown' && e.pointerType !== 'mouse') return;
+  if (SND.stale && SND.ctx && !['perm', 'calib', 'blow'].includes(PT.phase)) {   // 開著麥克風時不換
+    const old = SND.ctx; SND.stale = false; SND.ctx = null; for (const tr of trains) tr.userData.snd = null; jsWaterNode = null; RIDE.wind = null; try { old.close().catch(() => {}); } catch (err) {}
+  }
   audioInit();
   const done = () => { if (SND.ctx && SND.ctx.state === 'running') { wakeEvs().forEach((ev) => removeEventListener(ev, wake, true)); wakeArmed = false; syncSoundHint(); } };
   if (SND.ctx && SND.ctx.state === 'running') done(); else if (SND.ctx) SND.ctx.resume().then(done, () => {});
@@ -11311,12 +11314,13 @@ $('soundHint').addEventListener('click', () => { audioInit(); });
 // 切到別的分頁就暫停聲音；切回來先試著自動恢復，iPhone 不讓自動恢復時，點一下畫面就會恢復（畫面下方會出現提示）
 function resumeAudio() {
   if (!SND.ctx || !(SND.sfx || SND.music) || document.hidden) return;
+  if (SND.stale) armWake();
   if (SND.ctx.state !== 'running') { armWake(); SND.ctx.resume().then(syncSoundHint, () => {}); }
   syncSoundHint();
 }
 document.addEventListener('visibilitychange', () => {
   if (!SND.ctx) return;
-  if (document.hidden) SND.ctx.suspend(); else resumeAudio();
+  if (document.hidden) { SND.stale = matchMedia('(pointer: coarse)').matches; SND.ctx.suspend(); } else resumeAudio();
 });
 addEventListener('pageshow', resumeAudio);   // 從上一頁返回（瀏覽器快取的頁面）
 addEventListener('focus', resumeAudio);
@@ -11725,7 +11729,7 @@ try {
     target: controls.target, home: HOME_VIEW, brand, panel, tilt: [[hTilt, 'h', () => innerWidth], [vTilt, 'v', () => innerHeight]], night: () => nightT, level: () => qLevel, updateSky, measureFree,
     flyTo: (t, p, d, then) => { controls.autoRotateSpeed = 0.25; flyTo(t, p, d, then || null); }, pose: () => ({ t: controls.target.clone(), p: camera.position.clone(), spin: controls.autoRotate }), spin: () => { controls.autoRotate = true; }, refresh: () => setUI({}), touch: TOUCH,
     joined: () => !!BS.got.joined, join: () => openJoin(), play: () => { if (!navOpen) navOpen = new Set(); showNavPop(true); if (!navOpen.has('games')) navPop.querySelector('[data-tog=games]')?.click(); }, seen: () => { try { localStorage.setItem('islands-howto', '1'); } catch (e) {} },
-    busy: () => !!(fcT.busy || fcT.rafStop) || RIDE.on || BAL.on || searching || panelMode === 'open', quiet: () => { showNavPop(false); showSoundPop(false); showRidePop(false); setUI({ panel: 'closed', dock: false }); } });
+    syncHint: () => syncSoundHint(), busy: () => !!(fcT.busy || fcT.rafStop) || RIDE.on || BAL.on || searching || panelMode === 'open', quiet: () => { showNavPop(false); showSoundPop(false); showRidePop(false); setUI({ panel: 'closed', dock: false }); } });
   NY.F.compile(); window.__ny = NY;
   const nyLine = document.getElementById('nyLine'), again = () => NY.start(); nyLine.hidden = !NY.inDates(Date.now()); setInterval(() => { nyLine.hidden = !NY.inDates(Date.now()); }, 30000);
   nyLine.addEventListener('click', (e) => { e.stopPropagation(); again(); }); nyLine.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); again(); } });
