@@ -1,7 +1,7 @@
 // 配樂：點一下就從畫面那一秒開始、一直對得上；切走就停、切回來從同一秒接著播；說在播其實沒動時會請人點一下。node sound.mjs play|back|blocked|stuck|engine
 import { open, sleep } from './open.mjs';
 const what = process.argv[2] || 'play'; let bad = 0; const ok = (c, m) => { console.log((c ? '✓ ' : '✗ ') + m); if (!c) bad++; };
-const p = await open(402, 874, { q: 'ny=1&t=20:00', dpr: 0.4, init: () => {
+const p = await open(402, 874, { q: 'ny=1&t=20:00', dpr: 0.4, over: what === 'engine', init: () => {
   const play = HTMLMediaElement.prototype.play; window.__deny = false; HTMLMediaElement.prototype.play = function () { return window.__deny ? Promise.reject(new DOMException('no', 'NotAllowedError')) : play.call(this); };
   let hid = false; Object.defineProperty(document, 'hidden', { get: () => hid }); window.__hide = (v) => { hid = v; document.dispatchEvent(new Event('visibilitychange')); };
 } });

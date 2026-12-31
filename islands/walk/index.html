@@ -53,7 +53,9 @@
   #load .ld-set { position: absolute; left: 50%; top: var(--hz); width: min(92vw, 560px); height: 0; transform: translateX(-50%); }
   #load .ld-isle { position: absolute; width: 27%; transform: translate(-50%, -62%); }
   #load .ld-isle svg { display: block; width: 100%; overflow: visible; }
-  #load .ld-isle > svg { opacity: 0.32; }
+  #load .ld-isle > svg { filter: saturate(0.3) brightness(0.94) contrast(0.62); }   /* 還沒亮的島：灰灰的，不透明，前後疊著也不會亂 */
+  #load .ld-isle:nth-child(even) { z-index: 1; }
+  #load .ld-sail { z-index: 2; }
   #load .ld-lit { position: absolute; inset: 0; opacity: 0; transform: translateY(6%) scale(0.94); transition: opacity 0.7s ease, transform 0.7s cubic-bezier(0.2, 1.5, 0.4, 1); will-change: transform, opacity; }
   #load .ld-lit::before { content: ''; position: absolute; inset: -12% -18% 0; background: radial-gradient(closest-side, rgba(255, 206, 110, 0.75), rgba(255, 190, 90, 0)); opacity: 0.55; }
   #load .ld-lit svg { position: relative; }
@@ -998,12 +1000,11 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   L.done = function () { if (L.over) return; L.over = true; clearInterval(T); L.log.push(['done', Math.round(performance.now())]); el.classList.add('bye'); el.setAttribute('aria-label', '全真群島載入完成'); setTimeout(function () { el.remove(); }, 1000); };
   // why：net 檔案載不到｜gl 不能用 3D｜err 程式出錯｜slow 太久沒有進度（還在繼續載，好了會自己打開）
   L.fail = function (why) {
-    if (L.over) return; var t = { net: '網路不穩，有些檔案沒有載到', gl: '這個瀏覽器打不開 3D 畫面', err: '群島沒有順利打開', slow: '網路比較慢，還在繼續載入' }[why];
-    $('ldWhy').textContent = t; $('ldMore').hidden = false; L.log.push(['fail:' + why, Math.round(performance.now())]);
-    if (why !== 'slow') { el.classList.add('fail'); now.textContent = why === 'gl' ? '換 Safari 或 Chrome 試試看' : '重新整理一次，通常就好了'; }
+    if (L.over) return; var t = { net: ['網路不穩，有些檔案沒有載到', '重新整理一次，通常就好了'], gl: ['這個瀏覽器打不開 3D 畫面', '換 Safari 或 Chrome 試試看'], err: ['群島沒有順利打開', '重新整理一次，通常就好了'], slow: ['', '網路比較慢，還在繼續載入'] }[why];
+    if (t[0]) { el.classList.add('fail'); now.textContent = t[0]; } $('ldWhy').textContent = t[1]; $('ldMore').hidden = false; L.log.push(['fail:' + why, Math.round(performance.now())]);
   };
   // 載入時的按鍵和點擊先擋掉（「重新整理」除外）：島還沒蓋好，那些按鈕的程式也還沒準備好
-  ['keydown', 'keyup', 'pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'click', 'wheel'].forEach(function (n) { addEventListener(n, function (e) { if (!L.over && !(e.target && e.target.closest && e.target.closest('#ldAgain'))) e.stopImmediatePropagation(); }, { capture: true, passive: true }); });
+  ['keydown', 'keyup', 'pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'click', 'wheel'].forEach(function (n) { addEventListener(n, function (e) { if (!L.over && !(e.target && e.target.closest && e.target.closest('#ldAgain'))) { e.stopImmediatePropagation(); if (n === 'touchstart' && e.cancelable) e.preventDefault(); } }, { capture: true, passive: false }); });   // 載入時點兩下也不放大網頁
   $('ldAgain').addEventListener('click', function () { location.reload(); });
   // 哪裡出錯：主程式的檔案載不到、主程式中途停掉（出錯之後 4 秒都沒有再往前）、25 秒沒有任何進度
   addEventListener('error', function (e) { var t = e.target; if (L.over) return; if (t && t.tagName === 'SCRIPT') { if (t.type === 'module' && !t.src && t.id === 'islandsMain') L.fail('net'); } else if (e.message) err = [performance.now(), /WebGL/i.test(e.message) ? 'gl' : 'err']; }, true);
@@ -1230,13 +1231,14 @@ import { createWalk } from './walk/walk.js?v=v261231.5';
 var WALK = null;
 /* ---------- 載入畫面（window.__load，在 <body> 最前面）----------
    蓋島、種樹、鋪草、準備光影切成很多小段，每做完一段就 rest() 一下：告訴載入畫面做到哪裡，並讓瀏覽器畫一格。畫面才不會整個停住。
-   READY：第一格畫好之後才成立。報名資料、字型、另外下載的模型、「開場幾秒後」的計時都等它，不會在蓋到一半的時候插進來。 */
+   READY：第一格畫好之後才成立。報名資料、字型、另外下載的模型都等它，不會在蓋到一半的時候插進來。
+   later()：載入畫面收起來之後再算幾秒（歡迎卡、徽章、按鈕名稱這些要給人看的）。 */
 const LOAD = window.__load || { step() {}, done() {}, fail() {} };
-let readyGo; const READY = window.__ready = new Promise((r) => { readyGo = r; }), later = (f, ms) => READY.then(() => setTimeout(f, ms));
+let readyGo, shownGo; const READY = new Promise((r) => { readyGo = r; }), SHOWN = window.__shown = new Promise((r) => { shownGo = r; }), later = (f, ms) => SHOWN.then(() => setTimeout(f, ms));
 const paint = () => new Promise((ok) => { if (document.hidden) { const c = new MessageChannel(); c.port1.onmessage = ok; c.port2.postMessage(0); return; } const t = setTimeout(ok, 200); requestAnimationFrame(() => setTimeout(() => { clearTimeout(t); ok(); }, 0)); });
 let restAt = performance.now(), built = 0;
 const BUILD_N = 35;   // 下面有幾個 rest('build')；多加或拿掉要跟著改
-const rest = async (key, k, n) => { LOAD.step(key, k, n); if (performance.now() - restAt > 60) { await paint(); restAt = performance.now(); } };
+const rest = async (key, k, n) => { LOAD.step(key, k, n); if (performance.now() - restAt > 90) { await paint(); restAt = performance.now(); } };
 let NY = null; const nyAfter = (f) => { if (window.__nyOpen) (window.__nyQ = window.__nyQ || []).push(f); else f(); };
 import { landingPlan, buildLanding, landingMats, RAFT_HALF, makePunt, POLE_LEN } from './landing.js?v=3';
 await Promise.race([Promise.all([...document.querySelectorAll('link[data-late]')].map((l) => l.media === 'all' || new Promise((ok) => { l.addEventListener('load', ok); l.addEventListener('error', ok); }))), new Promise((ok) => setTimeout(ok, 4000))]);   // 字型和煙火秀的樣式表
@@ -10700,7 +10702,7 @@ function confettiBurst() {
   confettiRaf = requestAnimationFrame(step);
 }
 function nextBadgeToast() {
-  const wait = badgeHoldUntil - Date.now();
+  const wait = NY && (NY.slow || NY.opening) ? 1500 : badgeHoldUntil - Date.now();   // 新年倒數、煙火演出中先不跳徽章，演完再給
   if (wait > 0 && badgeQueue.length) { badgeShowing = true; setTimeout(nextBadgeToast, wait + 50); return; }
   const b = badgeQueue.shift(), el = $('bPop');
   if (!b) { badgeShowing = false; el.classList.remove('on'); setTimeout(() => { if (!badgeShowing) el.hidden = true; }, 300); return; }
@@ -12393,16 +12395,19 @@ async function warmUp(target) {
   const list = [...renderer.info.programs], give = performance.now() + 8000;
   for (let i = 0; i < list.length; i++) { while (!list[i].isReady() && performance.now() < give) { await paint(); LOAD.step('light', list.length + i, list.length * 2); } list[i].getUniforms(); await rest('light', list.length + i + 1, list.length * 2); }
   const all = []; scene.traverseVisible((o) => { if (o.isMesh || o.isPoints || o.isLine || o.isSprite) all.push([o, o.layers.mask]); });
-  const size = Math.max(200, Math.ceil(all.length / 16)), was = renderer.getRenderTarget();
+  const size = Math.max(200, Math.ceil(all.length / 8)), was = renderer.getRenderTarget(), full = renderer.getSize(new THREE.Vector2());
+  // 只要模型送過去就好，不用真的畫滿：只畫左下角一小格，省下上色的時間
+  if (target) { target.scissorTest = true; target.scissor.set(0, 0, 4, 4); } else { renderer.setScissorTest(true); renderer.setScissor(0, 0, 4, 4); }
   try {
     for (const [o] of all) o.layers.mask = 0;
     for (let i = 0; i < all.length; i += size) {
       const part = all.slice(i, i + size); for (const [o, m] of part) o.layers.mask = m;
-      renderer.shadowMap.needsUpdate = true; renderer.setRenderTarget(target); renderer.render(scene, camera); for (const [o] of part) o.layers.mask = 0;
+      renderer.shadowMap.needsUpdate = false; renderer.setRenderTarget(target); renderer.render(scene, camera); for (const [o] of part) o.layers.mask = 0;
       await rest('people', i + size, all.length);
     }
   } catch (e) { console.warn('先送模型沒有成功，第一格再一起送', e); }
-  finally { for (const [o, m] of all) o.layers.mask = m; renderer.setRenderTarget(was); renderer.shadowMap.needsUpdate = true; }
+  finally { if (target) { target.scissorTest = false; target.scissor.set(0, 0, target.width, target.height); } else { renderer.setScissorTest(false); renderer.setScissor(0, 0, full.x, full.y); }
+    for (const [o, m] of all) o.layers.mask = m; renderer.setRenderTarget(was); renderer.shadowMap.needsUpdate = true; }
 }
 { const z = renderer.getSize(new THREE.Vector2()); if (z.x !== innerWidth || z.y !== innerHeight) dispatchEvent(new Event('resize')); }   // 載入途中轉了手機：那時候還沒有人在聽，補一次
 WALK = createWalk({
@@ -12452,7 +12457,7 @@ function openFromHash() {
 
 /* 收起載入畫面：真的畫出兩格之後；新年要演開場時，等到煙火秀開始（天已經是暗的）才收，不會閃一下白天 */
 readyGo();
-{ let n = 0; const t0 = performance.now(), look = () => { if (NY && NY.opening && performance.now() - t0 < 30000) n = 0; if (++n < 4) return requestAnimationFrame(look); LOAD.done(); }; requestAnimationFrame(look); }
+{ let n = 0; const t0 = performance.now(), look = () => { if (NY && NY.opening && performance.now() - t0 < 30000) n = 0; if (++n < 3) return requestAnimationFrame(look); LOAD.done(); shownGo(); }; requestAnimationFrame(look); }
 </script>
 <script type="module">
 // LINE 登入・保存紀錄（account.js）：徽章牆最下面的那一塊
@@ -12498,7 +12503,7 @@ $a('acctSync').addEventListener('click', () => syncNow({ apply: true }));
 $a('acctOut').addEventListener('click', () => { if (confirm('要登出嗎？\n這支手機上的紀錄會留著；之後再登入同一個 LINE，就會再接上雲端的紀錄。')) logout(); });
 const back = !!window.__acctHash;
 initAccount();
-if (back) (window.__ready || Promise.resolve()).then(() => setTimeout(() => { const b = document.getElementById('badgeBtn'); if (b) b.click(); }, 1500));
+if (back) (window.__shown || Promise.resolve()).then(() => setTimeout(() => { const b = document.getElementById('badgeBtn'); if (b) b.click(); }, 1500));
 addEventListener('pageshow', (e) => { if (e.persisted) $a('acctLogin').disabled = false; });
 </script>
 <!-- 點兩下不放大網頁（Steven 12/31）：iPhone 不理 user-scalable=no，只寫 touch-action 也不一定擋得住，所以再攔第二下。走走看由這一頁產生，一起有效。 -->

@@ -24,7 +24,7 @@ if (what === 'isles') {
 } else {
   // 點兩下：第二下的觸控要被擋掉（iPhone 才不會放大），而且連點按鈕要算兩次
   for (const [n, u, list] of [['正式頁', '', ['#stage canvas', '#dockChip', '#brandToggle', '.mapctl .icon', '#panelBody']], ['走走看', 'walk/anime/?t=10:00&q=3', ['.wk-pad', '.wk-cam', '.wk-say', '.wk-snd', '#panelBody']]].filter((_, i) => parts === 1 || i === part)) {
-    await p.goto(base + u, { waitUntil: 'domcontentloaded' }); await sleep(9000); await p.evaluate((w) => { if (w) { __walk.start(false); } document.querySelectorAll('#howto button').forEach((q) => q.click()); }, !!u); await sleep(800); await p.evaluate(() => { window.__stop = true; });
+    await p.goto(base + u, { waitUntil: 'domcontentloaded' }); await p.waitForFunction('window.__load && __load.over', { timeout: 60000 }); await sleep(3000); await p.evaluate((w) => { if (w) { __walk.start(false); } document.querySelectorAll('#howto button').forEach((q) => q.click()); }, !!u); await sleep(800); await p.evaluate(() => { window.__stop = true; });
     await p.evaluate(() => { window.__log = []; for (const t of ['touchstart', 'touchend', 'click']) addEventListener(t, (e) => setTimeout(() => __log.push([t, e.defaultPrevented, e.isTrusted]), 0), true); });
     for (const q of list) {
       if (q === '#panelBody') { if (u) await p.evaluate(() => { const W = __walk; W.need('stage'); W.place('stage', W.ST.stage.spawn.x, W.ST.stage.spawn.z, 0); W.S.mode = 'walk'; }), await sleep(1500), await tap('.wk-main'); else await p.evaluate(() => document.querySelector('#labels .tag')?.click()); await sleep(2500); }
