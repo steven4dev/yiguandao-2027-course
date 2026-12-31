@@ -11,6 +11,14 @@ function patch(name, from, to) {
   if (n !== 1) throw new Error(`接點「${name}」在 islands/index.html 找到 ${n} 次（要剛好 1 次），正式版可能改過，請更新 build.mjs`);
   out = out.replace(from, () => to);
 }
+// 正式頁自己接了動畫風（anime-map.js）；走路頁先拿掉，留給 walk/anime/build.mjs 接走路專用的版本
+{ const A = "\n/* ---------- 動畫風（Steven 12/31", B = '\ntick();\n', i = out.indexOf(A), j = out.indexOf(B, i); if (i < 0 || j < 0) throw new Error('接點「動畫風」在 islands/index.html 找不到，請更新 build.mjs'); out = out.slice(0, i) + out.slice(j); }
+{ const n = out.length; out = out.replace(/\nconst animeFile = .*/, ''); if (out.length === n) throw new Error('接點「動畫風載入」在 islands/index.html 找不到，請更新 build.mjs'); }
+patch('動畫風合併前', '\n    if (ANIME) ANIME.dressAll();   // 動畫風：還沒換材質的建築先換完再合併', '');
+patch('動畫風合併分組', 'ANIME && m.userData.mk ? m.userData.mk : (mutable.has(m)', '(mutable.has(m)');
+patch('動畫風合併欄位', " && !(ANIME && o.material.userData.mk && (k === 'aL' || k === 'aC'))", '');
+patch('動畫風減量 1', ' if (ANIME) ANIME.setLevel(1);', '');
+patch('動畫風減量 2', ' if (ANIME) ANIME.setLevel(2);', '');
 // 頁首：相對路徑仍然從 islands/ 算起；標題寫明是打樣；不掛桌面圖示的設定檔（免得加到主畫面時存成打樣頁）
 patch('base', '<meta charset="UTF-8">', '<meta charset="UTF-8">\n<!-- 這個檔案由 walk/build.mjs 產生，請不要直接改 -->\n<base href="../">');
 patch('標題', '<title>全真群島｜2027 全真社青</title>', '<title>全真群島・搭船走走看（打樣）</title>');

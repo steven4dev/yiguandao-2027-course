@@ -4,11 +4,11 @@
            live() 在 createWalk 之後種草、換岸邊的石頭和天空，並依距離和順暢度自動減量。
    畫法：每種表面自己畫「亮面」和「暗面」兩套顏色（亮面暖、暗面冷），太陽照到多少決定用哪一套；葉子的受光看整團樹冠的方向，不看單片葉子。
    座標：拂塵淨心島用 mark（岩石堆那一組）的區域座標，+z 朝棧橋；另外兩座用島自己的區域座標，棧橋口、橋口、建築在哪裡都是現場量的，不寫死。 */
-export const VER = 'v261230.7';
+export const VER = 'v261231.2';
 
 // 換成動畫風的島（拂塵淨心島另外手工做，不在這裡）；一批一批加
-import { createHouses } from './houses.js?v=v261230.7';
-import { createProps } from './props.js?v=v261230.7';
+import { createHouses } from './houses.js?v=v261231.2';
+import { createProps } from './props.js?v=v261231.2';
 export const LIST = ['dock', 'gate'];
 // 還走不上去的島：只換自然景物，樹和草用減量的版本；一座一座慢慢鋪，不會卡住畫面
 export const FAR = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8', 'c9', 'p2', 'p4', 'p6', 'p8', 'g1', 'g2', 'g4', 'g5', 'g6', 'g7', 'g8', 'hope', 'yoga', 'chef', 'temple', 'newisle', 'zhongyi', 'truth', 'jishi', 'puti', 'stage', 'touhu', 'xuanguan', 'xinmo', 'bottle'];
@@ -380,6 +380,7 @@ void main() {
     plants.sort((a, b) => gap(b.x, 1.5, b.z) - gap(a.x, 1.5, a.z));
     for (const p of plants) { let f = 1; const mg = Math.min(9, ...o.mouths.map((m) => segDist(p.x, p.z, [m[0] * 0.5, m[1] * 0.5], [m[0] + m[2] * 4, m[1] + m[3] * 4])));
       if (p.corner) f = 2.5; else if (!p.y || p.y < 0.2) for (const t of p.pine ? (o.far ? [1.45, 1.2] : [1.7, 1.45, 1.2]) : o.far ? [2, 1.7, 1.45, 1.2] : [2.5, 2.2, 1.9, 1.6, 1.3]) { if (p.s * t * (p.pine ? 1 : 2.1) > 4.4 + isl.R * 0.08) continue; if (t > 1.4 && !roomy(p, 1.05 * p.s * t)) continue; const C = shape(p, t), r = (p.pine ? 0.9 : 1.05 * p.s * t); if (mg < 1.3 + r * 0.6) continue; if (!C.every(([a, b, c, q]) => gap(p.x + a, p.y + b, p.z + c) > q * 1.12 + 0.18)) continue; if (done.some((d) => Math.hypot(d[0] - p.x, d[1] - p.z) < 0.8 * (d[2] + r))) continue; f = t; break; }
+      if ((o.key === 'p4' && p.x > 1) || (o.key === 'p6' && p.x < -1)) { p.pine = false; f = 0.85 / p.s; p.lift = 1.62 - 0.68 * 0.85; }   // 靈數島右邊的橋口、翻轉島骰子左邊的路很窄：這棵樹長高，人從樹下走過去
       // 旁邊站了人偶或擺了東西：先縮小一點，還是碰到就往旁邊挪
       if (f === 1) { const x0 = p.x, z0 = p.z; let fine = false; f = 0.72; out: for (const d of p.y > 0.2 ? [0] : [0, 0.3, 0.6, 0.9, 1.3, 1.9, 2.7, 3.6]) for (let a = 0; a < (d ? 8 : 1); a++) for (const t of p.pine ? [1, 0.85] : ring ? [1, 0.86, 0.74, 0.62, 0.52] : [1, 0.86, 0.72]) { const x = x0 + Math.sin(a * 0.785) * d, z = z0 + Math.cos(a * 0.785) * d; if (d && (ring && Math.hypot(x0, z0) > ring.r1 && Math.hypot(x, z) < ring.r1 || hexEdge(R0, Math.atan2(x, z)) - Math.hypot(x, z) < 0.5 || o.mouths.some((m) => segDist(x, z, [m[0] * 0.5, m[1] * 0.5], [m[0] + m[2] * 4, m[1] + m[3] * 4]) < 1.3 + p.s * 0.6) || done.some((q) => Math.hypot(q[0] - x, q[1] - z) < q[2]))) continue; if (shape(p, t).every(([a, b, c, q]) => gap(x + a, p.y + b, z + c) > q * (p.pine ? 0.95 : 1) + 0.04)) { p.x = x; p.z = z; f = t; fine = true; break out; } } if (!fine && ring && Math.hypot(x0, z0) > ring.r1) { p.pine = false; f = 0.92 / p.s; p.lift = 2.80 - 0.68 * 0.92; fine = shape(p, f).every(([a, b, c, q]) => gap(x0 + a, p.y + b, z0 + c) > q + 0.02); }   // 跑道外側只剩窄窄一條：長成高樹，樹冠抬到講師頭頂上
         if (!fine) { p.lift = 0; f = p.y > 0.2 ? 1 : 0.72; if (o.far && p.y <= 0.2) p.hidden = true; } }   // 附近都沒有空位（擠在觀眾、音箱中間）就不種
@@ -517,7 +518,7 @@ void main() {
       for (const im of extra) { const u = im.userData, d = Math.hypot(u.site.isl.x - cx, u.site.isl.z - cz) - u.site.isl.R; if (u.full) { im.visible = d < (u.site.far ? 26 : 47); im.count = Math.ceil(u.full * Math.sqrt(f)); } else im.visible = d < (u.site.far ? 70 : 110); }
     };
     setLevel(T.level); for (const o of SITES) try { W.renderer.compile(o.root, W.camera, scene); } catch (e) {}   // 先把著色器編好，靠近島時才不會頓一下
-    const v = document.querySelector('.wk-ver'), h = document.querySelector('.wk-start h1 small'); if (v) v.textContent = `動畫風 ${VER}`; if (h) h.textContent = '全真群島・動畫風打樣';
+    const v = document.querySelector('.wk-ver'), h = document.querySelector('.wk-start h1 small'); if (v) v.textContent = `動畫風 ${VER}`; if (h) h.textContent = '全真群島';
     // 直接上島：打樣只看這一座，不想從渡口島搭船的話可以直接開始
     const go = document.querySelector('.wk-go'); if (go) { const b = document.createElement('button'); b.type = 'button'; b.className = 'wk-resume wk-direct'; b.textContent = '直接上拂塵淨心島'; go.after(b); let used = false; for (const ev of ['pointerup', 'click']) b.addEventListener(ev, () => { if (used) return; used = true; const p = s.at(s.d0 + 1.2), on = () => W.place('fuchen', p.x, p.z, s.ang + Math.PI); W.moor('fuchen'); on(); W.start(false); on(); W.C.trans = 0; }); }
     ms.鋪草 = Math.round(performance.now() - t0); window.__anime = { VER, ms, HS, PR, flush: () => work(1e9), T, setLevel, grass, leaves, extra, G: FC.G, SITES, info: () => ({ 草: grass.reduce((a, m) => a + m.userData.full, 0), 葉簇: leaves.reduce((a, m) => a + m.userData.full, 0), 小花: extra.reduce((a, m) => a + (m.userData.full || 0), 0) }) };
