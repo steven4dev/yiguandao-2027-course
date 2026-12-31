@@ -42,15 +42,17 @@ patch('天色', "const sky = skyMode === 'auto' ? skyAt(m)", "const sky = NY && 
 patch('深色', "const dark = skyMode === 'auto' ?", "const dark = NY && NY.dark ? true : skyMode === 'auto' ?");
 patch('天色快慢', 'const stepN = dt / 0.6;', 'const stepN = dt / (NY && NY.slow ? 1.7 : 0.6);');
 patch('量順暢度', 'if (qLevel >= Q_STEPS.length || t < 14) return;', 'if (qLevel >= Q_STEPS.length || t < 14) return;\n  if (NY && NY.slow) { fpsFrom = 0; return; }   // 煙火秀自己會調，演完再量群島');
+patch('品牌卡', "const foldable = panelMode !== 'closed' || searching,", "const foldable = panelMode !== 'closed' || searching || !!(NY && NY.guide.on),");   // 引導小卡開著時，品牌卡先收合；點一下還是可以展開
 patch('取景', "if (RIDE.on || BAL.on || window.__omView) {", "if (RIDE.on || BAL.on || window.__omView || (NY && NY.on)) {");
 patch('點島', "renderer.domElement.addEventListener('pointerup', (e) => {\n  if (!downXY", "renderer.domElement.addEventListener('pointerup', (e) => {\n  if (NY && NY.on) return;   // 看煙火時點畫面只開聲音，不跳到島上\n  if (!downXY");
+patch('輕音樂', 'SND.music ? 0.8 * duck : 0', 'SND.music && !(NY && NY.slow) ? 0.8 * duck : 0');   // 看秀時放交響樂，群島的輕音樂先停
 patch('每一幀', '  composer.render();\n  placeTags();', '  if (NY) NY.frame(rawDt);\n  composer.render();\n  placeTags();');
 patch('開場', '\ntick();\n', `
 /* ---------- 新年煙火秀：見 newyear/show.js ---------- */
 try {
   NY = createShow({ THREE, composer, scene, camera, renderer, islands, tops: Object.fromEntries(tags.filter((t) => islands[t.isl.key]).map((t) => [t.isl.key, t.h])), SND, noiseHit, ping, water, hemi, white: new THREE.Color('#ffffff'), MOBILE, reduceMotion, movers: [[lookout, 11, 18, 4], [kinto, 9, 4, 3]],
     target: controls.target, home: HOME_VIEW, brand, panel, tilt: [[hTilt, 'h', () => innerWidth], [vTilt, 'v', () => innerHeight]], night: () => nightT, level: () => qLevel, updateSky, measureFree,
-    flyTo: (t, p, d, then) => { controls.autoRotateSpeed = 0.25; flyTo(t, p, d, then || null); }, pose: () => ({ t: controls.target.clone(), p: camera.position.clone(), spin: controls.autoRotate }), spin: () => { controls.autoRotate = true; }, touch: TOUCH,
+    flyTo: (t, p, d, then) => { controls.autoRotateSpeed = 0.25; flyTo(t, p, d, then || null); }, pose: () => ({ t: controls.target.clone(), p: camera.position.clone(), spin: controls.autoRotate }), spin: () => { controls.autoRotate = true; }, refresh: () => setUI({}), touch: TOUCH,
     joined: () => !!BS.got.joined, join: () => openJoin(), play: () => { if (!navOpen) navOpen = new Set(); showNavPop(true); if (!navOpen.has('games')) navPop.querySelector('[data-tog=games]')?.click(); }, seen: () => { try { localStorage.setItem('islands-howto', '1'); } catch (e) {} },
     busy: () => !!(fcT.busy || fcT.rafStop) || RIDE.on || BAL.on || searching || panelMode === 'open', quiet: () => { showNavPop(false); showSoundPop(false); showRidePop(false); setUI({ panel: 'closed', dock: false }); } });
   NY.F.compile(); window.__ny = NY;

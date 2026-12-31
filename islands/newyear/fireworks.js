@@ -2,8 +2,8 @@
    主島（全真島）是主秀：從三座煙火台升空 → 菊花、牡丹 → 雙環、蓮花 → 金色垂柳 → 無人機表演（drones.js）→ 跟無人機一起收尾齊放。
    其他島：歸零時一座接一座齊放，之後輪流各放一小朵；顏色和樣式每座島固定一種，主島收尾時讓位。
    畫法：每一朵只有一次繪製，火花的飛行全部在顯示卡上算（位置＝時間的公式），程式每一格只改幾個數字。 */
-import { createDrones } from './drones.js?v=v261231.2';
-export const VER = 'v261231.2';
+import { createDrones } from './drones.js?v=v261231.3';
+export const VER = 'v261231.3';
 const SEA = -3.4;
 
 /* 煙火台放在島邊的海上：[角度, 離島中心多遠]。角度照島的邊算（0＝正前方），避開木橋、棧橋、竹筏航線和高架橋；用 newyear/tests/sites.mjs 算好、寫死在這裡 */
@@ -19,7 +19,7 @@ const STYLE = {
 const PALETTE = [['peony', '#ff6a5a', '#ffe08a'], ['ring', '#6ab8ff', '#a8dcff'], ['palm', '#ffb53a', '#ffdc80'], ['peony', '#b98cff', '#ff9be0'], ['ring', '#ff8a5a', '#ffcf80'], ['palm', '#64dcc0', '#a8f5dc']];
 
 export function createFireworks(K) {
-  const { THREE, scene, camera, renderer, islands, tops, SND, noiseHit, ping, noiseSrc, night, level, target, MOBILE, soft } = K;
+  const { THREE, scene, camera, renderer, islands, tops, SND, ping, night, level, target, MOBILE, soft } = K;
   const V3 = THREE.Vector3, rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[(Math.random() * a.length) | 0], clamp = THREE.MathUtils.clamp;
   const root = new THREE.Group(); root.name = 'newyear'; root.userData.noMerge = root.userData.noGhibli = true; scene.add(root);
 
@@ -257,12 +257,12 @@ export function createFireworks(K) {
     const q = (t, f) => queue.push([clk + t, f]), c = () => pick(RICH); finaleUntil = clk + 9;
     [[0, -1], [0.4, 1], [0.8, -0.5], [1.2, 0.5], [1.6, 0]].forEach(([t, s], i) => q(t, () => main(i % 2 ? 'peony' : 'chrys', s, 0.45 + (i % 3) * 0.27, 0.66, c(), { rise: 1.3 })));
     [[2.7, -0.85], [3.1, 0.85]].forEach(([t, s]) => q(t, () => main('ring2', s, 0.75, 0.7, c(), { rise: 1.3 })));
-    [[3.9, -0.7], [4.3, 0.7], [4.9, 0]].forEach(([t, s], i) => q(t, () => main('willow', s, i === 2 ? 1 : 0.85, i === 2 ? 1.08 : 0.85, [GOLD, HOT], { rise: 1.4, loud: i === 2 ? 1 : 0.7 })));
+    [[3.9, -0.7], [4.3, 0.7], [5.8, 0]].forEach(([t, s], i) => q(t, () => main('willow', s, i === 2 ? 1 : 0.85, i === 2 ? 1.08 : 0.85, [GOLD, HOT], { rise: 1.4, loud: i === 2 ? 1 : 0.7 })));
   }
   /* ---------- 無人機 ---------- */
-  const drone = createDrones({ dock: islands.dock, soft, THREE, root, base, NOW, DAY, RES, PXR, SEA }); let dc = [0, 0], db = null;
+  const drone = createDrones({ soft, MOBILE, THREE, root, base, NOW, DAY, RES, PXR, SEA }); let dc = [0, 0], db = null;
   function droneBox() { const f = free(), w = Math.min(f.r - f.l, (f.b - f.t) * 2.1, 760), h = f.b - f.t, x = midX(w / 2), y = (f.t + f.b) / 2; let s = sky(x, y, 14); for (let i = 0; i < 2 && s; i++) s = sky(x, y, 13 + h * 0.5 * s.wpp * upv.y); if (s) { dc = [x, y]; db = { c: s.p, wpp: s.wpp, w, h }; } return db; }
-  function chime(k) { if (k === 'boat' && !soft) finale(); if (!sndOk()) return; const t = SND.ctx.currentTime + 0.03, v = ease10(); ({ year: [523, 659, 784, 1047], temple: [392, 523, 659, 784], friends: [587, 740, 880, 1175], boat: [523, 784, 1047, 1319] })[k].forEach((f, i) => ping(t + i * 0.13, SND.sfxBus, f, 0.045 * v, 1.1)); }   // 隊形排好時，輕輕四個音
+  function chime(k) { if (!sndOk() || sound.playing) return; const t = SND.ctx.currentTime + 0.03; ({ year: [523, 659, 784, 1047], temple: [392, 523, 659, 784], friends: [587, 740, 880, 1175], boat: [523, 784, 1047, 1319] })[k].forEach((f, i) => ping(t + i * 0.13, sound.out(), f, 0.07, 1.1)); }   // 隊形排好時，輕輕四個音（有配樂時就不用，配樂那一刻自己會推上去）
   const ring = Object.keys(PADS).sort((a, b) => Math.atan2(PADS[a].x, PADS[a].z) - Math.atan2(PADS[b].x, PADS[b].z)); let ringI = (Math.random() * ring.length) | 0, nextSmall = 0;
   function small(key) {   // 其他島：一座島一朵，小小的、低低的
     const isl = islands[key], pad = PADS[key], st = STYLE[key] || PALETTE[ring.indexOf(key) % PALETTE.length], z = zoom(), R = (camera.aspect < 0.8 ? 7.4 : 6.2) * z * (0.8 + isl.R / 40), top = (tops[key] || 6);
@@ -271,19 +271,37 @@ export function createFireworks(K) {
   }
   function nextVisible() { for (let i = 0; i < ring.length; i++) { ringI = (ringI + 1) % ring.length; const k = ring[ringI], isl = islands[k]; if (inView(tmp.set(isl.x, 12, isl.z), -0.02)) return k; } return null; }
 
-  /* ---------- 聲音：跟著「音效」開關和音量；開場先小聲、同時最多幾聲，不會突然嚇到人 ---------- */
-  let lastBoom = -9, sndFrom = -1;
-  const sndOk = () => SND.ctx && SND.sfx && SND.ctx.state === 'running' && !document.hidden;
-  const ease10 = () => { if (sndFrom < 0) sndFrom = clk; return clamp((clk - sndFrom) / 10, 0.25, 1); };   // 第一次有聲音時，用 10 秒慢慢到正常音量
-  const pan = (p) => { const g = SND.ctx.createStereoPanner ? SND.ctx.createStereoPanner() : null; if (!g) return SND.sfxBus; g.pan.value = clamp((scrX(p) - 0.5) * 1.4, -0.7, 0.7); g.connect(SND.sfxBus); setTimeout(() => g.disconnect(), 6000); return g; };
-  function sndRise(s) {   // 咻──（主島才有）
-    if (!s.big || !sndOk()) return; const t = SND.ctx.currentTime + 0.02, o = pan(s.to), f = noiseHit(t, o, { type: 'bandpass', f: 700, q: 6, peak: 0.05 * ease10(), attack: 0.5, dur: s.rise });
-    f.frequency.setValueAtTime(700, t); f.frequency.exponentialRampToValueAtTime(2300, t + s.rise);
-  }
-  function sndBoom(s) {   // 砰（悶悶的低音，不是爆炸聲）＋主島的劈里啪啦
-    if (!sndOk() || clk - lastBoom < 0.16) return; lastBoom = clk; const v = s.loud * ease10(), t = SND.ctx.currentTime + 0.12, o = pan(s.to);
-    noiseHit(t, o, { type: 'lowpass', f: s.big ? 260 : 420, peak: 0.24 * v, attack: 0.018, dur: s.big ? 0.9 : 0.4 }); ping(t, o, s.big ? 62 : 110, 0.12 * v, s.big ? 0.55 : 0.25);
-    if (s.big) for (let i = 0; i < 9; i++) noiseHit(t + 0.7 + Math.random() * 1.6, o, { type: 'highpass', f: rnd(2600, 5200), peak: 0.016 * v, attack: 0.003, dur: 0.05 });
+  /* ---------- 聲音：煙火聲跟著「音效」開關、配樂跟著「輕音樂」開關。
+     Steven 12/31：「煙火不是會有一些比較震撼的音效？」「搭配的音樂通常也會像史詩級的那種交響樂」
+     煙火聲不走群島的音效音量（那條會隨鏡頭拉遠變小，看秀時只剩三分之一），自己有一條；聲音檔和配樂都是 sound/make.py 自己合成的。 ---------- */
+  const FX = { boomA: [0.05, 2.6], boomB: [2.75, 2.9], boomC: [5.75, 2.3], huge: [8.15, 4.2], pop1: [12.45, 1.1], pop2: [13.65, 1.0], crackle: [14.75, 2.6], sizzle: [17.45, 4.4], up1: [21.95, 1.5], up2: [23.55, 1.5] };
+  const sound = (() => {
+    const A = { dip: 0, fx: null, score: null, raw: {}, playing: null, off: 0 }; let asked = false, wired = null, sfxG, musG, from = -1;
+    const live = () => SND.ctx && SND.ctx.state === 'running' && !document.hidden;
+    function wire() { if (wired === SND.ctx) return; wired = SND.ctx; const c = SND.ctx, lim = c.createDynamicsCompressor(); lim.threshold.value = -10; lim.knee.value = 8; lim.ratio.value = 8; lim.attack.value = 0.002; lim.release.value = 0.16; lim.connect(c.destination); sfxG = c.createGain(); musG = c.createGain(); sfxG.gain.value = musG.gain.value = 0; sfxG.connect(lim); musG.connect(lim); }
+    function decode() { for (const k of ['fx', 'score']) if (A.raw[k] && !A[k]) { const b = A.raw[k]; A.raw[k] = null; const p = SND.ctx.decodeAudioData(b, (d) => { A[k] = d; }, () => {}); if (p && p.catch) p.catch(() => {}); } }
+    return {
+      A, live, get playing() { return !!A.playing && SND.music; }, out() { wire(); return sfxG; },
+      load() { if (asked) return; asked = true; for (const k of ['fx', 'score']) fetch(new URL(`./sound/${k}.mp3?v=${VER}`, import.meta.url)).then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then((b) => { A.raw[k] = b; }).catch(() => { asked = false; }); },   // 抓不到就安靜地演，下一場再試一次
+      /* 每一格叫一次；t＝配樂應該播到第幾秒（0＝數到 10 那一刻），1000＝演完、讓尾音自己收，null＝沒在演 */
+      sync(t) {
+        if (!live()) { from = -1; return; } wire(); decode(); const c = SND.ctx, now = c.currentTime; if (from < 0) from = now;
+        sfxG.gain.setTargetAtTime(SND.sfx ? 0.95 * clamp((now - from) / 1.2 + 0.35, 0, 1) : 0, now, 0.08); musG.gain.setTargetAtTime(t !== null && SND.music ? 0.5 * (now < A.dip ? 0.5 : 1) : 0, now, t === null ? 0.35 : now < A.dip ? 0.03 : 0.28);
+        if (A.playing) { const at = now - A.off; if (t === null) { const s = A.playing; A.playing = null; s.onended = null; s.stop(now + 1.4); } else if (t < 900 && Math.abs(at - t) > 0.3) { const s = A.playing; A.playing = null; s.onended = null; s.stop(now + 0.03); } }   // 畫面卡住過、差太多才重新對時
+        if (!A.playing && A.score && t !== null && t > -0.5 && t < A.score.duration - 3) { const s = c.createBufferSource(); s.buffer = A.score; s.connect(musG); s.onended = () => { if (A.playing === s) A.playing = null; }; if (t >= 0) s.start(now + 0.02, t + 0.02); else s.start(now - t); A.playing = s; A.off = now - t; }
+      },
+      duck(wait, len) { if (live()) A.dip = Math.max(A.dip, SND.ctx.currentTime + wait + len); },   // 主島那一聲轟下來時，音樂讓開半秒，才有震撼感
+      fx(name, x, g = 1, wait = 0, rate = 1) { if (!live() || !SND.sfx || !A.fx) return false; wire(); const c = SND.ctx, s = c.createBufferSource(), v = c.createGain(), [a, d] = FX[name]; s.buffer = A.fx; s.playbackRate.value = rate; v.gain.value = g; s.connect(v); if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = clamp((x - 0.5) * 1.3, -0.65, 0.65); v.connect(p).connect(sfxG); } else v.connect(sfxG); s.start(c.currentTime + 0.02 + wait, a, d); A.n = (A.n || 0) + 1; return true; },
+    };
+  })();
+  let lastBoom = -9, lastPop = -9, bi = 0;
+  const sndOk = () => sound.live() && SND.sfx;
+  function sndRise(s) { if (s.big && s.rise) sound.fx(Math.random() < 0.5 ? 'up1' : 'up2', scrX(s.to), 0.34, 0, 1.5 / s.rise); }   // 咻──（主島才有）
+  function sndBoom(s) {   // 主島：轟──，再劈里啪啦；其他島：遠遠的砰。光先到、聲音慢一點點到
+    const x = scrX(s.to), far = s.big ? 0.14 : 0.24;
+    if (!s.big) { if (clk - lastPop < 0.09) return; lastPop = clk; sound.fx(Math.random() < 0.5 ? 'pop1' : 'pop2', x, 0.45 + s.loud * 0.5, far, rnd(0.88, 1.14)); return; }
+    if (clk - lastBoom < 0.12) return; lastBoom = clk; const huge = s.loud >= 1 || s.kind === 'willow'; sound.fx(huge ? 'huge' : ['boomA', 'boomB', 'boomC'][bi++ % 3], x, huge ? 1 : 0.78 + s.loud * 0.2, far, rnd(0.94, 1.06)); sound.duck(far, huge ? 0.7 : 0.4);
+    if (s.kind === 'willow') sound.fx('sizzle', x, 0.42, 0.7, rnd(0.95, 1.05)); else if (s.kind === 'chrys' || s.kind === 'ring2') sound.fx('crackle', x, 0.42, 0.55, rnd(0.92, 1.1));
   }
 
   /* 各島齊放：從全真島旁邊往外，一座接一座，1.6 秒內全部升空 */
@@ -292,15 +310,16 @@ export function createFireworks(K) {
     for (const [d, k] of L) queue.push([clk + (d / far) * 1.6 + rnd(0, 0.12), () => small(k)]);
   }
   /* 一場的節目表；at(第幾秒, 做什麼) 由 show.js 計時，回傳總共幾秒 */
+  const DRONE = 12.2;   // 無人機第幾秒起飛；跟配樂對齊（見 drones.js 的 SHOW 和 sound/make.py）
   function script(at) {
     if (soft) {   // 減少動態效果：煙火和隊形都是靜靜地淡入、淡出，沒有升空和飛行
       at(0.2, () => main('chrys', 0, 0.8, 1, [RED, '#ffc23a'])); ring.filter((k) => inView(tmp.set(islands[k].x, 12, islands[k].z), -0.02)).forEach((k, i) => at(0.2 + (i % 3) * 5.4, () => small(k)));
       at(5.6, () => main('lotus', 0, 0.6, 1, ['#ff4f9a', '#ffd9ea'])); at(11, () => drone.start(camera, droneBox(), MAIN)); return 11 + drone.total;
     }
     at(0, () => salvo()); at(2.6, () => salvo(0)); at(4.2, () => { rota = true; nextSmall = clk + 0.4; }); acts(at, 1.4);
-    at(13.2, () => { const b = droneBox(); if (b && templeSeen()) drone.start(camera, b, MAIN); }); at(13.2 + drone.lastAt, () => { if (!drone.on) finale(); });   // 使用者把鏡頭轉到看不見主島時，沒有無人機也照樣收尾
-    at(13.2 + drone.total - 3, () => { rota = false; });   // 最後 3 秒不再放新的，天亮時天空是乾淨的
-    return 13.2 + drone.total;
+    at(DRONE, () => { const b = droneBox(); if (b && templeSeen()) drone.start(camera, b, MAIN); }); at(32.7, finale);   // 使用者把鏡頭轉到看不見主島時，沒有無人機也照樣收尾
+    at(DRONE + drone.total - 3, () => { rota = false; });   // 最後 3 秒不再放新的，天亮時天空是乾淨的
+    return DRONE + drone.total;
   }
 
   /* ---------- 手機順不順：演出中每 2 秒量一次，不到 38 格就少畫一點（先拿掉倒影，再減火花），不動群島本身的畫質 ---------- */
@@ -315,7 +334,7 @@ export function createFireworks(K) {
       for (let i = 0; i < queue.length; i++) if (queue[i][0] <= clk) { const f = queue[i][1]; queue.splice(i--, 1); f(); }
       if (rota && clk >= nextSmall && clk > finaleUntil) { nextSmall = clk + rnd(0.55, 1.1) * (lv ? 1.5 : 1) * (drone.on ? 1.9 : 1); const k = nextVisible(); if (k && SLOTS.filter((s) => s.on && !s.big).length < 6) small(k); }
     }
-    if (drone.on) drone.step(dt, camera, droneBox() || db, !lv && DAY.value < 0.5 && !soft, chime);
+    if (drone.on) drone.step(dt, camera, droneBox() || db, chime);
     let g = 0;
     for (const s of SLOTS) {
       if (!s.on) continue; const T = clk - s.t0, B = T - s.rise, life = soft ? 5.2 : s.life;
@@ -335,7 +354,7 @@ export function createFireworks(K) {
   return {
     /* 紅燈籠和煙火台：這幾天一直都在；晚上燈籠亮起來 */
     decor(on) { root.visible = on; const n = night(); lanternM.emissiveIntensity = 0.12 + n * 0.75; capM.emissiveIntensity = 0.1 + n * 0.5; },
-    begin() { clear(); live = true; own = 0; mT = mN = 0; sndFrom = -1; }, script,
+    begin() { clear(); live = true; own = 0; mT = mN = 0; }, script, sound,
     finish(fast) { queue = []; rota = false; if (fast) { drone.stop(); for (const s of SLOTS) if (s.on && s.t0 + s.rise > clk) { s.on = false; s.riser.visible = s.rmir.visible = false; } } }, clear,
     /* 每一格叫一次（天色算完之後、畫面畫之前）；k：看秀的暗度 0～1 */
     frame(raw, k) {
@@ -346,7 +365,7 @@ export function createFireworks(K) {
       for (const [p, u, sz] of K.tilt) p.uniforms[u].value = (1.3 / sz()) * (1 - 0.78 * n);   // 看秀時移軸的模糊收起來，煙火和隊形才清楚；演完回到原本的值
       if (glow.k > 0.003) { K.hemi.intensity += glow.k * n * 0.4; warm.copy(glow.c).lerp(K.white, 0.45); K.hemi.color.lerp(warm, glow.k * n * 0.5); }   // 主島的煙火把島映亮一點點
     },
-    compile() { const L = [SLOTS[0].burst, SLOTS[0].riser, SLOTS[0].glow, drone.body]; for (const m of L) m.visible = true; try { renderer.compile(root, camera, scene); } catch (e) {} for (const m of L) m.visible = false; },
+    compile() { const L = [SLOTS[0].burst, SLOTS[0].riser, SLOTS[0].glow, drone.main.body, drone.main.lamp]; for (const m of L) m.visible = true; try { renderer.compile(root, camera, scene); } catch (e) {} for (const m of L) m.visible = false; },
     dbg: { K, drone, free, SLOTS, PADS, MAIN, STYLE, KIND, GEO, root, main, small, finale, salvo, ring, step, lanterns, clear, get clk() { return clk; }, get queue() { return queue; }, get own() { return own; }, set hold(v) { hold = v; } },
   };
 }
