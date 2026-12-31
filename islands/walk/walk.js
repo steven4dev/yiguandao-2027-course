@@ -1,10 +1,10 @@
 /* 沉浸式參觀（打樣）：從渡口島搭竹筏出發，上岸用自己的小人偶走路，走到機關前進遊戲，玩完回到原來站的地方。
    只在 walk/index.html（由 build.mjs 從正式版產生）裡執行；正式的俯瞰版完全沒有載入這個檔案。
    座標：島的 group 只有平移、沒有旋轉，所以這裡一律用世界座標；島面 y=0、海面 y=-3.4。 */
-import { landingMats, DECK_HW, DECK_TOP, STAIR_LEN, FLOAT_TOP, FLOAT_HW, RAFT_HALF } from '../landing.js?v=2';   // 棧橋、階梯、浮台：跟群島正式頁同一份
-import { MENU, NAMES as ALL_NAMES, inland, makeBridges, RAIL, makeCloud, CLOUD_TOP, ACTS, layout, THUMBS } from './isles.js?v=v261231.3';
+import { landingMats, DECK_HW, DECK_TOP, STAIR_LEN, FLOAT_TOP, FLOAT_HW, RAFT_HALF } from '../landing.js?v=3';   // 棧橋、階梯、浮台：跟群島正式頁同一份
+import { MENU, NAMES as ALL_NAMES, inland, makeBridges, RAIL, makeCloud, CLOUD_TOP, ACTS, layout, THUMBS } from './isles.js?v=v261231.4';
 
-export const VER = 'v261231.3';
+export const VER = 'v261231.4';
 
 const SEA_Y = -3.4, PLAYER_S = 1.4, PLAYER_R = 0.47, PLAYER_H = 1.35;
 const RAFT_TOP = 0.21;                                      // 筏面高
@@ -321,7 +321,7 @@ export function createWalk(K) {
     raft.position.y = -3.22 + Math.sin(t * 1.3) * 0.05;
     raft.rotation.y = R.yaw; raft.rotation.z = Math.sin(t * 0.9) * 0.02; raft.rotation.x = 0;
     raft.userData.flag.rotation.y = Math.sin(t * 3) * 0.25;
-    const row = R.sail ? 1 : 0.15; raft.userData.pole.rotation.x = 0.5 + Math.sin(t * 1.6) * 0.25 * row;
+    if (raft.userData.punt(t, R.sail ? (R.fast ? 1.6 : 1) : 0) && R.sail && P.on === 'raft') snd('paddle');
     return true;
   }
   /* ================= 流程：上船 → 航行 → 靠岸 → 上岸 → 機關 ================= */
@@ -397,16 +397,18 @@ export function createWalk(K) {
   }
   let whoT = -1, whoAt = ''; function nearWho(s) { if (whoAt === s.key && Math.abs(clockT - whoT) < 0.12) return who; whoT = clockT; whoAt = s.key; let best = null, d0 = 2.1; for (const p of people(s)) { p.o.getWorldPosition(wp); const d = Math.hypot(wp.x - P.x, wp.z - P.z) - (who && who.sel === p.sel ? 0.3 : 0); if (d < d0) { d0 = d; best = p; } } return best; }
   const face = (o) => { o.getWorldPosition(wp); P.yaw = Math.atan2(wp.x - P.x, wp.z - P.z); C.settle = 1.2; C.idle = 2; };
-  function openCard(fn) { if (S.mode !== 'walk') return; closeSheet(); fn(); K.stopTween(); syncCard(); const v = K.card.el.querySelector('#stFrame iframe'); if (v) { const b = K.card.el.querySelector('.pbody'); b.scrollTop += v.getBoundingClientRect().top - b.getBoundingClientRect().top - Math.max(8, (b.clientHeight - v.offsetHeight) / 2); } }
+  function openCard(fn) { if (S.mode !== 'walk') return; closeSheet(); fn(); K.stopTween(); syncCard(); const v = K.card.el.querySelector('#stFrame iframe'); K.card.el.classList.toggle('mv', !!v); }
   const greet = (p) => openCard(() => { face(p.o); K.card.open(p.key, p.sel); });
   const doing = () => (P.st === 'stage' && K.card.playing() ? ['⏹️', '停 MV'] : ACTS(P.st, K.card.kind(P.st)));
   function act() { if (P.st === 'stage' && K.card.playing()) { K.card.stop(); ui(); return; } const k = P.st, [, , f] = ACTS(k, K.card.kind(k)); openCard(() => (f === 'card' ? K.card.open(k) : K.card[f]())); }
+  let formOn = false;   // 寫瓶中信、祈福卡、真心話的表單開著：人偶停著不走
   function syncCard() {
+    const w = ALL && K.card.writing(); if (w !== formOn) { formOn = w; reset(); P.v = 0; }
     const on = ALL && S.mode !== 'game' && K.card.shown(); if (on === !!S.card) return; S.card = on; document.body.classList.toggle('walk-card', on); el.classList.toggle('carded', on); reset(); P.v = 0; if (on) K.card.el.querySelector('.pbody').scrollTop = 0; ui();
   }
   function tapScene(x, y) {
     if (!ALL || S.mode !== 'walk' || P.on !== 'isle') return; const h = K.card.hit(x, y, P.st); if (!h) return;
-    if (h.t === 'map') openMap(); else if (h.t === 'who') { const w = K.card.who(h.u); if (w) greet({ o: h.o, key: w[0], sel: w[1] }); else act(); } else if (h.t === 'card') openCard(() => K.card.open(h.key, h.sel)); else if (h.t === 'isle') act(); else openCard(() => K.card[h.t]());
+    if (h.t === 'map') openMap(); else if (h.t === 'who') { const w = K.card.who(h.u); if (w) greet({ o: h.o, key: w[0], sel: w[1] }); else act(); } else if (h.t === 'card') openCard(() => K.card.open(h.key, h.sel)); else if (h.t === 'isle') { const f = ACTS(P.st, K.card.kind(P.st))[2]; if (f === 'letter' || f === 'wish') openCard(() => K.card.open(P.st)); else act(); } else openCard(() => K.card[h.t]());
   }
   async function play() {
     if (S.mode !== 'walk') return; S.mode = 'game'; S.msg = ''; P.v = 0; save(); ui(); K.audioInit();
@@ -528,7 +530,7 @@ export function createWalk(K) {
   pad.addEventListener('pointerup', lift); pad.addEventListener('pointercancel', lift);
   const reset = () => { stick.id = drag.id = null; stick.x = stick.y = 0; knob.style.transform = ''; stickEl.classList.remove('on'); stickEl.style.left = stickEl.style.top = stickEl.style.bottom = ''; keys.clear(); };
   addEventListener('blur', reset); document.addEventListener('visibilitychange', () => { reset(); if (document.hidden) save(); }); addEventListener('orientationchange', reset);
-  addEventListener('keydown', (e) => { if (e.target.closest && e.target.closest('input,textarea,select')) return; const k = e.key.toLowerCase(); if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd', 'shift'].includes(k)) { keys.add(k); if (k.startsWith('arrow')) e.preventDefault(); } if ((k === 'e' || k === ' ' || k === 'enter') && !mainB.hidden && S.mode === 'walk' && !e.repeat && sheet.hidden && !S.card) { e.preventDefault(); mainB.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); } });
+  addEventListener('keydown', (e) => { if (e.target.closest && e.target.closest('input,textarea,select')) return; const k = e.key.toLowerCase(); if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd', 'shift'].includes(k)) { keys.add(k); if (k.startsWith('arrow')) e.preventDefault(); } if ((k === 'e' || k === ' ' || k === 'enter') && !mainB.hidden && S.mode === 'walk' && !e.repeat && sheet.hidden && !formOn && !S.card) { e.preventDefault(); mainB.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); } });
   addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
   // 聲音切到別的 App 回來會停：正式版會自己接回來，這裡每次碰畫面再確認一次
   el.addEventListener('pointerup', () => { if (K.SND.ctx && K.SND.ctx.state !== 'running' && (K.SND.sfx || K.SND.music)) K.audioInit(); }, true);
@@ -598,7 +600,7 @@ export function createWalk(K) {
       if (d > 1e-4) { P.x += (dx / d) * st; P.z += (dz / d) * st; P.yaw += wrap(Math.atan2(dx, dz) - P.yaw) * (1 - Math.exp(-dt * 10)); } P.v = WALK_V;
       const [u] = s.uv(P.x, P.z), k = clamp((u - (s.u3 - 0.1)) / 0.5, 0, 1); P.y = damp(P.y, FLOAT_TOP + (raft.position.y + RAFT_TOP - FLOAT_TOP) * k, 18, dt); me.position.set(P.x, P.y, P.z);
       if (d - st < 0.03) { P.auto.pts.shift(); if (!P.auto.pts.length) { const f = P.auto.done; P.auto = null; P.v = 0; f(); if (P.on === 'raft') return; } }
-    } else if (S.mode === 'walk' && sheet.hidden && !S.card) {
+    } else if (S.mode === 'walk' && sheet.hidden && !formOn && !S.card) {
       if (mag > 0.05) { dirYaw = C.yaw + Math.PI + Math.atan2(ix, iy); want = mag < 0.62 && !keys.size ? WALK_V * Math.max(0.45, mag / 0.62) : RUN_V; if (keys.has('shift')) want = WALK_V; }
       P.v = damp(P.v, want, want > P.v ? 9 : 14, dt); if (want) { const d = wrap(dirYaw - P.yaw); P.yaw += d * (1 - Math.exp(-dt * 11)); }
       const L = P.v * dt; if (L > 1e-4) { const n = Math.ceil(L / 0.08); for (let i = 0; i < n; i++) { let ok = false; const my = want ? dirYaw : P.yaw;
@@ -634,7 +636,7 @@ export function createWalk(K) {
   }
 
   /* ================= 每一幀 ================= */
-  let clockT = 0, paddleT = 0;
+  let clockT = 0;
   const sunOff = new V3(), shadowR = 34;
   Object.assign(K.sun.shadow.camera, { left: -shadowR, right: shadowR, top: shadowR, bottom: -shadowR, near: 1, far: 260 }); K.sun.shadow.camera.updateProjectionMatrix(); K.sun.shadow.bias = -0.0004; K.sun.shadow.normalBias = 0.03; S.here = 0; scene.add(K.sun.target);
   controls.enabled = false; controls.autoRotate = false; controls.minDistance = 0.1; controls.maxPolarAngle = Math.PI; controls.enableDamping = false;
@@ -645,7 +647,7 @@ export function createWalk(K) {
     if (S.mode === 'game') { if (camera.view && camera.view.enabled) camera.clearViewOffset(); dome.position.copy(camera.position); cloudG.position.set(camera.position.x, 0, camera.position.z); sunAt(P.x, P.z); if (!K.busy() || !C.held) C.held = true; C.trans = 1.4; C.pos.copy(camera.position); C.tgt.copy(controls.target); C.dist = 5; return true; }
     if (jobs.size) chores(S.mode === 'fly' || S.mode === 'sail' ? 9 : 5);
     if (S.here && t - S.here > 4) { S.here = 0; ui(); }
-    if (P.on === 'cloud') flyTick(dt, t); else if (P.on === 'raft') { if (S.mode === 'sail' && t > paddleT) { paddleT = t + 3.9; snd('paddle'); } P.v = 0; gait(dt); me.children[0].rotation.x = 0; } else stepPlayer(dt, t);
+    if (P.on === 'cloud') flyTick(dt, t); else if (P.on === 'raft') { P.v = 0; gait(dt); me.children[0].rotation.x = 0; } else stepPlayer(dt, t);
     if (S.mode === 'walk') { const n = nearWhat(); const on = ALL && K.card.playing(); if (on && P.st !== 'stage') K.card.stop(); if (n !== S.near || P.st !== S.nearSt || on !== S.mv) { S.nearSt = P.st; S.mv = on; S.near = n; ui(); if (n === 'raft' || n === 'game') save(); } syncCard(); }
     if (P.pos3) P.pos3.set(P.x, S.mode !== 'game' && P.st === 'puti' && P.on !== 'raft' ? P.y + 1 : -99, P.z); dodge(t); lod(t); marker(t); cam(dt, t); awningFade(dt);
     dome.position.copy(camera.position); cloudG.position.set(camera.position.x, 0, camera.position.z);
@@ -662,7 +664,7 @@ export function createWalk(K) {
   ui();
   // 測試用：hold＝主迴圈先不動，由 sim(秒) 一格一格快轉（不畫畫面），再 shot() 畫一張
   let simT = null;
-  const api = { VER, lodOff, K_sun: K.sun, openMap, tapScene, people, raft: (t) => (api.hold ? true : raftTick(t)), frame: (dt, t) => (api.hold ? true : frame(dt, t)), render: () => { if (!api.hold) renderer.render(scene, camera); }, hold: false,
+  const api = { VER, openIsle: () => openCard(() => K.card.open(P.st)), lodOff, K_sun: K.sun, openMap, tapScene, people, raft: (t) => (api.hold ? true : raftTick(t)), frame: (dt, t) => (api.hold ? true : frame(dt, t)), render: () => { if (!api.hold) renderer.render(scene, camera); }, hold: false,
     sim(sec, each) { if (simT == null) simT = clockT; const dt = 1 / 60; for (let i = 0; i < Math.round(sec * 60); i++) { simT += dt; raftTick(simT); frame(dt, simT); if (each && each(api) === false) return false; } return true; },
     shot() { sky(); if (S.mode !== 'game') { lens(); camera.position.copy(C.pos); camera.lookAt(C.tgt); } scene.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); }, S, P, R, C, ST, me: () => me, route, seaClear, landNear, canStand, colHit, folkHit, groundY, camHit, place, board, fly, prep, need, BR, ALL, HOME, NAMES, F, zone, start, play, stick, drag, moor, nearWhat, voxel: (s) => s, boatman, raftG: raft, scene, camera, renderer, deviceAt, fcFront };
   window.__walk = api;

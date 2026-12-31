@@ -12,8 +12,8 @@ export const NAMES = Object.fromEntries(MENU.flatMap(([, L]) => L.map(([k, n]) =
 Object.assign(NAMES, { truth: '真心話冒險島' });
 
 /* 每座島的主鍵：圖示、字（四個字以內）、按了做什麼（'card'＝打開這座島的資訊卡，其他是 K.card 裡的名字） */
-const ACT = { stage: ['▶️', '看 MV', 'mv'], truth: ['🎤', '聽心聲', 'truth'], bottle: ['🍾', '撿瓶子', 'bottle'], fuchen: ['🪶', '玩遊戲'], touhu: ['🏺', '玩投壺'], xinmo: ['⚔️', '玩遊戲'], xuanguan: ['⛩️', '玩遊戲'], omg: ['🎉', '玩遊戲'], chef: ['🍳', '玩遊戲'], jishi: ['🎋', '抽籤'], puti: ['🪷', '吹雲霧'],
-  temple: ['⛩️', '看道院'], dock: ['🛶', '看渡口'], gate: ['🎊', '看介紹'], hope: ['🍎', '祈福樹'], yoga: ['🧘', '看瑜伽'], zhongyi: ['🏮', '看晚會'], newisle: ['🏛️', '看道院'] };
+const ACT = { stage: ['▶️', '看 MV', 'mv'], truth: ['🎤', '聽心聲', 'truth'], bottle: ['🍾', '寫瓶中信', 'letter'], fuchen: ['🪶', '玩遊戲'], touhu: ['🏺', '玩投壺'], xinmo: ['⚔️', '玩遊戲'], xuanguan: ['⛩️', '玩遊戲'], omg: ['🎉', '玩遊戲'], chef: ['🍳', '玩遊戲'], jishi: ['🎋', '抽籤'], puti: ['🪷', '吹雲霧'],
+  temple: ['⛩️', '看道院'], dock: ['🛶', '看渡口'], gate: ['🎊', '看介紹'], hope: ['🍎', '掛祈福卡', 'wish'], yoga: ['🧘', '看瑜伽'], zhongyi: ['🏮', '看晚會'], newisle: ['🏛️', '看道院'] };
 export const ACTS = (key, kind) => { const [a, b, f = 'card'] = ACT[key] || (kind === 'course' ? ['📖', '看課程'] : kind === 'pm' ? ['🌤️', '看活動'] : kind === 'cadre' ? ['🙋', '看幹部'] : ['📍', '看介紹']); return [a, b, f]; };
 
 /* 選島地圖的圖示：每座島從斜上方拍的樣子拼成一張圖（walk/tests/thumbs.mjs 產生），順序照 keys */
