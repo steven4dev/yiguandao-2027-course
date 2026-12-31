@@ -35,60 +35,73 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#E4F0F3" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#172034" media="(prefers-color-scheme: dark)">
-<!-- 載入畫面（Steven 12/31：「可以參考一些遊戲載入前的簡易動畫，讓玩家知道不是當機」）：樣式、圖、程式都直接寫在這一頁，不等任何下載。
+<!-- 載入畫面（Steven 12/31：「可以參考一些遊戲載入前的簡易動畫，讓玩家知道不是當機」）：樣式和程式直接寫在這一頁，不等任何下載；圖到了再淡進來。
      會動的只用 transform、opacity 的 CSS 動畫：3D 在忙、主執行緒停住時，瀏覽器還是會繼續播。內容在 <body> 最前面 -->
 <style>
-  #load { position: fixed; inset: 0; z-index: 90; overflow: hidden; color: #fff; background: #2a7cb4; font-family: "PingFang TC", "Noto Sans CJK TC", "Microsoft JhengHei", system-ui, sans-serif; text-align: center; user-select: none; -webkit-user-select: none; transition: opacity 0.8s ease; --hz: 44%; }
+  /* 島、竹筏、船伕、小人偶都是從群島自己的 3D 拍下來的圖（islands/loading/，重拍跑 tests/sprites.mjs）；海、天、卡片的顏色也跟群島一樣，載入完接進真的群島才不會跳風格 */
+  #load { position: fixed; inset: 0; z-index: 90; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; background: #60b5da; color: #3f2c22; font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif; text-align: center; user-select: none; -webkit-user-select: none; transition: opacity 0.8s ease; --w: min(98vw, 500px); }
   #load.bye { opacity: 0; pointer-events: none; }
   #load .ld-sky, #load .ld-dark { position: absolute; inset: 0; }
-  #load .ld-sky { background: linear-gradient(#bfe3f7, #eaf5f5 var(--hz), #6fc0ea var(--hz), #2f86c0 72%, #1c6399); }
-  #load.warm .ld-sky { background: linear-gradient(#9fb4e2, #ffd2ae var(--hz), #8b96cc var(--hz), #3f5fa0 72%, #2b4684); }
-  #load .ld-dark { opacity: 0; background: linear-gradient(#0c1639, #2b3a78 var(--hz), #26397c var(--hz), #182560 72%, #121b4b); transition: opacity 1.2s linear; }
-  #load .ld-dark::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: var(--hz); background: radial-gradient(circle, #fff 0 1px, transparent 1.6px) 20px 30px / 97px 83px, radial-gradient(circle, #ffe9b8 0 1.2px, transparent 2px) 60px 70px / 151px 127px; opacity: 0.6; }
-  #load.night .ld-dark { opacity: 1; }
-  #load .ld-cloud { position: absolute; top: calc(var(--hz) - 27vh); left: 0; width: 150px; height: 46px; opacity: 0.75; background: radial-gradient(closest-side, #fff 60%, transparent) 0 14px / 70px 34px no-repeat, radial-gradient(closest-side, #fff 60%, transparent) 38px 0 / 74px 46px no-repeat, radial-gradient(closest-side, #fff 60%, transparent) 84px 16px / 64px 30px no-repeat; animation: ldCloud 46s linear infinite; will-change: transform; }
-  #load .ld-cloud + .ld-cloud { top: calc(var(--hz) - 17vh); animation-duration: 64s; animation-delay: -40s; opacity: 0.5; }
-  #load.night .ld-cloud, #load.eve .ld-cloud { opacity: 0.16; }
-  #load .ld-wave { position: absolute; left: -120px; right: -120px; height: 14px; opacity: 0.5; will-change: transform; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='14'%3E%3Cpath d='M4 9q13-8 26 0t26 0' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E") repeat-x; animation: ldWave 7s linear infinite; }
-  #load .ld-set { position: absolute; left: 50%; top: var(--hz); width: min(92vw, 560px); height: 0; transform: translateX(-50%); }
-  #load .ld-isle { position: absolute; width: 27%; transform: translate(-50%, -62%); }
-  #load .ld-isle svg { display: block; width: 100%; overflow: visible; }
-  #load .ld-isle > svg { filter: saturate(0.3) brightness(0.94) contrast(0.62); }   /* 還沒亮的島：灰灰的，不透明，前後疊著也不會亂 */
-  #load .ld-isle:nth-child(even) { z-index: 1; }
-  #load .ld-sail { z-index: 2; }
-  #load .ld-lit { position: absolute; inset: 0; opacity: 0; transform: translateY(6%) scale(0.94); transition: opacity 0.7s ease, transform 0.7s cubic-bezier(0.2, 1.5, 0.4, 1); will-change: transform, opacity; }
-  #load .ld-lit::before { content: ''; position: absolute; inset: -12% -18% 0; background: radial-gradient(closest-side, rgba(255, 206, 110, 0.75), rgba(255, 190, 90, 0)); opacity: 0.55; }
-  #load .ld-lit svg { position: relative; }
-  #load .on .ld-lit { opacity: 1; transform: none; }
-  #load .ld-sail { position: absolute; left: 0; right: 106px; top: 0; transition: transform 0.9s ease-out; will-change: transform; }
-  #load .ld-raft { position: absolute; left: 0; top: 58px; width: 104px; animation: ldBob 2.6s ease-in-out infinite; will-change: transform; }
-  #load .ld-raft svg { display: block; width: 100%; overflow: visible; }
-  #load .ld-pole { position: absolute; left: 21%; top: -6%; width: 5%; height: 118%; border-radius: 3px; background: linear-gradient(#d8b46a, #a9803c); transform-origin: 50% 42%; animation: ldPole 2.6s ease-in-out infinite; will-change: transform; }
-  #load .ld-rip { position: absolute; left: -30%; right: 12%; bottom: -8px; height: 12px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.75); border-top-color: transparent; animation: ldRip 2.6s ease-out infinite; will-change: transform, opacity; }
-  #load .ld-txt { position: absolute; left: 0; right: 0; top: calc(var(--hz) + 210px); padding: 0 16px; text-shadow: 0 1px 6px rgba(10, 40, 80, 0.55); }
-  #load b { display: block; font-size: 26px; letter-spacing: 0.22em; text-indent: 0.22em; white-space: nowrap; }
+  #load .ld-dark { background: #19245c; }
+  @media (orientation: portrait) { #load .ld-sky { background: linear-gradient(#d6dadb 14%, #b6c9d8 24%, #74b3d7 40%, #5caed7 48%); } #load .ld-dark { background: linear-gradient(#0b183b 18%, #171b4a 34%, #182359 50%, #19245c); } }
+  #load.warm .ld-sky { background: linear-gradient(#e9c6b4, #b9a9cf 34%, #86a5d2 60%, #7fa2d0); }
+  #load .ld-dark, #load .ld-nite { opacity: 0; transition: opacity 1.2s linear; }
+  #load.night .ld-dark, #load.night .ld-nite { opacity: 1; }
+  #load .ld-foam { position: absolute; width: 58px; height: 9px; border-radius: 50%; background: #fff; opacity: 0; animation: ldFoam 5.2s ease-in-out infinite; will-change: transform, opacity; }
+  #load .ld-foam::after { content: ''; position: absolute; left: 62%; top: 8px; width: 40%; height: 6px; border-radius: 50%; background: #fff; }
+  #load .ld-set { position: relative; flex: none; width: var(--w); height: calc(var(--w) * 1.02); }
+  #load .ld-day, #load .ld-nite { position: absolute; inset: 0; }
+  #load .ld-isle { position: absolute; width: calc(var(--w) * var(--q)); height: calc(var(--w) * var(--q)); left: calc(var(--w) * var(--x)); top: calc(var(--w) * var(--y)); }
+  #load .ld-isle::before { content: ''; position: absolute; left: 4%; right: 14%; bottom: 0; height: 34%; border-radius: 50%; background: radial-gradient(closest-side, rgba(16, 74, 130, 0.42), rgba(16, 74, 130, 0)); opacity: 0; transition: opacity 0.5s ease; }
+  #load.pic .ld-day .ld-isle::before, #load.pin .ld-nite .ld-isle::before { opacity: 1; }
+  #load .ld-nite .ld-isle::before { background: radial-gradient(closest-side, rgba(4, 8, 34, 0.5), rgba(4, 8, 34, 0)); }
+  #load .ld-isle i { position: absolute; inset: 0; background-repeat: no-repeat; background-size: 350% 250%; background-position: var(--bx) var(--by); opacity: 0; }
+  #load .ld-isle.big i { background-size: 233.333% 166.667%; }
+  #load.pic .ld-day i { background-image: url("loading/isles-day.webp?v=1"); }
+  #load.pin .ld-nite i { background-image: url("loading/isles-night.webp?v=1"); }
+  #load.pic .ld-day .off, #load.pin .ld-nite .off { opacity: 0.72; filter: grayscale(0.92) brightness(0.86) contrast(0.72); transition: opacity 0.5s ease; }
+  #load.pin .ld-nite .off { filter: grayscale(0.8) brightness(0.62); }
+  #load .ld-isle .lit { transform: translateY(7%) scale(0.95); transition: opacity 0.6s ease, transform 0.8s cubic-bezier(0.2, 1.5, 0.4, 1); will-change: transform, opacity; }
+  #load.pic .ld-day .on .lit, #load.pin .ld-nite .on .lit { opacity: 1; transform: none; }
+  #load .ld-sail { position: absolute; left: 0; right: calc(var(--w) * 0.27); top: calc(var(--w) * 0.73); opacity: 0; transition: transform 0.9s ease-out, opacity 0.5s ease; will-change: transform; }
+  #load.raft .ld-sail { opacity: 1; }
+  #load .ld-raft { position: relative; width: calc(var(--w) * 0.27); height: calc(var(--w) * 0.27); animation: ldBob 2.9s ease-in-out infinite; will-change: transform; transition: filter 0.8s linear; }
+  #load.night .ld-raft, #load.eve .ld-raft { filter: brightness(0.74) saturate(0.9); }
+  #load .ld-flip { position: absolute; inset: 0; transform: scaleX(-1); }
+  #load.raft .ld-flip, #load.raft .ld-cx { background: url("loading/raft-day.webp?v=1") no-repeat; }
+  #load.raft .ld-flip { background-size: 623.077% 300%; background-position: 0 0; }
+  #load .ld-crew { position: absolute; right: 0; top: 0; width: 65.385%; height: 100%; overflow: hidden; }
+  #load .ld-cy { height: 300%; animation: ldY 3.12s steps(3) infinite; will-change: transform; }
+  #load .ld-cx { width: 800%; height: 100%; animation: ldX 1.04s steps(8) infinite; will-change: transform; }
+  #load.raft .ld-cx { background-size: 119.1177% 100%; background-position: 100% 0; }
+  #load .ld-rip { position: absolute; left: -16%; right: 6%; top: 68%; height: 16%; border-radius: 50%; border: 2px solid #fff; border-top-color: transparent; animation: ldRip 3.12s ease-out infinite; will-change: transform, opacity; }
+  #load .ld-rip + .ld-rip { animation-delay: -1.56s; }
+  #load .ld-txt { position: relative; box-sizing: border-box; width: min(320px, 88vw); padding: 14px 16px 13px; border-radius: 16px; background: rgba(255, 251, 243, 0.93); border: 1px solid rgba(63, 44, 34, 0.14); box-shadow: 0 8px 28px rgba(50, 30, 15, 0.14); transition: background 0.8s linear, color 0.8s linear; }
+  #load.night .ld-txt, #load.eve .ld-txt { background: rgba(28, 37, 58, 0.92); border-color: rgba(242, 229, 208, 0.16); color: #f2e5d0; }
+  #load b { display: block; font-family: "LXGW WenKai TC", "Kaiti TC", "STKaiti", "BiauKai", serif; font-size: 23px; letter-spacing: 0.14em; text-indent: 0.14em; white-space: nowrap; }
   #load p { margin: 0; white-space: nowrap; }
-  #load .ld-now { margin-top: 12px; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
-  #load .ld-tips { position: relative; height: 22px; margin-top: 10px; font-size: 14.5px; }
+  #load .ld-now { margin-top: 5px; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  #load .ld-tips { position: relative; height: 20px; margin-top: 5px; font-size: 13.5px; }
   #load .ld-tips i { position: absolute; left: 0; right: 0; font-style: normal; white-space: nowrap; opacity: 0; animation: ldTip 25s linear infinite; will-change: opacity; }
-  #load .ld-more { margin-top: 18px; }
+  #load .ld-more { margin-top: 6px; }
   #load .ld-more[hidden] { display: none; }
-  #load .ld-more p { font-size: 15px; }
-  #load button { min-height: 46px; margin-top: 12px; padding: 0 28px; border: 0; border-radius: 999px; background: #fff; color: #1c5a8a; font: inherit; font-size: 16px; font-weight: 700; white-space: nowrap; cursor: pointer; }
-  #load button:focus-visible { outline: 3px solid #ffd36b; outline-offset: 3px; }
+  #load .ld-more p { font-size: 14px; }
+  #load button { min-height: 46px; margin-top: 10px; padding: 0 28px; border: 0; border-radius: 999px; background: #a9473b; color: #fff; font: inherit; font-size: 16px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+  #load button:focus-visible { outline: 3px solid #3f8a6a; outline-offset: 3px; }
   #load.fail .ld-tips { display: none; }
-  #load.fail .ld-raft, #load.fail .ld-pole, #load.fail .ld-rip { animation-play-state: paused; }
-  @keyframes ldCloud { from { transform: translateX(-160px); } to { transform: translateX(100vw); } }
-  @keyframes ldWave { to { transform: translateX(120px); } }
-  @keyframes ldBob { 0%, 100% { transform: translateY(0) rotate(-1.6deg); } 50% { transform: translateY(-5px) rotate(1.6deg); } }
-  @keyframes ldPole { 0%, 100% { transform: rotate(-13deg) translateY(-9%); } 45% { transform: rotate(17deg) translateY(7%); } 70% { transform: rotate(8deg) translateY(-16%); } }
-  @keyframes ldRip { 0% { transform: scale(0.5, 0.6); opacity: 0.9; } 100% { transform: scale(1.25, 1.15); opacity: 0; } }
+  #load.fail .ld-raft, #load.fail .ld-cx, #load.fail .ld-cy, #load.fail .ld-rip { animation-play-state: paused; }
+  @keyframes ldFoam { 0%, 100% { opacity: 0; transform: scale(0.5); } 35% { opacity: 0.62; } 70% { opacity: 0; transform: scale(1.2) translateX(10px); } }
+  @keyframes ldBob { 0%, 100% { transform: translateY(0) rotate(-1.2deg); } 50% { transform: translateY(-4px) rotate(1.2deg); } }
+  @keyframes ldX { to { transform: translateX(-100%); } }
+  @keyframes ldY { to { transform: translateY(-100%); } }
+  @keyframes ldRip { 0% { transform: scale(0.72, 0.6); opacity: 0.8; } 100% { transform: scale(1.18, 1.2); opacity: 0; } }
   @keyframes ldTip { 0% { opacity: 0; } 2.5%, 17.5% { opacity: 1; } 20%, 100% { opacity: 0; } }
-  @media (min-width: 900px) and (min-height: 640px) { #load .ld-set { width: 800px; } #load .ld-sail { right: 152px; } #load .ld-raft { top: 84px; width: 150px; } #load .ld-txt { top: calc(var(--hz) + 268px); } #load b { font-size: 34px; } #load .ld-now { font-size: 20px; } #load .ld-tips { height: 26px; font-size: 17px; } }
-  @media (max-height: 500px) { #load { --hz: 38%; } #load .ld-wave.mid { display: none; } #load .ld-set { width: 440px; } #load .ld-raft { top: 44px; width: 88px; } #load .ld-txt { top: calc(var(--hz) + 136px); } #load b { display: none; } #load .ld-now { margin-top: 0; } #load .ld-tips { margin-top: 6px; } #load .ld-more { margin-top: 6px; } #load .ld-more p { display: inline-block; margin-right: 14px; } #load button { margin-top: 0; min-height: 44px; } }
-  /* 開了「減少動態效果」：不漂、不搖，只有柔柔的明暗，看得出還在載入 */
-  @media (prefers-reduced-motion: reduce) { #load .ld-cloud, #load .ld-wave, #load .ld-raft, #load .ld-pole { animation: none; } #load .ld-cloud + .ld-cloud { transform: translateX(60vw); } #load .ld-rip { animation: ldCalm 3.4s ease-in-out infinite; } #load .ld-lit { transform: none; transition: opacity 1.2s ease; } #load .ld-sail { transition-duration: 1.6s; } }
-  @keyframes ldCalm { 0%, 100% { opacity: 0.2; } 50% { opacity: 0.8; } }
+  /* 橫的畫面：六座島排成一長排 */
+  @media (orientation: landscape) { #load { --w: min(90vw, 900px, 150vh); gap: 14px; } #load .ld-set { height: calc(var(--w) * 0.44); } #load .ld-isle { left: calc(var(--w) * var(--lx)); top: calc(var(--w) * var(--ly)); width: calc(var(--w) * var(--lq)); height: calc(var(--w) * var(--lq)); } #load .ld-sail { right: calc(var(--w) * 0.17); top: calc(var(--w) * 0.275); } #load .ld-raft { width: calc(var(--w) * 0.17); height: calc(var(--w) * 0.17); } }
+  @media (orientation: landscape) and (max-height: 500px) { #load b { display: none; } #load .ld-now { margin-top: 0; } #load .ld-txt { padding: 10px 14px; } #load .ld-more { display: flex; align-items: center; justify-content: center; gap: 12px; } #load .ld-more[hidden] { display: none; } #load .ld-txt:has(.ld-more:not([hidden])) { width: auto; } #load button { margin-top: 0; min-height: 44px; } }
+  /* 開了「減少動態效果」：不漂、不搖、不撐篙，只有柔柔的明暗，看得出還在載入 */
+  @media (prefers-reduced-motion: reduce) { #load .ld-raft, #load .ld-cx, #load .ld-cy { animation: none; } #load .ld-foam, #load .ld-rip { animation-name: ldCalm; animation-duration: 3.6s; animation-timing-function: ease-in-out; } #load .ld-isle .lit { transform: none; transition: opacity 1.2s ease; } #load .ld-sail { transition-duration: 1.6s; } }
+  @keyframes ldCalm { 0%, 100% { opacity: 0.12; } 50% { opacity: 0.6; } }
 </style>
 <script type="importmap">
 { "imports": {
@@ -953,27 +966,25 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
 <body>
 <!-- 載入畫面：樣式在 <head> 最前面。每亮一座小島＝真的做完一段（下載、蓋島、種樹、鋪草、光影、人偶），竹筏的位置就是做到哪裡，不是假的進度 -->
 <div id="load" role="status" aria-label="全真群島載入中">
-  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-    <g id="ldh"><path d="M8 62 34 72H86L112 62 104 82 82 96H38L16 82Z" fill="#7a4a2a"/><path d="M34 72H86L82 96H38Z" fill="#96602f"/><path d="M8 62 34 72H86L112 62V67L86 78H34L8 67Z" fill="#4a913d"/><path d="M8 62 34 52H86L112 62 86 72H34Z" fill="#74bf52"/></g>
-    <g id="ld1"><use href="#ldh"/><path d="M52 62 56 18H68L72 62Z" fill="#fff6e6"/><path d="M53.3 48 54.7 34H69.3L70.7 48Z" fill="#d9583f"/><rect x="54" y="10" width="16" height="9" rx="2" fill="#ffe08a"/><path d="M51 11 62 2 73 11Z" fill="#c9462f"/><circle cx="32" cy="55" r="9" fill="#4f9f46"/><circle cx="90" cy="57" r="8" fill="#5bab4c"/></g>
-    <g id="ld2"><use href="#ldh"/><path d="M41 62V40h5v22zM75 62V34h6v28z" fill="#8a5a35"/><circle cx="43" cy="34" r="15" fill="#f7a8bf"/><circle cx="33" cy="42" r="10" fill="#f9bccd"/><circle cx="54" cy="43" r="9" fill="#ef93af"/><circle cx="78" cy="26" r="17" fill="#4f9f46"/><circle cx="66" cy="37" r="11" fill="#5fb050"/><circle cx="91" cy="38" r="11" fill="#458f3f"/></g>
-    <g id="ld3"><use href="#ldh"/><path d="M30 40H90V64H30Z" fill="#f6ead2"/><path d="M22 42 32 30H88L98 42Z" fill="#c8523a"/><path d="M40 18H80V31H40Z" fill="#fbf2de"/><path d="M33 20 43 8H77L87 20Z" fill="#d9634a"/><path d="M55 64V48H65V64Z" fill="#9c4a2c"/><path d="M37 47h9v9h-9zM74 47h9v9h-9zM47 21.5h7v6h-7zM66 21.5h7v6h-7z" fill="#ffd977"/><path d="M58 8V1h4v7z" fill="#e2a63a"/></g>
-    <g id="ld4"><use href="#ldh"/><path d="M60 58C48 52 46 36 60 22 74 36 72 52 60 58Z" fill="#fbd3df"/><path d="M58 59C42 60 34 50 34 36 48 38 57 46 58 59ZM62 59C78 60 86 50 86 36 72 38 63 46 62 59Z" fill="#f59fbd"/><path d="M56 61C42 66 29 62 23 51 38 48 50 51 56 61ZM64 61C78 66 91 62 97 51 82 48 70 51 64 61Z" fill="#ec83a8"/></g>
-    <g id="ld5"><use href="#ldh"/><path d="M50 62 54 26H70L74 62Z" fill="#f6ead2"/><path d="M52 27C54 15 70 15 72 27Z" fill="#c8523a"/><path d="M58 62V50H66V62Z" fill="#8a5a35"/><path d="M62 28 40 8 45 3 64 26ZM62 28 82 6 87 11 64 30ZM62 28 84 48 79 53 60 30ZM62 28 42 50 37 45 60 26Z" fill="#fffaf0"/><circle cx="62" cy="28" r="3.5" fill="#8a5a35"/><circle cx="30" cy="56" r="8" fill="#5bab4c"/></g>
-    <g id="ld6"><use href="#ldh"/><path d="M60 -8C40 -8 32 8 38 22 43 32 52 38 55 42H65C68 38 77 32 82 22 88 8 80 -8 60 -8Z" fill="#f2b33d"/><path d="M60 -8C52 -8 47 8 50 22 52 32 55 38 57 42H63C65 38 68 32 70 22 73 8 68 -8 60 -8Z" fill="#e0633f"/><path d="M54 48H66V56H54Z" fill="#9b6a3a"/><path d="M55 42 55 48M65 42 65 48" stroke="#7a4a2a"/><circle cx="32" cy="56" r="8" fill="#5bab4c"/><circle cx="92" cy="57" r="7" fill="#4f9f46"/></g>
-  </defs></svg>
-  <div class="ld-sky"></div><div class="ld-dark"></div><div class="ld-cloud"></div><div class="ld-cloud"></div>
-  <div class="ld-wave" style="top:calc(var(--hz) + 26px);opacity:.35"></div><div class="ld-wave mid" style="top:calc(var(--hz) + 150px);animation-duration:5.6s;animation-direction:reverse"></div><div class="ld-wave" style="bottom:6%;animation-duration:6.4s;opacity:.4"></div>
+  <div class="ld-sky"></div><div class="ld-dark"></div><div class="ld-foam" style="left:7%;top:27%;animation-delay:-0.4s"></div><div class="ld-foam" style="left:76%;top:29%;animation-delay:-2.1s"></div><div class="ld-foam" style="left:30%;top:58%;animation-delay:-3.6s"></div><div class="ld-foam" style="left:8%;top:87%;animation-delay:-1.2s"></div><div class="ld-foam" style="left:80%;top:67%;animation-delay:-3s"></div><div class="ld-foam" style="left:22%;top:95%;animation-delay:-4.2s"></div><div class="ld-foam" style="left:68%;top:91%;animation-delay:-0.9s"></div><div class="ld-foam" style="left:90%;top:46%;animation-delay:-2.6s"></div><div class="ld-foam" style="left:44%;top:88%;animation-delay:-1.9s"></div>
   <div class="ld-set" aria-hidden="true">
-    <div class="ld-isle" style="left:10%;top:-4px"><svg viewBox="0 0 120 100"><use href="#ld1"/></svg><div class="ld-lit"><svg viewBox="0 0 120 100"><use href="#ld1"/></svg></div></div>
-    <div class="ld-isle" style="left:27%;top:28px"><svg viewBox="0 0 120 100"><use href="#ld2"/></svg><div class="ld-lit"><svg viewBox="0 0 120 100"><use href="#ld2"/></svg></div></div>
-    <div class="ld-isle" style="left:43.5%;top:-14px;width:30%"><svg viewBox="0 0 120 100"><use href="#ld3"/></svg><div class="ld-lit"><svg viewBox="0 0 120 100"><use href="#ld3"/></svg></div></div>
-    <div class="ld-isle" style="left:60%;top:28px"><svg viewBox="0 0 120 100"><use href="#ld4"/></svg><div class="ld-lit"><svg viewBox="0 0 120 100"><use href="#ld4"/></svg></div></div>
-    <div class="ld-isle" style="left:75%;top:-8px"><svg viewBox="0 0 120 100"><use href="#ld5"/></svg><div class="ld-lit"><svg viewBox="0 0 120 100"><use href="#ld5"/></svg></div></div>
-    <div class="ld-isle" style="left:91%;top:26px"><svg viewBox="0 0 120 100"><use href="#ld6"/></svg><div class="ld-lit"><svg viewBox="0 0 120 100"><use href="#ld6"/></svg></div></div>
-    <div class="ld-sail"><div class="ld-raft"><div class="ld-rip"></div>
-      <svg viewBox="0 0 120 78"><path d="M34 60C30 42 34 30 44 30S58 42 54 60Z" fill="#8fc4e8"/><circle cx="44" cy="25" r="10" fill="#ffe3c8"/><path d="M27 22 44 8 61 22Z" fill="#e6c271"/><path d="M70 61C67 49 70 41 77 41S87 49 84 61Z" fill="#f7b2c4"/><circle cx="77" cy="36" r="8" fill="#ffe3c8"/><path d="M69 35C69 25 85 25 85 35 81 31 73 31 69 35Z" fill="#5a3b2a"/><path d="M92 62C90 52 92 45 98 45S106 52 104 62Z" fill="#a8d8b0"/><circle cx="98" cy="41" r="7" fill="#ffe3c8"/><path d="M91 40C91 31 105 31 105 40 102 37 94 37 91 40Z" fill="#3f2c22"/><rect x="12" y="58" width="104" height="8" rx="4" fill="#d6ac5c"/><rect x="8" y="65" width="108" height="8" rx="4" fill="#b98a3e"/><path d="M28 57V74M100 57V74" stroke="#7a5424" stroke-width="3"/></svg>
-      <div class="ld-pole"></div></div></div>
+    <div class="ld-day">
+      <div data-n="2" class="ld-isle big" style="--x:0.245;--y:-0.02;--q:0.53;--lx:0.29;--ly:-0.035;--lq:0.31;--bx:0%;--by:0%"><i class="off"></i><i class="lit"></i></div>
+      <div data-n="5" class="ld-isle" style="--x:0.67;--y:0.03;--q:0.34;--lx:0.82;--ly:0.105;--lq:0.2;--bx:40%;--by:100%"><i class="off"></i><i class="lit"></i></div>
+      <div data-n="0" class="ld-isle" style="--x:-0.01;--y:0.05;--q:0.34;--lx:-0.005;--ly:0.02;--lq:0.2;--bx:60%;--by:0%"><i class="off"></i><i class="lit"></i></div>
+      <div data-n="4" class="ld-isle" style="--x:0.65;--y:0.37;--q:0.37;--lx:0.67;--ly:-0.005;--lq:0.22;--bx:80%;--by:100%"><i class="off"></i><i class="lit"></i></div>
+      <div data-n="1" class="ld-isle" style="--x:-0.02;--y:0.375;--q:0.36;--lx:0.13;--ly:0.115;--lq:0.21;--bx:100%;--by:0%"><i class="off"></i><i class="lit"></i></div>
+      <div data-n="3" class="ld-isle" style="--x:0.32;--y:0.44;--q:0.35;--lx:0.525;--ly:0.13;--lq:0.2;--bx:0%;--by:100%"><i class="off"></i><i class="lit"></i></div>
+    </div>
+    <div class="ld-nite">
+      <div data-n="2" class="ld-isle big" style="--x:0.245;--y:-0.02;--q:0.53;--lx:0.29;--ly:-0.035;--lq:0.31;--bx:0%;--by:0%"><i class="off"></i><i class="lit"></i></div>
+      <div data-n="5" class="ld-isle" style="--x:0.67;--y:0.03;--q:0.34;--lx:0.82;--ly:0.105;--lq:0.2;--bx:40%;--by:100%"><i class="off"></i><i class="lit"></i></div>
+      <div data-n="0" class="ld-isle" style="--x:-0.01;--y:0.05;--q:0.34;--lx:-0.005;--ly:0.02;--lq:0.2;--bx:60%;--by:0%"><i class="off"></i><i class="lit"></i></div>
+      <div data-n="4" class="ld-isle" style="--x:0.65;--y:0.37;--q:0.37;--lx:0.67;--ly:-0.005;--lq:0.22;--bx:80%;--by:100%"><i class="off"></i><i class="lit"></i></div>
+      <div data-n="1" class="ld-isle" style="--x:-0.02;--y:0.375;--q:0.36;--lx:0.13;--ly:0.115;--lq:0.21;--bx:100%;--by:0%"><i class="off"></i><i class="lit"></i></div>
+      <div data-n="3" class="ld-isle" style="--x:0.32;--y:0.44;--q:0.35;--lx:0.525;--ly:0.13;--lq:0.2;--bx:0%;--by:100%"><i class="off"></i><i class="lit"></i></div>
+    </div>
+    <div class="ld-sail"><div class="ld-raft"><div class="ld-rip"></div><div class="ld-rip"></div><div class="ld-flip"><div class="ld-crew"><div class="ld-cy"><div class="ld-cx"></div></div></div></div></div></div>
   </div>
   <div class="ld-txt"><b>全真群島</b><p class="ld-now" id="ldNow">正在攤開海圖</p>
     <div class="ld-tips" aria-hidden="true"><i>島很多，第一次打開會久一點</i><i>左邊推著走，右邊轉頭看</i><i>走近小人偶，可以打招呼</i><i>回到竹筏上，就能去下一座島</i><i>打開地圖，點一座島就出發</i></div>
@@ -983,7 +994,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
 <script>
 /* 載入畫面的進度：主程式做完一段就叫 step；全部好了叫 done；真的出錯才叫 fail。進度只往前，不倒退 */
 (function () {
-  var el = document.getElementById('load'), $ = function (id) { return document.getElementById(id); }, isles = el.querySelectorAll('.ld-isle'), sail = el.querySelector('.ld-sail'), dark = el.querySelector('.ld-dark'), now = $('ldNow');
+  var el = document.getElementById('load'), $ = function (id) { return document.getElementById(id); }, isles = el.querySelectorAll('.ld-isle'), nite = el.querySelector('.ld-nite'), sail = el.querySelector('.ld-sail'), dark = el.querySelector('.ld-dark'), now = $('ldNow');
   var KEYS = ['net', 'build', 'plant', 'grass', 'light', 'people'], SAY = { net: '正在攤開海圖', build: '正在蓋小島', plant: '正在種樹', grass: '正在鋪草地', light: '正在點亮燈火', people: '正在接夥伴上島', last: '準備靠岸' };
   var L = window.__load = { p: 0, over: false, log: [], last: performance.now() }, eve = !!window.__nyOpen, err = null, stage = '';
   [].forEach.call(el.querySelectorAll('.ld-tips i'), function (t, i) { t.style.animationDelay = i * 5 + 's'; });
@@ -992,13 +1003,15 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
     var q = new URLSearchParams(location.search).get('t'), h = /^(\d{1,2}):?(\d{2})$/.exec(q || ''), d = new Date(Date.now() + 288e5), m = h ? (h[1] % 24) * 60 + +h[2] : d.getUTCHours() * 60 + d.getUTCMinutes(), mode = localStorage.getItem('islands-sky');
     if (mode === 'night' || (mode !== 'day' && (m < 330 || m >= 1110))) el.classList.add('night'); else if (mode !== 'day' && ((m >= 330 && m < 420) || m >= 1005)) el.classList.add('warm');
   } catch (e) {}
+  // 島和竹筏的圖：白天、晚上只拿用得到的；沒拿到也沒關係，海浪、文字照樣在動
+  var pic = function (f, c) { var m = new Image(); m.fetchPriority = 'high'; m.onload = function () { el.classList.add(c); }; m.src = 'loading/' + f + '.webp?v=1'; }, dn = el.classList.contains('night'); if (!dn) pic('isles-day', 'pic'); pic('raft-day', 'raft'); if (dn || eve) pic('isles-night', 'pin');
   L.step = function (key, k, n) {   // key：哪一段；k／n：這一段做到第幾個
     if (L.over || (key === 'net' && el.classList.contains('fail'))) return; L.last = performance.now(); if (key !== 'net') err = null; if (el.classList.contains('fail')) { el.classList.remove('fail'); $('ldMore').hidden = true; }
     var i = key === 'last' ? 6 : KEYS.indexOf(key), f = n ? Math.min(1, k / n) : 0, p = key === 'last' ? 1 : (i + f) / 6; if (p < L.p) return; L.p = p;
     if (key !== stage) { stage = key; L.log.push([key, Math.round(L.last)]); }
     var s = SAY[key] + (n && (key === 'plant' || key === 'grass') ? '，' + Math.min(k, n) + '／' + n + ' 座島' : ''); if (now.textContent !== s) now.textContent = s;
-    for (var j = 0; j < 6; j++) if (j < i || (j === i && f === 1)) isles[j].classList.add('on');
-    sail.style.transform = 'translateX(' + (p * 100).toFixed(1) + '%)'; if (eve) { dark.style.opacity = p.toFixed(2); if (p > 0.5) el.classList.add('eve'); }
+    [].forEach.call(isles, function (o) { var j = +o.getAttribute('data-n'); if (j < i || (j === i && f === 1)) o.classList.add('on'); });
+    sail.style.transform = 'translateX(' + (p * 100).toFixed(1) + '%)'; if (eve) { dark.style.opacity = nite.style.opacity = p.toFixed(2); if (p > 0.5) el.classList.add('eve'); }
   };
   L.done = function () { if (L.over) return; L.over = true; clearInterval(T); L.log.push(['done', Math.round(performance.now())]); el.classList.add('bye'); el.setAttribute('aria-label', '全真群島載入完成'); setTimeout(function () { el.remove(); }, 1000); };
   // why：net 檔案載不到｜gl 不能用 3D｜err 程式出錯｜slow 太久沒有進度（還在繼續載，好了會自己打開）

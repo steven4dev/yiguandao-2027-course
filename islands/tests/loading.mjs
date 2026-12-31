@@ -1,4 +1,4 @@
-// 載入畫面的測試。跑法：NODE_LIB=/某處/lib.mjs node islands/tests/loading.mjs files|moving|storm|css|net|gl|err|slow|ny|song|link|walk
+// 載入畫面的測試。跑法：NODE_LIB=/某處/lib.mjs node islands/tests/loading.mjs files|moving|storm|css|art|net|gl|err|slow|ny|song|link|walk
 // lib.mjs 要有 open/sleep：open(寬, 高, { url, cpu, net, soft, ref, now, cfg: { edit, hang, fail, cssDelay } })，旁邊裝 puppeteer-core、@sparticuz/chromium、three@0.160.0
 import fs from 'fs';
 const what = process.argv[2], arg = process.argv[3] || ''; let bad = 0; const ok = (c, m) => { console.log((c ? '✓ ' : '✗ ') + m); if (!c) bad++; };
@@ -27,6 +27,11 @@ if (what === 'storm') {   // 每一次讓畫面動的空檔，都亂按、轉螢
   p.go(); ok(await over(p), '載入完成'); console.log('空檔', await p.evaluate('__n')); await sleep(1500); await end(p);
 }
 if (what === 'css') { const p = await open(W, H, { url, now: DAY, cfg: { hang: /gfonts/ } }); p.go(); await sleep(1500); const fp = await p.evaluate(() => performance.getEntriesByType('paint')[0]?.startTime | 0); ok(fp > 0 && fp < 1200, `字型檔一直不來，第一個畫面 ${fp} 毫秒就出現`); ok(await over(p), '照樣打開'); await end(p); }
+if (what === 'art') {   // 島和竹筏的圖：三頁都拿得到；一直不來也照樣有海、有字、打得開
+  const q = await open(W, H, { url, now: NY }), got = new Set(), three = !url;   // 走走看沒有新年開場，白天只要兩張
+  q.on('response', (r) => { if (/loading\/.*webp/.test(r.url())) got.add(r.url().split('/').pop().split('?')[0] + ' ' + r.status()); }); q.go(); await q.waitForFunction("/pic/.test(load.className) && /raft/.test(load.className)" + (three ? ' && /pin/.test(load.className)' : ''), { timeout: 20000 }).then(() => ok(true, '要用的圖都到了'), () => ok(false, '圖沒有到')); console.log([...got]); ok([...got].every((x) => x.endsWith('200')) && got.size === (three ? 3 : 2), '沒有找不到的圖'); await q.end();
+  const p = await open(W, H, { url, now: DAY, cfg: { hang: /loading\/.*webp/ } }); p.go(); await sleep(1500); ok((await ui(p)).now.length > 2, '圖一直不來，文字照樣在'); ok(await over(p), '照樣打開'); await end(p);
+}
 if (what === 'net' || what === 'gl' || what === 'err' || what === 'slow') {
   const C = { net: { fail: /three\.module/ }, slow: { hang: /OrbitControls/ }, gl: {}, err: { edit: (t) => t.replace("await rest('plant'", "throw 1; await rest('plant'").replace("const ringPool = [];", "const ringPool = []; throw new Error('測試：故意停掉');") } }[what];
   const p = await open(W, H, { url, now: NY, cfg: C, init: what === 'gl' ? () => { HTMLCanvasElement.prototype.getContext = ((g) => function (t, ...a) { return /webgl/.test(t) ? null : g.call(this, t, ...a); })(HTMLCanvasElement.prototype.getContext); } : undefined });
