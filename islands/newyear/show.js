@@ -78,7 +78,7 @@ export function createShow(K) {
     if (S.on && S.phase !== 'out') return; S.on = true; S.first = first; S.phase = 'dim'; S.pre = false; guide.hide(); S.t = 0; S.drag = -1e9; S.skip = false; S.q = []; S.n = -1; S.dimFor = zeroIn ? Math.max(0.6, zeroIn - COUNT) : K.night() > 0.7 ? 1 : 2.2; S.dark = true; S.home = K.pose(); led = null;
     if (first) { S.k = 1; S.dimFor = 1.5; if (K.dusk) K.dusk(); }   // 開場那一次：天色在載入畫面裡就慢慢暗好了，收起來的時候直接是晚上，不閃白天
     root.classList.add('ny-show'); ui.className = 'on'; wall.className = 'ny-wall'; S.eve = Date.now() < NEWYEAR; top.textContent = S.eve ? '一起倒數，迎接 2027' : '一起倒數，新年快樂';   /* 開演那一刻還在 12/31，就說迎接 2027 */ say.textContent = '新年煙火秀，倒數 10 秒'; K.quiet(); K.updateSky(); K.measureFree(); F.sound.load();
-    cam.id = ''; F.begin();
+    cam.id = ''; if (first) { cam.id = 'open'; cam.k = 1; } F.begin();
   }
   /* ---------- 運鏡 ----------
      Steven 12/31 晚上：「視角可以對著全真島，周圍不要留白太多……可以看到中間的全真島，還有周圍的幾個群島都在施放。等到水舞的時候再運鏡到水舞區，燈光秀的時候再運鏡到燈光區，適當時機再運鏡回來全真群島做環景拍攝」
@@ -146,7 +146,8 @@ export function createShow(K) {
      按下去才開始倒數，聲音同時出來，不會有人漏掉。已經准許出聲的瀏覽器（部分電腦）、把輕音樂關掉的人，照樣自動開演。先用一小段沒有聲音的檔案試試看准不准 */
   let loud = null, asked = false; const QUIET = 'data:audio/wav;base64,UklGRiwAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQgAAACAgICAgICAgA==';
   if (opening) { try { const a = new Audio(QUIET), p = a.play(); if (p && p.then) p.then(() => { loud = true; a.pause(); }, () => { loud = false; }); } catch (e) { loud = false; } }
-  function waitSmooth(raw) { if (asked) return; age += Math.min(raw, 0.5); ok = raw < 0.09 ? ok + 1 : 0; if ((age > 0.8 && ok >= 12) || age > 3) { opening = false; if (busy()) { window.__nyOpen = true; S.on = true; S.home = K.pose(); S.skip = true; stop(true); S.skip = false; } else if (loud || !SND.music || !K.ask) start(0, true); else { asked = opening = true; K.ask(() => { asked = opening = false; start(0, true); }); } } }
+  function waitSmooth(raw) { if (asked) return; age += Math.min(raw, 0.5); ok = raw < 0.09 ? ok + 1 : 0; if ((age > 0.8 && ok >= 12) || age > 3) { opening = false; if (busy()) { window.__nyOpen = true; S.on = true; S.home = K.pose(); S.skip = true; stop(true); S.skip = false; } else if (loud || !SND.music || !K.ask) start(0, true); else {   // 等人按的時候，後面的 3D 先不畫：手機不發燙，啟動球的電弧也才順
+      asked = opening = true; const c = K.composer, draw3 = c.render; c.render = () => {}; K.ask(() => { c.render = draw3; asked = opening = false; start(0, true); }); } } }
   function checkHour() {
     const now = Date.now(); let left;
     if (hourAt) { left = (hourAt - performance.now()) / 1000; if (left < -1) hourAt = 0; } else { const next = Math.ceil(now / 3600000) * 3600000; left = (next - now) / 1000; if (next === lastHour || !inDates(next)) return; if (left < 12.4) lastHour = next; }
