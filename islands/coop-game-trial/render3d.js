@@ -9,7 +9,7 @@
 import * as S from './scene.js';
 
 const PERSON_PROFILE = [[0, 0.16], [0.2, 0.17], [0.28, 0.22], [0.31, 0.32], [0.31, 0.45], [0.33, 0.55], [0.42, 0.66], [0.49, 0.8], [0.51, 0.96], [0.48, 1.12], [0.4, 1.26], [0.26, 1.36], [0.12, 1.41], [0, 1.42]];
-const Z_FRONT = 0.75, Z_BACK = -1.9, WATER_Y = -12.42;   // 水面高度跟 2D 版一樣（船身一半泡在水裡）   // 台階前緣、後緣（人站在 z=0，頂面中間偏前）
+const Z_FRONT = 0.75, Z_BACK = -1.9, WATER_Y = -12.42, DOOR_TURN = 0.42;   // 水面高度跟 2D 版一樣（船身一半泡在水裡）   // 台階前緣、後緣（人站在 z=0，頂面中間偏前）
 
 export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colorOf = () => null, isOff = () => false, low = false, makeCanvas = null, renderer = null, view = () => ({}) } = {}) {
   const R = renderer || new THREE.WebGLRenderer({ canvas, antialias: !low, alpha: false, powerPreference: 'high-performance' });
@@ -174,7 +174,7 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
     for (let r = 1; r < L.H; r++) for (let c = 0; c < L.W; c++) if (at(c, r) && !at(c, r - 1)) {
       trims.push([c + 0.5, -r - 0.06, Z_FRONT + 0.04, 1.02, 0.14, 0.16]);
       grass.push([c + 0.5, -r + 0.03, Z_FRONT - 0.04, 1.0, 0.07, 0.14]);
-      if (r < 12 && !(L.doorX === c)) parapet.push([c + 0.5, -r + 0.17, Z_BACK + 0.09, 1.0, 0.34, 0.18]);   // 高台後緣的矮牆：一看就知道台子到這裡
+      if (r < 12 && !(L.doorX === c || L.doorX === c + 1)) parapet.push([c + 0.5, -r + 0.17, Z_BACK + 0.09, 1.0, 0.34, 0.18]);   // 高台後緣的矮牆：一看就知道台子到這裡
     }
     const merged = (list, geoFn, mat, cast = true) => { if (!list.length) return; const geos = list.map((a) => { const g = geoFn(a); return g; }); const g = mergeGeos(THREE, geos); const m = new THREE.Mesh(g, mat); m.castShadow = cast; m.receiveShadow = true; root.add(m); };
     merged(trims, ([x, y, z, w, h, d]) => new THREE.BoxGeometry(w, h, d).translate(x, y, z), M('#e8d6b0'));
@@ -533,11 +533,16 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
       const r0 = Math.min(...L.doorRows), r1 = Math.max(...L.doorRows), base = -r1 - 1, x = L.doorX;
       const g = new THREE.Group(); root.add(g);
       const lob = L.def && L.def.key === 'lobby', wallH = lob ? 3.5 : (r1 + 1) + 2;   // 大廳：門樓只砌到門上方一點、加屋頂（不要一根磚柱把畫面切成兩半）
-      const tt = stoneTex.clone(); tt.repeat.set(0.25, wallH / 8); tt.needsUpdate = true; const wm = new THREE.MeshLambertMaterial({ map: tt, color: '#efe0c4' });
-      box(1, wallH, Z_FRONT - Z_BACK + 0.2, wm, x + 0.5, base + wallH / 2, (Z_FRONT + Z_BACK) / 2, g);
-      const dh = Math.min(2.3, r1 - r0 + 1 - 0.2), dw = 0.74, zf = Z_FRONT + 0.1;
-      const frame = new THREE.Mesh(new THREE.ExtrudeGeometry(archShape(dw + 0.18, dh + 0.1), { depth: 0.1, bevelEnabled: false }), M('#e6d3ab')); frame.position.set(x + 0.5, base, zf - 0.04); g.add(frame);
-      box(0.16, 0.2, 0.14, M('#d8c39a'), x + 0.5, base + dh + 0.08, zf + 0.07, g);   // 拱心石
+      // 12/31 Steven：「門面向位置不對門的寬度也不夠」→ 門樓改成橫跨整條街的城門：拱門通道沿著大家走的方向（x）穿過去，門扇在面向走過來的那一面（-x），門寬是整條街
+      const wm = new THREE.MeshLambertMaterial({ map: stoneTex, color: '#efe0c4' });
+      const zF = Z_FRONT - 0.15, zB = Z_BACK + 0.05, a0 = Z_BACK + 0.35, a1 = Z_FRONT - 0.4, aw = a1 - a0, ac = (a0 + a1) / 2, rr = aw / 2;   // 整座城門再往鏡頭轉一點（DOOR_TURN），從鏡頭也看得到門洞；前後都不超出台階
+      const dh = Math.max(rr + 0.9, Math.min(2.3, r1 - r0 + 0.8)), sp = dh - rr;
+      { const sh = new THREE.Shape(); sh.moveTo(-zF, 0); sh.lineTo(-a1, 0); sh.lineTo(-a1, sp); sh.absarc(-ac, sp, rr, Math.PI, 0, true); sh.lineTo(-a0, 0); sh.lineTo(-zB, 0); sh.lineTo(-zB, wallH); sh.lineTo(-zF, wallH); sh.closePath();   // 形狀的 x＝負的 z，轉 90° 後沿 x 擠出 1 格
+        const geo = new THREE.ExtrudeGeometry(sh, { depth: 1, bevelEnabled: false, curveSegments: 20 }); geo.rotateY(Math.PI / 2);
+        const wall = new THREE.Mesh(geo, wm); wall.position.set(x, base, 0); wall.castShadow = true; wall.receiveShadow = true; g.add(wall); }
+      { const R0 = rr + 0.1, fs2 = new THREE.Shape(); fs2.moveTo(-R0, 0); fs2.lineTo(-R0, sp); fs2.absarc(0, sp, R0, Math.PI, 0, true); fs2.lineTo(R0, 0); fs2.lineTo(rr, 0); fs2.lineTo(rr, sp); fs2.absarc(0, sp, rr, 0, Math.PI, false); fs2.lineTo(-rr, 0); fs2.closePath();   // 拱門外框（淺色石）
+        const fg = new THREE.ExtrudeGeometry(fs2, { depth: 0.06, bevelEnabled: false, curveSegments: 20 }); fg.rotateY(-Math.PI / 2); const frame = new THREE.Mesh(fg, M('#e6d3ab')); frame.position.set(x, base, ac); g.add(frame); }
+      box(0.16, 0.2, 0.18, M('#d8c39a'), x - 0.04, base + dh + 0.08, ac, g);   // 拱心石
       // 門裡面（門開了才看得到）：拱形通道往裡走，兩邊牆由亮到暗、地上石板往遠處縮、盡頭透出暖光
       const inTex = tex(256, 512, (c, w, h) => { const vx = w / 2, vy = h * 0.62, fw = w * 0.34, fh = h * 0.44;
         c.fillStyle = '#2e1e14'; c.fillRect(0, 0, w, h);
@@ -549,25 +554,25 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
         const gl = c.createRadialGradient(vx, vy - fh * 0.45, 4, vx, vy - fh * 0.45, fh * 0.9); gl.addColorStop(0, '#fff6dc'); gl.addColorStop(0.45, '#ffd98a'); gl.addColorStop(1, 'rgba(255,200,110,0)');
         c.fillStyle = '#ffe2a2'; c.beginPath(); c.moveTo(vx - fw / 2, vy); c.lineTo(vx - fw / 2, vy - fh + fw / 2); c.arc(vx, vy - fh + fw / 2, fw / 2, Math.PI, 0); c.lineTo(vx + fw / 2, vy); c.closePath(); c.fill();
         c.fillStyle = gl; c.fillRect(0, 0, w, h); });
-      const ig = new THREE.ShapeGeometry(archShape(dw, dh), 16); { const pa = ig.attributes.position, uv = ig.attributes.uv; for (let k = 0; k < pa.count; k++) uv.setXY(k, (pa.getX(k) + dw / 2) / dw, pa.getY(k) / dh); }
+      const ig = new THREE.ShapeGeometry(archShape(aw, dh), 16); { const pa = ig.attributes.position, uv = ig.attributes.uv; for (let k = 0; k < pa.count; k++) uv.setXY(k, (pa.getX(k) + aw / 2) / aw, pa.getY(k) / dh); } ig.rotateY(-Math.PI / 2);
       const glowIn = new THREE.Group(); glowIn.visible = false; g.add(glowIn);
-      const inner = new THREE.Mesh(ig, new THREE.MeshBasicMaterial({ map: inTex })); inner.position.set(x + 0.5, base, zf + 0.065); glowIn.add(inner);
-      const spill = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.3), new THREE.MeshBasicMaterial({ map: glowTex, color: '#ffc870', transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));   // 門裡的光灑到門前石板
-      spill.rotation.x = -Math.PI / 2; spill.position.set(x + 0.5, base + 0.02, zf - 0.25); glowIn.add(spill);
-      // 兩扇木門：各自從門框兩邊的鉸鏈往外開（開了還看得到門扇）
-      const halfShape = (w, h, sx) => { const s2 = new THREE.Shape(), r = w; s2.moveTo(0, 0); s2.lineTo(0, h - r); s2.absarc(sx * r, h - r, r, sx > 0 ? Math.PI : 0, Math.PI / 2, sx > 0); s2.lineTo(sx * r, 0); s2.closePath(); return s2; };
+      const inner = new THREE.Mesh(ig, new THREE.MeshBasicMaterial({ map: inTex })); inner.position.set(x + 0.97, base, ac); glowIn.add(inner);   // 通道盡頭透出的暖光
+      const spill = new THREE.Mesh(new THREE.PlaneGeometry(1.7, aw + 0.2), new THREE.MeshBasicMaterial({ map: glowTex, color: '#ffc870', transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending }));   // 門裡的光灑到門前石板
+      spill.rotation.x = -Math.PI / 2; spill.position.set(x - 0.7, base + 0.02, ac); glowIn.add(spill);
+      // 兩扇木門：鉸鏈在拱門前後兩邊，往通道裡面開（開了還看得到門扇）
       const wt = woodTex.clone(); wt.repeat.set(1.6, 0.55); wt.needsUpdate = true; const leafM = new THREE.MeshLambertMaterial({ map: wt, color: '#a07048', side: THREE.DoubleSide });
-      const leaves = [-1, 1].map((sx) => { const hg = new THREE.Group(); hg.position.set(x + 0.5 + sx * dw / 2, base, zf + 0.08); g.add(hg); const lf = new THREE.Group(); hg.add(lf);
-        const sh = halfShape(dw / 2, dh, -sx); lf.add(new THREE.Mesh(new THREE.ShapeGeometry(sh, 10), leafM));
-        for (const yy of [0.32, dh * 0.5, dh - 0.55]) { box(dw / 2 - 0.04, 0.06, 0.03, M('#3a3330'), -sx * dw / 4, yy, 0.02, lf, false); const st = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 4), M('#5a5450')); st.position.set(-sx * 0.19, yy, 0.04); lf.add(st); }
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.014, 6, 14), M('#c9a14a')); ring.position.set(-sx * (dw / 2 - 0.08), dh * 0.42, 0.05); lf.add(ring);
-        return hg; });
-      const leaf = { set visible(v) { for (const l of leaves) l.userData.shut = v; } }; leaves.forEach((l) => { l.userData.shut = true; l.userData.ang = 0; l.userData.sx = l.position.x < x + 0.5 ? -1 : 1; });
-      box(dw + 0.3, 0.08, 0.3, M('#c9a879'), x + 0.5, base + 0.04, zf + 0.12, g);   // 門檻石（中間磨低一點）
-      const cg = new THREE.Group(); cg.position.set(x + 0.5, base + dh + 0.18, Z_FRONT + 0.32); g.add(cg); tiledRoof(cg, 0.86, 0.36, 0.22, '#b54d3c', M('#d8c39a'), 0);
-      const ln = lantern(g, x - 0.12, base + dh + 0.05, Z_FRONT + 0.22, 0.8, true);
+      const leaves = [[a1, -1, Math.PI / 2], [a0, 1, -Math.PI / 2]].map(([zh, sx, th0]) => { const hg = new THREE.Group(); hg.position.set(x + 0.03, base, zh); g.add(hg); const lf = new THREE.Group(); lf.rotation.y = th0; hg.add(lf);
+        const ls = new THREE.Shape(); ls.moveTo(0, 0); ls.lineTo(0, sp); ls.absarc(rr, sp, rr, Math.PI, Math.PI / 2, true); ls.lineTo(rr, 0); ls.closePath(); lf.add(new THREE.Mesh(new THREE.ShapeGeometry(ls, 12), leafM));
+        for (const zz of [-0.02, 0.02]) { for (const yy of [0.32, dh * 0.5]) { box(rr - 0.06, 0.06, 0.02, M('#3a3330'), rr / 2, yy, zz, lf, false); for (const sx2 of [0.16, rr - 0.2]) { const st = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 4), M('#5a5450')); st.position.set(sx2, yy, zz * 1.8); lf.add(st); } }
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.014, 6, 14), M('#c9a14a')); ring.position.set(rr - 0.1, dh * 0.42, zz * 2.2); lf.add(ring); }
+        hg.userData.sx = sx; return hg; });
+      const leaf = { set visible(v) { for (const l of leaves) l.userData.shut = v; } }; leaves.forEach((l) => { l.userData.shut = true; l.userData.ang = 0; });
+      box(0.34, 0.08, aw + 0.3, M('#c9a879'), x + 0.1, base + 0.04, ac, g);   // 門檻石
+      const cg = new THREE.Group(); cg.position.set(x - 0.12, base + dh + 0.2, ac); cg.rotation.y = -Math.PI / 2; g.add(cg); tiledRoof(cg, aw + 0.3, 0.36, 0.22, '#b54d3c', M('#d8c39a'), 0);   // 門上的筒瓦小雨簷（面向走過來的人）
+      const ln = lantern(g, x - 0.1, base + dh + 0.05, a1 + 0.16, 0.8, true);
       if (mood.dusk > 0.3) addGlow(ln, 0, 0.1, 0, 1.4, 0.6);
       if (lob) { const rg = new THREE.Group(); rg.position.set(x + 0.5, base + wallH, (Z_FRONT + Z_BACK) / 2); g.add(rg); tiledRoof(rg, 1.7, Z_FRONT - Z_BACK + 0.7, 0.7, '#b54d3c', M('#d8c39a'), 0); }
+      { const cx = x + 0.5, cz = (zF + zB) / 2; for (const ch of g.children) { ch.position.x -= cx; ch.position.z -= cz; } g.position.set(cx, 0, cz); g.rotation.y = DOOR_TURN; }   // 以城門中心轉：門洞朝走過來的方向、微微朝鏡頭
       g.updateMatrixWorld(true); solidObj('門樓', g);
       P.door = { g, leaf, leaves, glowIn, base, dh };
     }
@@ -599,16 +604,20 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
     { const groups = {}; for (const q of L.pgates) (groups[q.c + ':' + q.k] ||= { c: q.c, k: q.k, rs: [] }).rs.push(q.r);
       for (const gr of Object.values(groups)) {
         const r0 = Math.min(...gr.rs), r1 = Math.max(...gr.rs), hh = r1 - r0 + 1, base = -r1 - 1, c = gr.c, dep = Z_FRONT - Z_BACK;
-        const posts = new THREE.Group(); root.add(posts);
-        const tt = stoneTex.clone(); tt.repeat.set(0.1, hh / 8); tt.needsUpdate = true; const sm = new THREE.MeshLambertMaterial({ map: tt, color: '#e8d8bc' });
-        for (const dx of [0.06, 0.94]) box(0.14, hh + (r0 > 1 ? 0.3 : 0), dep + 0.1, sm, c + dx, base + (hh + (r0 > 1 ? 0.3 : 0)) / 2, (Z_FRONT + Z_BACK) / 2, posts);
-        if (r0 > 1) box(1.2, 0.24, dep + 0.2, M('#8a7a66'), c + 0.5, base + hh + 0.3, (Z_FRONT + Z_BACK) / 2, posts);   // 門楣
+        // 12/31 Steven：「門面向位置不對門的寬度也不夠」→ 壓板門改成橫跨整條街：前後兩根石柱，木門板跟大家走的方向垂直、寬度是整條街；圓牌掛在前面那根石柱上，從鏡頭看得到
+        const posts = new THREE.Group(); root.add(posts); const sm = new THREE.MeshLambertMaterial({ map: stoneTex, color: '#e8d8bc' }), ph = hh + 0.22, zA = Z_FRONT - 0.12, zZ = Z_BACK + 0.12;
+        for (const zz of [zA, zZ]) { box(0.32, ph, 0.24, sm, c + 0.5, base + ph / 2, zz, posts); box(0.4, 0.1, 0.32, M('#d8c39a'), c + 0.5, base + ph + 0.05, zz, posts); }
         const g = new THREE.Group(); root.add(g);
-        const wt = woodTex.clone(); wt.repeat.set(0.8, hh / 2); wt.needsUpdate = true;
-        box(0.74, hh, dep - 0.1, new THREE.MeshLambertMaterial({ map: wt, color: '#9a6a3e' }), c + 0.5, base + hh / 2, (Z_FRONT + Z_BACK) / 2, g);
-        for (let yy = 0.3; yy < hh - 0.1; yy += 0.9) box(0.76, 0.07, 0.03, M('#3a3330'), c + 0.5, base + yy, Z_FRONT - 0.03, g, false);
-        const need = (L.gateNeed && L.gateNeed[gr.k]) || gr.k.toLowerCase(), cols = [...need].map((k) => PCOL[k] || '#c98a3a'), my = hh >= 4 ? base + 1.5 : base + hh / 2;
-        cols.forEach((col, i) => { const yy = my + (i - (cols.length - 1) / 2) * 0.5; const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.04, 20), M('#fff8ea')); rim.rotation.x = Math.PI / 2; rim.position.set(c + 0.5, yy, Z_FRONT - 0.02); g.add(rim); const dot = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.05, 20), new THREE.MeshBasicMaterial({ color: col })); dot.rotation.x = Math.PI / 2; dot.position.set(c + 0.5, yy, Z_FRONT); g.add(dot); });
+        const wt = woodTex.clone(); wt.repeat.set(1.4, hh / 2); wt.needsUpdate = true; const wdm = new THREE.MeshLambertMaterial({ map: wt, color: '#9a6a3e' });
+        const z0 = zZ + 0.12, z1 = zA - 0.12, zl = z1 - z0, zm = (z0 + z1) / 2;
+        for (const [za, zb] of [[z0, zm - 0.01], [zm + 0.01, z1]]) box(0.14, hh - 0.04, zb - za, wdm, c + 0.5, base + (hh - 0.04) / 2, (za + zb) / 2, g);   // 兩扇門板，中間一條縫
+        for (const sx of [-0.08, 0.08]) for (let yy = 0.3; yy < hh - 0.1; yy += 0.9) box(0.02, 0.07, zl - 0.1, M('#3a3330'), c + 0.5 + sx, base + yy, zm, g, false);   // 鐵條（兩面都有）
+        const need = (L.gateNeed && L.gateNeed[gr.k]) || gr.k.toLowerCase(), cols = [...need].map((k) => PCOL[k] || '#c98a3a'), my = Math.min(base + hh - 0.35, hh >= 4 ? base + 1.5 : base + hh / 2);
+        const disc = (cx, yy, zz, rot, col) => { const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.04, 20), M('#fff8ea')); const dot = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.05, 20), new THREE.MeshBasicMaterial({ color: col }));
+          for (const m of [rim, dot]) { if (rot === 'z') m.rotation.x = Math.PI / 2; else m.rotation.z = Math.PI / 2; g.add(m); } rim.position.set(cx, yy, zz); dot.position.set(cx + (rot === 'x' ? -0.006 : 0), yy, zz + (rot === 'z' ? 0.006 : 0)); };
+        cols.forEach((col, i) => { const yy = my + (i - (cols.length - 1) / 2) * 0.45;
+          disc(c + 0.5, yy, zA + 0.14, 'z', col);   // 前面石柱上：鏡頭看得到
+          for (const sx of [-1, 1]) disc(c + 0.5 + sx * 0.09, yy, zm, 'x', col); });   // 門板兩面：走過來的人看得到
         posts.updateMatrixWorld(true); P.pgates.push({ k: gr.k, g, hh, y: 0 });
       } }
     // 同心印：一朵蓮花（花瓣、蓮葉、花心），慢慢轉；拿到就不見
@@ -621,10 +630,10 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
     // 水溝：一般關卡的水溝裡也有水（溝壁、水面、前面看得到的水體）
     if (!L.boat) { const runs = []; for (let c = 0; c < L.W; c++) if (!at(c, 12)) { const r = runs[runs.length - 1]; if (r && r[1] === c - 1) r[1] = c; else runs.push([c, c]); }
       for (const [a, b] of runs) { const w = b - a + 1, dep = Z_FRONT - Z_BACK, mx = a + w / 2;
-        box(w, 0.7, 0.06, M('#4a3f36'), mx, -12.35, Z_BACK + 0.03, root, false);   // 後面的溝壁
+        box(w, 0.7, 0.06, new THREE.MeshLambertMaterial({ map: stoneTex, color: '#a8957a' }), mx, -12.35, Z_BACK + 0.03, root, false);   // 後面的溝壁（石牆，比路面暗一點）
         const wt = rippleTex.clone(); wt.repeat.set(w / 3, dep / 3); wt.needsUpdate = true; waterTexs.push(wt);
         const wm = new THREE.MeshPhongMaterial({ map: wt, color: waterNear(), specular: '#fff4d8', shininess: 28, emissive: new THREE.Color(waterNear()), emissiveIntensity: 0.25 });
-        box(w, 2, dep, wm, mx, -12.62 - 1, (Z_FRONT + Z_BACK) / 2, root, false);
+        box(w, 1.38, dep - 0.03, wm, mx, -12.62 - 0.69, (Z_FRONT - 0.03 + Z_BACK) / 2, root, false);   // 12/31：水只到溝底（下面是石牆），前面退一點，不跟石牆疊在同一面
       } }
 
     if (L.ladder.length) {   // 繩梯：還沒放下時收在牆頂的木箱裡、地上淡淡虛線框；放下來變成木箱台階（跟 2D 一樣）
@@ -646,8 +655,8 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
         blob(gg, 0, -0.5 + 0.012, 0, 1.25, 0.4); const xr = L.panR.length ? Math.max(...L.panR.map((z) => z.x)) + 1 : b.x + 6; solid('木箱', b.x - 0.1, xr + 0.1, -b.y - b.h, -b.y, -0.5, 0.5); return { gg, rock: null };
       }
       const gg = new THREE.Group(); root.add(gg); const geo = new THREE.IcosahedronGeometry(1, 3), p = geo.attributes.position, R4 = S.rng(91 + i);
-      const ph = [R4() * 6, R4() * 6, R4() * 6]; for (let k = 0; k < p.count; k++) { const x = p.getX(k), y = p.getY(k), z = p.getZ(k), n = 1 + 0.09 * Math.sin(x * 3 + ph[0]) * Math.sin(y * 2.6 + ph[1]) + 0.05 * Math.sin(z * 5 + ph[2]); p.setXYZ(k, x * n, y * n, z * n); } geo.computeVertexNormals();
-      const rock = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: rockTex, color: '#d8d0c4' })); rock.scale.set(b.w * 0.5, b.h * 0.49, 0.95); rock.castShadow = true; rock.receiveShadow = true; gg.add(rock);
+      const ph = [R4() * 6, R4() * 6, R4() * 6]; for (let k = 0; k < p.count; k++) { const x = p.getX(k), y = p.getY(k), z = p.getZ(k), q = Math.pow(x ** 4 + y ** 4 + z ** 4, -0.25), n = q * (0.93 + 0.035 * Math.sin(x * 3 + ph[0]) * Math.sin(y * 2.6 + ph[1]) + 0.025 * Math.sin(z * 5 + ph[2])); p.setXYZ(k, x * n, y * n, z * n); } geo.computeVertexNormals();   // 12/31：方一點的圓石（頂面平，掉進水溝當橋時人站在上面不會浮在半空），凹凸只往裡縮，不會凸出它占的格子
+      const rock = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: rockTex, color: '#d8d0c4' })); rock.scale.set(b.w * 0.5, b.h * 0.5, 0.74); rock.position.z = -0.1; /* 前緣在台階前緣後面，不會穿出石牆 */ rock.castShadow = true; rock.receiveShadow = true; gg.add(rock);
       const moss = new THREE.Mesh(leafBlob(0.5, 33 + i), M('#7fae5e')); moss.scale.set(b.w * 0.55, 0.22, 0.9); moss.position.y = b.h * 0.42; rock.add(moss); moss.scale.divide(rock.scale);
       blob(gg, 0, -b.h / 2 + 0.012, 0, b.w * 1.3, 0.45); solid('巨石', b.x - 0.2, b.x + b.w + 8, -b.y - b.h, -b.y + 0.1, -0.98, 0.98); return { gg, rock };   // 巨石會往右滾：整條路線都算
     });
@@ -862,7 +871,7 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
     for (const pg of P.pgates || []) { const tgt = G.pg && G.pg[pg.k] ? -(pg.hh + 0.1) : 0; pg.y += (tgt - pg.y) * 0.15; pg.g.position.y = pg.y; pg.g.visible = pg.y > -0.35; }   // 門板一沉下去就整個收起來（門板上的圓牌不會透出地面）
     if (P.lotus) { P.lotus.g.visible = !L.lotus.got; P.lotus.g.rotation.y = t * 0.6; P.lotus.g.position.y = -L.lotus.y - 0.75 + Math.sin(t * 2.2) * 0.05; }
     if (P.ladder) { const on = G.ladderOn; P.ladder.crates.forEach((m) => (m.visible = on)); P.ladder.ghosts.forEach((m) => (m.visible = !on)); P.ladder.roll.visible = !on; }
-    P.boulders.forEach((o, i) => { const b = L.boulders[i]; o.gg.position.set(b.x + b.w / 2, -b.y - b.h / 2, 0); if (o.rock) o.rock.rotation.z = -b.x / (b.w * 0.5); });
+    P.boulders.forEach((o, i) => { const b = L.boulders[i]; o.gg.position.set(b.x + b.w / 2, -b.y - b.h / 2, 0); if (o.rock) o.rock.rotation.z = -0.07 * Math.sin((b.x - b.x0) * Math.PI); });   // 12/31：推的時候前後晃，不整顆滾（滾的時候角會穿進地面和水溝壁）
     for (const pk of P.planks || []) { const on = L.plankOn && L.plankOn.has(pk.key), tg = on ? 1 : 0.06; pk.a += (tg - pk.a) * 0.2; pk.mats.forEach((m) => { m.opacity = pk.a; m.depthWrite = pk.a > 0.5; }); pk.g.visible = pk.a > 0.02; }
     for (const lf of P.lifts || []) { const f = lf.f; lf.g.position.set(f.x, -f.y, 0); for (const rp of lf.ropes) { const y0 = -f.y - 0.05, len = lf.topY - 0.3 - y0; rp.scale.y = Math.max(0.01, len); rp.position.set(f.x + rp.userData.sx, y0 + len / 2, lf.zr + 0.16); } }
     for (const fr of P.fires || []) { const k = 1 + Math.sin(t * 13) * 0.08 + Math.sin(t * 7.3) * 0.06; fr.fl.scale.set(1, k, 1); fr.fl2.scale.set(1, 2 - k, 1); }
@@ -957,7 +966,7 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
     else if (!G.doorOpen && L.doorX >= 0 && !(L.boat && L.boat.x < L.boat.x1) && !inView(L.doorX + 0.5, -Math.max(...L.doorRows))) edge(L.doorX + 0.5, -Math.max(...L.doorRows), '門在前面');
     const lp = G.lamp, r1 = L.doorX >= 0 ? Math.max(...L.doorRows) : 0;
     if (!G.doorOpen && L.doorX >= 0 && lp && lp.holder != null && !lp.gone && P_door()) { const [x, y] = toScreen(L.doorX + 0.5, -r1 - 1 + Math.min(2.3, built.props.door.dh) + 0.8, Z_FRONT); point(x, Math.max(fs * 2.6, y), '燈帶來這裡', '#e8a93a'); }
-    if (G.doorOpen && L.doorX >= 0) { const [x, y] = toScreen(L.doorX + 2, -r1 + 0.6, Z_FRONT); point(x, y, '大家都進來', '#3aa76d'); }
+    if (G.doorOpen && L.doorX >= 0) { const [x, y] = toScreen(L.doorX - 0.3, -r1 - 1 + built.props.door.dh + 0.7, 0); point(x, y, '大家都進來', '#3aa76d'); }   // 12/31：標在門洞上方（門洞朝走過來的方向）
     { const l = G.lamp, D = L.def; let k = 0; if (l && !l.gone && !L.solo) { if (l.holder != null && D.lampHand) k = l.handT / D.lampHand; else if (l.holder == null && l.taken && D.lampGround) k = l.groundT / D.lampGround; }   // 第三關：燈在手上（或地上）的時間，燈外面一圈，快熄時閃
       if (k > 0) { const lpos = built.props.lamp.position, [x, y] = toScreen(lpos.x, lpos.y + 0.15, lpos.z), r = u * 0.48, warn = k > 0.75;
         ov.lineWidth = Math.max(3, u * 0.08); ov.strokeStyle = 'rgba(40,30,20,0.35)'; ov.beginPath(); ov.arc(x, y, r, 0, 7); ov.stroke();
