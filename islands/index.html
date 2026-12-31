@@ -881,7 +881,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine" hidden></p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v261231.1</span>
+  <span class="ver">v261231.2</span>
   </div></div>
 </div>
 
@@ -12248,6 +12248,27 @@ const back = !!window.__acctHash;
 initAccount();
 if (back) setTimeout(() => { const b = document.getElementById('badgeBtn'); if (b) b.click(); }, 1500);
 addEventListener('pageshow', (e) => { if (e.persisted) $a('acctLogin').disabled = false; });
+</script>
+<!-- 點兩下不放大網頁（Steven 12/31）：iPhone 不理 user-scalable=no，只寫 touch-action 也不一定擋得住，所以再攔第二下。走走看由這一頁產生，一起有效。 -->
+<style>html, body, body * { touch-action: manipulation; } #panelBody > *, #panelBody .js-ui > *, #panelBody .js-ui > * > * { min-width: 0; }</style>
+<script>
+(() => {
+  // 0.35 秒內、同一個位置的第二下：擋掉瀏覽器的放大，自己補一次點擊，連點按鈕照樣有反應；滑動捲頁不算，輸入框不攔
+  let lt = -1e9, lx = 0, ly = 0, sx = 0, sy = 0, st = 0, twice = false;
+  const field = (e) => e.target && e.target.closest && e.target.closest('input, textarea, select, iframe, video, [contenteditable]');
+  document.addEventListener('touchstart', (e) => {
+    const t = e.changedTouches[0]; if (e.touches.length !== 1) { twice = false; lt = -1e9; return; }
+    sx = t.clientX; sy = t.clientY; st = e.timeStamp; twice = st - lt < 350 && Math.hypot(sx - lx, sy - ly) < 40 && !field(e);
+    if (twice && e.cancelable) e.preventDefault();
+  }, { passive: false, capture: true });
+  document.addEventListener('touchend', (e) => {
+    if (e.touches.length || !e.changedTouches.length) return;
+    const t = e.changedTouches[0], tapped = Math.hypot(t.clientX - sx, t.clientY - sy) < 10 && e.timeStamp - st < 500; lt = tapped ? e.timeStamp : -1e9; lx = t.clientX; ly = t.clientY;
+    if (!twice) return; twice = false; if (e.cancelable) e.preventDefault(); if (!tapped) return;
+    const b = e.target && e.target.closest && !e.target.closest('#walkUI button') && e.target.closest('button, a, label, summary, [role=button]'); if (b && !b.disabled) b.click();
+  }, { passive: false, capture: true });
+  for (const ev of ['gesturestart', 'gesturechange', 'dblclick']) document.addEventListener(ev, (e) => { if (!field(e)) e.preventDefault(); }, { passive: false });
+})();
 </script>
 </body>
 </html>

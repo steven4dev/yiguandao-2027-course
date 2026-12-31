@@ -40,7 +40,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500;700&display=swap">
 <!-- 真心話冒險島天燈上的手寫字（改作自辰宇落雁體，OFL 1.1）：切成兩百小塊，只會下載天燈上用得到的字 -->
 <link rel="stylesheet" href="fonts/truth-hand/truth-hand.css">
-<link rel="stylesheet" href="walk/walk.css?v=v261231.2">
+<link rel="stylesheet" href="walk/walk.css?v=v261231.3">
 <style>
   /* 版面：全螢幕 3D 群島，左上品牌、右側（手機為底部）資訊卡、底部時光捲軸 */
   :root {
@@ -883,7 +883,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine" hidden></p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v261231.1</span>
+  <span class="ver">v261231.2</span>
   </div></div>
 </div>
 
@@ -1080,7 +1080,7 @@ import { HorizontalTiltShiftShader } from 'three/addons/shaders/HorizontalTiltSh
 import { VerticalTiltShiftShader } from 'three/addons/shaders/VerticalTiltShiftShader.js';
 import { templeKit } from './temple-kit.js';
 import { makeDragon } from './dragon.js';
-import { createWalk } from './walk/walk.js?v=v261231.2';
+import { createWalk } from './walk/walk.js?v=v261231.3';
 var WALK = null;
 import { landingPlan, buildLanding, landingMats, RAFT_HALF } from './landing.js?v=2';
 // 濟世靈山島的 108 支籤詩放在獨立檔案，審稿改字只要換這個檔案
@@ -11698,6 +11698,25 @@ WALK = createWalk({
   THREE, scene, camera, renderer, composer, controls, islands, mesh, lam, canvasTex, figure, legGeo, qianMat, kunMat, hexEdge, raft, addObst, bubble, sun, water, waterShadow, soilMat, soilDarkMat, grassSideMat,
   TEMPLE, dockIsl, gateIsl, fcIsl, ROUTE_DIR, VNORMAL, VDIR, VL, DECK_Y, SND, audioInit, resumeAudio, noiseHit, ping, panTo, syncSound, mergeGeometries, reduceMotion, MOBILE, hits: [cadreHit, visitorHit],
   bridges: SPANS, FOV0, NEAR0, islandsNight: () => nightT, islandsWarm: () => warmT, islandsAM: () => skyAM, busy: () => !!(fcT && fcT.busy) || !!tween, stopTween: () => { tween = null; }, fcEnter: (h) => fcEnter(h), fcT: () => fcT, statues: () => FC_STATUES,
+  // 島上的互動：跟正式頁同一張資訊卡、同一套點擊的東西
+  card: {
+    el: panel, open: (key, sel) => { const k = key === 'gate' ? 'g3' : key; select(k, sel || k); tween = null; }, close: () => setUI({ panel: 'closed' }), shown: () => panelMode !== 'closed', kind: (key) => islands[key] && islands[key].kind,
+    mv: () => { stMV.want = true; select('stage'); tween = null; }, truth: () => { tvPlay(); tween = null; }, write: () => openTruthWrite(), bottle: () => { select('bottle', bottles.length ? 'b:' + Math.floor(Math.random() * bottles.length) : 'bottle'); tween = null; },
+    playing: () => { const f = document.getElementById('stFrame'); return !!(f && f.firstElementChild); }, stop: () => { const f = document.getElementById('stFrame'); if (f) f.innerHTML = ''; stMV.frame = stMV.playing = false; stMV.time = null; },   // MV 播著時關掉卡片會繼續唱，電視牆跟著跳；離開舞台島就停
+    signup: SIGNUP_URL,
+    // 這個人偶是誰：回傳 [哪座島的卡, 哪個人]
+    who: (u) => u.slot != null ? [u.at || SLOTS[u.slot].key, 'm:' + u.slot] : u.person != null && u.person >= 0 && realPeople[u.person] ? [homeOf(realPeople[u.person]), 'p:' + u.person] : u.teacher != null && TEACHERS[u.teacher] ? [TEACHERS[u.teacher].key, 't:' + u.teacher] : u.master != null ? ['temple', 'd:' + u.master] : null,
+    // 點畫面點到什麼；here＝人偶站的那座島，別座島不算
+    hit: (x, y, here) => {
+      ndc.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); const on = (L) => ray.intersectObjects(L, false)[0];
+      if (here === 'stage' && on(stageHit)) return { t: 'mv' }; if (here === 'truth' && on(truthHit)) return { t: 'truth' }; if (here === 'truth' && on(megaHit)) return { t: 'write' };
+      if (here === 'bottle') { const b = on(bottleHit); if (b) return { t: 'card', key: 'bottle', sel: b.object.userData.bottle >= 0 ? 'b:' + b.object.userData.bottle : 'bottle' }; }
+      const mb = on(mapBoardHit); if (mb && mb.distance < 25) return { t: 'map' };
+      const g = islands[here === 'gate' ? 'g3' : here], h = g && ray.intersectObject(g.group, true).find((q) => q.object.visible && !q.object.isPoints && !q.object.isSprite); if (!h) return null;
+      for (let f = h.object; f; f = f.parent) if (f.userData && (f.userData.slot != null || f.userData.person != null || f.userData.teacher != null || f.userData.master != null)) return { t: 'who', u: f.userData, o: f };
+      return h.object.isInstancedMesh || h.point.y < 0.3 ? null : { t: 'isle' };
+    },
+  },
 });
 tick();
 
@@ -12248,6 +12267,27 @@ const back = !!window.__acctHash;
 initAccount();
 if (back) setTimeout(() => { const b = document.getElementById('badgeBtn'); if (b) b.click(); }, 1500);
 addEventListener('pageshow', (e) => { if (e.persisted) $a('acctLogin').disabled = false; });
+</script>
+<!-- 點兩下不放大網頁（Steven 12/31）：iPhone 不理 user-scalable=no，只寫 touch-action 也不一定擋得住，所以再攔第二下。走走看由這一頁產生，一起有效。 -->
+<style>html, body, body * { touch-action: manipulation; } #panelBody > *, #panelBody .js-ui > *, #panelBody .js-ui > * > * { min-width: 0; }</style>
+<script>
+(() => {
+  // 0.35 秒內、同一個位置的第二下：擋掉瀏覽器的放大，自己補一次點擊，連點按鈕照樣有反應；滑動捲頁不算，輸入框不攔
+  let lt = -1e9, lx = 0, ly = 0, sx = 0, sy = 0, st = 0, twice = false;
+  const field = (e) => e.target && e.target.closest && e.target.closest('input, textarea, select, iframe, video, [contenteditable]');
+  document.addEventListener('touchstart', (e) => {
+    const t = e.changedTouches[0]; if (e.touches.length !== 1) { twice = false; lt = -1e9; return; }
+    sx = t.clientX; sy = t.clientY; st = e.timeStamp; twice = st - lt < 350 && Math.hypot(sx - lx, sy - ly) < 40 && !field(e);
+    if (twice && e.cancelable) e.preventDefault();
+  }, { passive: false, capture: true });
+  document.addEventListener('touchend', (e) => {
+    if (e.touches.length || !e.changedTouches.length) return;
+    const t = e.changedTouches[0], tapped = Math.hypot(t.clientX - sx, t.clientY - sy) < 10 && e.timeStamp - st < 500; lt = tapped ? e.timeStamp : -1e9; lx = t.clientX; ly = t.clientY;
+    if (!twice) return; twice = false; if (e.cancelable) e.preventDefault(); if (!tapped) return;
+    const b = e.target && e.target.closest && !e.target.closest('#walkUI button') && e.target.closest('button, a, label, summary, [role=button]'); if (b && !b.disabled) b.click();
+  }, { passive: false, capture: true });
+  for (const ev of ['gesturestart', 'gesturechange', 'dblclick']) document.addEventListener(ev, (e) => { if (!field(e)) e.preventDefault(); }, { passive: false });
+})();
 </script>
 </body>
 </html>

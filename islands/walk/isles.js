@@ -11,6 +11,25 @@ export const MENU = [
 export const NAMES = Object.fromEntries(MENU.flatMap(([, L]) => L.map(([k, n]) => [k, n + '島'])));
 Object.assign(NAMES, { truth: '真心話冒險島' });
 
+/* 每座島的主鍵：圖示、字（四個字以內）、按了做什麼（'card'＝打開這座島的資訊卡，其他是 K.card 裡的名字） */
+const ACT = { stage: ['▶️', '看 MV', 'mv'], truth: ['🎤', '聽心聲', 'truth'], bottle: ['🍾', '撿瓶子', 'bottle'], fuchen: ['🪶', '玩遊戲'], touhu: ['🏺', '玩投壺'], xinmo: ['⚔️', '玩遊戲'], xuanguan: ['⛩️', '玩遊戲'], omg: ['🎉', '玩遊戲'], chef: ['🍳', '玩遊戲'], jishi: ['🎋', '抽籤'], puti: ['🪷', '吹雲霧'],
+  temple: ['⛩️', '看道院'], dock: ['🛶', '看渡口'], gate: ['🎊', '看介紹'], hope: ['🍎', '祈福樹'], yoga: ['🧘', '看瑜伽'], zhongyi: ['🏮', '看晚會'], newisle: ['🏛️', '看道院'] };
+export const ACTS = (key, kind) => { const [a, b, f = 'card'] = ACT[key] || (kind === 'course' ? ['📖', '看課程'] : kind === 'pm' ? ['🌤️', '看活動'] : kind === 'cadre' ? ['🙋', '看幹部'] : ['📍', '看介紹']); return [a, b, f]; };
+
+/* 選島地圖的圖示：每座島從斜上方拍的樣子拼成一張圖（walk/tests/thumbs.mjs 產生），順序照 keys */
+export const THUMBS = { src: 'walk/isles.webp?v=1', cols: 8, rows: 5, keys: MENU.flatMap(([, L]) => L.map(([k]) => k)) };
+/* 把島排開：手機畫面上照真的位置畫，島會擠在一起點不到。這裡切成蜂巢一樣錯開的格子，每座島放進離自己方位最近的格子，
+   左右前後的關係大致不變，每一座都有夠大的地方可以點。回傳每座島的中心和一格的大小。 */
+export function layout(pts, W, H) {
+  const n = pts.length; let best = null;
+  for (let c = 4; c <= 14; c++) { const r = Math.ceil(n / c), w = W / (c + 0.5), h = H / r, q = Math.min(w / 58, h / 70); if (!best || q > best.q) best = { q, c, r, w, h }; }
+  const { c, r, w, h } = best, cells = []; for (let j = 0; j < r; j++) for (let i = 0; i < c; i++) cells.push([w * (i + 0.5 + (j % 2) * 0.5), h * (j + 0.5)]);
+  const rank = (d) => { const o = pts.map((p, i) => [p[d], i]).sort((a, b) => a[0] - b[0]), a = []; o.forEach(([, i], k) => { a[i] = (k + 0.5) / n; }); return a; }, rx = rank(0), ry = rank(1), lo = (d) => Math.min(...pts.map((p) => p[d])), hi = (d) => Math.max(...pts.map((p) => p[d])), x0 = lo(0), x1 = hi(0), y0 = lo(1), y1 = hi(1);
+  const want = pts.map((p, i) => [W * (0.55 * rx[i] + 0.45 * (p[0] - x0) / (x1 - x0)), H * (0.55 * ry[i] + 0.45 * (p[1] - y0) / (y1 - y0))]), slot = cells.map((_, i) => (i < n ? i : -1)), cost = (i, k) => (i < 0 ? 0 : (want[i][0] - cells[k][0]) ** 2 + ((want[i][1] - cells[k][1]) * W / H) ** 2);
+  for (let go = true, z = 0; go && z < 60; z++) { go = false; for (let a = 0; a < slot.length; a++) for (let b = a + 1; b < slot.length; b++) if (cost(slot[a], b) + cost(slot[b], a) < cost(slot[a], a) + cost(slot[b], b) - 0.01) { [slot[a], slot[b]] = [slot[b], slot[a]]; go = true; } }
+  const at = []; slot.forEach((i, k) => { if (i >= 0) at[i] = cells[k]; }); return { at, w, h };
+}
+
 /* 沒有棧橋的島：給一組跟棧橋一樣的欄位，讓走路的程式不用分兩套（棧橋那幾段放到無限遠，永遠走不到） */
 export function inland(THREE, isl) {
   const V3 = THREE.Vector3, F = 1e6;
