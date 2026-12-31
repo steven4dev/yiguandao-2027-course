@@ -1,4 +1,4 @@
-import { el, nb, pic, isle, page, go, folio } from './kit.js?v=v261231.5';
+import { el, nb, pic, isle, page, go, folio } from './kit.js?v=v261231.6';
 const big = (k, name, tag, lead, list, href, btn) => `<section class="isle"><figure>${isle(k, name, 564, '100vw')}</figure><div class="txt"><p class="where">${tag}</p><h2>${name}</h2><p class="lead">${nb(lead)}</p><ul class="dl">${list.map(([b, s]) => `<li><b>${b}</b>${s}</li>`).join('')}</ul>${href ? `<a class="more" href="${href}">${btn}</a>` : ''}</div></section>`;
 const DUTY = [['g1', '班務島', '統籌全年班務，串聯各組，主持課程', '班旗指揮台'], ['g2', '人事島', '報名收件、簽到請假、全勤和結業名單', '大印章名冊'], ['g3', '迎賓島', '迎賓接待、引導入座，邀約和感謝講師', '迎賓牌樓'], ['g4', '學術島', '年度主題、課綱規劃，整理課後心得', '圖書館'], ['g5', '輔導島', '陪伴新學員，關心缺席或心情低落的人', '燈塔'], ['g6', '總務島', '場地和音響，早午餐、午餐，帳務和物資', '倉庫和大工具箱'], ['g7', '影音島', '拍照、攝影、投影，製作花絮和回顧影片', '三腳架和單眼相機'], ['g8', '活動島', '迎新、戶外和結班聯誼，破冰和遊戲', '大帳篷']];
 const cadre = (list) => `<ol class="duty">${list.map(([k, n, d, w]) => `<li>${isle(k, n, 250, '92vw')}<h3>${n}</h3><p>${d}</p><small>島上的標誌：${w}</small></li>`).join('')}</ol>`;
