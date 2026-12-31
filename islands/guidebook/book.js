@@ -1,17 +1,21 @@
 import { WEPS, MOBS, ULTS } from './data.js?v=1';
-import { AREAS, WIDE, TALL } from './map-data.js?v=1';
-const VER = 'v261231.1', LAST = 3, $ = (id) => document.getElementById(id), tpl = (id) => $(id).content.firstElementChild.cloneNode(true);
+import { AREAS, WIDE, TALL } from './map-data.js?v=2';
+const VER = 'v261231.2', LAST = 3, $ = (id) => document.getElementById(id), tpl = (id) => $(id).content.firstElementChild.cloneNode(true);
 const FOLIO = ['', '02－03', '04', '05'], HASH = ['', 'map', 'xinmo', 'guide'];
 const strip = $('strip'), book = $('book'), spread = $('spread'), calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+// 島名不壓在書縫上：這幾座剛好在正中間，名牌往旁邊挪一點
+const NUDGE = { temple: 3.4, dock: 2.6, truth: -2.2, c5: .7, c9: .8, gate: -.6 };
 
 /* ── 內容 ── */
 function cover() { const p = tpl('t-cover'); p.querySelector('.ver').textContent = VER; return p; }
 function map(tall) {
   const p = tpl('t-map'), P = tall ? TALL : WIDE, pins = p.querySelector('.pins'), legend = p.querySelector('.legend'); let n = 0;
+  const im = p.querySelector('.aerial'); im.dataset.w = 1240; if (tall) { im.sizes = 'min(112vw, 83vh)'; im.srcset = 'img/map-tall-1320.webp 1320w, img/map-tall-1906.webp 1906w'; } else { im.sizes = '1240px'; im.srcset = 'img/map-wide-1240.webp 1240w, img/map-wide-2480.webp 2480w, img/map-wide-4400.webp 4400w'; }
   for (const [title, color, list] of AREAS) {
     const h = document.createElement('h3'), idx = document.createElement('div'); h.textContent = `${title} ${list.length} 座`; h.style.setProperty('--c', color); idx.className = title === '外海' ? 'idx wide' : 'idx'; idx.style.setProperty('--c', color); legend.append(h, idx);
     for (const [k, name] of list) {
-      n++; const go = k === 'xinmo', b = document.createElement('button'), [x, y] = P[k]; b.className = go ? 'pin go' : 'pin'; b.style.cssText = `left:${x}%;top:${y}%;--c:${color}`; b.dataset.isle = k; b.dataset.name = name;
+      n++; const go = k === 'xinmo', b = document.createElement('button'), [x, y] = [P[k][0] + (tall ? 0 : NUDGE[k] || 0), P[k][1]]; b.className = go ? 'pin go' : 'pin'; b.style.cssText = `left:${x}%;top:${y}%;--c:${color}`; b.dataset.isle = k; b.dataset.name = name;
       b.innerHTML = go ? `${name}<small>P.04</small>` : tall ? n : name; b.setAttribute('aria-label', go ? `${name}，翻到第 4 頁` : `${name}，整本再收錄`); if (go) b.dataset.page = 2; pins.append(b);
       if (tall) { const t = document.createElement('button'); t.innerHTML = `<i>${n}</i>${name.replace('真心話冒險島', '真心話島')}`; t.dataset.isle = k; t.dataset.name = name; if (go) { t.className = 'go'; t.dataset.page = 2; t.insertAdjacentHTML('beforeend', ' <small>P.04</small>'); } idx.append(t); }
     }
@@ -39,10 +43,10 @@ function build() {
     mode = want; document.body.classList.toggle('book', mode === 'book'); book.hidden = mode !== 'book'; strip.hidden = mode === 'book'; strip.replaceChildren(); spread.replaceChildren(); leaves = [];
     if (mode === 'strip') strip.append(cover(), map(true), left(), right());
     else {
-      leaves = [['cv', cover(), map()], ['', map(), left()], ['', right(), null]].map(([c, a, b]) => { const l = document.createElement('div'); l.className = 'leaf'; l.append(face(c, a)); if (b) l.append(face('back', b)); spread.append(l); return l; });
+      leaves = [['cv', cover(), map()], ['', map(), left()], ['', right(), null]].map(([c, a, b]) => { const l = document.createElement('div'); l.className = 'leaf'; l.append(face(c, a)); if (b) l.append(face('back', b)); spread.append(l); return l; }); const s = document.createElement('div'); s.id = 'shade'; spread.prepend(s);
     }
   }
-  if (mode === 'book') { book.style.zoom = scaleOf(); }   // 用 zoom 不用 scale，字才不會糊
+  if (mode === 'book') { const k = scaleOf(); book.style.zoom = k; book.querySelectorAll('img[data-w]').forEach((i) => { i.sizes = Math.ceil(i.dataset.w * k) + 'px'; }); }   // 用 zoom 不用 scale，字才不會糊；圖照放大後的寬度挑大小
   document.body.classList.add('still'); show(page, true); requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.remove('still')));
 }
 function paint() {
@@ -55,7 +59,7 @@ function show(p, now) {
   page = Math.max(0, Math.min(LAST, p));
   if (mode === 'strip') { const x = page * strip.clientWidth; now ? (strip.style.scrollSnapType = 'none', strip.scrollTo({ left: x, behavior: 'instant' }), requestAnimationFrame(() => { strip.style.scrollSnapType = ''; })) : strip.scrollTo({ left: x, behavior: calm.matches ? 'instant' : 'smooth' }); }
   else {
-    const was = view; view = viewOf(page); spread.style.transform = `translateX(${view ? 0 : -25}%)`;
+    const was = view; view = viewOf(page); spread.style.transform = `translateX(${view ? 0 : -25}%)`; $('shade').style.inset = view ? '0' : '0 0 0 50%';
     const order = () => leaves.forEach((l, i) => { l.style.zIndex = i < view ? i + 1 : 10 - i; });
     // 翻的那幾張先疊到最上面，翻完再照順序放回去
     leaves.forEach((l, i) => { const on = i < view; if (on !== l.classList.contains('on')) l.style.zIndex = on ? 30 - i : 20 + i; l.classList.toggle('on', on); });
