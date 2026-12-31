@@ -1,6 +1,6 @@
-import { el, nb, pic, isle, page, pageNo, go, tips } from './kit.js?v=v261231.8';
+import { el, nb, pic, isle, page, pageNo, go, tips } from './kit.js?v=v261231.9';
 import { AREAS, WIDE, TALL } from '../map-data.js?v=2';
-import { cover } from './cover.js?v=v261231.8';
+import { cover } from './cover.js?v=v261231.9';
 /* 島名不壓在書縫上：這幾座剛好在正中間，名牌往旁邊挪一點 */
 const NUDGE = { temple: 3.4, dock: 2.6, truth: -2.2, c5: .7, c9: .8, gate: -.6, p8: -1.1, chef: 1.2 };
 /* 每座島翻到哪一頁 */
@@ -27,7 +27,7 @@ function map(o) {
   for (const [title, color, list] of AREAS) {
     const h = document.createElement('h3'), idx = document.createElement('div'); h.textContent = `${title} ${list.length} 座`; h.style.setProperty('--c', color); idx.className = title === '外海' ? 'idx wide' : 'idx'; idx.style.setProperty('--c', color); legend.append(h, idx);
     for (const [k, name] of list) {
-      n++; const hit = star.includes(k), to = hit ? k : WHERE[k], b = document.createElement('button'), x = P[k][0] + (tall ? (k === 'chef' ? 1.4 : 0) : NUDGE[k] || 0); b.className = hit ? 'pin go' : 'pin'; b.style.cssText = `left:${x}%;top:${P[k][1]}%;--c:${color}`; b.dataset.page = to; b.dataset.isle = k;
+      n++; const hit = star.includes(k), to = hit ? k : WHERE[k], b = document.createElement('button'), x = P[k][0] + ((tall ? { chef: 1.4, p4: -1.3, p6: 1.2, bottle: 1.4 } : NUDGE)[k] || 0); b.className = hit ? 'pin go' : 'pin'; b.style.cssText = `left:${x}%;top:${P[k][1]}%;--c:${color}`; b.dataset.page = to; b.dataset.isle = k;
       b.textContent = tall ? n : name; b.setAttribute('aria-label', `${name}，翻到第 ${pageNo(o, to)} 頁`); pins.append(b);
       if (tall) { const t = document.createElement('button'); t.innerHTML = `<i>${n}</i>${name.replace('真心話冒險島', '真心話島')}`; t.dataset.page = to; if (hit) t.className = 'go'; idx.append(t); }
     }

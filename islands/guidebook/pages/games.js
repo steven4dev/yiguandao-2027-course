@@ -1,5 +1,5 @@
 /* 八座遊戲島：規則和數值都對過各遊戲的程式（2026/12/31 的版本） */
-import { nb, pic, gameL, gameR, tips } from './kit.js?v=v261231.8';
+import { nb, pic, gameL, gameR, tips } from './kit.js?v=v261231.9';
 import { WEPS, MOBS, ULTS } from '../data.js?v=2';
 const rows = (cls, list) => `<ol class="rows ${cls}">${list.map((r) => `<li${r.c ? ` style="--c:${r.c}"` : ''}>${r.h || `<b>${r.b}</b>${nb(r.t)}`}</li>`).join('')}</ol>`;
 const list = (s) => s.split('、').map((x, i, a) => `<span class="nb">${x}${i < a.length - 1 ? '、' : ''}</span>`).join('');
@@ -16,12 +16,12 @@ const xinmoR = `<section><h3>八德進化表</h3><p class="hint">武器練到 5 
 
 /* ── 拂塵淨心島 ── */
 const FAM = [['色', '愛比較', '○', '圓', '本自圓滿，不必比較', '#d3a6e3'], ['聲', '愛批評', 'S', 'S 字', '迴轉語氣，以柔化剛', '#f2b47c'], ['香', '被誘惑', '↓', '劈', '當下斬斷誘惑', '#b9bdf0'], ['味', '貪口腹', 'V', 'V 字', '知足打勾：夠了', '#cfe28c'], ['觸', '貪安逸', '↑', '挑', '振作起身', '#a2cdea'], ['法', '胡思亂想', 'α', '阿法', '回到初心', '#93dccb']];
-const fuchen = { key: 'fuchen', name: '拂塵淨心島', where: '外海 體感遊戲', motto: '大揮一拂，淨化六塵', heroAlt: '拂塵試煉的實際畫面', shotAlt: '手機直拿的拂塵試煉畫面',
-  dots: [], lead: '手機就是你的拂塵柄。|看清符印，聽到「揮！」，|整隻手臂揮出去。', keys: [['直立握著', '整隻手臂揮，|別只擺手腕'], ['聽聲音', '「叮」一聲再看招式'], ['不方便揮', '改用手指在畫面上畫'], ['握緊手機', '周圍留 1.5 公尺']],
+const fuchen = { key: 'fuchen', hero: 'fuchen-b', name: '拂塵淨心島', where: '外海 體感遊戲', motto: '大揮一拂，淨化六塵', heroAlt: '拂塵試煉的實際畫面', shotAlt: '手機直拿的拂塵試煉畫面',
+  dots: [], lead: '手機就是你的拂塵柄。|看清符印，|聽到「揮！」，|整隻手臂揮出去。', keys: [['直立握著', '整隻手臂揮，|別只擺手腕'], ['聽聲音', '「叮」一聲再看招式'], ['不方便揮', '改用手指在畫面上畫'], ['握緊手機', '周圍留 1.5 公尺']],
   stars: 3, why: '入門會倒數、帶你畫一遍。|修行不倒數，精進提示會淡掉。', href: '../fuchen-game/', bandT: '一場試煉怎麼走',
   band: rows('flow', [{ b: '舉拂定心', t: '舉在胸前，|靜止 2 秒' }, { b: '塵精', t: '一揮就淨化' }, { b: '塵妖、塵魔', t: '要兩連擊' }, { b: '無明塵王', t: '連拂幾招，|最後用圓收服' }]) };
 const fuchenR = `<section><h3>六塵弱點表</h3><p class="hint">${nb('六塵是色、聲、香、味、觸、法。|畫對符印，塵靈就化成蓮花。')}</p>${rows('fam', FAM.map(([z, m, g, n, w, c]) => ({ c, h: `<span class="z">${z}</span><span><b>${m}</b></span><span class="gl-y">${g}</span><span><b>${n}</b><small>${w}</small></span>` })))}</section>
-  <section class="two"><figure>${pic('x-fuchen', [600, 1200], 270, '92vw', '淨心錄：收服過的塵靈')}</figure><div><h3>淨心錄</h3><p>${nb('收服過的塵靈會收進來，|還沒遇到的只看得到剪影。|三十多隻，每一隻都有|一句提醒自己的話。')}</p><h3>三種難度</h3><ul class="dl"><li><b>入門</b>心燈 3 盞，先倒數三拍再揮</li><li><b>修行</b>心燈 3 盞，不倒數，留提示軌跡</li><li><b>精進</b>心燈 2 盞，軌跡會漸漸淡掉</li></ul></div></section>
+  <section class="two"><figure>${pic('x-dust', [600, 1200], 420, '92vw', '淨心錄：收服過的塵靈')}</figure><div><h3>淨心錄</h3><p>${nb('收服過的塵靈會收進來，|還沒遇到的只看得到剪影。|三十多隻，|每一隻都有一句|提醒自己的話。')}</p><h3>三種難度</h3><ul class="dl"><li><b>入門</b>心燈 3 盞，先倒數三拍再揮</li><li><b>修行</b>心燈 3 盞，不倒數，留提示軌跡</li><li><b>精進</b>心燈 2 盞，軌跡會漸漸淡掉</li></ul></div></section>
   ${tips([['先開聲音', '揮的時候|不用看螢幕，|聽「揮！」就好。|iPhone 記得|關掉靜音鍵。'], ['畫慢一點沒關係', '綠色小圓點|是起筆，|金光會先帶你|畫一遍。'], ['找人一起', '一對一或|二對二，|也能投到|大螢幕上看。']])}`;
 
 /* ── 投壺島 ── */
