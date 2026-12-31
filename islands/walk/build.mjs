@@ -37,12 +37,34 @@ patch('迎賓拉炮', 'if (raftPrevC < DWELL + LEG && c >= DWELL + LEG) {', 'if 
 patch('歡迎卡', 'if (!seenHowto && !location.hash) setTimeout(showHowto, 900);', '');
 patch('跳島', "openFromHash();\naddEventListener('hashchange', openFromHash);", '');
 // 每一幀：俯瞰的鏡頭算完之後換成跟拍；直接畫到畫面上（不經過移軸），邊緣比較平滑也比較省
+patch('寫字的表單', "const writeEl = $('write'),", "const FORMS = [...document.querySelectorAll('.write')], writeEl = $('write'),");
+patch('送出後的提示', "tip.textContent = msg; tip.classList.add('on');", "tip.textContent = msg; tip.classList.add('on', 'say');");
 patch('每一幀', '  composer.render();\n  placeTags();', '  if (WALK && WALK.frame(dt, t)) WALK.render(); else { composer.render(); placeTags(); }');
 patch('開場', '\ntick();\n', `
 WALK = createWalk({
   THREE, scene, camera, renderer, composer, controls, islands, mesh, lam, canvasTex, figure, legGeo, qianMat, kunMat, hexEdge, raft, addObst, bubble, sun, water, waterShadow, soilMat, soilDarkMat, grassSideMat,
   TEMPLE, dockIsl, gateIsl, fcIsl, ROUTE_DIR, VNORMAL, VDIR, VL, DECK_Y, SND, audioInit, resumeAudio, noiseHit, ping, panTo, syncSound, mergeGeometries, reduceMotion, MOBILE, hits: [cadreHit, visitorHit],
   bridges: SPANS, FOV0, NEAR0, islandsNight: () => nightT, islandsWarm: () => warmT, islandsAM: () => skyAM, busy: () => !!(fcT && fcT.busy) || !!tween, stopTween: () => { tween = null; }, fcEnter: (h) => fcEnter(h), fcT: () => fcT, statues: () => FC_STATUES,
+  // 島上的互動：跟正式頁同一張資訊卡、同一套點擊的東西
+  card: {
+    el: panel, open: (key, sel) => { const k = key === 'gate' ? 'g3' : key; select(k, sel || k); tween = null; }, close: () => setUI({ panel: 'closed' }), shown: () => { if (panelMode === 'mini') setUI({ panel: 'closed' }); return panelMode !== 'closed'; }, kind: (key) => islands[key] && islands[key].kind,
+    mv: () => { stMV.want = true; select('stage'); tween = null; }, truth: () => { tvPlay(); tween = null; }, write: () => openTruthWrite(), letter: () => openWrite(), wish: () => openWrite(true),
+    playing: () => { const f = document.getElementById('stFrame'); return !!(f && f.firstElementChild); }, stop: () => { const f = document.getElementById('stFrame'); if (f) f.innerHTML = ''; stMV.frame = stMV.playing = false; stMV.time = null; },   // MV 播著時關掉卡片會繼續唱，電視牆跟著跳；離開舞台島就停
+    writing: () => FORMS.some((f) => !f.hidden), signup: SIGNUP_URL,
+    // 這個人偶是誰：回傳 [哪座島的卡, 哪個人]
+    who: (u) => u.slot != null ? [u.at || SLOTS[u.slot].key, 'm:' + u.slot] : u.person != null && u.person >= 0 && realPeople[u.person] ? [homeOf(realPeople[u.person]), 'p:' + u.person] : u.teacher != null && TEACHERS[u.teacher] ? [TEACHERS[u.teacher].key, 't:' + u.teacher] : u.master != null ? ['temple', 'd:' + u.master] : null,
+    // 點畫面點到什麼；here＝人偶站的那座島，別座島不算
+    hit: (x, y, here) => {
+      ndc.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); const on = (L) => ray.intersectObjects(L, false)[0];
+      if (here === 'stage' && on(stageHit)) return { t: 'mv' }; if (here === 'truth' && on(truthHit)) return { t: 'truth' }; if (here === 'truth' && on(megaHit)) return { t: 'write' };
+      if (here === 'zhongyi' && on(partyHit)) return { t: 'isle' };
+      if (here === 'bottle') { for (const q of bottleIsl.signs) { const p = q.getWorldPosition(new THREE.Vector3()); if (ray.ray.distanceToPoint(p) < 0.75 && ray.ray.origin.distanceTo(p) < 25) return { t: 'letter' }; } const b = on(bottleHit); if (b) return { t: 'card', key: 'bottle', sel: b.object.userData.bottle >= 0 ? 'b:' + b.object.userData.bottle : 'bottle' }; }
+      const mb = on(mapBoardHit); if (mb && mb.distance < 25) return { t: 'map' };
+      const g = islands[here === 'gate' ? 'g3' : here], h = g && ray.intersectObject(g.group, true).find((q) => q.object.visible && !q.object.isPoints && !q.object.isSprite); if (!h) return null;
+      for (let f = h.object; f; f = f.parent) if (f.userData && (f.userData.slot != null || f.userData.person != null || f.userData.teacher != null || f.userData.master != null)) return { t: 'who', u: f.userData, o: f };
+      return h.object.isInstancedMesh || h.point.y < 0.3 ? null : { t: 'isle' };
+    },
+  },
 });
 tick();
 `);

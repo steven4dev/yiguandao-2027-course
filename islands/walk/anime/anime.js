@@ -4,11 +4,11 @@
            live() 在 createWalk 之後種草、換岸邊的石頭和天空，並依距離和順暢度自動減量。
    畫法：每種表面自己畫「亮面」和「暗面」兩套顏色（亮面暖、暗面冷），太陽照到多少決定用哪一套；葉子的受光看整團樹冠的方向，不看單片葉子。
    座標：拂塵淨心島用 mark（岩石堆那一組）的區域座標，+z 朝棧橋；另外兩座用島自己的區域座標，棧橋口、橋口、建築在哪裡都是現場量的，不寫死。 */
-export const VER = 'v261231.2';
+export const VER = 'v261231.4';
 
 // 換成動畫風的島（拂塵淨心島另外手工做，不在這裡）；一批一批加
-import { createHouses } from './houses.js?v=v261231.2';
-import { createProps } from './props.js?v=v261231.2';
+import { createHouses } from './houses.js?v=v261231.4';
+import { createProps } from './props.js?v=v261231.4';
 export const LIST = ['dock', 'gate'];
 // 還走不上去的島：只換自然景物，樹和草用減量的版本；一座一座慢慢鋪，不會卡住畫面
 export const FAR = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8', 'c9', 'p2', 'p4', 'p6', 'p8', 'g1', 'g2', 'g4', 'g5', 'g6', 'g7', 'g8', 'hope', 'yoga', 'chef', 'temple', 'newisle', 'zhongyi', 'truth', 'jishi', 'puti', 'stage', 'touhu', 'xuanguan', 'xinmo', 'bottle'];

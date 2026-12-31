@@ -1,10 +1,10 @@
 /* 沉浸式參觀（打樣）：從渡口島搭竹筏出發，上岸用自己的小人偶走路，走到機關前進遊戲，玩完回到原來站的地方。
    只在 walk/index.html（由 build.mjs 從正式版產生）裡執行；正式的俯瞰版完全沒有載入這個檔案。
    座標：島的 group 只有平移、沒有旋轉，所以這裡一律用世界座標；島面 y=0、海面 y=-3.4。 */
-import { landingMats, DECK_HW, DECK_TOP, STAIR_LEN, FLOAT_TOP, FLOAT_HW, RAFT_HALF } from '../landing.js?v=2';   // 棧橋、階梯、浮台：跟群島正式頁同一份
-import { MENU, NAMES as ALL_NAMES, inland, makeBridges, RAIL, makeCloud, CLOUD_TOP } from './isles.js?v=v261231.2';
+import { landingMats, DECK_HW, DECK_TOP, STAIR_LEN, FLOAT_TOP, FLOAT_HW, RAFT_HALF } from '../landing.js?v=3';   // 棧橋、階梯、浮台：跟群島正式頁同一份
+import { MENU, NAMES as ALL_NAMES, inland, makeBridges, RAIL, makeCloud, CLOUD_TOP, ACTS, layout, THUMBS } from './isles.js?v=v261231.4';
 
-export const VER = 'v261231.2';
+export const VER = 'v261231.4';
 
 const SEA_Y = -3.4, PLAYER_S = 1.4, PLAYER_R = 0.47, PLAYER_H = 1.35;
 const RAFT_TOP = 0.21;                                      // 筏面高
@@ -321,7 +321,7 @@ export function createWalk(K) {
     raft.position.y = -3.22 + Math.sin(t * 1.3) * 0.05;
     raft.rotation.y = R.yaw; raft.rotation.z = Math.sin(t * 0.9) * 0.02; raft.rotation.x = 0;
     raft.userData.flag.rotation.y = Math.sin(t * 3) * 0.25;
-    const row = R.sail ? 1 : 0.15; raft.userData.pole.rotation.x = 0.5 + Math.sin(t * 1.6) * 0.25 * row;
+    if (raft.userData.punt(t, R.sail ? (R.fast ? 1.6 : 1) : 0) && R.sail && P.on === 'raft') snd('paddle');
     return true;
   }
   /* ================= 流程：上船 → 航行 → 靠岸 → 上岸 → 機關 ================= */
@@ -339,7 +339,7 @@ export function createWalk(K) {
     P.auto = { pts: [s.at(s.u3 - 0.75, 0), s.at(s.u2 + 0.3, 0)], done: () => { P.on = 'isle'; S.mode = 'walk'; P.land = clockT; C.settle = 1.2; save(); ui(); } };
     ui();
   }
-  const save = () => { try { sessionStorage.setItem(SAVE, JSON.stringify({ st: P.st, x: P.x, z: P.z, yaw: P.yaw, sail: S.mode === 'sail' || S.mode === 'fly' ? S.dest : '', played: S.played, at: Date.now() })); } catch (e) {} };
+  const save = () => { try { sessionStorage.setItem(SAVE, JSON.stringify({ st: P.st, x: P.x, z: P.z, yaw: P.yaw, sail: S.mode === 'sail' || S.mode === 'fly' ? S.dest : '', played: S.played, go: S.go, at: Date.now() })); } catch (e) {} };
   function place(key, x, z, yaw) { if (me.parent !== scene) scene.attach(me); need(key); P.br = null; P.st = key; P.x = x; P.z = z; P.y = groundY(ST[key], x, z); P.yaw = yaw; P.v = 0; P.on = 'isle'; P.auto = null; me.scale.setScalar(PLAYER_S); me.position.set(x, P.y, z); me.rotation.set(0, yaw, 0); C.yaw = yaw; C.snap = true; }
   /* ================= 筋斗雲：從島上任何地方起飛，直直升上去、飛過海面、慢慢降在另一座島 ================= */
   const cloud = ALL ? makeCloud(K) : null, F = { t: 0, from: new V3(), to: null, len: 0, dur: 0, yaw: 0, hold: 0 }, HI = 17;
@@ -383,7 +383,32 @@ export function createWalk(K) {
     const s = ST[P.st], [u] = s.uv(P.x, P.z);
     if (u > s.u2 + 0.85) return 'raft';
     if (P.st === 'fuchen' && Math.hypot(P.x - deviceAt.x, P.z - deviceAt.z) < deviceR) return 'game';
-    return '';
+    if (!ALL || P.br || P.on !== 'isle' || zone(s, P.x, P.z) !== 'isle') return '';
+    const w = nearWho(s); who = w; return w ? 'who:' + w.sel : 'isle';
+  }
+
+  /* ================= 島上的互動：每座島都有一顆主鍵（看 MV、抽籤、看課程…），走近人偶變成打招呼；也可以直接點畫面上的東西。
+     打開的是正式頁同一張資訊卡，開著的時候人偶停下來，點卡片外面就關掉 ================= */
+  let who = null;
+  function people(s) {   // 這座島上點得到的人（幹部、講師、點傳師、登島的學員）；報名資料會更新，隔幾秒重新找
+    if (s.ppl && clockT - s.pplT < 5) return s.ppl; s.pplT = clockT; s.ppl = [];
+    s.isl.group.traverse((o) => { const u = o.userData; if ((u.slot != null || u.teacher != null || u.master != null || u.person >= 0) && o.visible && !(o.parent && o.parent.userData.teacher != null && o.parent.userData.teacher === u.teacher)) { const w = K.card.who(u); if (w) s.ppl.push({ o, key: w[0], sel: w[1] }); } });
+    return s.ppl;
+  }
+  let whoT = -1, whoAt = ''; function nearWho(s) { if (whoAt === s.key && Math.abs(clockT - whoT) < 0.12) return who; whoT = clockT; whoAt = s.key; let best = null, d0 = 2.1; for (const p of people(s)) { p.o.getWorldPosition(wp); const d = Math.hypot(wp.x - P.x, wp.z - P.z) - (who && who.sel === p.sel ? 0.3 : 0); if (d < d0) { d0 = d; best = p; } } return best; }
+  const face = (o) => { o.getWorldPosition(wp); P.yaw = Math.atan2(wp.x - P.x, wp.z - P.z); C.settle = 1.2; C.idle = 2; };
+  function openCard(fn) { if (S.mode !== 'walk') return; closeSheet(); fn(); K.stopTween(); syncCard(); const v = K.card.el.querySelector('#stFrame iframe'); K.card.el.classList.toggle('mv', !!v); }
+  const greet = (p) => openCard(() => { face(p.o); K.card.open(p.key, p.sel); });
+  const doing = () => (P.st === 'stage' && K.card.playing() ? ['⏹️', '停 MV'] : ACTS(P.st, K.card.kind(P.st)));
+  function act() { if (P.st === 'stage' && K.card.playing()) { K.card.stop(); ui(); return; } const k = P.st, [, , f] = ACTS(k, K.card.kind(k)); openCard(() => (f === 'card' ? K.card.open(k) : K.card[f]())); }
+  let formOn = false;   // 寫瓶中信、祈福卡、真心話的表單開著：人偶停著不走
+  function syncCard() {
+    const w = ALL && K.card.writing(); if (w !== formOn) { formOn = w; reset(); P.v = 0; }
+    const on = ALL && S.mode !== 'game' && K.card.shown(); if (on === !!S.card) return; S.card = on; document.body.classList.toggle('walk-card', on); el.classList.toggle('carded', on); reset(); P.v = 0; if (on) K.card.el.querySelector('.pbody').scrollTop = 0; ui();
+  }
+  function tapScene(x, y) {
+    if (!ALL || S.mode !== 'walk' || P.on !== 'isle') return; const h = K.card.hit(x, y, P.st); if (!h) return;
+    if (h.t === 'map') openMap(); else if (h.t === 'who') { const w = K.card.who(h.u); if (w) greet({ o: h.o, key: w[0], sel: w[1] }); else act(); } else if (h.t === 'card') openCard(() => K.card.open(h.key, h.sel)); else if (h.t === 'isle') { const f = ACTS(P.st, K.card.kind(P.st))[2]; if (f === 'letter' || f === 'wish') openCard(() => K.card.open(P.st)); else act(); } else openCard(() => K.card[h.t]());
   }
   async function play() {
     if (S.mode !== 'walk') return; S.mode = 'game'; S.msg = ''; P.v = 0; save(); ui(); K.audioInit();
@@ -400,7 +425,8 @@ export function createWalk(K) {
   /* ================= 鏡頭 ================= */
   const C = { yaw: 0, pitch: 0.36, look: 0, lookP: 0, dist: 6, pos: new V3(), tgt: new V3(), snap: true, idle: 9, settle: 0, fromGame: false, orb: 0 };
   const cw = new V3(), ct = new V3(), head = new V3(), wp = new V3();
-  const lens = () => { if (camera.view && camera.view.enabled) camera.clearViewOffset(); const tall = innerWidth < innerHeight, f = tall ? 56 : 44; if (Math.abs(camera.fov - f) > 0.01 || camera.near !== 0.15 || camera.far !== 900) { camera.fov = f; camera.near = 0.15; camera.far = 900; camera.updateProjectionMatrix(); } };
+  const lens = () => { if (camera.view && camera.view.enabled) camera.clearViewOffset(); const tall = innerWidth < innerHeight, f = tall ? 56 : 44; if (Math.abs(camera.fov - f) > 0.01 || camera.near !== 0.15 || camera.far !== 900) { camera.fov = f; camera.near = 0.15; camera.far = 900; camera.updateProjectionMatrix(); }
+    const on = S.card ? 1 : 0; C.off = C.off == null ? 0 : C.off + (on - C.off) * 0.12; if (C.off > 0.004) { if (on) { const r = K.card.el.getBoundingClientRect(); C.ox = tall ? 0 : (innerWidth - r.left) / 2; C.oy = tall ? (innerHeight - r.top) * 0.42 : 0; } camera.setViewOffset(innerWidth, innerHeight, C.ox * C.off, C.oy * C.off, innerWidth, innerHeight); } };
   const rl = new V3();
   const raftHit = (x, y, z) => { if (Math.abs(x - raft.position.x) + Math.abs(z - raft.position.z) > 5) return false; raft.worldToLocal(rl.set(x, y, z)); return Math.abs(rl.x) < 1.5 && rl.z > -1.6 && rl.z < 2.2 && rl.y > -0.3 && rl.y < 2.9; };   // 靠岸的竹筏（篷子、船夫）
   function freeDist(s, hx, hy, hz, yaw, pitch, want) {   // 從頭部往鏡頭的方向走，碰到東西就停在前面
@@ -468,6 +494,17 @@ export function createWalk(K) {
       <div class="wk-scarf" role="group" aria-label="圍巾顏色">${[['#e0a632', '金黃'], ['#c0503f', '磚紅'], ['#3f8a6a', '玉綠'], ['#6a62b8', '藤紫']].map(([c, n]) => `<button type="button" data-c="${c}" style="--c:${c}" aria-label="${n}"></button>`).join('')}</div>
       <button type="button" class="wk-go">出發</button><button type="button" class="wk-resume" hidden>接著剛才走</button><p class="wk-ver">${VER}</p></div>`;
   document.body.append(el); document.body.classList.add('walk');
+  if (ALL) {
+    new MutationObserver(syncCard).observe(K.card.el, { attributes: true, attributeFilter: ['hidden'] });
+    // 卡片裡的連結：進遊戲直接換頁（正式頁的轉場要用俯瞰的鏡頭），記住站在哪裡，回來接著走；「回到某某島」就搭筋斗雲過去；尋寶圖換成選島地圖
+    addEventListener('click', (e) => {
+      const q = (x) => e.target.closest && e.target.closest(x); if (!q('#panel')) return; const stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+      const b = q('.back[data-go]'), a = q('a[href]'); if (b && b.dataset.go !== P.st && ST[b.dataset.go]) { stop(); K.card.close(); syncCard(); fly(b.dataset.go); return; }
+      if (q('[data-map]')) { stop(); K.card.close(); syncCard(); openMap(); return; }
+      if (a && a.id !== 'stPlay' && a.target !== '_blank' && !a.href.startsWith(K.card.signup)) { stop(); S.go = 1; save(); location.href = a.href; }
+    }, true);
+    addEventListener('pageshow', () => { S.go = 0; });
+  }
   const $ = (q) => el.querySelector(q), pad = $('.wk-pad'), knob = $('.wk-stick i'), stickEl = $('.wk-stick'), mainB = $('.wk-main'), fastB = $('.wk-fast'), say = $('.wk-say'), sheet = $('.wk-sheet');
   // iPhone：不放大、不選字、不跳選單
   for (const ev of ['touchstart', 'touchmove', 'touchend', 'gesturestart', 'dblclick', 'contextmenu']) el.addEventListener(ev, (e) => { if (ev === 'gesturestart' || !e.target.closest('a')) { if (e.cancelable && !(ev === 'touchstart' && e.target.closest('button'))) e.preventDefault(); } }, { passive: false });
@@ -484,11 +521,16 @@ export function createWalk(K) {
     if (e.pointerId === stick.id) moveStick(e);
     else if (e.pointerId === drag.id) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; C.idle = 0; if (P.on !== 'isle') { C.look = clamp(C.look - dx * 0.006, -2.9, 2.9); C.lookP = clamp(C.lookP + dy * 0.004, -0.45, 0.7); } else { C.yaw -= dx * 0.0062; C.pitch = clamp(C.pitch + dy * 0.0042, -0.02, 1.05); } }
   });
+  const tp = { id: null, x: 0, y: 0, t: 0 };   // 輕點：沒移動、很快放開
+  pad.addEventListener('pointerdown', (e) => { tp.id = tp.id == null && !S.card ? e.pointerId : null; tp.x = e.clientX; tp.y = e.clientY; tp.t = e.timeStamp; if (S.card) K.card.close(); });
+  pad.addEventListener('pointermove', (e) => { if (e.pointerId === tp.id && Math.hypot(e.clientX - tp.x, e.clientY - tp.y) > 9) tp.id = null; });
+  pad.addEventListener('pointercancel', () => { tp.id = null; });
+  pad.addEventListener('pointerup', (e) => { if (e.pointerId !== tp.id) return; tp.id = null; if (e.timeStamp - tp.t < 450) tapScene(e.clientX, e.clientY); });
   const lift = (e) => { if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; knob.style.transform = ''; stickEl.classList.remove('on'); stickEl.style.left = stickEl.style.top = stickEl.style.bottom = ''; } if (e.pointerId === drag.id) drag.id = null; };
   pad.addEventListener('pointerup', lift); pad.addEventListener('pointercancel', lift);
   const reset = () => { stick.id = drag.id = null; stick.x = stick.y = 0; knob.style.transform = ''; stickEl.classList.remove('on'); stickEl.style.left = stickEl.style.top = stickEl.style.bottom = ''; keys.clear(); };
   addEventListener('blur', reset); document.addEventListener('visibilitychange', () => { reset(); if (document.hidden) save(); }); addEventListener('orientationchange', reset);
-  addEventListener('keydown', (e) => { if (e.target.closest && e.target.closest('input,textarea,select')) return; const k = e.key.toLowerCase(); if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd', 'shift'].includes(k)) { keys.add(k); if (k.startsWith('arrow')) e.preventDefault(); } if ((k === 'e' || k === ' ' || k === 'enter') && !mainB.hidden && S.mode === 'walk' && !e.repeat && sheet.hidden) { e.preventDefault(); mainB.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); } });
+  addEventListener('keydown', (e) => { if (e.target.closest && e.target.closest('input,textarea,select')) return; const k = e.key.toLowerCase(); if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd', 'shift'].includes(k)) { keys.add(k); if (k.startsWith('arrow')) e.preventDefault(); } if ((k === 'e' || k === ' ' || k === 'enter') && !mainB.hidden && S.mode === 'walk' && !e.repeat && sheet.hidden && !formOn && !S.card) { e.preventDefault(); mainB.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); } });
   addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
   // 聲音切到別的 App 回來會停：正式版會自己接回來，這裡每次碰畫面再確認一次
   el.addEventListener('pointerup', () => { if (K.SND.ctx && K.SND.ctx.state !== 'running' && (K.SND.sfx || K.SND.music)) K.audioInit(); }, true);
@@ -496,14 +538,20 @@ export function createWalk(K) {
   tap($('.wk-cam'), () => { C.idle = 0; if (P.on !== 'isle') { C.look = C.lookP = 0; } else { C.settle = 0.9; C.idle = 2; C.pitch = 0.36; } });
   const flyB = $('.wk-fly'); if (flyB) tap(flyB, () => { if (S.mode === 'walk') openMap(); });
   tap(fastB, () => { R.fast = !R.fast; ui(); });
-  tap(mainB, () => { if (S.mode !== 'walk') return; if (S.near === 'raft') openSheet(); else if (S.near === 'game') play(); });
+  tap(mainB, () => { if (S.mode !== 'walk') return; if (S.near === 'raft') openSheet(); else if (S.near === 'game') play(); else if (S.near.startsWith('who:') && who) greet(who); else if (S.near === 'isle') act(); });
   tap($('.wk-snd'), () => { const on = !(K.SND.sfx || K.SND.music); K.SND.sfx = K.SND.music = on; if (on) K.audioInit(); K.syncSound(); ui(); });
-  // 全部的島：一排四個，按了就搭筋斗雲過去；raftOnly＝在浮台上，只列竹筏到得了的
-  function openMap(raftOnly) {
-    const L = MENU.map(([t, a]) => [t, a.filter(([k]) => ST[k] && (!raftOnly || ST[k].berth))]).filter(([, a]) => a.length);
-    sheet.innerHTML = `<p>${raftOnly ? '搭竹筏去哪裡？' : '搭筋斗雲去哪裡？'}</p>${L.map(([t, a]) => `<h2>${t}</h2><div class="wk-isles">${a.map(([k, n]) => `<button type="button" data-to="${k}" ${k === P.st ? 'disabled aria-current="true"' : ''}>${n}</button>`).join('')}</div>`).join('')}<button type="button" data-to="" class="no">先不要</button>`;
-    sheet.classList.add('map'); sheet.hidden = false; el.classList.add('sheeted'); sheet.querySelectorAll('button:not(:disabled)').forEach((b) => tap(b, () => { const k = b.dataset.to; if (!k) closeSheet(); else if (raftOnly) board(k); else fly(k); })); reset(); sheet.querySelector('button:not(:disabled)').focus({ preventScroll: true });
+  // 選島地圖：每座島用自己的樣子當圖示，位置照群島的方位排開，點島就出發；onRaft＝在浮台上，有棧橋的搭竹筏，其他改搭筋斗雲
+  let mapRaft = false;
+  function openMap(onRaft = false) {
+    mapRaft = !!onRaft; sheet.innerHTML = `<p>${mapRaft ? '搭竹筏去哪裡？' : '想去哪座島？'}</p><small>${mapRaft ? '有 🛶 的搭竹筏，其他搭筋斗雲' : '點一座島，搭筋斗雲過去'}</small><button type="button" data-to="" class="no" aria-label="先不要">✕</button><div class="wk-sea"></div>`;
+    sheet.classList.add('map'); sheet.hidden = false; el.classList.add('sheeted'); tap(sheet.querySelector('.no'), closeSheet); drawMap(); reset(); sheet.tabIndex = -1; sheet.focus({ preventScroll: true });
   }
+  function drawMap() {
+    const sea = sheet.querySelector('.wk-sea'), W = sea.clientWidth, H = sea.clientHeight, L = MENU.flatMap(([, a]) => a).filter(([k]) => ST[k]), g = layout(L.map(([k]) => [ST[k].isl.x, ST[k].isl.z]), W, H), at = Object.fromEntries(L.map(([k], i) => [k, g.at[i]])), img = Math.min(g.w * 1.16, g.h - 14), f = THUMBS;
+    sea.innerHTML = L.map(([k, n], i) => { const [x, y] = g.at[i], c = f.keys.indexOf(k), here = k === P.st; return `<button type="button" data-to="${k}" style="left:${(x - g.w / 2).toFixed(1)}px;top:${(y - g.h / 2).toFixed(1)}px;width:${g.w.toFixed(1)}px;height:${g.h.toFixed(1)}px" ${here ? 'disabled aria-current="true"' : ''} aria-label="${NAMES[k]}${here ? '，你在這裡' : ''}"><i style="width:${img}px;height:${img}px;background-image:url(${f.src});margin:0 ${((g.w - img) / 2).toFixed(1)}px;background-size:${f.cols * 100}% ${f.rows * 100}%;background-position:${(c % f.cols) / (f.cols - 1) * 100}% ${Math.floor(c / f.cols) / (f.rows - 1) * 100}%"></i><span>${here ? '📍' : ''}${n}</span>${mapRaft && ST[k].berth && !here ? '<em>🛶</em>' : ''}</button>`; }).join('');
+    sea.querySelectorAll('button:not(:disabled)').forEach((b) => tap(b, () => { const k = b.dataset.to; if (mapRaft && ST[k].berth) board(k); else fly(k); }));
+  }
+  addEventListener('resize', () => { if (ALL && !sheet.hidden && sheet.classList.contains('map')) drawMap(); });
   function openSheet() {
     if (ALL) return openMap(true);
     const opts = Object.keys(ST).filter((k) => k !== P.st), first = P.st === 'dock' ? 'gate' : P.st === 'gate' ? 'fuchen' : 'gate'; opts.sort((a) => (a === first ? -1 : 1));
@@ -520,17 +568,18 @@ export function createWalk(K) {
     else { C.yaw = P.yaw = Math.atan2(ST.dock.dir.x, ST.dock.dir.z); C.trans = 1.6; }
     save(); ui();
   }
+  if (ALL) { const im = new Image(); setTimeout(() => { im.src = THUMBS.src; }, 6000); if (saved && saved.go && Date.now() - saved.at < 2 * 3600e3) setTimeout(() => start(true), 400); }   // 從遊戲回來：直接站回原來的地方
   tap($('.wk-go'), () => start(false)); tap($('.wk-resume'), () => start(true)); if (saved && Date.now() - saved.at < 2 * 3600e3 && (saved.st !== 'dock' || saved.sail)) $('.wk-resume').hidden = false; syncPick();
 
   /* ================= 提示和按鍵 ================= */
   const uiState = { say: null, main: null };
   function ui() {
-    const s = S.mode, near = s === 'walk' ? S.near : '';
+    const s = S.mode, at = s === 'walk' ? S.near : '', near = at === 'raft' || at === 'game' ? at : '';
     let msg = '';
     if (s === 'fly') msg = `飛往${NAMES[S.dest]}`; else if (s === 'sail') msg = R.sail ? `航向${NAMES[R.sail.to]}` : ''; else if (s === 'auto') msg = P.on === 'raft' ? `${NAMES[P.st]}到了` : '上船囉';
     else if (s === 'walk') { if (ALL && !near && (S.here || !HOME.includes(P.st))) msg = S.here ? NAMES[P.st] : ''; else if (near === 'raft') msg = P.st === 'dock' ? '竹筏到了' : '要出發了嗎？'; else if (near === 'game') msg = S.played ? '歡迎回來' : '石中拂塵就在眼前'; else msg = P.st === 'dock' ? '走到棧橋盡頭搭竹筏' : P.st === 'gate' ? '四處走走，搭竹筏繼續' : S.played ? '四處走走，搭竹筏回去' : '沿著踏石走到拂塵前'; }
     if (msg !== uiState.say) { uiState.say = msg; if (msg) say.textContent = msg; say.classList.toggle('on', !!msg); }
-    const m = near === 'raft' ? '上船' : near === 'game' ? '進去玩' : ''; if (m !== uiState.main) { uiState.main = m; mainB.hidden = !m; mainB.innerHTML = m ? `<b>${near === 'raft' ? '🛶' : '🪶'}</b><small>${m}</small>` : ''; }
+    const A = near === 'raft' ? ['🛶', '上船'] : near === 'game' ? ['🪶', '進去玩'] : at.startsWith('who:') ? ['👋', '打招呼'] : at === 'isle' ? doing() : ['', ''], m = A[0] + A[1]; if (m !== uiState.main) { uiState.main = m; mainB.hidden = !m; mainB.innerHTML = m ? `<b>${A[0]}</b><small>${A[1]}</small>` : ''; }
     fastB.hidden = s !== 'sail'; fastB.setAttribute('aria-pressed', String(R.fast)); $('.wk-snd').textContent = K.SND.sfx || K.SND.music ? '🔊' : '🔇';
     el.dataset.mode = s; stickEl.hidden = !(s === 'walk'); $('.wk-cam').hidden = !(s === 'walk' || s === 'sail' || s === 'fly'); if (flyB) flyB.hidden = s !== 'walk'; el.classList.toggle('gone', s === 'game');
   }
@@ -551,7 +600,7 @@ export function createWalk(K) {
       if (d > 1e-4) { P.x += (dx / d) * st; P.z += (dz / d) * st; P.yaw += wrap(Math.atan2(dx, dz) - P.yaw) * (1 - Math.exp(-dt * 10)); } P.v = WALK_V;
       const [u] = s.uv(P.x, P.z), k = clamp((u - (s.u3 - 0.1)) / 0.5, 0, 1); P.y = damp(P.y, FLOAT_TOP + (raft.position.y + RAFT_TOP - FLOAT_TOP) * k, 18, dt); me.position.set(P.x, P.y, P.z);
       if (d - st < 0.03) { P.auto.pts.shift(); if (!P.auto.pts.length) { const f = P.auto.done; P.auto = null; P.v = 0; f(); if (P.on === 'raft') return; } }
-    } else if (S.mode === 'walk' && sheet.hidden) {
+    } else if (S.mode === 'walk' && sheet.hidden && !formOn && !S.card) {
       if (mag > 0.05) { dirYaw = C.yaw + Math.PI + Math.atan2(ix, iy); want = mag < 0.62 && !keys.size ? WALK_V * Math.max(0.45, mag / 0.62) : RUN_V; if (keys.has('shift')) want = WALK_V; }
       P.v = damp(P.v, want, want > P.v ? 9 : 14, dt); if (want) { const d = wrap(dirYaw - P.yaw); P.yaw += d * (1 - Math.exp(-dt * 11)); }
       const L = P.v * dt; if (L > 1e-4) { const n = Math.ceil(L / 0.08); for (let i = 0; i < n; i++) { let ok = false; const my = want ? dirYaw : P.yaw;
@@ -581,13 +630,13 @@ export function createWalk(K) {
   const mkRing = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.62, 32).rotateX(-Math.PI / 2), mkM), mkCone = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.36, 4).rotateX(Math.PI), new THREE.MeshLambertMaterial({ color: '#ffcf5a', emissive: '#a86c00' })); mk.add(mkRing, mkCone);
   const fcFront = K.fcIsl.mark.localToWorld(new V3(0, 0, 5.55));
   function marker(t) {
-    const s = ST[P.st]; mk.visible = S.mode === 'walk' && !S.near && !s.inland && !P.br && (HOME.includes(P.st) || !ALL); if (!mk.visible) return; const p = P.st === 'fuchen' && !S.played ? fcFront : s.at(s.u2 + 1.1, 0, FLOAT_TOP);
+    const s = ST[P.st]; mk.visible = S.mode === 'walk' && S.near !== 'raft' && S.near !== 'game' && !s.inland && !P.br && (HOME.includes(P.st) || !ALL); if (!mk.visible) return; const p = P.st === 'fuchen' && !S.played ? fcFront : s.at(s.u2 + 1.1, 0, FLOAT_TOP);
     if (Math.hypot(p.x - P.x, p.z - P.z) < 2.6 || t - P.land < 4) { mk.visible = false; return; }
     mk.position.set(p.x, P.st === 'fuchen' && !S.played ? 0.17 : FLOAT_TOP + 0.03, p.z); mkRing.scale.setScalar(1 + Math.sin(t * 3) * 0.08); mkCone.position.y = 1.35 + Math.sin(t * 4) * 0.12; mkCone.rotation.y = t * 2;
   }
 
   /* ================= 每一幀 ================= */
-  let clockT = 0, paddleT = 0;
+  let clockT = 0;
   const sunOff = new V3(), shadowR = 34;
   Object.assign(K.sun.shadow.camera, { left: -shadowR, right: shadowR, top: shadowR, bottom: -shadowR, near: 1, far: 260 }); K.sun.shadow.camera.updateProjectionMatrix(); K.sun.shadow.bias = -0.0004; K.sun.shadow.normalBias = 0.03; S.here = 0; scene.add(K.sun.target);
   controls.enabled = false; controls.autoRotate = false; controls.minDistance = 0.1; controls.maxPolarAngle = Math.PI; controls.enableDamping = false;
@@ -598,8 +647,8 @@ export function createWalk(K) {
     if (S.mode === 'game') { if (camera.view && camera.view.enabled) camera.clearViewOffset(); dome.position.copy(camera.position); cloudG.position.set(camera.position.x, 0, camera.position.z); sunAt(P.x, P.z); if (!K.busy() || !C.held) C.held = true; C.trans = 1.4; C.pos.copy(camera.position); C.tgt.copy(controls.target); C.dist = 5; return true; }
     if (jobs.size) chores(S.mode === 'fly' || S.mode === 'sail' ? 9 : 5);
     if (S.here && t - S.here > 4) { S.here = 0; ui(); }
-    if (P.on === 'cloud') flyTick(dt, t); else if (P.on === 'raft') { if (S.mode === 'sail' && t > paddleT) { paddleT = t + 3.9; snd('paddle'); } P.v = 0; gait(dt); me.children[0].rotation.x = 0; } else stepPlayer(dt, t);
-    if (S.mode === 'walk') { const n = nearWhat(); if (n !== S.near) { S.near = n; ui(); if (n) save(); } }
+    if (P.on === 'cloud') flyTick(dt, t); else if (P.on === 'raft') { P.v = 0; gait(dt); me.children[0].rotation.x = 0; } else stepPlayer(dt, t);
+    if (S.mode === 'walk') { const n = nearWhat(); const on = ALL && K.card.playing(); if (on && P.st !== 'stage') K.card.stop(); if (n !== S.near || P.st !== S.nearSt || on !== S.mv) { S.nearSt = P.st; S.mv = on; S.near = n; ui(); if (n === 'raft' || n === 'game') save(); } syncCard(); }
     if (P.pos3) P.pos3.set(P.x, S.mode !== 'game' && P.st === 'puti' && P.on !== 'raft' ? P.y + 1 : -99, P.z); dodge(t); lod(t); marker(t); cam(dt, t); awningFade(dt);
     dome.position.copy(camera.position); cloudG.position.set(camera.position.x, 0, camera.position.z);
     me.getWorldPosition(wp); sunAt(wp.x, wp.z);
@@ -615,9 +664,9 @@ export function createWalk(K) {
   ui();
   // 測試用：hold＝主迴圈先不動，由 sim(秒) 一格一格快轉（不畫畫面），再 shot() 畫一張
   let simT = null;
-  const api = { VER, lodOff, raft: (t) => (api.hold ? true : raftTick(t)), frame: (dt, t) => (api.hold ? true : frame(dt, t)), render: () => { if (!api.hold) renderer.render(scene, camera); }, hold: false,
+  const api = { VER, openIsle: () => openCard(() => K.card.open(P.st)), lodOff, K_sun: K.sun, openMap, tapScene, people, raft: (t) => (api.hold ? true : raftTick(t)), frame: (dt, t) => (api.hold ? true : frame(dt, t)), render: () => { if (!api.hold) renderer.render(scene, camera); }, hold: false,
     sim(sec, each) { if (simT == null) simT = clockT; const dt = 1 / 60; for (let i = 0; i < Math.round(sec * 60); i++) { simT += dt; raftTick(simT); frame(dt, simT); if (each && each(api) === false) return false; } return true; },
-    shot() { sky(); if (S.mode !== 'game') { if (camera.view && camera.view.enabled) camera.clearViewOffset(); camera.position.copy(C.pos); camera.lookAt(C.tgt); } scene.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); }, S, P, R, C, ST, me: () => me, route, seaClear, landNear, canStand, colHit, folkHit, groundY, camHit, place, board, fly, prep, need, BR, ALL, HOME, NAMES, F, zone, start, play, stick, drag, moor, nearWhat, voxel: (s) => s, boatman, raftG: raft, scene, camera, renderer, deviceAt, fcFront };
+    shot() { sky(); if (S.mode !== 'game') { lens(); camera.position.copy(C.pos); camera.lookAt(C.tgt); } scene.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); }, S, P, R, C, ST, me: () => me, route, seaClear, landNear, canStand, colHit, folkHit, groundY, camHit, place, board, fly, prep, need, BR, ALL, HOME, NAMES, F, zone, start, play, stick, drag, moor, nearWhat, voxel: (s) => s, boatman, raftG: raft, scene, camera, renderer, deviceAt, fcFront };
   window.__walk = api;
   return api;
 }

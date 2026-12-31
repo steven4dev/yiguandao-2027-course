@@ -76,3 +76,28 @@ export function buildLanding({ THREE, scene, mesh, lam, M = landingMats(lam) }, 
   mesh(boxG(0.5, 0.4, 0.5), M.wood[2], 0, 0.2, 0, cr); for (const y of [0.06, 0.34]) mesh(boxG(0.53, 0.05, 0.53), M.dark, 0, y, 0, cr, false);
   return g;
 }
+
+/* 船伕撐篙：站在船尾左邊、面向左前方（搭船時鏡頭在左後方，才看得到竹篙），雙手握竹篙插進水裡往後撐，撐到底提起來、往前送，再插下去。
+   回傳 punt(t, k)：k＝撐多快（0＝停著，竹篙直直插在船邊；1＝一般）。竹筏的座標：船頭 -z、筏面 y=0.21、水面約 y=-0.18。
+   正式頁和搭船走走看用同一份。foam＝水花的顏色（晚上會變暗）。 */
+export const POLE_LEN = 3.4;
+export function makePunt(THREE, raft, man, pole, foam) {
+  const V3 = THREE.Vector3, UP = new V3(0, 1, 0), hand = new V3(), tip = new V3(), dir = new V3(), a = new V3(), q = new THREE.Quaternion(), ss = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); }, mix = (x, y, k) => x + (y - x) * k;
+  man.position.set(-0.7, 0.2, 1.32); const YAW = Math.PI + 0.95; man.rotation.y = YAW;   // 身體轉向左前方，兩隻手都搆得到竹篙
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.12, 0.17, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false })); ring.material.color = foam; ring.renderOrder = 2; ring.userData.noMerge = true; raft.add(ring);
+  let ph = 0, was = null, w = 0, seen = 0;
+  const punt = (t, k = 1) => {
+    const dt = was == null ? 0 : Math.min(0.1, Math.max(0, t - was)); was = t; w += ((k > 0.02 ? 1 : 0) - w) * (1 - Math.exp(-dt * 3)); const old = ph; ph = (ph + dt * k / 3.1) % 1;
+    // 0～0.52 插著往後撐；～0.66 提起來；～0.88 往前送；～1 再插下去
+    const push = ph < 0.52 ? ss(ph / 0.52) : 1 - ss((ph - 0.6) / 0.3), up = ph < 0.52 ? 0 : ph < 0.66 ? ss((ph - 0.52) / 0.14) : ph < 0.86 ? 1 : 1 - ss((ph - 0.86) / 0.14);
+    tip.set(-1.56, mix(-1.55, 0.02, up * w), mix(0.95, mix(0.45, 2.75, push), w)); hand.set(-1.36, 0.94 + 0.16 * up * w, 1.02 + 0.1 * (push - 0.5) * w);
+    dir.copy(hand).sub(tip).normalize(); pole.position.copy(tip).addScaledVector(dir, POLE_LEN / 2); pole.quaternion.setFromUnitVectors(UP, dir);
+    man.rotation.set(0, YAW, 0); man.rotateX((push * (1 - up) * 0.16 - 0.04) * w);   // 往後撐的時候身體往前壓
+    man.updateMatrix(); const g = man.children[0]; g.updateMatrix();
+    man.userData.arms.forEach((sh, i) => {   // 兩隻手一上一下握在竹篙上，手臂伸到剛好握住
+      a.copy(hand).addScaledVector(dir, i ? -0.13 : 0.13).applyMatrix4(q.m.copy(man.matrix).multiply(g.matrix).invert()).sub(sh.position); const d = a.length(); sh.quaternion.setFromUnitVectors(UP, a.divideScalar(-d)); sh.scale.set(1, Math.max(1, d / 0.29), 1); });
+    const s = (-0.18 - tip.y) / dir.y; if (s > 0) ring.position.set(tip.x + dir.x * s, -0.11, tip.z + dir.z * s); seen += ((s > 0 ? 0.6 * w + 0.12 : 0) - seen) * (1 - Math.exp(-dt * 9)); ring.material.opacity = seen; ring.scale.setScalar(1 + ((t * 1.7) % 1) * 0.8); ring.visible = seen > 0.02;
+    return ph < old;   // 剛插下去的那一刻：走走看拿來放划水聲
+  };
+  q.m = new THREE.Matrix4(); punt(0, 0); return punt;
+}

@@ -863,7 +863,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   [hidden] { display: none !important; }
   .ver { font-size: 11px; color: var(--muted); opacity: 0.7; font-variant-numeric: tabular-nums; }
 </style>
-<link rel="stylesheet" href="newyear/show.css?v=v261231.3">
+<link rel="stylesheet" href="newyear/show.css?v=v261231.4">
 <script>
 /* 新年煙火秀（12/31～1/3）：從分享連結直接去某座島或某張卡（網址有 # 或指定參數）、從小遊戲或走走看回來、按上一頁的人，不演開場 */
 (function () { try {
@@ -897,7 +897,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine" hidden></p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v261231.3・新年煙火秀打樣</span>
+  <span class="ver">v261231.4・新年煙火秀打樣</span>
   </div></div>
 </div>
 
@@ -1094,9 +1094,9 @@ import { HorizontalTiltShiftShader } from 'three/addons/shaders/HorizontalTiltSh
 import { VerticalTiltShiftShader } from 'three/addons/shaders/VerticalTiltShiftShader.js';
 import { templeKit } from './temple-kit.js';
 import { makeDragon } from './dragon.js';
-import { createShow } from './newyear/show.js?v=v261231.3';
+import { createShow } from './newyear/show.js?v=v261231.4';
 let NY = null; const nyAfter = (f) => { if (window.__nyOpen) (window.__nyQ = window.__nyQ || []).push(f); else f(); };
-import { landingPlan, buildLanding, landingMats, RAFT_HALF } from './landing.js?v=2';
+import { landingPlan, buildLanding, landingMats, RAFT_HALF, makePunt, POLE_LEN } from './landing.js?v=3';
 const animeFile = new URLSearchParams(location.search).get('style') === 'old' ? null : await Promise.race([import('./anime-map.js?v=1'), new Promise((_, no) => setTimeout(() => no(new Error('等太久')), 12000))]).catch((e) => { console.warn('動畫風的檔案載不到，先用原本的畫風', e); return null; });   // 動畫風
 // 濟世靈山島的 108 支籤詩放在獨立檔案，審稿改字只要換這個檔案
 import { JS_FORTUNES, JS_TYPES } from './jishi/fortunes.js?v=1';
@@ -2985,7 +2985,7 @@ const stopGate = pier('gate', gateIsl, ROUTE_DIR);
 const stopDock = pier('dock', dockIsl, new THREE.Vector3(0, 0, 1));
 
 // 竹筏：一排竹子、小篷子、「登島」小旗，船夫撐著長篙
-const raft = new THREE.Group();
+const raft = new THREE.Group(), RAFT_FOAM = new THREE.Color('#ffffff');   // 竹筏水花的顏色，晚上跟著海暗下來（跟下面的浪花同一個）
 scene.add(raft);
 {
   const bamboo = lam('#c9c36c'), tie = lam('#7a5236');
@@ -3004,8 +3004,8 @@ scene.add(raft);
   raft.userData.flag = mesh(new THREE.BoxGeometry(0.02, 0.5, 0.9), [fm, fm, fy, fy, fy, fy], 0.9, 2.25, -1.4, raft);
   const boatman = figure(lam('#cfe0f0'), '', false, { hat: '#e0a632' });
   boatman.position.set(0, 0.2, 1.4); boatman.scale.setScalar(1.3); raft.add(boatman);
-  const pole = mesh(new THREE.CylinderGeometry(0.03, 0.03, 4.2, 6), tie, 0.45, 1.0, 1.6, raft);
-  raft.userData.pole = pole;
+  const pole = mesh(new THREE.CylinderGeometry(0.035, 0.035, POLE_LEN, 6), lam('#d8c06a'), 0, 0, 0, raft);
+  raft.userData.punt = makePunt(THREE, raft, boatman, pole, RAFT_FOAM);
   // 兩位等著上岸的小人偶
   for (const [x, z, k] of [[-0.45, -0.4, 0], [0.4, -0.2, 1]]) { const f = figure(k ? kunMat : qianMat, '', k === 1); f.position.set(x, 0.2, z); raft.add(f); }
 }
@@ -3046,11 +3046,11 @@ animators.push((t) => {
   raft.rotation.y = Math.atan2(raftTan.x, raftTan.z) + (back ? 0 : Math.PI) + (back ? 1 : -1) * Math.PI * (1 - turn);   // 兩頭轉身的方向相反，都是往要去的那一邊轉
   raft.rotation.z = Math.sin(t * 0.9) * 0.03;
   raft.userData.flag.rotation.y = Math.sin(t * 3) * 0.25;
-  raft.userData.pole.rotation.x = 0.5 + Math.sin(t * 1.6) * 0.25;
+  raft.userData.punt(t, k > 0.002 && k < 0.998 ? 1 : 0);
 });
 // 竹筏划過的水花：船尾一路留下白色浪花，兩側推出 V 字小尾浪，慢慢散開、淡掉；靠岸停著時就沒有
 // 浪花的顏色：白天是白的，晚上跟著海暗下來（所有浪花共用一個顏色，在 tick 裡調）
-const SEA_FOAM = new THREE.Color('#ffffff'), FOAM_DAY = new THREE.Color('#ffffff'), FOAM_NIGHT = new THREE.Color('#7c86bd');
+const SEA_FOAM = RAFT_FOAM, FOAM_DAY = new THREE.Color('#ffffff'), FOAM_NIGHT = new THREE.Color('#7c86bd');
 const foamMat = () => { const m = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false }); m.color = SEA_FOAM; return m; };
 const foamGeo = new THREE.CircleGeometry(0.5, 12).rotateX(-Math.PI / 2);
 const foam = [];
@@ -4770,8 +4770,12 @@ const bottleHit = [], bottleMeshes = [];
   addObst(g, { x: 0, z: 0, r: 2.8 });
   // 「丟一個漂流瓶」小木牌
   const signTex = canvasTex(256, 96, (c) => { c.fillStyle = '#c89a6a'; c.fillRect(0, 0, 256, 96); c.fillStyle = '#3f2c22'; c.font = 'bold 40px "Noto Sans TC", "PingFang TC", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('🍾 丟一個瓶子', 128, 50); });
-  mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.4, 6), lam('#7a5236'), 2.6, 0.7, 2.2, mark);
-  mesh(new THREE.BoxGeometry(1.6, 0.6, 0.08), [lam('#c89a6a'), lam('#c89a6a'), lam('#c89a6a'), lam('#c89a6a'), new THREE.MeshLambertMaterial({ map: signTex }), lam('#c89a6a')], 2.6, 1.4, 2.25, mark);
+  // 兩塊：一塊朝俯瞰的鏡頭，一塊在棧橋上岸的左前方、朝著走上來的人（走走看點牌子就寫瓶中信）
+  addObst(g, { x: -1.32, z: 2.64, r: 0.65 });
+  bottleIsl.signs = [[mark, 2.6, 2.25, 0, 1], [g, -1.32, 2.64, 0.28, 0.78]].map(([p, x, z, r, k]) => {
+    const s = new THREE.Group(); s.position.set(x, 0, z); s.rotation.y = r; s.scale.setScalar(k); p.add(s); mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.4, 6), lam('#7a5236'), 0, 0.7, -0.05, s);
+    return mesh(new THREE.BoxGeometry(1.6, 0.6, 0.08), [lam('#c89a6a'), lam('#c89a6a'), lam('#c89a6a'), lam('#c89a6a'), new THREE.MeshLambertMaterial({ map: signTex }), lam('#c89a6a')], 0, 1.4, 0, s);
+  });
 }
 // 一個漂流瓶：瓶身顏色跟著心情，裡面捲一張紙
 const bottleGlassGeo = new THREE.CylinderGeometry(0.26, 0.26, 0.7, 12), bottleNeckGeo = new THREE.CylinderGeometry(0.1, 0.2, 0.25, 10), bottleCorkGeo = new THREE.CylinderGeometry(0.1, 0.09, 0.14, 8);
@@ -10853,7 +10857,7 @@ function audioInit() {
   if (!AC) return;
   const ctx = (SND.ctx = new AC());
   unlockAudio(ctx);
-  ctx.addEventListener('statechange', () => { syncSoundHint(); if (ctx.state !== 'running' && !document.hidden && (SND.sfx || SND.music)) armWake(); });   // 被來電、Siri、別的 App 打斷：等下一次點畫面再恢復
+  ctx.addEventListener('statechange', () => { if (ctx !== SND.ctx) return; if (ctx.state === 'interrupted') SND.stale = true; syncSoundHint(); if (ctx.state !== 'running' && !document.hidden && (SND.sfx || SND.music)) armWake(); });   // 被來電、Siri、別的 App 打斷：等下一次點畫面再恢復
   const comp = ctx.createDynamicsCompressor();
   comp.connect(ctx.destination);
   const bus = () => { const g = ctx.createGain(); g.gain.value = 0; g.connect(comp); return g; };
@@ -11297,6 +11301,9 @@ function wakeEvs() { return ['pointerdown', 'pointerup', 'touchend', 'click', 'k
 function wake(e) {
   if (!SND.sfx && !SND.music) return;
   if (e && e.type === 'pointerdown' && e.pointerType !== 'mouse') return;
+  if (SND.stale && SND.ctx && !['perm', 'calib', 'blow'].includes(PT.phase)) {   // 開著麥克風時不換
+    const old = SND.ctx; SND.stale = false; SND.ctx = null; for (const tr of trains) tr.userData.snd = null; jsWaterNode = null; RIDE.wind = null; try { old.close().catch(() => {}); } catch (err) {}
+  }
   audioInit();
   const done = () => { if (SND.ctx && SND.ctx.state === 'running') { wakeEvs().forEach((ev) => removeEventListener(ev, wake, true)); wakeArmed = false; syncSoundHint(); } };
   if (SND.ctx && SND.ctx.state === 'running') done(); else if (SND.ctx) SND.ctx.resume().then(done, () => {});
@@ -11311,12 +11318,13 @@ $('soundHint').addEventListener('click', () => { audioInit(); });
 // 切到別的分頁就暫停聲音；切回來先試著自動恢復，iPhone 不讓自動恢復時，點一下畫面就會恢復（畫面下方會出現提示）
 function resumeAudio() {
   if (!SND.ctx || !(SND.sfx || SND.music) || document.hidden) return;
+  if (SND.stale) armWake();
   if (SND.ctx.state !== 'running') { armWake(); SND.ctx.resume().then(syncSoundHint, () => {}); }
   syncSoundHint();
 }
 document.addEventListener('visibilitychange', () => {
   if (!SND.ctx) return;
-  if (document.hidden) SND.ctx.suspend(); else resumeAudio();
+  if (document.hidden) { SND.stale = matchMedia('(pointer: coarse)').matches; SND.ctx.suspend(); } else resumeAudio();
 });
 addEventListener('pageshow', resumeAudio);   // 從上一頁返回（瀏覽器快取的頁面）
 addEventListener('focus', resumeAudio);
@@ -11725,7 +11733,7 @@ try {
     target: controls.target, home: HOME_VIEW, brand, panel, tilt: [[hTilt, 'h', () => innerWidth], [vTilt, 'v', () => innerHeight]], night: () => nightT, level: () => qLevel, updateSky, measureFree,
     flyTo: (t, p, d, then) => { controls.autoRotateSpeed = 0.25; flyTo(t, p, d, then || null); }, pose: () => ({ t: controls.target.clone(), p: camera.position.clone(), spin: controls.autoRotate }), spin: () => { controls.autoRotate = true; }, refresh: () => setUI({}), touch: TOUCH,
     joined: () => !!BS.got.joined, join: () => openJoin(), play: () => { if (!navOpen) navOpen = new Set(); showNavPop(true); if (!navOpen.has('games')) navPop.querySelector('[data-tog=games]')?.click(); }, seen: () => { try { localStorage.setItem('islands-howto', '1'); } catch (e) {} },
-    busy: () => !!(fcT.busy || fcT.rafStop) || RIDE.on || BAL.on || searching || panelMode === 'open', quiet: () => { showNavPop(false); showSoundPop(false); showRidePop(false); setUI({ panel: 'closed', dock: false }); } });
+    syncHint: () => syncSoundHint(), busy: () => !!(fcT.busy || fcT.rafStop) || RIDE.on || BAL.on || searching || panelMode === 'open', quiet: () => { showNavPop(false); showSoundPop(false); showRidePop(false); setUI({ panel: 'closed', dock: false }); } });
   NY.F.compile(); window.__ny = NY;
   const nyLine = document.getElementById('nyLine'), again = () => NY.start(); nyLine.hidden = !NY.inDates(Date.now()); setInterval(() => { nyLine.hidden = !NY.inDates(Date.now()); }, 30000);
   nyLine.addEventListener('click', (e) => { e.stopPropagation(); again(); }); nyLine.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); again(); } });
@@ -12280,6 +12288,27 @@ const back = !!window.__acctHash;
 initAccount();
 if (back) setTimeout(() => { const b = document.getElementById('badgeBtn'); if (b) b.click(); }, 1500);
 addEventListener('pageshow', (e) => { if (e.persisted) $a('acctLogin').disabled = false; });
+</script>
+<!-- 點兩下不放大網頁（Steven 12/31）：iPhone 不理 user-scalable=no，只寫 touch-action 也不一定擋得住，所以再攔第二下。走走看由這一頁產生，一起有效。 -->
+<style>html, body, body * { touch-action: manipulation; } #panelBody > *, #panelBody .js-ui > *, #panelBody .js-ui > * > * { min-width: 0; }</style>
+<script>
+(() => {
+  // 0.35 秒內、同一個位置的第二下：擋掉瀏覽器的放大，自己補一次點擊，連點按鈕照樣有反應；滑動捲頁不算，輸入框不攔
+  let lt = -1e9, lx = 0, ly = 0, sx = 0, sy = 0, st = 0, twice = false;
+  const field = (e) => e.target && e.target.closest && e.target.closest('input, textarea, select, iframe, video, [contenteditable]');
+  document.addEventListener('touchstart', (e) => {
+    const t = e.changedTouches[0]; if (e.touches.length !== 1) { twice = false; lt = -1e9; return; }
+    sx = t.clientX; sy = t.clientY; st = e.timeStamp; twice = st - lt < 350 && Math.hypot(sx - lx, sy - ly) < 40 && !field(e);
+    if (twice && e.cancelable) e.preventDefault();
+  }, { passive: false, capture: true });
+  document.addEventListener('touchend', (e) => {
+    if (e.touches.length || !e.changedTouches.length) return;
+    const t = e.changedTouches[0], tapped = Math.hypot(t.clientX - sx, t.clientY - sy) < 10 && e.timeStamp - st < 500; lt = tapped ? e.timeStamp : -1e9; lx = t.clientX; ly = t.clientY;
+    if (!twice) return; twice = false; if (e.cancelable) e.preventDefault(); if (!tapped) return;
+    const b = e.target && e.target.closest && !e.target.closest('#walkUI button') && e.target.closest('button, a, label, summary, [role=button]'); if (b && !b.disabled) b.click();
+  }, { passive: false, capture: true });
+  for (const ev of ['gesturestart', 'gesturechange', 'dblclick']) document.addEventListener(ev, (e) => { if (!field(e)) e.preventDefault(); }, { passive: false });
+})();
 </script>
 </body>
 </html>
