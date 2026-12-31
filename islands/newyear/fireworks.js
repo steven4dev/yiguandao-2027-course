@@ -2,10 +2,10 @@
    主島（全真島）是主秀：從三座煙火台升空 → 菊花、牡丹 → 雙環、蓮花 → 金色垂柳 → 無人機表演（drones.js）→ 跟無人機一起收尾齊放。
    其他島：歸零時一座接一座齊放，之後輪流各放一小朵；顏色和樣式每座島固定一種，主島收尾時讓位。
    畫法：每一朵只有一次繪製，火花的飛行全部在顯示卡上算（位置＝時間的公式），程式每一格只改幾個數字。 */
-import { createDance } from './dance.js?v=v261231.4';
-import { ZERO, DUR, LEAD, STEP } from './sound/score.js?v=v261231.4';
-import { createDrones } from './drones.js?v=v261231.4';
-export const VER = 'v261231.4';
+import { createDance } from './dance.js?v=v261231.5';
+import { ZERO, DUR, LEAD, STEP } from './sound/score.js?v=v261231.5';
+import { createDrones } from './drones.js?v=v261231.5';
+export const VER = 'v261231.5';
 const SEA = -3.4;
 
 /* 煙火台放在島邊的海上：[角度, 離島中心多遠]。角度照島的邊算（0＝正前方），避開木橋、棧橋、竹筏航線和高架橋；用 newyear/tests/sites.mjs 算好、寫死在這裡 */
@@ -324,6 +324,7 @@ export function createFireworks(K) {
     // 二、希望島噴泉水舞；三、青春舞台島燈光秀：近景裡，附近幾座島偶爾放一小朵當背景
     for (const m of [36.83, 43.2, 51.82, 58.9, 60.87]) T(m - SMALL, () => backdrop('hope')); for (const m of [66.8, 69.92, 72.7, 74.11, 77.8, 81.98, 84.35]) T(m - SMALL, () => backdrop('stage'));
     // 四、空拍機：鏡頭往回飛的時候就起飛
+    T(27, () => { rota = false; }); T(86, () => { rota = true; });   // 近景時不在主角前面亂放
     T(84.6, () => { pending = { list: DRONES, t: clk }; });
     // 五、第二輪煙火：126.8、128.7 是整首最重的兩下
     bang(126.77, 'chrys', -0.8, 0.6, 0.85, [RED, '#ffc23a']); bang(126.9, 'chrys', 0.8, 0.8, 0.85, ['#2fa8ff', '#a6e4ff']); all(126.77); bang(128.67, 'chrys', 0, 0.95, 1.15, [GOLD, HOT]); bang(128.75, 'ring2', 0, 0.95, 1.02, ['#ff3f8e', '#ffd9ea']); all(128.67);
@@ -343,8 +344,8 @@ export function createFireworks(K) {
     if (soft) return; queue.push([clk, () => main('chrys', 0, 0.85, 1.1, [RED, '#ffc23a'], { rise: 1.6 })]); queue.push([clk + 0.1, () => main('peony', -0.9, 0.5, 0.72, [GOLD, HOT], { rise: 1.5 })]); queue.push([clk + 0.1, () => main('peony', 0.9, 0.6, 0.72, [GOLD, HOT], { rise: 1.5 })]);
     queue.push([clk + 1.6 - SMALL, () => salvo(-1, 1.6)]);
   }
-  /* 近景時的背景煙火：鏡頭看得到、離主角那座島遠一點的島 */
-  function backdrop(key) { const h = islands[key], L = ring.filter((k) => k !== key && Math.hypot(islands[k].x - h.x, islands[k].z - h.z) > 20 && inView(tmp.set(islands[k].x, 12, islands[k].z), -0.05)); for (let i = 0; i < 3 && L.length; i++) small(L.splice((Math.random() * L.length) | 0, 1)[0]); }
+  /* 近景時的背景煙火：鏡頭看得到、在主角後面或畫面兩側的島，不會擋在噴泉和舞台前面 */
+  function backdrop(key) { const h = islands[key], L = ring.filter((k) => k !== key && Math.hypot(islands[k].x - h.x, islands[k].z - h.z) > 20 && inView(tmp.set(islands[k].x, 12, islands[k].z), -0.05) && (Math.abs(scrX(tmp) - 0.5) > 0.3 || camera.position.distanceTo(tmp) > camera.position.distanceTo(new V3(h.x, 12, h.z)) + 12)); for (let i = 0; i < 3 && L.length; i++) small(L.splice((Math.random() * L.length) | 0, 1)[0]); }
 
   /* ---------- 手機順不順：演出中每 2 秒量一次，不到 38 格就少畫一點（先拿掉倒影，再減火花），不動群島本身的畫質 ---------- */
   let own = 0, mT = 0, mN = 0;
@@ -377,7 +378,7 @@ export function createFireworks(K) {
     glow.k += (Math.min(1, g) - glow.k) * Math.min(1, dt * 6);
   }
   function clear() { queue = []; rota = live = over = false; pending = null; drone.stop(); dance.hide(); danceK = 0; for (const s of SLOTS) { s.on = false; for (const k of ['burst', 'mir', 'riser', 'rmir', 'glow']) s[k].visible = false; } glow.k = 0; }
-  const FOG = { near: scene.fog.near, far: scene.fog.far, on: -1 }, NIGHT_SKY = new THREE.Color('#18203f'), NIGHT_SEA = new THREE.Color('#38407a'), warm = new THREE.Color();
+  const FOG = { near: scene.fog.near, far: scene.fog.far, on: -1 }, NIGHT_SKY = new THREE.Color('#18203f'), NIGHT_SEA = new THREE.Color('#1c2552'), warm = new THREE.Color();
   return {
     /* 紅燈籠和煙火台：這幾天一直都在；晚上燈籠亮起來 */
     decor(on) { root.visible = on; const n = night(); lanternM.emissiveIntensity = 0.12 + n * 0.75; capM.emissiveIntensity = 0.1 + n * 0.5; },
@@ -387,9 +388,9 @@ export function createFireworks(K) {
     /* 每一格叫一次（天色算完之後、畫面畫之前）；k：看秀的暗度 0～1 */
     frame(raw, k) {
       if (!hold) { if (!K.noGauge) gauge(raw); step(Math.min(raw, 0.25)); }
-      const n = night() * k; if (n > 0) { scene.background.lerp(NIGHT_SKY, n * 0.7); scene.fog.color.copy(scene.background); K.water.material.color.lerp(NIGHT_SEA, n * 0.7); K.hemi.intensity *= 1 - n * 0.22;   // 夜色再深一點，煙火才跳得出來
+      const n = night() * k; if (n > 0) { scene.background.lerp(NIGHT_SKY, n * 0.7); scene.fog.color.copy(scene.background); K.water.material.color.lerp(NIGHT_SEA, n * 0.86); K.hemi.intensity *= 1 - n * 0.22;   // 夜色再深一點，煙火才跳得出來
         }
-      const far = camera.position.distanceTo(target); if (FOG.on !== k) { FOG.on = k; const c = Math.min(1, k * 1.2); scene.fog.near = FOG.near + (Math.min(FOG.near, far + 120) - FOG.near) * c; scene.fog.far = FOG.far + (Math.min(FOG.far, far + 390) - FOG.far) * c; }   // 橫拿時看得到海平面：霧拉近一點，海才會淡進夜空，不會有一條硬邊
+      const far = camera.position.distanceTo(target); if (FOG.on !== k || Math.abs(FOG.d - far) > 0.5) { FOG.on = k; FOG.d = far; const c = Math.min(1, k * 1.2); const w = clamp((far - 100) / 126, 0.15, 1); scene.fog.near = FOG.near + (Math.min(FOG.near, far + 120 * w) - FOG.near) * c; scene.fog.far = FOG.far + (Math.min(FOG.far, far + 250 + 140 * w) - FOG.far) * c; }   // 橫拿時看得到海平面：霧拉近一點，海才會淡進夜空，不會有一條硬邊
       for (const [p, u, sz] of K.tilt) p.uniforms[u].value = (1.3 / sz()) * (1 - 0.78 * n);   // 看秀時移軸的模糊收起來，煙火和隊形才清楚；演完回到原本的值
       if (glow.k > 0.003) { K.hemi.intensity += glow.k * n * 0.4; warm.copy(glow.c).lerp(K.white, 0.45); K.hemi.color.lerp(warm, glow.k * n * 0.5); }   // 主島的煙火把島映亮一點點
     },

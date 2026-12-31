@@ -7,7 +7,7 @@
    整點：頁面一直開著的人，整點再看一場；正在寫信、看資訊卡、搭乘或搜尋時不打擾；4 分鐘內剛看過也不重演。
    日期：台灣時間 2026/12/31 00:00 到 2027/1/3 24:00；過了就什麼都不做。
    網址（測試用）：?ny=1 不看日期｜?ny=hour 不演開場，打開 25 秒後當成整點｜?ny=0 整個關掉。 */
-import { createFireworks, VER } from './fireworks.js?v=v261231.4';
+import { createFireworks, VER } from './fireworks.js?v=v261231.5';
 export { VER };
 const FROM = Date.UTC(2026, 11, 30, 16), TO = Date.UTC(2027, 0, 3, 16);   // 台灣時間換成 UTC
 const NEWYEAR = Date.UTC(2026, 11, 31, 16), GAP = 4 * 60000;
@@ -35,7 +35,7 @@ export function createShow(K) {
   let led = null, dust = [];
   function fit() {
     const W = innerWidth, H = innerHeight, tall = H > W, cd = Math.min(devicePixelRatio || 1, 1.6), h = Math.round(tall ? Math.min(W * 0.72, H * 0.4) : H * (H < 500 ? 0.56 : 0.5)), cy = H / 2 + (H < 500 ? 12 : 0);
-    cv.width = W * cd; cv.height = H * cd; cv.style.width = W + 'px'; cv.style.height = H + 'px'; top.style.top = Math.max(10, cy - h / 2 - (H < 500 ? 52 : 84)) + 'px'; dust = [];
+    cv.width = W * cd; cv.height = H * cd; cv.style.width = W + 'px'; cv.style.height = H + 'px'; top.style.top = Math.max(10, cy - h / 2 - (H < 500 ? 52 : 84)) + 'px'; ui.style.setProperty('--ny-low', cy + h / 4 + (H < 500 ? 22 : 34) + 'px'); dust = [];
     led = { cd, W: W * cd, h: h * cd, cx: (W * cd) / 2, cy: cy * cd, txt: '', on: [], spark: {} };
   }
   const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil(h); return c; };
