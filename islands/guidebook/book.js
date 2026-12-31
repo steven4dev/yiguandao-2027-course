@@ -1,92 +1,85 @@
-import { WEPS, MOBS, ULTS } from './data.js?v=1';
-import { AREAS, WIDE, TALL } from './map-data.js?v=2';
-const VER = 'v261231.2', LAST = 3, $ = (id) => document.getElementById(id), tpl = (id) => $(id).content.firstElementChild.cloneNode(true);
-const FOLIO = ['', '02－03', '04', '05'], HASH = ['', 'map', 'xinmo', 'guide'];
-const strip = $('strip'), book = $('book'), spread = $('spread'), calm = matchMedia('(prefers-reduced-motion: reduce)');
+/* 翻書的骨架：頁面內容在 pages.js 和 pages/*.js，這裡只管怎麼翻、哪幾頁要先準備好
+   書（電腦、平板橫拿）：左右兩頁、一張一張翻；一次一頁（手機、平板直拿）：左右滑，頁內可以上下捲 */
+import { PAGES, VER } from './pages.js?v=v261231.3';
+const $ = (id) => document.getElementById(id), strip = $('strip'), book = $('book'), spread = $('spread'), calm = matchMedia('(prefers-reduced-motion: reduce)');
+const N = PAGES.length, END = N / 2, NEAR = { book: 1, strip: 2 };   // 只準備前後各一次翻頁的內容，圖也就只載入附近的
+document.documentElement.dataset.ver = VER;
 
-// 島名不壓在書縫上：這幾座剛好在正中間，名牌往旁邊挪一點
-const NUDGE = { temple: 3.4, dock: 2.6, truth: -2.2, c5: .7, c9: .8, gate: -.6 };
+/* 手機上，摺頁（cont）不重複：兩頁合成一頁 */
+const SOLO = PAGES.map((p, i) => i).filter((i) => !PAGES[i].cont), soloOf = (i) => SOLO.indexOf(PAGES[i].cont ? i - 1 : i);
+const idAt = (h) => Math.max(0, PAGES.findIndex((p) => p.id === h));
+let mode = '', page = idAt(location.hash.slice(1)), slots = [], leaves = [], view = 0, busy = 0;
+const viewOf = (p) => Math.ceil(p / 2), scaleOf = () => Math.min((innerWidth - 128) / 1240, (innerHeight - 24) / 800);
 
-/* ── 內容 ── */
-function cover() { const p = tpl('t-cover'); p.querySelector('.ver').textContent = VER; return p; }
-function map(tall) {
-  const p = tpl('t-map'), P = tall ? TALL : WIDE, pins = p.querySelector('.pins'), legend = p.querySelector('.legend'); let n = 0;
-  const im = p.querySelector('.aerial'); im.dataset.w = 1240; if (tall) { im.sizes = 'min(112vw, 83vh)'; im.srcset = 'img/map-tall-1320.webp 1320w, img/map-tall-1906.webp 1906w'; } else { im.sizes = '1240px'; im.srcset = 'img/map-wide-1240.webp 1240w, img/map-wide-2480.webp 2480w, img/map-wide-4400.webp 4400w'; }
-  for (const [title, color, list] of AREAS) {
-    const h = document.createElement('h3'), idx = document.createElement('div'); h.textContent = `${title} ${list.length} 座`; h.style.setProperty('--c', color); idx.className = title === '外海' ? 'idx wide' : 'idx'; idx.style.setProperty('--c', color); legend.append(h, idx);
-    for (const [k, name] of list) {
-      n++; const go = k === 'xinmo', b = document.createElement('button'), [x, y] = [P[k][0] + (tall ? 0 : NUDGE[k] || 0), P[k][1]]; b.className = go ? 'pin go' : 'pin'; b.style.cssText = `left:${x}%;top:${y}%;--c:${color}`; b.dataset.isle = k; b.dataset.name = name;
-      b.innerHTML = go ? `${name}<small>P.04</small>` : tall ? n : name; b.setAttribute('aria-label', go ? `${name}，翻到第 4 頁` : `${name}，整本再收錄`); if (go) b.dataset.page = 2; pins.append(b);
-      if (tall) { const t = document.createElement('button'); t.innerHTML = `<i>${n}</i>${name.replace('真心話冒險島', '真心話島')}`; t.dataset.isle = k; t.dataset.name = name; if (go) { t.className = 'go'; t.dataset.page = 2; t.insertAdjacentHTML('beforeend', ' <small>P.04</small>'); } idx.append(t); }
-    }
-  }
-  return p;
+function fill(i, on) {   // 第 i 頁：需要時才把內容放進去，離遠了就收掉
+  const s = slots[i]; if (!s || !!s.firstChild === on) return;
+  if (!on) return s.replaceChildren();
+  s.append(PAGES[i].make({ tall: mode === 'strip', no: i, pages: PAGES })); if (mode === 'book') sizes(s);
 }
-function left() {
-  const p = tpl('t-xl'); p.querySelector('.mobs').innerHTML = MOBS.map(([k, n, t, d]) => `<li><img src="img/m-${k}.webp" alt="${n}" draggable="false"><time>${t}</time>${n.length > 1 ? n : n + '魔'}<br>${d}</li>`).join('');
-  p.querySelector('.folio').textContent = `${FOLIO[2]}　心魔島`; return p;
-}
-function right() {
-  const p = tpl('t-xr');
-  p.querySelector('.wep').innerHTML = WEPS.map(([z, n, d, ic, pn, en, ed, c]) => `<li style="--c:${c}"><span class="z">${z}</span><span class="n"><b>${n}</b><small>${d}</small></span><span class="p">＋${ic} ${pn}</span><span class="e"><b>${en}</b><small>${ed}</small></span></li>`).join('');
-  p.querySelector('.ult').innerHTML = ULTS.map(([z, a, n, d, c], i) => `<li style="--c:${c}"><img src="img/ult-${i}.webp" alt="${a}的大招畫面：${n}" draggable="false"><b>${a}</b>${n}<br>${d.map((x) => `<i>${x}</i>`).join('')}</li>`).join('');
-  p.querySelector('.folio').textContent = `十分鐘攻略　${FOLIO[3]}`; return p;
+const sizes = (el) => { const k = scaleOf(); el.querySelectorAll('img[data-w]').forEach((i) => { i.sizes = Math.ceil(i.dataset.w * k) + 'px'; }); };   // 書會放大縮小，圖照放大後的寬度挑大小
+function near() {
+  if (mode === 'strip') { const at = soloOf(page); SOLO.forEach((i, k) => fill(i, Math.abs(k - at) <= NEAR.strip)); }
+  else { slots.forEach((s, i) => fill(i, Math.abs(viewOf(i) - view) <= NEAR.book)); leaves.forEach((l, i) => { l.hidden = i < view - 2 || i > view + 1; }); }
 }
 
-/* ── 兩種翻法：mode = 'book'（左右兩頁）或 'strip'（一次一頁） ── */
-let mode = '', page = Math.max(0, HASH.indexOf(location.hash.slice(1))), leaves = [], view = 0, busy = 0;
-const viewOf = (p) => (p === 0 ? 0 : p === 1 ? 1 : 2), scaleOf = () => Math.min((innerWidth - 128) / 1240, (innerHeight - 24) / 800);
-const face = (cls, el) => { const f = document.createElement('div'); f.className = 'face ' + cls; f.append(el); return f; };
 function build() {
   const want = innerWidth > innerHeight && scaleOf() >= 0.68 ? 'book' : 'strip';
   if (want !== mode) {
     mode = want; document.body.classList.toggle('book', mode === 'book'); book.hidden = mode !== 'book'; strip.hidden = mode === 'book'; strip.replaceChildren(); spread.replaceChildren(); leaves = [];
-    if (mode === 'strip') strip.append(cover(), map(true), left(), right());
+    slots = PAGES.map((p, i) => { const d = document.createElement('div'); d.className = 'slot'; d.dataset.id = p.id; return d; });
+    if (mode === 'strip') strip.append(...SOLO.map((i) => slots[i]));
     else {
-      leaves = [['cv', cover(), map()], ['', map(), left()], ['', right(), null]].map(([c, a, b]) => { const l = document.createElement('div'); l.className = 'leaf'; l.append(face(c, a)); if (b) l.append(face('back', b)); spread.append(l); return l; }); const s = document.createElement('div'); s.id = 'shade'; spread.prepend(s);
+      const shade = document.createElement('div'); shade.id = 'shade'; spread.append(shade);   // 整本書的影子只有一片，不然右頁的影子會蓋到左頁
+      leaves = Array.from({ length: END }, (_, i) => { const l = document.createElement('div'); l.className = 'leaf'; for (const k of [0, 1]) { const f = document.createElement('div'); f.className = 'face' + (k ? ' back' : '') + (i + k === 0 || i * 2 + k === N - 1 ? ' cv' : '') + (PAGES[i * 2 + k].fold ? ' fold' : ''); f.append(slots[i * 2 + k]); l.append(f); } spread.append(l); return l; });
+      view = viewOf(page); lay(true);
     }
   }
-  if (mode === 'book') { const k = scaleOf(); book.style.zoom = k; book.querySelectorAll('img[data-w]').forEach((i) => { i.sizes = Math.ceil(i.dataset.w * k) + 'px'; }); }   // 用 zoom 不用 scale，字才不會糊；圖照放大後的寬度挑大小
+  if (mode === 'book') { book.style.zoom = scaleOf(); sizes(spread); }   // 用 zoom 不用 scale，字才不會糊
   document.body.classList.add('still'); show(page, true); requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.remove('still')));
 }
+function lay(order) {   // 每張紙翻到哪一邊；order：照順序疊好
+  leaves.forEach((l, i) => { l.classList.toggle('on', i < view); if (order) l.style.zIndex = i < view ? i + 1 : 2 * END - i; [...l.children].forEach((f, k) => { f.inert = !(k ? i === view - 1 : i === view); }); });
+  spread.style.transform = `translateX(${view === 0 ? -25 : view === END ? 25 : 0}%)`; $('shade').style.inset = view === 0 ? '0 0 0 50%' : view === END ? '0 50% 0 0' : '0';
+}
 function paint() {
-  document.querySelectorAll('#tabs button').forEach((b) => { +b.dataset.page === page ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
-  const at = mode === 'book' ? view : page, end = mode === 'book' ? 2 : LAST;
+  const at = mode === 'book' ? view : soloOf(page), end = mode === 'book' ? END : SOLO.length - 1, P = PAGES[page];
   document.querySelectorAll('#prev,[data-go=prev]').forEach((b) => { b.disabled = at === 0; }); document.querySelectorAll('#next,[data-go=next]').forEach((b) => { b.disabled = at === end; });
-  history.replaceState(null, '', page ? '#' + HASH[page] : location.pathname + location.search);
+  $('where').textContent = P.name; $('num').textContent = `${page + 1}／${N}`; $('live').textContent = `${P.name}`;
+  history.replaceState(null, '', page ? '#' + P.id : location.pathname + location.search);
 }
 function show(p, now) {
-  page = Math.max(0, Math.min(LAST, p));
-  if (mode === 'strip') { const x = page * strip.clientWidth; now ? (strip.style.scrollSnapType = 'none', strip.scrollTo({ left: x, behavior: 'instant' }), requestAnimationFrame(() => { strip.style.scrollSnapType = ''; })) : strip.scrollTo({ left: x, behavior: calm.matches ? 'instant' : 'smooth' }); }
-  else {
-    const was = view; view = viewOf(page); spread.style.transform = `translateX(${view ? 0 : -25}%)`; $('shade').style.inset = view ? '0' : '0 0 0 50%';
-    const order = () => leaves.forEach((l, i) => { l.style.zIndex = i < view ? i + 1 : 10 - i; });
-    // 翻的那幾張先疊到最上面，翻完再照順序放回去
-    leaves.forEach((l, i) => { const on = i < view; if (on !== l.classList.contains('on')) l.style.zIndex = on ? 30 - i : 20 + i; l.classList.toggle('on', on); });
-    leaves.forEach((l, i) => [...l.children].forEach((f, k) => { f.inert = !(k ? i === view - 1 : i === view); }));
-    clearTimeout(busy); if (now || was === view || calm.matches) order(); else busy = setTimeout(order, 820);
+  p = Math.max(0, Math.min(N - 1, p));
+  if (mode === 'strip') {
+    if (PAGES[p].cont) p--; const far = Math.abs(soloOf(p) - soloOf(page)) > 1; page = p; near(); const x = soloOf(page) * strip.clientWidth, jump = now || far || calm.matches;
+    if (jump) { strip.style.scrollSnapType = 'none'; strip.scrollTo({ left: x, behavior: 'instant' }); requestAnimationFrame(() => { strip.style.scrollSnapType = ''; }); } else strip.scrollTo({ left: x, behavior: 'smooth' });
+    if (!now) slots[page].scrollTop = 0;
+  } else {
+    const was = view, to = viewOf(p); page = p; clearTimeout(busy);
+    if (!now && !calm.matches && to !== was) {
+      const d = Math.sign(to - was);
+      if (Math.abs(to - was) > 1) { document.body.classList.add('still'); view = to - d; lay(true); near(); void spread.offsetWidth; document.body.classList.remove('still'); }   // 跳很遠：先到隔壁，再翻最後一張
+      view = to; near(); const l = leaves[d > 0 ? view - 1 : view]; l.hidden = false; l.style.zIndex = 3 * END; lay(false); busy = setTimeout(() => { lay(true); near(); }, 820);
+    } else { view = to; lay(true); near(); }
   }
   paint();
 }
-const step = (d) => show(mode === 'book' ? [0, 1, 2][Math.max(0, Math.min(2, view + d))] : page + d);
-let sc = 0; strip.addEventListener('scroll', () => { clearTimeout(sc); sc = setTimeout(() => { const p = Math.round(strip.scrollLeft / strip.clientWidth); if (p !== page && mode === 'strip') { page = p; paint(); } }, 90); }, { passive: true });
+const step = (d) => { if (mode === 'book') { const v = Math.max(0, Math.min(END, view + d)); if (v !== view) show(v ? v * 2 - 1 : 0); } else { const k = Math.max(0, Math.min(SOLO.length - 1, soloOf(page) + d)); show(SOLO[k]); } };
+let sc = 0; strip.addEventListener('scroll', () => { if (mode !== 'strip') return; clearTimeout(sc); sc = setTimeout(() => { const p = SOLO[Math.round(strip.scrollLeft / strip.clientWidth)]; if (mode === 'strip' && p !== undefined && p !== page) { page = p; near(); paint(); } }, 110); }, { passive: true });
 
 /* ── 操作 ── */
-let tt = 0; const toast = (s) => { $('toast').textContent = s; $('toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('on'), 1600); };
 document.addEventListener('click', (e) => {
-  const go = e.target.closest('[data-page]'), isle = e.target.closest('[data-isle]');
-  if (go) { e.preventDefault(); return show(+go.dataset.page); }
-  if (isle) return toast(`${isle.dataset.name}，整本再收錄`);
+  const go = e.target.closest('[data-page]');
+  if (go) { e.preventDefault(); return show(idAt(go.dataset.page)); }
   if (e.target.closest('#prev,[data-go=prev]')) return step(-1); if (e.target.closest('#next,[data-go=next]')) return step(1);
   if (mode === 'book' && !e.target.closest('a,button')) { const f = e.target.closest('.face'); if (f) step(f.classList.contains('back') ? -1 : 1); }   // 點書頁：左頁往回、右頁往後
 });
-addEventListener('keydown', (e) => { const d = { ArrowRight: 1, PageDown: 1, ArrowLeft: -1, PageUp: -1 }[e.key]; if (d) { e.preventDefault(); step(d); } else if (e.key === 'Home') show(0); else if (e.key === 'End') show(LAST); });
+addEventListener('keydown', (e) => { const d = { ArrowRight: 1, PageDown: 1, ArrowLeft: -1, PageUp: -1 }[e.key]; if (d) { e.preventDefault(); step(d); } else if (e.key === 'Home') show(0); else if (e.key === 'End') show(N - 1); });
 let sx = null; addEventListener('touchstart', (e) => { sx = e.touches.length === 1 ? e.touches[0].clientX : null; }, { passive: true });
 let lt = 0; addEventListener('touchend', (e) => {
   if (mode === 'book' && sx != null) { const dx = e.changedTouches[0].clientX - sx; if (Math.abs(dx) > 50) step(dx < 0 ? 1 : -1); }
   const n = Date.now(); if (n - lt < 320 && !e.target.closest('a,button')) e.preventDefault(); lt = n;   // 點兩下不放大網頁
 }, { passive: false });
 addEventListener('contextmenu', (e) => { if (e.target.closest('img')) e.preventDefault(); });
-addEventListener('hashchange', () => { const p = HASH.indexOf(location.hash.slice(1)); if (p >= 0 && p !== page) show(p); });
+addEventListener('hashchange', () => { const p = idAt(location.hash.slice(1)); if (p !== page) show(p); });
 addEventListener('resize', build); build();
 document.documentElement.dataset.ready = '1';
