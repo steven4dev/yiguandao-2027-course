@@ -4,7 +4,7 @@ import { pathToFileURL } from 'url';
 const { serve, launch, newPage, sleep } = await import(pathToFileURL(process.env.NODE_LIB).href);
 const what = process.argv[2] || 'bridges', [part, parts] = (process.argv[3] || '0/1').split('/').map(Number), port = 8300 + (process.pid % 900) + part * 7;
 const s = await serve(port), b = await launch(), pg = await newPage(b, +process.env.W || 402, +process.env.H || 874, { dpr: 1 }); let bad = 0; const ok = (c, m) => { console.log((c ? '✓ ' : '✗ ') + m); if (!c) bad++; };
-await pg.goto(`http://localhost:${port}/yiguandao-2027-course/islands/walk/anime/?t=10:00&q=1`, { waitUntil: 'domcontentloaded', timeout: 60000 }); await pg.waitForFunction('window.__walk', { timeout: 60000 });
+await pg.goto(`http://localhost:${port}/yiguandao-2027-course/islands/walk/anime/?t=10:00&q=1`, { waitUntil: 'domcontentloaded', timeout: 60000 }); await pg.waitForFunction('window.__walk && window.__load && __load.over', { timeout: 60000 });
 await pg.evaluate(() => { __walk.start(false); __anime.flush(); __anime.snap = true; __walk.hold = true; }); await sleep(12500);
 await pg.evaluate(() => { const W = __walk, V = W.me().position.constructor; W.sim(0.1);
   const prof = [[0.2, 0.17], [0.28, 0.22], [0.45, 0.31], [0.55, 0.33], [0.66, 0.42], [0.8, 0.49], [0.96, 0.51], [1.1, 0.48], [1.25, 0.34], [1.4, 0.12]].map(([y, r]) => [y * 0.66 * 1.4, r * 0.66 * 1.4]), rad = (y) => { if (y < prof[0][0] || y > prof[9][0]) return 0; for (let i = 1; i < 10; i++) if (y <= prof[i][0]) { const [y0, r0] = prof[i - 1], [y1, r1] = prof[i]; return r0 + (r1 - r0) * (y - y0) / (y1 - y0); } return 0; };

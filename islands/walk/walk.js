@@ -4,7 +4,7 @@
 import { landingMats, DECK_HW, DECK_TOP, STAIR_LEN, FLOAT_TOP, FLOAT_HW, RAFT_HALF } from '../landing.js?v=3';   // 棧橋、階梯、浮台：跟群島正式頁同一份
 import { MENU, NAMES as ALL_NAMES, inland, makeBridges, RAIL, makeCloud, CLOUD_TOP, ACTS, layout, THUMBS } from './isles.js?v=v261231.4';
 
-export const VER = 'v261231.4';
+export const VER = 'v261231.5';
 
 const SEA_Y = -3.4, PLAYER_S = 1.4, PLAYER_R = 0.47, PLAYER_H = 1.35;
 const RAFT_TOP = 0.21;                                      // 筏面高
@@ -568,7 +568,7 @@ export function createWalk(K) {
     else { C.yaw = P.yaw = Math.atan2(ST.dock.dir.x, ST.dock.dir.z); C.trans = 1.6; }
     save(); ui();
   }
-  if (ALL) { const im = new Image(); setTimeout(() => { im.src = THUMBS.src; }, 6000); if (saved && saved.go && Date.now() - saved.at < 2 * 3600e3) setTimeout(() => start(true), 400); }   // 從遊戲回來：直接站回原來的地方
+  if (ALL) { const im = new Image(); setTimeout(() => { im.src = THUMBS.src; }, 6000); if (saved && saved.go && Date.now() - saved.at < 2 * 3600e3) K.ready.then(() => setTimeout(() => start(true), 400)); }   // 從遊戲回來：全部載入好，直接站回原來的地方
   tap($('.wk-go'), () => start(false)); tap($('.wk-resume'), () => start(true)); if (saved && Date.now() - saved.at < 2 * 3600e3 && (saved.st !== 'dock' || saved.sail)) $('.wk-resume').hidden = false; syncPick();
 
   /* ================= 提示和按鍵 ================= */

@@ -18,8 +18,9 @@ patch('分享標題', '<meta property="og:title" content="搭船走走看（打�
 patch('載入', "import { makeDragon } from './dragon.js';", `import { makeDragon } from './dragon.js';\nimport { createAnime } from './walk/anime/anime.js?v=${VER}';`);
 // 木橋接在哪一邊：新的群島有 ROADS 表，舊的只有走路頁記下來的兩頭
 const BR = /\nconst ROADS = \[/.test(out) ? 'roads: ROADS, bridges: []' : 'roads: null, bridges: WALK_BRIDGES';
-patch('開場', '\nWALK = createWalk({', '\nconst ANIME = createAnime({ THREE, scene, mesh, hexEdge, fcIsl, dockIsl, gateIsl, islands, ROUTE_DIR, ' + BR + ', addObst, obstOf, canvasTex, mergeGeometries, sun, reduceMotion, islandsNight: () => nightT, islandsWarm: () => warmT });\nANIME.plant();\nWALK = createWalk({ allIsles: true, roads: ROADS, edgeAt, kintoCloud: () => kinto.userData.cloud.clone(),');
-patch('種草', '\n});\ntick();\n', '\n});\nANIME.live(WALK);\ntick();\n');
+patch('開場', '\nWALK = createWalk({', '\nconst ANIME = createAnime({ THREE, scene, mesh, hexEdge, fcIsl, dockIsl, gateIsl, islands, ROUTE_DIR, ' + BR + ', addObst, obstOf, canvasTex, mergeGeometries, sun, reduceMotion, islandsNight: () => nightT, islandsWarm: () => warmT });\nfor (const s of ANIME.plantSteps()) await rest(...s);\nWALK = createWalk({ allIsles: true, roads: ROADS, edgeAt, kintoCloud: () => kinto.userData.cloud.clone(),');
+patch('種草', '\n});\ntry { controls.update(); await warmUp(', '\n});\nfor (const s of ANIME.liveSteps(WALK)) await rest(...s);\ntry { controls.update(); await warmUp(');
+patch('先下載', '<link rel="modulepreload" href="walk/walk.js', ['anime', 'houses', 'props'].map((f) => `<link rel="modulepreload" href="walk/anime/${f}.js?v=${VER}">\n`).join('') + '<link rel="modulepreload" href="walk/walk.js');
 // 頁面把不會動的零件合併成一塊時：換過材質的零件要留住自己的兩份資料，而且不管原本什麼顏色都併在一起
 patch('合併前', '\n    clearInterval(timer);\n', '\n    clearInterval(timer); ANIME.dressAll();\n');
 patch('合併分組', "const matKey = (m) => (mutable.has(m)", "const matKey = (m) => m.userData.mk ? m.userData.mk : (mutable.has(m)");

@@ -2,10 +2,10 @@
    主島（全真島）是主秀：從三座煙火台升空 → 菊花、牡丹 → 雙環、蓮花 → 金色垂柳 → 無人機表演（drones.js）→ 跟無人機一起收尾齊放。
    其他島：歸零時一座接一座齊放，之後輪流各放一小朵；顏色和樣式每座島固定一種，主島收尾時讓位。
    畫法：每一朵只有一次繪製，火花的飛行全部在顯示卡上算（位置＝時間的公式），程式每一格只改幾個數字。 */
-import { createDance } from './dance.js?v=v261231.5';
-import { ZERO, DUR, LEAD, STEP } from './sound/score.js?v=v261231.5';
-import { createDrones } from './drones.js?v=v261231.5';
-export const VER = 'v261231.5';
+import { createDance } from './dance.js?v=v261231.6';
+import { ZERO, DUR, LEAD, STEP } from './sound/score.js?v=v261231.6';
+import { createDrones } from './drones.js?v=v261231.6';
+export const VER = 'v261231.6';
 const SEA = -3.4;
 
 /* 煙火台放在島邊的海上：[角度, 離島中心多遠]。角度照島的邊算（0＝正前方），避開木橋、棧橋、竹筏航線和高架橋；用 newyear/tests/sites.mjs 算好、寫死在這裡 */

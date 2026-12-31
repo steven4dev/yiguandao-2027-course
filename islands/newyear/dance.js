@@ -2,7 +2,7 @@
    水柱多高、燈往哪裡轉，都照配樂那一刻的低音、中音、高音和拍子走（sound/score.js）。沒開聲音也照樣跟著配樂的時間跳。
    水舞：希望島前面的海上一排 24 支水柱、外側 5 支大水柱，再加島中央噴泉的主水柱。每一滴水往回查「它離開噴嘴那一刻」的音樂強弱，水柱才會像真的一樣一節一節往上送。
    燈光：電視牆鋼架上一排探照燈、舞台兩側各四支、兩把細光束扇，加上電視牆上的節拍畫面。顏色每 8 拍慢慢換一次，不會一閃一閃。 */
-import { ENV, BEATS, DUR, FPS } from './sound/score.js?v=v261231.5';
+import { ENV, BEATS, DUR, FPS } from './sound/score.js?v=v261231.6';
 export function createDance(K) {
   const { THREE, root, base, NOW, RES, PXR, SEA, islands, camera, soft, MOBILE } = K, V3 = THREE.Vector3, TAU = Math.PI * 2, clamp = THREE.MathUtils.clamp, sm = THREE.MathUtils.smoothstep;
   const nF = ENV.length / 4, env = new Float32Array(nF * 4); for (let i = 0; i < env.length; i++) env[i] = parseInt(ENV[i], 36) / 35;

@@ -6,7 +6,7 @@ const port = 20000 + process.pid % 9000, s = await serve(port), b = await launch
 const base = `http://localhost:${port}/yiguandao-2027-course/islands/`, tap = async (q) => { const r = await p.evaluate((q) => { const e = typeof q === 'string' ? document.querySelector(q) : null; if (!e) return null; const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, h = document.elementFromPoint(x, y); return r.width && (h === e || e.contains(h)) ? [x, y] : null; }, q); if (r) await p.touchscreen.tap(...r); return !!r; };
 await p.evaluateOnNewDocument(() => { const R = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => R((t) => { if (window.__stop) return; f(t); }); });
 if (what === 'isles') {
-  await p.goto(base + 'walk/anime/?t=10:00&q=3', { waitUntil: 'domcontentloaded' }); await p.waitForFunction('window.__walk', { timeout: 60000 }); await p.evaluate(() => { __walk.start(false); __walk.hold = true; __walk.sim(2); }); await sleep(3000); await p.evaluate(() => { window.__stop = true; });
+  await p.goto(base + 'walk/anime/?t=10:00&q=3', { waitUntil: 'domcontentloaded' }); await p.waitForFunction('window.__walk && window.__load && __load.over', { timeout: 60000 }); await p.evaluate(() => { __walk.start(false); __walk.hold = true; __walk.sim(2); }); await sleep(3000); await p.evaluate(() => { window.__stop = true; });
   const keys = (await p.evaluate(() => Object.keys(__walk.ST))).filter((k, i) => (process.env.ONLY ? process.env.ONLY.split(',').includes(k) : i % parts === part));
   for (const k of keys) {
     await p.evaluate((k) => { const W = __walk, q = W.need(k).spawn; W.place(k, q.x, q.z, q.yaw); W.S.mode = 'walk'; W.sim(1); }, k);

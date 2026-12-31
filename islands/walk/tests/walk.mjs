@@ -7,7 +7,7 @@ const what = process.argv[2] || 'flow', port = 8300 + Math.floor(Math.random() *
 const s = await serve(port), b = await launch(), pg = await newPage(b, +process.env.W || 402, +process.env.H || 874, { dpr: 1 });
 let bad = 0; const ok = (c, m) => { console.log((c ? '✓ ' : '✗ ') + m); if (!c) bad++; };
 const base = `http://localhost:${port}/yiguandao-2027-course/islands/`;
-const open = async (u = 'walk/?t=10:00') => { await pg.goto(base + u, { waitUntil: 'domcontentloaded', timeout: 60000 }); if (u.startsWith('walk')) await pg.waitForFunction('window.__walk', { timeout: 60000 }); };
+const open = async (u = 'walk/?t=10:00') => { await pg.goto(base + u, { waitUntil: 'domcontentloaded', timeout: 60000 }); if (u.startsWith('walk')) await pg.waitForFunction('window.__walk && window.__load && __load.over', { timeout: 60000 }); };
 await open();
 // 每個站位量「身體輪廓裡有沒有別人的模型」：把模型表面密密麻麻取點，跟人偶的外形比，不靠走路用的那張格子
 const geo = () => { const W = window.__walk, V = W.me().position.constructor, prof = [[0.2, 0.17], [0.28, 0.22], [0.45, 0.31], [0.55, 0.33], [0.66, 0.42], [0.8, 0.49], [0.96, 0.51], [1.1, 0.48], [1.25, 0.34], [1.4, 0.12]].map(([y, r]) => [y * 0.66 * 1.4, r * 0.66 * 1.4]);

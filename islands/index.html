@@ -34,11 +34,93 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#E4F0F3" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#172034" media="(prefers-color-scheme: dark)">
+<!-- 載入畫面（Steven 12/31：「可以參考一些遊戲載入前的簡易動畫，讓玩家知道不是當機」）：樣式、圖、程式都直接寫在這一頁，不等任何下載。
+     會動的只用 transform、opacity 的 CSS 動畫：3D 在忙、主執行緒停住時，瀏覽器還是會繼續播。內容在 <body> 最前面 -->
+<style>
+  #load { position: fixed; inset: 0; z-index: 90; overflow: hidden; color: #fff; background: #2a7cb4; font-family: "PingFang TC", "Noto Sans CJK TC", "Microsoft JhengHei", system-ui, sans-serif; text-align: center; user-select: none; -webkit-user-select: none; transition: opacity 0.8s ease; --hz: 44%; }
+  #load.bye { opacity: 0; pointer-events: none; }
+  #load .ld-sky, #load .ld-dark { position: absolute; inset: 0; }
+  #load .ld-sky { background: linear-gradient(#bfe3f7, #eaf5f5 var(--hz), #6fc0ea var(--hz), #2f86c0 72%, #1c6399); }
+  #load.warm .ld-sky { background: linear-gradient(#9fb4e2, #ffd2ae var(--hz), #8b96cc var(--hz), #3f5fa0 72%, #2b4684); }
+  #load .ld-dark { opacity: 0; background: linear-gradient(#0c1639, #2b3a78 var(--hz), #26397c var(--hz), #182560 72%, #121b4b); transition: opacity 1.2s linear; }
+  #load .ld-dark::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: var(--hz); background: radial-gradient(circle, #fff 0 1px, transparent 1.6px) 20px 30px / 97px 83px, radial-gradient(circle, #ffe9b8 0 1.2px, transparent 2px) 60px 70px / 151px 127px; opacity: 0.6; }
+  #load.night .ld-dark { opacity: 1; }
+  #load .ld-cloud { position: absolute; top: calc(var(--hz) - 27vh); left: 0; width: 150px; height: 46px; opacity: 0.75; background: radial-gradient(closest-side, #fff 60%, transparent) 0 14px / 70px 34px no-repeat, radial-gradient(closest-side, #fff 60%, transparent) 38px 0 / 74px 46px no-repeat, radial-gradient(closest-side, #fff 60%, transparent) 84px 16px / 64px 30px no-repeat; animation: ldCloud 46s linear infinite; will-change: transform; }
+  #load .ld-cloud + .ld-cloud { top: calc(var(--hz) - 17vh); animation-duration: 64s; animation-delay: -40s; opacity: 0.5; }
+  #load.night .ld-cloud, #load.eve .ld-cloud { opacity: 0.16; }
+  #load .ld-wave { position: absolute; left: -120px; right: -120px; height: 14px; opacity: 0.5; will-change: transform; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='14'%3E%3Cpath d='M4 9q13-8 26 0t26 0' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E") repeat-x; animation: ldWave 7s linear infinite; }
+  #load .ld-set { position: absolute; left: 50%; top: var(--hz); width: min(92vw, 560px); height: 0; transform: translateX(-50%); }
+  #load .ld-isle { position: absolute; width: 27%; transform: translate(-50%, -62%); }
+  #load .ld-isle svg { display: block; width: 100%; overflow: visible; }
+  #load .ld-isle > svg { opacity: 0.32; }
+  #load .ld-lit { position: absolute; inset: 0; opacity: 0; transform: translateY(6%) scale(0.94); transition: opacity 0.7s ease, transform 0.7s cubic-bezier(0.2, 1.5, 0.4, 1); will-change: transform, opacity; }
+  #load .ld-lit::before { content: ''; position: absolute; inset: -12% -18% 0; background: radial-gradient(closest-side, rgba(255, 206, 110, 0.75), rgba(255, 190, 90, 0)); opacity: 0.55; }
+  #load .ld-lit svg { position: relative; }
+  #load .on .ld-lit { opacity: 1; transform: none; }
+  #load .ld-sail { position: absolute; left: 0; right: 106px; top: 0; transition: transform 0.9s ease-out; will-change: transform; }
+  #load .ld-raft { position: absolute; left: 0; top: 58px; width: 104px; animation: ldBob 2.6s ease-in-out infinite; will-change: transform; }
+  #load .ld-raft svg { display: block; width: 100%; overflow: visible; }
+  #load .ld-pole { position: absolute; left: 21%; top: -6%; width: 5%; height: 118%; border-radius: 3px; background: linear-gradient(#d8b46a, #a9803c); transform-origin: 50% 42%; animation: ldPole 2.6s ease-in-out infinite; will-change: transform; }
+  #load .ld-rip { position: absolute; left: -30%; right: 12%; bottom: -8px; height: 12px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.75); border-top-color: transparent; animation: ldRip 2.6s ease-out infinite; will-change: transform, opacity; }
+  #load .ld-txt { position: absolute; left: 0; right: 0; top: calc(var(--hz) + 210px); padding: 0 16px; text-shadow: 0 1px 6px rgba(10, 40, 80, 0.55); }
+  #load b { display: block; font-size: 26px; letter-spacing: 0.22em; text-indent: 0.22em; white-space: nowrap; }
+  #load p { margin: 0; white-space: nowrap; }
+  #load .ld-now { margin-top: 12px; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  #load .ld-tips { position: relative; height: 22px; margin-top: 10px; font-size: 14.5px; }
+  #load .ld-tips i { position: absolute; left: 0; right: 0; font-style: normal; white-space: nowrap; opacity: 0; animation: ldTip 25s linear infinite; will-change: opacity; }
+  #load .ld-more { margin-top: 18px; }
+  #load .ld-more[hidden] { display: none; }
+  #load .ld-more p { font-size: 15px; }
+  #load button { min-height: 46px; margin-top: 12px; padding: 0 28px; border: 0; border-radius: 999px; background: #fff; color: #1c5a8a; font: inherit; font-size: 16px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+  #load button:focus-visible { outline: 3px solid #ffd36b; outline-offset: 3px; }
+  #load.fail .ld-tips { display: none; }
+  #load.fail .ld-raft, #load.fail .ld-pole, #load.fail .ld-rip { animation-play-state: paused; }
+  @keyframes ldCloud { from { transform: translateX(-160px); } to { transform: translateX(100vw); } }
+  @keyframes ldWave { to { transform: translateX(120px); } }
+  @keyframes ldBob { 0%, 100% { transform: translateY(0) rotate(-1.6deg); } 50% { transform: translateY(-5px) rotate(1.6deg); } }
+  @keyframes ldPole { 0%, 100% { transform: rotate(-13deg) translateY(-9%); } 45% { transform: rotate(17deg) translateY(7%); } 70% { transform: rotate(8deg) translateY(-16%); } }
+  @keyframes ldRip { 0% { transform: scale(0.5, 0.6); opacity: 0.9; } 100% { transform: scale(1.25, 1.15); opacity: 0; } }
+  @keyframes ldTip { 0% { opacity: 0; } 2.5%, 17.5% { opacity: 1; } 20%, 100% { opacity: 0; } }
+  @media (min-width: 900px) and (min-height: 640px) { #load .ld-set { width: 800px; } #load .ld-sail { right: 152px; } #load .ld-raft { top: 84px; width: 150px; } #load .ld-txt { top: calc(var(--hz) + 268px); } #load b { font-size: 34px; } #load .ld-now { font-size: 20px; } #load .ld-tips { height: 26px; font-size: 17px; } }
+  @media (max-height: 500px) { #load { --hz: 38%; } #load .ld-wave.mid { display: none; } #load .ld-set { width: 440px; } #load .ld-raft { top: 44px; width: 88px; } #load .ld-txt { top: calc(var(--hz) + 136px); } #load b { display: none; } #load .ld-now { margin-top: 0; } #load .ld-tips { margin-top: 6px; } #load .ld-more { margin-top: 6px; } #load .ld-more p { display: inline-block; margin-right: 14px; } #load button { margin-top: 0; min-height: 44px; } }
+  /* 開了「減少動態效果」：不漂、不搖，只有柔柔的明暗，看得出還在載入 */
+  @media (prefers-reduced-motion: reduce) { #load .ld-cloud, #load .ld-wave, #load .ld-raft, #load .ld-pole { animation: none; } #load .ld-cloud + .ld-cloud { transform: translateX(60vw); } #load .ld-rip { animation: ldCalm 3.4s ease-in-out infinite; } #load .ld-lit { transform: none; transition: opacity 1.2s ease; } #load .ld-sail { transition-duration: 1.6s; } }
+  @keyframes ldCalm { 0%, 100% { opacity: 0.2; } 50% { opacity: 0.8; } }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<!-- 先跟瀏覽器說等一下要用哪些檔案，跟網頁同時下載，不用一個等一個（importmap 一定要在這些前面）。網址要跟 import 的一字不差，islands/tests/loading.mjs files 會檢查 -->
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/BufferGeometryUtils.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/EffectComposer.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/RenderPass.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/ShaderPass.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/OutputPass.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/Pass.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/MaskPass.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/shaders/CopyShader.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/shaders/OutputShader.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/shaders/HorizontalTiltShiftShader.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/shaders/VerticalTiltShiftShader.js">
+<link rel="modulepreload" href="temple-kit.js">
+<link rel="modulepreload" href="dragon.js">
+<link rel="modulepreload" href="landing.js?v=3">
+<link rel="modulepreload" href="jishi/fortunes.js?v=1">
+<link rel="modulepreload" href="walk/anime/anime.js?v=v261231.5">
+<link rel="modulepreload" href="walk/anime/houses.js?v=v261231.5">
+<link rel="modulepreload" href="walk/anime/props.js?v=v261231.5">
+<link rel="modulepreload" href="anime-map.js?v=2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<!-- data-late：不擋第一個畫面（字型檔慢的時候，載入畫面也要馬上出來）；主程式開工前會等它們一下，畫在 3D 上的字才拿得到字型 -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" media="print" onload="this.media='all'" data-late>
 <!-- 真心話冒險島天燈上的手寫字（改作自辰宇落雁體，OFL 1.1）：切成兩百小塊，只會下載天燈上用得到的字 -->
-<link rel="stylesheet" href="fonts/truth-hand/truth-hand.css">
+<link rel="stylesheet" href="fonts/truth-hand/truth-hand.css" media="print" onload="this.media='all'" data-late>
 <style>
   /* 版面：全螢幕 3D 群島，左上品牌、右側（手機為底部）資訊卡、底部時光捲軸 */
   :root {
@@ -861,7 +943,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   [hidden] { display: none !important; }
   .ver { font-size: 11px; color: var(--muted); opacity: 0.7; font-variant-numeric: tabular-nums; }
 </style>
-<link rel="stylesheet" href="newyear/show.css?v=v261231.5">
+<link rel="stylesheet" href="newyear/show.css?v=v261231.6" media="print" onload="this.media='all'" data-late>
 <script>
 /* 新年煙火秀（12/31～1/3）：從分享連結直接去某座島或某張卡（網址有 # 或指定參數）、從小遊戲或走走看回來、按上一頁的人，不演開場 */
 (function () { try {
@@ -871,12 +953,86 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   var nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
   if (!at || ny === '0' || ny === 'hour' || go || back || (nav && nav.type === 'back_forward')) return;
   window.__nyOpen = true; document.documentElement.classList.add('ny-show');
-  setTimeout(function () { if (!window.__ny) { window.__nyOpen = false; document.documentElement.classList.remove('ny-show'); (window.__nyQ || []).forEach(function (f) { f(); }); } }, 20000);   // 3D 沒跑起來：把介面還給使用者
+  // 載入期間有載入畫面擋著；真的打不開時由載入畫面說明，不用再另外計時還原介面
 } catch (e) {} })();
+// 煙火秀的檔案（只有這幾天要）也先一起下載
+if (Date.now() < Date.UTC(2027, 0, 3, 16) || /[?&]ny=(1|hour)\b/.test(location.search)) ['show.js', 'fireworks.js', 'drones.js', 'dance.js', 'sound/score.js'].forEach(function (f) { var l = document.createElement('link'); l.rel = 'modulepreload'; l.href = 'newyear/' + f + '?v=v261231.6'; document.head.appendChild(l); });
 </script>
-<script src="../game/qrcode.js"></script>
+<script src="../game/qrcode.js" defer></script>
 </head>
 <body>
+<!-- 載入畫面：樣式在 <head> 最前面。每亮一座小島＝真的做完一段（下載、蓋島、種樹、鋪草、光影、人偶），竹筏的位置就是做到哪裡，不是假的進度 -->
+<div id="load" role="status" aria-label="全真群島載入中">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <g id="ldh"><path d="M8 62 34 72H86L112 62 104 82 82 96H38L16 82Z" fill="#7a4a2a"/><path d="M34 72H86L82 96H38Z" fill="#96602f"/><path d="M8 62 34 72H86L112 62V67L86 78H34L8 67Z" fill="#4a913d"/><path d="M8 62 34 52H86L112 62 86 72H34Z" fill="#74bf52"/></g>
+    <g id="ld1"><use href="#ldh"/><path d="M52 62 56 18H68L72 62Z" fill="#fff6e6"/><path d="M53.3 48 54.7 34H69.3L70.7 48Z" fill="#d9583f"/><rect x="54" y="10" width="16" height="9" rx="2" fill="#ffe08a"/><path d="M51 11 62 2 73 11Z" fill="#c9462f"/><circle cx="32" cy="55" r="9" fill="#4f9f46"/><circle cx="90" cy="57" r="8" fill="#5bab4c"/></g>
+    <g id="ld2"><use href="#ldh"/><path d="M41 62V40h5v22zM75 62V34h6v28z" fill="#8a5a35"/><circle cx="43" cy="34" r="15" fill="#f7a8bf"/><circle cx="33" cy="42" r="10" fill="#f9bccd"/><circle cx="54" cy="43" r="9" fill="#ef93af"/><circle cx="78" cy="26" r="17" fill="#4f9f46"/><circle cx="66" cy="37" r="11" fill="#5fb050"/><circle cx="91" cy="38" r="11" fill="#458f3f"/></g>
+    <g id="ld3"><use href="#ldh"/><path d="M30 40H90V64H30Z" fill="#f6ead2"/><path d="M22 42 32 30H88L98 42Z" fill="#c8523a"/><path d="M40 18H80V31H40Z" fill="#fbf2de"/><path d="M33 20 43 8H77L87 20Z" fill="#d9634a"/><path d="M55 64V48H65V64Z" fill="#9c4a2c"/><path d="M37 47h9v9h-9zM74 47h9v9h-9zM47 21.5h7v6h-7zM66 21.5h7v6h-7z" fill="#ffd977"/><path d="M58 8V1h4v7z" fill="#e2a63a"/></g>
+    <g id="ld4"><use href="#ldh"/><path d="M60 58C48 52 46 36 60 22 74 36 72 52 60 58Z" fill="#fbd3df"/><path d="M58 59C42 60 34 50 34 36 48 38 57 46 58 59ZM62 59C78 60 86 50 86 36 72 38 63 46 62 59Z" fill="#f59fbd"/><path d="M56 61C42 66 29 62 23 51 38 48 50 51 56 61ZM64 61C78 66 91 62 97 51 82 48 70 51 64 61Z" fill="#ec83a8"/></g>
+    <g id="ld5"><use href="#ldh"/><path d="M50 62 54 26H70L74 62Z" fill="#f6ead2"/><path d="M52 27C54 15 70 15 72 27Z" fill="#c8523a"/><path d="M58 62V50H66V62Z" fill="#8a5a35"/><path d="M62 28 40 8 45 3 64 26ZM62 28 82 6 87 11 64 30ZM62 28 84 48 79 53 60 30ZM62 28 42 50 37 45 60 26Z" fill="#fffaf0"/><circle cx="62" cy="28" r="3.5" fill="#8a5a35"/><circle cx="30" cy="56" r="8" fill="#5bab4c"/></g>
+    <g id="ld6"><use href="#ldh"/><path d="M60 -8C40 -8 32 8 38 22 43 32 52 38 55 42H65C68 38 77 32 82 22 88 8 80 -8 60 -8Z" fill="#f2b33d"/><path d="M60 -8C52 -8 47 8 50 22 52 32 55 38 57 42H63C65 38 68 32 70 22 73 8 68 -8 60 -8Z" fill="#e0633f"/><path d="M54 48H66V56H54Z" fill="#9b6a3a"/><path d="M55 42 55 48M65 42 65 48" stroke="#7a4a2a"/><circle cx="32" cy="56" r="8" fill="#5bab4c"/><circle cx="92" cy="57" r="7" fill="#4f9f46"/></g>
+  </defs></svg>
+  <div class="ld-sky"></div><div class="ld-dark"></div><div class="ld-cloud"></div><div class="ld-cloud"></div>
+  <div class="ld-wave" style="top:calc(var(--hz) + 26px);opacity:.35"></div><div class="ld-wave mid" style="top:calc(var(--hz) + 150px);animation-duration:5.6s;animation-direction:reverse"></div><div class="ld-wave" style="bottom:6%;animation-duration:6.4s;opacity:.4"></div>
+  <div class="ld-set" aria-hidden="true">
+    <div class="ld-isle" style="left:10%;top:-4px"><svg viewBox="0 0 120 100"><use href="#ld1"/></svg><div class="ld-lit"><svg viewBox="0 0 120 100"><use href="#ld1"/></svg></div></div>
+    <div class="ld-isle" style="left:27%;top:28px"><svg viewBox="0 0 120 100"><use href="#ld2"/></svg><div class="ld-lit"><svg viewBox="0 0 120 100"><use href="#ld2"/></svg></div></div>
+    <div class="ld-isle" style="left:43.5%;top:-14px;width:30%"><svg viewBox="0 0 120 100"><use href="#ld3"/></svg><div class="ld-lit"><svg viewBox="0 0 120 100"><use href="#ld3"/></svg></div></div>
+    <div class="ld-isle" style="left:60%;top:28px"><svg viewBox="0 0 120 100"><use href="#ld4"/></svg><div class="ld-lit"><svg viewBox="0 0 120 100"><use href="#ld4"/></svg></div></div>
+    <div class="ld-isle" style="left:75%;top:-8px"><svg viewBox="0 0 120 100"><use href="#ld5"/></svg><div class="ld-lit"><svg viewBox="0 0 120 100"><use href="#ld5"/></svg></div></div>
+    <div class="ld-isle" style="left:91%;top:26px"><svg viewBox="0 0 120 100"><use href="#ld6"/></svg><div class="ld-lit"><svg viewBox="0 0 120 100"><use href="#ld6"/></svg></div></div>
+    <div class="ld-sail"><div class="ld-raft"><div class="ld-rip"></div>
+      <svg viewBox="0 0 120 78"><path d="M34 60C30 42 34 30 44 30S58 42 54 60Z" fill="#8fc4e8"/><circle cx="44" cy="25" r="10" fill="#ffe3c8"/><path d="M27 22 44 8 61 22Z" fill="#e6c271"/><path d="M70 61C67 49 70 41 77 41S87 49 84 61Z" fill="#f7b2c4"/><circle cx="77" cy="36" r="8" fill="#ffe3c8"/><path d="M69 35C69 25 85 25 85 35 81 31 73 31 69 35Z" fill="#5a3b2a"/><path d="M92 62C90 52 92 45 98 45S106 52 104 62Z" fill="#a8d8b0"/><circle cx="98" cy="41" r="7" fill="#ffe3c8"/><path d="M91 40C91 31 105 31 105 40 102 37 94 37 91 40Z" fill="#3f2c22"/><rect x="12" y="58" width="104" height="8" rx="4" fill="#d6ac5c"/><rect x="8" y="65" width="108" height="8" rx="4" fill="#b98a3e"/><path d="M28 57V74M100 57V74" stroke="#7a5424" stroke-width="3"/></svg>
+      <div class="ld-pole"></div></div></div>
+  </div>
+  <div class="ld-txt"><b>全真群島</b><p class="ld-now" id="ldNow">正在攤開海圖</p>
+    <div class="ld-tips" aria-hidden="true"><i>島很多，第一次打開會久一點</i><i>點一座島，看那堂課在做什麼</i><i>用右上角的搜尋，找自己的小人偶</i><i>漂流瓶島可以寫一封瓶中信</i><i>搭上竹筏，也能走進每一座島</i></div>
+    <div class="ld-more" id="ldMore" role="alert" hidden><p id="ldWhy"></p><button type="button" id="ldAgain">重新整理</button></div></div>
+</div>
+<noscript><style>#load .ld-now, #load .ld-tips { display: none; }</style><p style="position:fixed;z-index:91;left:0;right:0;bottom:16%;margin:0;text-align:center;color:#fff">請打開 JavaScript，再重新整理一次</p></noscript>
+<script>
+/* 載入畫面的進度：主程式做完一段就叫 step；全部好了叫 done；真的出錯才叫 fail。進度只往前，不倒退 */
+(function () {
+  var el = document.getElementById('load'), $ = function (id) { return document.getElementById(id); }, isles = el.querySelectorAll('.ld-isle'), sail = el.querySelector('.ld-sail'), dark = el.querySelector('.ld-dark'), now = $('ldNow');
+  var KEYS = ['net', 'build', 'plant', 'grass', 'light', 'people'], SAY = { net: '正在攤開海圖', build: '正在蓋小島', plant: '正在種樹', grass: '正在鋪草地', light: '正在點亮燈火', people: '正在接夥伴上島', last: '準備靠岸' };
+  var L = window.__load = { p: 0, over: false, log: [], last: performance.now() }, eve = !!window.__nyOpen, err = null, stage = '';
+  [].forEach.call(el.querySelectorAll('.ld-tips i'), function (t, i) { t.style.animationDelay = i * 5 + 's'; });
+  // 天色跟等一下看到的群島一樣（規則同 skyAt）；新年開場從現在的天色慢慢暗到晚上，剛好接上倒數
+  try {
+    var q = new URLSearchParams(location.search).get('t'), h = /^(\d{1,2}):?(\d{2})$/.exec(q || ''), d = new Date(Date.now() + 288e5), m = h ? (h[1] % 24) * 60 + +h[2] : d.getUTCHours() * 60 + d.getUTCMinutes(), mode = localStorage.getItem('islands-sky');
+    if (mode === 'night' || (mode !== 'day' && (m < 330 || m >= 1110))) el.classList.add('night'); else if (mode !== 'day' && ((m >= 330 && m < 420) || m >= 1005)) el.classList.add('warm');
+  } catch (e) {}
+  L.step = function (key, k, n) {   // key：哪一段；k／n：這一段做到第幾個
+    if (L.over || (key === 'net' && el.classList.contains('fail'))) return; L.last = performance.now(); if (key !== 'net') err = null; if (el.classList.contains('fail')) { el.classList.remove('fail'); $('ldMore').hidden = true; }
+    var i = key === 'last' ? 6 : KEYS.indexOf(key), f = n ? Math.min(1, k / n) : 0, p = key === 'last' ? 1 : (i + f) / 6; if (p < L.p) return; L.p = p;
+    if (key !== stage) { stage = key; L.log.push([key, Math.round(L.last)]); }
+    var s = SAY[key] + (n && (key === 'plant' || key === 'grass') ? '，' + Math.min(k, n) + '／' + n + ' 座島' : ''); if (now.textContent !== s) now.textContent = s;
+    for (var j = 0; j < 6; j++) if (j < i || (j === i && f === 1)) isles[j].classList.add('on');
+    sail.style.transform = 'translateX(' + (p * 100).toFixed(1) + '%)'; if (eve) { dark.style.opacity = p.toFixed(2); if (p > 0.5) el.classList.add('eve'); }
+  };
+  L.done = function () { if (L.over) return; L.over = true; clearInterval(T); L.log.push(['done', Math.round(performance.now())]); el.classList.add('bye'); el.setAttribute('aria-label', '全真群島載入完成'); setTimeout(function () { el.remove(); }, 1000); };
+  // why：net 檔案載不到｜gl 不能用 3D｜err 程式出錯｜slow 太久沒有進度（還在繼續載，好了會自己打開）
+  L.fail = function (why) {
+    if (L.over) return; var t = { net: '網路不穩，有些檔案沒有載到', gl: '這個瀏覽器打不開 3D 畫面', err: '群島沒有順利打開', slow: '網路比較慢，還在繼續載入' }[why];
+    $('ldWhy').textContent = t; $('ldMore').hidden = false; L.log.push(['fail:' + why, Math.round(performance.now())]);
+    if (why !== 'slow') { el.classList.add('fail'); now.textContent = why === 'gl' ? '換 Safari 或 Chrome 試試看' : '重新整理一次，通常就好了'; }
+  };
+  // 載入時的按鍵和點擊先擋掉（「重新整理」除外）：島還沒蓋好，那些按鈕的程式也還沒準備好
+  ['keydown', 'keyup', 'pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'click', 'wheel'].forEach(function (n) { addEventListener(n, function (e) { if (!L.over && !(e.target && e.target.closest && e.target.closest('#ldAgain'))) e.stopImmediatePropagation(); }, { capture: true, passive: true }); });
+  $('ldAgain').addEventListener('click', function () { location.reload(); });
+  // 哪裡出錯：主程式的檔案載不到、主程式中途停掉（出錯之後 4 秒都沒有再往前）、25 秒沒有任何進度
+  addEventListener('error', function (e) { var t = e.target; if (L.over) return; if (t && t.tagName === 'SCRIPT') { if (t.type === 'module' && !t.src && t.id === 'islandsMain') L.fail('net'); } else if (e.message) err = [performance.now(), /WebGL/i.test(e.message) ? 'gl' : 'err']; }, true);
+  addEventListener('unhandledrejection', function (e) { if (!L.over) err = [performance.now(), /WebGL/i.test(String(e.reason)) ? 'gl' : /import|module|fetch/i.test(String(e.reason)) ? 'net' : 'err']; });
+  var seen = 0, quiet = 0, T = setInterval(function () {
+    if (L.over || document.hidden) return; var t = performance.now();
+    if (stage === '' || stage === 'net') {   // 下載：數一數主程式要的檔案到了幾個
+      var want = [].map.call(document.querySelectorAll('link[rel=modulepreload]'), function (a) { return a.href; }), got = performance.getEntriesByType('resource').filter(function (r) { return want.indexOf(r.name) >= 0 && r.responseEnd > 0; }).length; if (got !== seen || !stage) { seen = got; L.step('net', got, want.length + 1); }
+    }
+    if (err && t - err[0] > (err[1] === 'gl' ? 300 : 4000)) { if (!el.classList.contains('fail')) L.fail(err[1]); return; }
+    quiet = t - L.last > 25000 ? quiet + 1 : 0; if (quiet > 3 && $('ldMore').hidden) L.fail('slow');   // 連續幾次都沒有進度才說，剛從背景回來不算
+  }, 250);
+})();
+</script>
 
 <div id="stage"></div>
 <div id="labels"></div>
@@ -895,7 +1051,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine" hidden></p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v261231.3</span>
+  <span class="ver">v261231.4</span>
   </div></div>
 </div>
 
@@ -1074,13 +1230,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   </div>
 </div>
 
-<script type="importmap">
-{ "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
-} }
-</script>
-<script type="module">
+<script type="module" id="islandsMain">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -1092,10 +1242,20 @@ import { HorizontalTiltShiftShader } from 'three/addons/shaders/HorizontalTiltSh
 import { VerticalTiltShiftShader } from 'three/addons/shaders/VerticalTiltShiftShader.js';
 import { templeKit } from './temple-kit.js';
 import { makeDragon } from './dragon.js';
+/* ---------- 載入畫面（window.__load，在 <body> 最前面）----------
+   蓋島、種樹、鋪草、準備光影切成很多小段，每做完一段就 rest() 一下：告訴載入畫面做到哪裡，並讓瀏覽器畫一格。畫面才不會整個停住。
+   READY：第一格畫好之後才成立。報名資料、字型、另外下載的模型、「開場幾秒後」的計時都等它，不會在蓋到一半的時候插進來。 */
+const LOAD = window.__load || { step() {}, done() {}, fail() {} };
+let readyGo; const READY = window.__ready = new Promise((r) => { readyGo = r; }), later = (f, ms) => READY.then(() => setTimeout(f, ms));
+const paint = () => new Promise((ok) => { if (document.hidden) { const c = new MessageChannel(); c.port1.onmessage = ok; c.port2.postMessage(0); return; } const t = setTimeout(ok, 200); requestAnimationFrame(() => setTimeout(() => { clearTimeout(t); ok(); }, 0)); });
+let restAt = performance.now(), built = 0;
+const BUILD_N = 35;   // 下面有幾個 rest('build')；多加或拿掉要跟著改
+const rest = async (key, k, n) => { LOAD.step(key, k, n); if (performance.now() - restAt > 60) { await paint(); restAt = performance.now(); } };
 let NY = null; const nyAfter = (f) => { if (window.__nyOpen) (window.__nyQ = window.__nyQ || []).push(f); else f(); };
 import { landingPlan, buildLanding, landingMats, RAFT_HALF, makePunt, POLE_LEN } from './landing.js?v=3';
-const nyLoad = Date.now() < Date.UTC(2027, 0, 3, 16) || /[?&]ny=(1|hour)\b/.test(location.search) ? Promise.race([import('./newyear/show.js?v=v261231.5'), new Promise((_, no) => setTimeout(() => no(new Error('等太久')), 12000))]).catch((e) => { console.error('煙火秀沒有載到，群島照常', e); return null; }) : null;   // 新年煙火秀（12/31～1/3）
-const animeFile = new URLSearchParams(location.search).get('style') === 'old' ? null : await Promise.race([import('./anime-map.js?v=1'), new Promise((_, no) => setTimeout(() => no(new Error('等太久')), 12000))]).catch((e) => { console.warn('動畫風的檔案載不到，先用原本的畫風', e); return null; });   // 動畫風
+const nyLoad = Date.now() < Date.UTC(2027, 0, 3, 16) || /[?&]ny=(1|hour)\b/.test(location.search) ? Promise.race([import('./newyear/show.js?v=v261231.6'), new Promise((_, no) => setTimeout(() => no(new Error('等太久')), 12000))]).catch((e) => { console.error('煙火秀沒有載到，群島照常', e); return null; }) : null;   // 新年煙火秀（12/31～1/3）
+const animeFile = new URLSearchParams(location.search).get('style') === 'old' ? null : await Promise.race([import('./anime-map.js?v=2'), new Promise((_, no) => setTimeout(() => no(new Error('等太久')), 12000))]).catch((e) => { console.warn('動畫風的檔案載不到，先用原本的畫風', e); return null; });   // 動畫風
+await Promise.race([Promise.all([...document.querySelectorAll('link[data-late]')].map((l) => l.media === 'all' || new Promise((ok) => { l.addEventListener('load', ok); l.addEventListener('error', ok); }))), new Promise((ok) => setTimeout(ok, 4000))]);   // 字型和煙火秀的樣式表
 // 濟世靈山島的 108 支籤詩放在獨立檔案，審稿改字只要換這個檔案
 import { JS_FORTUNES, JS_TYPES } from './jishi/fortunes.js?v=1';
 
@@ -1495,6 +1655,7 @@ function freeSpot(parent, x, z, roam, maxR, squeeze = false) {
   return ring(roam, 6, 12) || ring(0, 6, 16) || ring(0, (maxR || 12) * 2, 32) || (squeeze && ring(0, (maxR || 12) * 2, 32, true)) || null;
 }
 
+await rest('build', ++built, BUILD_N);
 /* ---------- 自動障礙登記：每座島蓋好後，把站在地上、比腳踝高的東西（建築、樹、道具、看板）都畫進一張 0.25 格的障礙格子 ----------
    人偶擺位置、繞圈跑、飄來飄去的角色都查這一份，新的島、新的道具不用再一個一個手動登記（2026/12/13）。
    走來走去的人偶、會動的東西（noMerge、noObst）、透明的光暈不算；太大片的底座、平台（超過 7×7）交給手動登記。 */
@@ -1601,6 +1762,7 @@ const lampLights = [];
   K.buildTemple(T, FRONT_Z, lampLights);   // 道院本體在 temple-kit.js
 })();
 
+await rest('build', ++built, BUILD_N);
 /* =========================================================
    小人偶
    ========================================================= */
@@ -2637,6 +2799,7 @@ const MARKS = {
 // 地標的正面（+z）朝向一開始的鏡頭，再斜一點成 3/4 角度，看起來比較立體
 const faceCam = (x, z) => Math.atan2(HOME.pos.x - x, HOME.pos.z - z) + 0.45;
 
+await rest('build', ++built, BUILD_N);
 /* ---------- 課程島：內圈依日期順時針排列 ---------- */
 const R_COURSE = 8;
 COURSES.forEach((c, i) => {
@@ -2670,6 +2833,7 @@ COURSES.forEach((c, i) => {
   isl.crowd = [];
 });
 
+await rest('build', ++built, BUILD_N);
 /* ---------- 木橋：佛堂 → 第一堂課，之後依序串起一年 ---------- */
 const woodMat = lam(C.wood);
 const SPANS = [];   // 搭好的每一段：[起點, 終點]，弧形的橋拆成幾小段
@@ -2724,6 +2888,7 @@ function span(p, q, len) {
 }
 for (let i = 0; i < COURSES.length - 1; i++) bridge(islands[COURSES[i].key], islands[COURSES[i + 1].key]);
 
+await rest('build', ++built, BUILD_N);
 /* =========================================================
    外圈：幹部島＋遊戲樂園島
    ========================================================= */
@@ -2926,6 +3091,7 @@ mesh(new THREE.BoxGeometry(1.4, 0.04, R_CADRE * COS30 * 2 - 0.2), lam('#c0503f')
 bridge(TEMPLE, gateIsl);
 bridge(gateIsl, islands.c1);
 
+await rest('build', ++built, BUILD_N);
 /* ---------- 登島＝報名：渡口島 ⇄ 迎賓島的竹筏航班 ----------
    課程島從好玩島一路接到歡樂島，但歡樂島和好玩島之間沒有木橋，剛好留下一個開口；
    竹筏從迎賓島穿過這個開口，往返外海的渡口島 */
@@ -3100,6 +3266,7 @@ animators.push((t) => {
   }
 });
 
+await rest('build', ++built, BUILD_N);
 /* =========================================================
    瞭望氣球：飄在群島上空，籃子邊架著望遠鏡；按搜尋時鏡頭會飛到氣球旁邊
    ========================================================= */
@@ -3262,6 +3429,7 @@ function spawnTrain() {
   trains.push(t);
 }
 
+await rest('build', ++built, BUILD_N);
 /* ---------- 下午副課島：從課程島朝外的一條邊長出去，兩座島的邊平行、木橋垂直接在兩邊中間 ---------- */
 const R_PM = 5;
 COURSES.filter((c) => c.pm).forEach((c) => {
@@ -3284,6 +3452,7 @@ COURSES.filter((c) => c.pm).forEach((c) => {
   bridge(parent, isl);
 });
 
+await rest('build', ++built, BUILD_N);
 /* ---------- 講師：站在課程島前緣的小黑板旁，面向鏡頭；點了看是誰、教什麼，也搜尋得到 ---------- */
 // 從課表文字抓出講師，例如「全真 鄔明清 講師」「藝術氣球（全真 林鈺蓉 講師）」
 const TEACHER_RE = /(\S+)\s+(\S{2,4})\s+(講師|助理)/;
@@ -3368,6 +3537,7 @@ COURSES.forEach((c) => {
   }
 }
 
+await rest('build', ++built, BUILD_N);
 /* ---------- 何珈貞（重啟島講師）：平常繞著重啟島慢跑，偶爾跌倒再爬起來；被點到時像超級瑪莉一樣起跳，
    拳頭朝天、背後長出小天使翅膀飛一圈，落地後再揮手 ---------- */
 {
@@ -3502,6 +3672,7 @@ COURSES.forEach((c) => {
   }
 }
 
+await rest('build', ++built, BUILD_N);
 /* ---------- 希望島：全真島和秋遊島之間，木橋連到全真島；島上一座噴泉，後面是一棵白色的祈福樹
    （照實物：五片白色木板十字交錯組裝成一棵樹，立在白色圓底座上，枝條上一根根小木釘），樹上掛滿紅蘋果 ---------- */
 const hopeIsl = (() => {
@@ -3632,6 +3803,7 @@ const hopeIsl = (() => {
   }
 }
 
+await rest('build', ++built, BUILD_N);
 /* ---------- 瑜伽島：在全真島、走走島、歡樂島之間；每堂課早上大家先來這裡做古典瑜伽 ---------- */
 const YOGA_COURSES = COURSES.filter((c) => (c.prog || []).some(([k]) => k === '古典瑜伽'));
 const YOGA_WHO = ((YOGA_COURSES[0] || {}).prog || []).find(([k]) => k === '古典瑜伽')?.[1] || '';
@@ -3713,6 +3885,7 @@ const YOGA_POSES = [];   // 墊子上跟著講師做動作的人偶（講師也�
     YOGA_POSES.push(f);
   });
 }
+await rest('build', ++built, BUILD_N);
 /* ---------- 忠恕島：從全真島往 6/26 課程島（c4，現在是好賺島）的方向看過去的外海，比全真島大一點；參考忠恕道院的空拍與正面照 ----------
    前面是八層樓的忠恕道院大樓（米色磁磚、拱形藍綠玻璃窗、中間一整面玻璃帷幕、橘色琉璃瓦門廊與「忠恕道院」匾額、一對石獅），
    後面墊高的平台上是三層的宮殿式大殿（咖啡色廡殿頂、金色列柱），左邊是一座橘紅磚色的高塔（塔頂紅色小屋頂），前面有花園 */
@@ -3919,6 +4092,7 @@ const newIsl = makeIsland('newisle', 21, NEW_DIR.x * 118, NEW_DIR.y * 118, 'zhon
   });
 }
 
+await rest('build', ++built, BUILD_N);
 /* ---------- 中一島：一貫道基礎忠恕道場中一堂，實景在忠恕道院沿產業道路往下的山坡上
    島擺在忠恕島原本停起重船的那一側，兩座島相鄰的邊互相平行、置中對齊（六邊形都同一個方向，沿著邊的法線往外排就會對齊）
    建築參考空拍：像三合院的ㄇ字型，左右兩翼兩層樓往前伸，中間圍出一個小廣場；正中間退進去的兩層樓有紅色瓦簷、米黃牆三扇紅門；
@@ -4174,6 +4348,7 @@ const zyIsl = (() => {
   };
 }
 
+await rest('build', ++built, BUILD_N);
 /* ---------- 真心話冒險島：大家匿名寫下對全真青年、忠恕青年未來的建議（忠恕青年大會師、道場、青年培育⋯） ----------
    跟中一島一左一右護著忠恕島：中一島在忠恕島左前那條邊外，這座島在右邊那條邊外（中間那條邊外面是總務島、靈數島，太擠），
    同樣邊對邊置中對齊、留 10 的海面；原本在這裡的濟世靈山島搬到影音島和活動島方向的外海。
@@ -4396,8 +4571,8 @@ function tvFontSync(text) {
   document.fonts.load(spec, text).then(() => tvLanterns()).catch(() => {});
 }
 function tvFontStart() { if (tvFontWant) return; tvFontWant = true; tvLanterns(); }
-setTimeout(tvFontStart, 20000);
-if (document.fonts) document.fonts.load('700 40px "LXGW WenKai TC"', '真心話').then(() => { if (!tvFontWant) tvLanterns(); }).catch(() => {});
+later(tvFontStart, 20000);
+if (document.fonts) document.fonts.load('700 40px "LXGW WenKai TC"', '真心話').then(() => READY).then(() => { if (!tvFontWant) tvLanterns(); }).catch(() => {});
 const tvGlowTex = canvasTex(64, 64, (c) => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,235,150,1)'); g.addColorStop(0.35, 'rgba(255,190,80,0.5)'); g.addColorStop(1, 'rgba(255,150,60,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
 // 側面的輪廓（半徑, 高度），從底下開口往上：慢慢變寬、肩膀最寬、再圓圓地收到頂上；繞一圈只分 4 段＝四面
 const tvBodyGeo = new THREE.LatheGeometry([[0.44, -0.8], [0.5, -0.5], [0.58, -0.18], [0.66, 0.15], [0.72, 0.42], [0.69, 0.6], [0.56, 0.74], [0.34, 0.83], [0.001, 0.86]].map(([r, y]) => new THREE.Vector2(r, y)), 4, Math.PI / 4);
@@ -4657,6 +4832,7 @@ async function loadTruth() {
   if (!TV_SHEET_ID) return;
   try {
     const r = await fetch(`https://docs.google.com/spreadsheets/d/${TV_SHEET_ID}/gviz/tq?tqx=out:json&headers=1&t=${Date.now()}`, { cache: 'no-store' });
+    await READY;
     const json = JSON.parse((await r.text()).replace(/^[\s\S]*?setResponse\(/, '').replace(/\);?\s*$/, ''));
     const head = json.table.cols.map((c) => String(c.label || ''));
     // 依標題找欄位；先找比較明確的，找到的欄位不再給後面的用（例如「完整建議」不會被當成對象）
@@ -4706,6 +4882,7 @@ function tvDemo() {
 }
 tvLanterns();
 
+await rest('build', ++built, BUILD_N);
 /* ---------- 漂流瓶島：大家匿名留言的地方；每則審核通過的留言是一個漂在島邊的玻璃瓶 ---------- */
 const BOTTLE_FORM = 'https://forms.gle/bBxgYkA4GXhmviRLA';
 // 網頁裡的寫信卡直接送到同一份 Google 表單（formResponse），資料一樣進原本的試算表；表單題目增刪時要跟著改這裡的 entry 代號
@@ -4870,6 +5047,7 @@ animators.push((t) => {
    ========================================================= */
 const labelsEl = document.getElementById('labels');
 const tags = [];
+await rest('build', ++built, BUILD_N);
 /* ---------- 濟世靈山島：從全真島往影音島和活動島方向看出去的外海（高鐵橋靠影音島那一側），比全真島小一點（全真島 18、這裡 16） ----------
    濟公活佛體感抽籤。前面是入口洗塵區（濟世靈山牌坊、青石板路、竹林、葫蘆靈泉），中間是濟公草堂
    （石桌上一個大籤筒、一把破蒲扇），左邊聖訓碑廊、右邊許願樹，後面一座靈山。
@@ -5262,6 +5440,7 @@ const JS3 = {};   // 抽籤會動到的 3D 物件
   }
 }
 
+await rest('build', ++built, BUILD_N);
 /* ---------- 濟世靈山島：體感抽籤 ----------
    四個步驟照順序完成：淨手洗心（在靈泉水面上搓 2 秒）→ 誠心參拜（手機直立貼胸，向前傾再回正，叩首三次）
    → 搖晃籤筒（手機保持直立用力搖，搖越快竹籤聲越密、震動越頻繁）→ 傾斜出籤（手機往前倒，前傾超過 45° 一下下）。
@@ -5872,7 +6051,7 @@ function jsSyncCollection(fresh) {
   });
 }
 // 字型載入後再畫一次，石碑上的字才會是楷體
-jsSyncCollection(); if (document.fonts) document.fonts.ready.then(() => jsSyncCollection());
+jsSyncCollection(); if (document.fonts) document.fonts.ready.then(() => READY).then(() => jsSyncCollection());
 
 /* —— 籤詩卷軸 —— */
 function jsOpenScroll(f, again) {
@@ -5905,6 +6084,7 @@ document.getElementById('jsScroll').addEventListener('click', (e) => {
 });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('jsScroll').hidden) jsCloseScroll(); });
 
+await rest('build', ++built, BUILD_N);
 /* =========================================================
    清淨菩提島（雲開見日洲）：東側外海（2026/12/01 跟青春舞台島對調，原本在全真島正後方），比濟世靈山島小一點（16 → 13）
    島中央一座古樸的智慧石碑，碑前蓮池裡一朵含苞的清淨蓮花，左邊一棵菩提樹，後面一座小靈山。
@@ -6156,8 +6336,9 @@ const PT3 = {};   // 吹氣會動到的 3D 物件
   }
 }
 // 字型載入後再畫一次，石碑上的字才會是楷體
-if (document.fonts) document.fonts.ready.then(() => PT3.redrawStele());
+if (document.fonts) document.fonts.ready.then(() => READY).then(() => PT3.redrawStele());
 
+await rest('build', ++built, BUILD_N);
 /* =========================================================
    拂塵淨心島：全真島右後方的外海（135°、離中心 108），跟法會島、輔導島、清淨菩提島都留一大片海。
    島中央一座岩石堆成的石丘（v261110.11 起；原本是兩層白玉台＋木架），一支巨大的拂塵像石中劍一樣插在頂上的岩縫裡（照實物：黑色握把、竹節木柄、金屬套環、網罩圓頭、紅色綁繩、白色馬尾），
@@ -6394,6 +6575,7 @@ const fcIsl = makeIsland('fuchen', FC_R, Math.sin(FC_ANG) * 108, Math.cos(FC_ANG
   }
 }
 
+await rest('build', ++built, BUILD_N);
 /* =========================================================
    廚神養成島：料理島（11/27 蔬食料理王）外側的新島，用小木橋跟料理島相連。
    島上是一座開放式的「攝影棚廚房」：後面一排料理台＋爐子上一鍋南瓜濃湯，中間一張紅格桌巾小圓桌擺著一大碗南瓜濃湯，
@@ -6560,6 +6742,7 @@ const ckIsl = (() => {
   }
 }
 
+await rest('build', ++built, BUILD_N);
 /* ---------- 投壺島：全真島前方外海（方位 5°、離中心 116）----------
    位置：漂流瓶島（-12, 66）和渡口島（43, 66）的外面，是從渡口進來第一眼看到的島；跟最近的島空隙約 36（外海島之間大多 45 左右）。
    島中央是遊戲裡那張紅邊草蓆：後面石墩上一只青銅雙耳壺、壺口斜插著一支矢；前面一條站位線、右前一個箭筒架。
@@ -6708,6 +6891,7 @@ const thIsl = makeIsland('touhu', TH_R, Math.sin(TH_ANG) * 108, Math.cos(TH_ANG)
   }
 }
 
+await rest('build', ++built, BUILD_N);
 /* ---------- 投壺島・豐富版：庭院石板、涼亭、櫻花樹與落花、計分石碑、長椅、岩石與草叢、錦鯉，
      還有一個「示範小人」每隔幾秒投一矢：多半入壺（壺「叮」一下、冒出 +2／貫耳 +3），偶爾投歪落在草蓆上，讓人一看就知道這是投壺的島 ---------- */
 {
@@ -6800,6 +6984,7 @@ const thIsl = makeIsland('touhu', TH_R, Math.sin(TH_ANG) * 108, Math.cos(TH_ANG)
   });
 }
 
+await rest('build', ++built, BUILD_N);
 /* ---------- 青春舞台島（英文副標 Way Back Home；原名「回來佛堂島」，2026/12/02 改名）：戶外演唱舞台（方位 198.5°、離中心 112，全真島後方偏左、高鐵橋外面的外海）----------
    位置：2026/12/02 從正後方 175° 往真心話冒險島（-138°）移到兩者角度正中間（-161.5°），預設鏡頭看過去不會被高鐵橋擋住；離幹部島（輔導島）空隙約 14，離橋中線 62 以外；舞台正面朝向預設鏡頭。
    （2026/12/01 兩島對調：清淨菩提島搬到東側 75°，這座島先放在原本菩提島的位置 175°。）
@@ -7189,7 +7374,7 @@ addEventListener('message', (e) => {
       const cv = document.createElement('canvas'); cv.width = CW; cv.height = CH; const cx2 = cv.getContext('2d');
       const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
       const redraw = () => { drawBanner(kind, cx2); tex.needsUpdate = true; };
-      redraw(); IMG[kind].addEventListener('load', redraw); if (document.fonts && document.fonts.load) document.fonts.load('400 40px "Truth Hand"', '男女主角阿傑小晴不是不想修只是喘不過氣這裡沒有說教只有最純粹的擁抱先回來的人科學園區工程師歲').then(redraw).catch(() => {});
+      redraw(); IMG[kind].addEventListener('load', redraw); if (document.fonts && document.fonts.load) document.fonts.load('400 40px "Truth Hand"', '男女主角阿傑小晴不是不想修只是喘不過氣這裡沒有說教只有最純粹的擁抱先回來的人科學園區工程師歲').then(() => READY).then(redraw).catch(() => {});
       const geo = new THREE.PlaneGeometry(BW, BH, 1, 16), baseArr = geo.attributes.position.array.slice();
       const cloth = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
       cloth.position.set(0, BTOP - BH / 2, 0.02); cloth.castShadow = false; B.add(cloth); STOCC.push(cloth); BANNERS.push({ geo, base: baseArr, B, sx, BH, rot: yaw });
@@ -7279,6 +7464,7 @@ addEventListener('message', (e) => {
   });
 }
 
+await rest('build', ++built, BUILD_N);
 /* ---------- 心魔島：外海（方位 100°、離中心 118，清淨菩提島和拂塵淨心島中間，三座遊戲島排在一起）----------
    位置：2026/12/02 新增。舞台島和拂塵島中間被高鐵橋穿過，改放這裡：不會被橋擋到；離最近的人事島（幹部小島）空隙約 23、離清淨菩提島約 24、離廚神養成島約 28。
    島上：中央三層石砌祭壇，小原靈（群島的人偶）站在頂上發金光，一條中國金龍（dragon.js）在頭頂盤旋；外圈八座石碑刻著孝悌忠信禮義廉恥；
@@ -7369,6 +7555,7 @@ const xmIsl = makeIsland('xinmo', XM_R, Math.sin(XM_ANG) * 118, Math.cos(XM_ANG)
   });
 }
 
+await rest('build', ++built, BUILD_N);
 /* ---------- 玄關錄島（全真群島：玄關錄《聖凡兼修傳》）：外海（方位 45°、離中心 120，投壺島和清淨菩提島中間，遊戲島排在一起）----------
    位置：2026/12/06 新增。離最近的島（投壺島）空隙約 28，離高鐵橋中線 140 以外，預設鏡頭看過去不會被橋擋到。
    島上（2026/12/14 起）：直接用遊戲的模型檔 islands/xuan-guan-rpg/kit.js 搭一座縮小的玄關，跟遊戲裡是同一份模型（跟全真道院共用 temple-kit.js 同一個做法），
@@ -7385,7 +7572,7 @@ const xgIsl = makeIsland('xuanguan', XG_R, Math.sin(XG_ANG) * 120, Math.cos(XG_A
   mesh(new THREE.CylinderGeometry(XG_R - 1.4, XG_R - 1.4, 0.06, 6), lam('#e9dfca'), 0, 0.03, 0, g, false).rotation.y = Math.PI / 6;   // 地面：米色石板廣場
   const XG_K = 0.7, XG_BIG = 1.35;   // 遊戲的尺寸縮到 0.7 倍放上島；主角和心魔再放大 1.35 倍
   const world = new THREE.Group(); world.scale.setScalar(XG_K); world.position.y = 0.06; world.userData.noGhibli = true; mark.add(world); xgIsl.world = world;   // 遊戲的顏色原樣保留，不換宮崎駿配色
-  import(`./xuan-guan-rpg/kit.js?v=${XG_KIT}`).then(({ xgKit }) => {
+  Promise.all([import(`./xuan-guan-rpg/kit.js?v=${XG_KIT}`), READY]).then(([{ xgKit }]) => {
     const ANIM = [], K = xgKit(THREE, { root: world, ANIM, noLabels: true });
     // 凡聖界門（遊戲裡門面朝 ±x，這裡轉 90° 讓匾額朝鏡頭；結界打開）
     const gate = K.makeGate(); gate.setOpen(true);
@@ -7450,7 +7637,7 @@ const omIsl = makeIsland('omg', OM_R, Math.sin(OM_ANG) * OM_DIST, Math.cos(OM_AN
   const W0 = new THREE.Group(); W0.rotation.y = Math.round(Math.atan2(-omIsl.x, -omIsl.z) / (Math.PI / 3)) * (Math.PI / 3); g.add(W0); omIsl.mark = W0;
   const OM_K = (OM_R * 0.99) / (26 / Math.cos(Math.PI / 6));   // 遊戲的島邊頂點距 HEXV＝26／cos30°，縮到剛好鋪滿這座島
   const world = new THREE.Group(); world.scale.setScalar(OM_K); world.position.y = 0.02; W0.add(world); omIsl.world = world;
-  Promise.all([import(`./omg/play/world.js?v=${OM_VER}`), import('./omg/play/packs/base/look.js?v=74'), import('./omg/play/packs/base/rules.js?v=78'), import('./omg/play/sim.js?v=80')]).then(([WM, LOOK, RULES, SIM]) => {
+  Promise.all([import(`./omg/play/world.js?v=${OM_VER}`), import('./omg/play/packs/base/look.js?v=74'), import('./omg/play/packs/base/rules.js?v=78'), import('./omg/play/sim.js?v=80'), READY]).then(([WM, LOOK, RULES, SIM]) => {
     const W = WM.createWorld(LOOK, world); omIsl.W = W;
     // 棧橋口正下方剛好有一灘小岩漿，會從橋板中間冒出來：群島上收掉這一灘
     { const L = omIsl.landing, bb = new THREE.Box3(), bc = new THREE.Vector3(), bz = new THREE.Vector3(); g.updateMatrixWorld(true);
@@ -7508,6 +7695,7 @@ const omIsl = makeIsland('omg', OM_R, Math.sin(OM_ANG) * OM_DIST, Math.cos(OM_AN
   }
 }
 
+await rest('build', ++built, BUILD_N);
 /* ---------- 清淨菩提島：吹散無明 ----------
    流程（狀態機）：idle → perm（請開啟麥克風）→ calib（先聽 0.8 秒環境音當底噪）→ blow（吹氣累積 progress 0～100）→ cleared（雲開見日）→ 回到 idle
    吹氣偵測只用 Web Audio 的 AnalyserNode 即時算音量和頻譜，不錄音、不上傳，聲音也不會接到喇叭。
@@ -7925,6 +8113,7 @@ document.getElementById('ptCard').addEventListener('click', (e) => {
 });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('ptCard').hidden) ptCloseCard(); });
 
+await rest('build', ++built, BUILD_N);
 /* ---------- 筋斗雲：一朵金色的雲在全真島和清淨菩提島之間來回飛，雲上站著一位 Q 版的齊天大聖（跟島上夥伴同一個豆子身基底） ----------
    （孫悟空出自古典小說《西遊記》；這裡是群島自己的 Q 版造型：豆子身、金箍、虎皮裙、金箍棒）
    去程從全真島後方出發，往上拱過高鐵橋，停在菩提島的小徑上空；停一下再飛回來。點雲或大聖就飛到清淨菩提島 */
@@ -8519,11 +8708,13 @@ function addTag(isl, text, cls, h, onClick = () => select(isl.key)) {
   tags.push({ el: b, isl, h });
   isl.tag = b;
 }
+await rest('build', ++built, BUILD_N);
 /* ---------- 外海十座島的棧橋、七座幹部島的木橋（2026/12/30）：島都蓋好之後才接，橋口的樹叢才移得到 ---------- */
 for (const [key, deg] of Object.entries(PIER_SIDE)) { const a = (deg * Math.PI) / 180; pier(key, islands[key], { x: Math.sin(a), z: Math.cos(a) }); }
 for (const k of ['g1', 'g2', 'g4', 'g5', 'g6', 'g7', 'g8']) bridge(islands[ROADS.find((r) => r[2] === k)[0]], islands[k]);
 for (const [a, qa, b, qb = qa + 180] of ROADS) for (const [k, q] of [[a, qa], [b, qb]]) { const e = (q * Math.PI) / 180; clearMouth(islands[k], edgeAt(islands[k], q, 0, 0.3), new THREE.Vector3(Math.sin(e), 0, Math.cos(e)), 1.3); }
 
+await rest('build', ++built, BUILD_N);
 /* ---------- 火把：每座島靠近鏡頭的兩個角各插一支；天黑後點亮、火焰跳動，白天熄掉 ----------
    不放真的光源（二十幾座島都放手機會卡），用會發光的火焰＋一圈柔光貼圖，看起來就像亮著 */
 const TORCHES = [];
@@ -8642,7 +8833,7 @@ function placeTags() {
 }
 // 字型載入或視窗改變後，標籤寬度要重新量
 const remeasure = () => tags.forEach((t) => { t.w = 0; });
-if (document.fonts) document.fonts.ready.then(remeasure);
+if (document.fonts) document.fonts.ready.then(() => READY).then(remeasure);
 addEventListener('resize', remeasure);
 
 /* =========================================================
@@ -9339,6 +9530,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   if (isl) select(isl.key);
 });
 
+await rest('build', ++built, BUILD_N);
 /* =========================================================
    後製：微縮（移軸）效果
    ========================================================= */
@@ -9353,6 +9545,7 @@ function sizeTilt() {
 }
 sizeTilt();
 
+await rest('build', ++built, BUILD_N);
 /* =========================================================
    介面
    ========================================================= */
@@ -9592,7 +9785,7 @@ document.getElementById('mapClose').addEventListener('click', closeMap);
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !mapOv.hidden) closeMap(); });
 
 // 看板上的小圖：地圖畫好後縮小貼到 3D 看板；看板頂上的紅色箭頭上下浮動，提醒「這裡可以點」
-setTimeout(() => { mapRaster('temple').then((m) => { const cv = mapBoardTex.image, c = cv.getContext('2d'); c.fillStyle = '#ecd9a8'; c.fillRect(0, 0, 512, 480); c.drawImage(m.canvas, 0, 0, m.canvas.width, m.canvas.height, 512 / 2 - 480 * MAP_W / MAP_H / 2, 0, 480 * MAP_W / MAP_H, 480); mapBoardTex.needsUpdate = true; }).catch(() => {}); }, 2500);
+later(() => { mapRaster('temple').then((m) => { const cv = mapBoardTex.image, c = cv.getContext('2d'); c.fillStyle = '#ecd9a8'; c.fillRect(0, 0, 512, 480); c.drawImage(m.canvas, 0, 0, m.canvas.width, m.canvas.height, 512 / 2 - 480 * MAP_W / MAP_H / 2, 0, 480 * MAP_W / MAP_H, 480); mapBoardTex.needsUpdate = true; }).catch(() => {}); }, 2500);
 animators.push((t) => { const tg = mapBoard.userData.tag; if (tg) tg.position.y = 4.0 + 0.2 * Math.sin(t * 2.4); });
 function showNavPop(open) {
   if (open) { renderNav(); showSoundPop(false); showSearchPop(false); }
@@ -9825,7 +10018,7 @@ howto.addEventListener('click', (e) => { if (e.target === howto) hideHowto(); })
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !howto.hidden) hideHowto(); });
 let seenHowto = false;
 try { seenHowto = localStorage.getItem('islands-howto') === '1'; } catch (e) {}
-if (!seenHowto && !location.hash) setTimeout(() => nyAfter(showHowto), 900);
+if (!seenHowto && !location.hash) later(() => nyAfter(showHowto), 900);
 // 右上角按鈕的文字標籤：第一次（v261213.9 起）進來，等歡迎卡收掉後全部冒出來 5 秒，點畫面任何地方就收；之後長按按鈕也會跳出名字
 const mapctl = $('mapctl'), TIPS_KEY = 'islands-mapctl-tips';
 function maybeTips() {
@@ -9838,7 +10031,7 @@ function maybeTips() {
   const t = setTimeout(off, 5000);
   setTimeout(() => addEventListener('pointerdown', off, true), 300);
 }
-setTimeout(() => nyAfter(maybeTips), 1600);
+later(() => nyAfter(maybeTips), 1600);
 {
   let lpTimer = 0, lpBtn = null, lpDone = false;
   const clear = () => { clearTimeout(lpTimer); if (lpBtn) { const b = lpBtn; setTimeout(() => b.classList.remove('tip-one'), 1200); } lpBtn = null; };
@@ -9853,9 +10046,9 @@ setTimeout(() => nyAfter(maybeTips), 1600);
   mapctl.addEventListener('click', (e) => { if (lpDone) { lpDone = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 }
 // 懶人包連結（islands/guide/ → #guide）：不管看過沒有，都再秀一次操作說明
-if (location.hash === '#guide') setTimeout(showHowto, 900);
+if (location.hash === '#guide') later(showHowto, 900);
 // 徽章牆連結（islands/badges/ → #badges）：進來直接打開徽章牆（最下面是 LINE 登入・保存紀錄）；openBadges 在後面宣告，等頁面跑起來再呼叫
-if (location.hash === '#badges') setTimeout(() => { try { openBadges(); } catch (e) {} }, 2800);
+if (location.hash === '#badges') later(() => { try { openBadges(); } catch (e) {} }, 2800);
 
 // 晝夜跟著台灣時間：日出、白天、夕陽、黃昏、夜晚；右上角按鈕可以切換「自動／固定白天／固定夜晚」，選擇會記在這台裝置上
 const root = document.documentElement;
@@ -10642,8 +10835,9 @@ $('badgesClose').addEventListener('click', closeBadges);
 $('badges').addEventListener('click', (e) => { if (e.target.id === 'badges') closeBadges(); const t = e.target.closest('.btile'); if (t) showBadgeDetail(t.dataset.b); });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('badges').hidden) closeBadges(); });
 if (BS.fresh && Object.keys(BS.fresh).length) $('badgeDot').hidden = false;
-setTimeout(badgeOnOpen, 2500);
+later(badgeOnOpen, 2500);
 
+await rest('build', ++built, BUILD_N);
 /* ---------- 報名資料：直接讀 Google 報名表，連不上改讀備份 ---------- */
 // 跟報名分析頁同一份表單回覆；試算表要維持「知道連結的任何人都能檢視」
 // 只查詢需要的欄位：手機（F 欄）不會被讀進瀏覽器；姓名用來去重複、比對幹部，也直接顯示在小人偶和搜尋結果上
@@ -10723,7 +10917,7 @@ async function loadPeople() {
   try {
     const r = await fetch(`${SHEET_URL}&t=${Date.now()}`, { cache: 'no-store' });
     if (!r.ok) throw new Error(`試算表回應 ${r.status}`);
-    const text = await r.text();
+    const text = await r.text(); await READY;
     let json;
     try { json = JSON.parse(text.replace(/^[\s\S]*?setResponse\(/, '').replace(/\);?\s*$/, '')); }
     catch (x) { throw new Error('試算表回傳的內容不對，可能沒有開放檢視'); }
@@ -10756,6 +10950,7 @@ function syncWishes() {
 async function loadWishes() {
   try {
     const r = await fetch(`https://docs.google.com/spreadsheets/d/${WISH_SHEET_ID}/gviz/tq?tqx=out:json&headers=1&t=${Date.now()}`, { cache: 'no-store' });
+    await READY;
     const json = JSON.parse((await r.text()).replace(/^[\s\S]*?setResponse\(/, '').replace(/\);?\s*$/, ''));
     const head = json.table.cols.map((c) => String(c.label || ''));
     const col = (k) => head.findIndex((h) => h.includes(k));
@@ -10772,6 +10967,7 @@ async function loadBottles() {
   if (!BOTTLE_SHEET_ID) return;
   try {
     const r = await fetch(`https://docs.google.com/spreadsheets/d/${BOTTLE_SHEET_ID}/gviz/tq?tqx=out:json&headers=1&t=${Date.now()}`, { cache: 'no-store' });
+    await READY;
     const json = JSON.parse((await r.text()).replace(/^[\s\S]*?setResponse\(/, '').replace(/\);?\s*$/, ''));
     const head = json.table.cols.map((c) => String(c.label || ''));
     const col = (k) => head.findIndex((h) => h.includes(k));
@@ -10813,7 +11009,7 @@ async function loadData() {
 $('status').addEventListener('click', () => loadData());
 setUI({});
 // 料理島的小縮圖只有 90 KB 左右，頁面閒下來就先在背景下載，點開時馬上就有
-setTimeout(() => COURSES.forEach((c) => (c.pm && c.pm.photos || []).forEach((f) => { new Image().src = `photos/${f}.webp`; })), 4000);
+later(() => COURSES.forEach((c) => (c.pm && c.pm.photos || []).forEach((f) => { new Image().src = `photos/${f}.webp`; })), 4000);
 // 自動障礙登記：每座島都蓋好了，重新量一次（有些人偶比火把、招牌更早擺上島，那時候量的不算數；之後靜態合併會把東西併成大塊，就量不準了）
 // 量完再檢查一遍已經站好的人偶：站的地方後來被擺了東西（例如火把），就挪到旁邊空的地方
 for (const k in islands) {
@@ -10836,6 +11032,7 @@ loadData();
 setInterval(() => { if (!document.hidden) loadData(); }, 5 * 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) loadData(); });
 
+await rest('build', ++built, BUILD_N);
 /* =========================================================
    聲音：全部用 Web Audio 即時合成，不用下載音檔
    音效：高鐵轟隆轟隆經過、熱氣球噴火，還有每座島自己的特色音效（鏡頭到那座島附近才聽得到）；
@@ -11453,11 +11650,12 @@ function staticMerge() {
       const home = islOf(c.o)?.group || scene;
       const key = home.id + '|' + matKey(c.o.material) + '|' + c.o.castShadow + '|' + c.o.receiveShadow;
       if (!buckets.has(key)) buckets.set(key, { home, list: [] });
-      buckets.get(key).list.push(c.o);
+      buckets.get(key).list.push(c);
     }
     let before = 0, after = 0;
-    for (const { home, list } of buckets.values()) {
-      if (list.length < 2) continue;
+    // 一塊一塊併，每次最多忙幾毫秒就讓畫面先畫：以前六千多個一次併完，手機會頓一下，剛好碰到新年倒數
+    const jobs = [...buckets.values()], still = (c) => c.o.parent === c.parent && c.o.matrixWorld.equals(c.mw) && visChain(c.o) === c.vis, one = ({ home, list: cs }) => {
+      const list = cs.filter(still).map((c) => c.o); if (list.length < 2) return;
       home.updateMatrixWorld(true);
       const inv = home.matrixWorld.clone().invert();
       const geos = list.map((o) => {
@@ -11469,20 +11667,23 @@ function staticMerge() {
       });
       const merged = mergeGeometries(geos, false);
       geos.forEach((g) => g.dispose());
-      if (!merged) continue;
+      if (!merged) return;
       const mm = new THREE.Mesh(merged, list[0].material);
       mm.castShadow = list[0].castShadow; mm.receiveShadow = list[0].receiveShadow;
       mm.userData.merged = true;
       home.add(mm);
       for (const o of list) o.parent.remove(o);
       before += list.length; after++;
-    }
-    renderer.shadowMap.needsUpdate = true;
-    console.info(`全真群島：靜態合併 ${before} 個物件 → ${after} 塊`);
+    }, run = () => {
+      const t = performance.now(); while (jobs.length && performance.now() - t < 5) one(jobs.shift());
+      renderer.shadowMap.needsUpdate = true;
+      if (jobs.length) setTimeout(run, 20); else console.info(`全真群島：靜態合併 ${before} 個物件 → ${after} 塊`);
+    };
+    run();
   }, 500);
 }
-ghibliScene(); setInterval(ghibliScene, 3000);   // 宮崎駿配色：合併前先把整個場景換好色
-setTimeout(staticMerge, 1500);
+ghibliScene(); READY.then(() => setInterval(ghibliScene, 3000));   // 宮崎駿配色：合併前先把整個場景換好色
+later(staticMerge, 1500);
 /* ---------- 依實際順暢度自動調畫質：開場 14 秒後（靜態合併完）量 4 秒，每秒不到 40 格就降一級，最多兩級；
    只動畫質（解析度、移軸景深），人偶、動作、可以點的東西都不變；電腦和順的手機維持原樣 ---------- */
 const Q_STEPS = [
@@ -11506,6 +11707,7 @@ renderer.shadowMap.autoUpdate = false;
 let frameN = 0;
 // 平移的範圍：最外圍那座島再往外留一點海
 const PAN_LIMIT = Math.max(...Object.values(islands).map((i) => Math.hypot(i.x, i.z))) + 30;
+await rest('build', ++built, BUILD_N);
 /* ---------- 海面的小巧思：遠遠看海不要太平淡——不時冒出一小簇白浪花，偶爾有飛魚躍出水面滑翔一段再落水 ----------
    全部重複使用一小組物件（浪花 26 簇、飛魚 3 條），不會越積越多；只在鏡頭看得到的海面附近出現，避開每座島 */
 {
@@ -11718,45 +11920,6 @@ function tick() {
   placeTags();
   requestAnimationFrame(tick);
 }
-/* ---------- 動畫風（Steven 12/31：「全部都上架」）：樹、草、石頭、地面、建築的畫法跟搭船走走看用同一份，見 anime-map.js ---------- */
-let ANIME = null;
-if (animeFile) try {
-  ANIME = animeFile.animeMap({ THREE, scene, camera, renderer, mesh, hexEdge, fcIsl, dockIsl, gateIsl, islands, ROUTE_DIR, roads: ROADS, bridges: [], addObst, obstOf, canvasTex, mergeGeometries, sun, reduceMotion, islandsNight: () => nightT, islandsWarm: () => warmT, fcPlan: fcIsl.landing });
-} catch (e) {   // 換到一半出錯：重新打開一次原本的畫風，不留半套的畫面
-  console.warn('動畫風出錯，改用原本的畫風', e); const u = new URL(location.href); u.searchParams.set('style', 'old'); location.replace(u);
-}
-/* ---------- 新年煙火秀：見 newyear/show.js ---------- */
-const nyFile = nyLoad && await nyLoad;
-if (!nyFile) { window.__nyoff = true; window.__nyOpen = false; document.documentElement.classList.remove('ny-show'); (window.__nyQ || []).forEach((f) => f()); }
-else try {
-  NY = nyFile.createShow({ THREE, composer, scene, camera, renderer, islands, tops: Object.fromEntries(tags.filter((t) => islands[t.isl.key]).map((t) => [t.isl.key, t.h])), SND, noiseHit, ping, water, hemi, white: new THREE.Color('#ffffff'), MOBILE, reduceMotion, movers: [[lookout, 11, 18, 4], [kinto, 9, 4, 3]],
-    target: controls.target, home: HOME_VIEW, brand, panel, tilt: [[hTilt, 'h', () => innerWidth], [vTilt, 'v', () => innerHeight]], night: () => nightT, level: () => qLevel, updateSky, measureFree,
-    flyTo: (t, p, d, then) => { controls.autoRotateSpeed = 0.25; flyTo(t, p, d, then || null); }, pose: () => ({ t: controls.target.clone(), p: camera.position.clone(), spin: controls.autoRotate }), spin: () => { controls.autoRotate = true; }, refresh: () => setUI({}), touch: TOUCH,
-    joined: () => !!BS.got.joined, join: () => openJoin(), play: () => { if (!navOpen) navOpen = new Set(); showNavPop(true); if (!navOpen.has('games')) navPop.querySelector('[data-tog=games]')?.click(); }, seen: () => { try { localStorage.setItem('islands-howto', '1'); } catch (e) {} },
-    syncHint: () => syncSoundHint(), busy: () => !!(fcT.busy || fcT.rafStop) || RIDE.on || BAL.on || searching || panelMode === 'open', quiet: () => { showNavPop(false); showSoundPop(false); showRidePop(false); setUI({ panel: 'closed', dock: false }); } });
-  NY.F.compile(); window.__ny = NY;
-  const nyLine = document.getElementById('nyLine'), again = () => NY.start(); nyLine.hidden = !NY.inDates(Date.now()); setInterval(() => { nyLine.hidden = !NY.inDates(Date.now()); }, 30000);
-  nyLine.addEventListener('click', (e) => { e.stopPropagation(); again(); }); nyLine.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); again(); } });
-} catch (e) { console.error('煙火秀出錯，群島照常', e); NY = null; window.__nyfail = String(e); window.__nyOpen = false; document.documentElement.classList.remove('ny-show'); (window.__nyQ || []).forEach((f) => f()); }
-tick();
-
-// 網址帶 #島代號（例如 islands/#c5）就直接打開那座島；小遊戲結尾的「回到全真群島」用這個
-// 講師專屬連結：#t-拼音（例如 #t-wu-mingqing）直接飛到那位講師身邊，他會轉身揮手
-const TEACHER_SLUG = { 鄭名翔: 'zheng-mingxiang', 鄔明清: 'wu-mingqing', 楊峰誌: 'yang-fengzhi', 林鈺蓉: 'lin-yurong', 李寶莉: 'li-baoli',
-  朱宸慧: 'zhu-chenhui', 何珈貞: 'he-jiazhen', 林信宏: 'lin-xinhong', 何思諺: 'he-siyan', 蘇毓婷: 'su-yuting' };
-function openFromHash() {
-  const key = decodeURIComponent(location.hash.slice(1));
-  if (key === 'join') { setTimeout(() => openJoin(), 700); history.replaceState(null, '', location.pathname + location.search); return; }   // #join：直接開島內的登島船票卡（從遊戲結算頁、宣傳連結過來）
-  if (islands[key]) { select(key); return; }
-  if (key.startsWith('t-')) {
-    const name = Object.keys(TEACHER_SLUG).find((n) => TEACHER_SLUG[n] === key.slice(2));
-    // 同一位講師在好幾座島上課時，優先帶到瑜伽島（每堂課的第一堂）
-    const t = TEACHERS.filter((x) => x.name === name).sort((a, b) => (b.key === 'yoga') - (a.key === 'yoga'))[0];
-    if (t) { select(t.key, 't:' + t.id); focusFigure('t:' + t.id); }
-  }
-}
-openFromHash();
-addEventListener('hashchange', openFromHash);
 
 /* ================= 拂塵試煉轉場（打樣）=================
    從拂塵淨心島進到遊戲，不換頁：群島入夜 → 鏡頭飛向石中劍 → 拂塵被拔起揮出金色光痕 → 夜空色的幕蓋上來 → 遊戲在同一頁淡入。
@@ -12241,6 +12404,69 @@ function omCleanup() {
 window.addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.omg === 'leave') omLeave(); });
 if (FC_TRANS) document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('#omGo'); if (!a) return; e.preventDefault(); omEnter(a.href); }, true);
 window.__omTrans = () => ({ busy: omT.busy, show: !!(omT.el && omT.el.classList.contains('show')), duck: PT.duck, rafStop: fcT.rafStop });   // 測試用，唯讀
+/* ---------- 動畫風（Steven 12/31：「全部都上架」）：樹、草、石頭、地面、建築的畫法跟搭船走走看用同一份，見 anime-map.js ---------- */
+let ANIME = null;
+if (animeFile) try {
+  ANIME = await animeFile.animeMap({ rest, THREE, scene, camera, renderer, mesh, hexEdge, fcIsl, dockIsl, gateIsl, islands, ROUTE_DIR, roads: ROADS, bridges: [], addObst, obstOf, canvasTex, mergeGeometries, sun, reduceMotion, islandsNight: () => nightT, islandsWarm: () => warmT, fcPlan: fcIsl.landing });
+} catch (e) {   // 換到一半出錯：重新打開一次原本的畫風，不留半套的畫面
+  console.warn('動畫風出錯，改用原本的畫風', e); const u = new URL(location.href); u.searchParams.set('style', 'old'); location.replace(u);
+}
+/* ---------- 新年煙火秀：見 newyear/show.js ---------- */
+await rest('light', 0, 2);
+const nyFile = nyLoad && await nyLoad;
+if (!nyFile) { window.__nyoff = true; window.__nyOpen = false; document.documentElement.classList.remove('ny-show'); (window.__nyQ || []).forEach((f) => f()); }
+else try {
+  NY = nyFile.createShow({ THREE, composer, scene, camera, renderer, islands, tops: Object.fromEntries(tags.filter((t) => islands[t.isl.key]).map((t) => [t.isl.key, t.h])), SND, noiseHit, ping, water, hemi, white: new THREE.Color('#ffffff'), MOBILE, reduceMotion, movers: [[lookout, 11, 18, 4], [kinto, 9, 4, 3]],
+    target: controls.target, home: HOME_VIEW, brand, panel, tilt: [[hTilt, 'h', () => innerWidth], [vTilt, 'v', () => innerHeight]], night: () => nightT, level: () => qLevel, updateSky, measureFree, dusk: () => { nightT = 1; warmT = 0; },
+    flyTo: (t, p, d, then) => { controls.autoRotateSpeed = 0.25; flyTo(t, p, d, then || null); }, pose: () => ({ t: controls.target.clone(), p: camera.position.clone(), spin: controls.autoRotate }), spin: () => { controls.autoRotate = true; }, refresh: () => setUI({}), touch: TOUCH,
+    joined: () => !!BS.got.joined, join: () => openJoin(), play: () => { if (!navOpen) navOpen = new Set(); showNavPop(true); if (!navOpen.has('games')) navPop.querySelector('[data-tog=games]')?.click(); }, seen: () => { try { localStorage.setItem('islands-howto', '1'); } catch (e) {} },
+    syncHint: () => syncSoundHint(), busy: () => !!(fcT.busy || fcT.rafStop) || RIDE.on || BAL.on || searching || panelMode === 'open', quiet: () => { showNavPop(false); showSoundPop(false); showRidePop(false); setUI({ panel: 'closed', dock: false }); } });
+  await rest('light', 1, 2); NY.F.compile(); window.__ny = NY;
+  const nyLine = document.getElementById('nyLine'), again = () => NY.start(); nyLine.hidden = !NY.inDates(Date.now()); setInterval(() => { nyLine.hidden = !NY.inDates(Date.now()); }, 30000);
+  nyLine.addEventListener('click', (e) => { e.stopPropagation(); again(); }); nyLine.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); again(); } });
+} catch (e) { console.error('煙火秀出錯，群島照常', e); NY = null; window.__nyfail = String(e); window.__nyOpen = false; document.documentElement.classList.remove('ny-show'); (window.__nyQ || []).forEach((f) => f()); }
+/* ---------- 第一格之前的準備：著色器和模型一次全部送進顯示卡會停很久，分批送、中間讓畫面動一下 ----------
+   著色器由瀏覽器在背後編，編好一個領一個（沒編好就去領會整個停住等它）。模型用圖層先全部藏起來、一批一批輪流畫；燈一直開著，用到的著色器才會跟真的那一格一樣。target：這一頁平常先畫到哪裡（null＝直接畫到畫面上） */
+async function warmUp(target) {
+  const list = [...renderer.info.programs], give = performance.now() + 8000;
+  for (let i = 0; i < list.length; i++) { while (!list[i].isReady() && performance.now() < give) { await paint(); LOAD.step('light', list.length + i, list.length * 2); } list[i].getUniforms(); await rest('light', list.length + i + 1, list.length * 2); }
+  const all = []; scene.traverseVisible((o) => { if (o.isMesh || o.isPoints || o.isLine || o.isSprite) all.push([o, o.layers.mask]); });
+  const size = Math.max(200, Math.ceil(all.length / 16)), was = renderer.getRenderTarget();
+  try {
+    for (const [o] of all) o.layers.mask = 0;
+    for (let i = 0; i < all.length; i += size) {
+      const part = all.slice(i, i + size); for (const [o, m] of part) o.layers.mask = m;
+      renderer.shadowMap.needsUpdate = true; renderer.setRenderTarget(target); renderer.render(scene, camera); for (const [o] of part) o.layers.mask = 0;
+      await rest('people', i + size, all.length);
+    }
+  } catch (e) { console.warn('先送模型沒有成功，第一格再一起送', e); }
+  finally { for (const [o, m] of all) o.layers.mask = m; renderer.setRenderTarget(was); renderer.shadowMap.needsUpdate = true; }
+}
+{ const z = renderer.getSize(new THREE.Vector2()); if (z.x !== innerWidth || z.y !== innerHeight) dispatchEvent(new Event('resize')); }   // 載入途中轉了手機：那時候還沒有人在聽，補一次
+try { controls.update(); await warmUp(composer.renderTarget1); } catch (e) { console.warn('第一格之前的準備沒有做完，照常打開', e); }
+LOAD.step('last'); await paint();
+tick();
+
+// 網址帶 #島代號（例如 islands/#c5）就直接打開那座島；小遊戲結尾的「回到全真群島」用這個
+// 講師專屬連結：#t-拼音（例如 #t-wu-mingqing）直接飛到那位講師身邊，他會轉身揮手
+const TEACHER_SLUG = { 鄭名翔: 'zheng-mingxiang', 鄔明清: 'wu-mingqing', 楊峰誌: 'yang-fengzhi', 林鈺蓉: 'lin-yurong', 李寶莉: 'li-baoli',
+  朱宸慧: 'zhu-chenhui', 何珈貞: 'he-jiazhen', 林信宏: 'lin-xinhong', 何思諺: 'he-siyan', 蘇毓婷: 'su-yuting' };
+function openFromHash() {
+  const key = decodeURIComponent(location.hash.slice(1));
+  if (key === 'join') { setTimeout(() => openJoin(), 700); history.replaceState(null, '', location.pathname + location.search); return; }   // #join：直接開島內的登島船票卡（從遊戲結算頁、宣傳連結過來）
+  if (islands[key]) { select(key); return; }
+  if (key.startsWith('t-')) {
+    const name = Object.keys(TEACHER_SLUG).find((n) => TEACHER_SLUG[n] === key.slice(2));
+    // 同一位講師在好幾座島上課時，優先帶到瑜伽島（每堂課的第一堂）
+    const t = TEACHERS.filter((x) => x.name === name).sort((a, b) => (b.key === 'yoga') - (a.key === 'yoga'))[0];
+    if (t) { select(t.key, 't:' + t.id); focusFigure('t:' + t.id); }
+  }
+}
+openFromHash();
+addEventListener('hashchange', openFromHash);
+/* 收起載入畫面：真的畫出兩格之後；新年要演開場時，等到煙火秀開始（天已經是暗的）才收，不會閃一下白天 */
+readyGo();
+{ let n = 0; const t0 = performance.now(), look = () => { if (NY && NY.opening && performance.now() - t0 < 30000) n = 0; if (++n < 4) return requestAnimationFrame(look); LOAD.done(); }; requestAnimationFrame(look); }
 </script>
 <script type="module">
 // LINE 登入・保存紀錄（account.js）：徽章牆最下面的那一塊
@@ -12286,7 +12512,7 @@ $a('acctSync').addEventListener('click', () => syncNow({ apply: true }));
 $a('acctOut').addEventListener('click', () => { if (confirm('要登出嗎？\n這支手機上的紀錄會留著；之後再登入同一個 LINE，就會再接上雲端的紀錄。')) logout(); });
 const back = !!window.__acctHash;
 initAccount();
-if (back) setTimeout(() => { const b = document.getElementById('badgeBtn'); if (b) b.click(); }, 1500);
+if (back) (window.__ready || Promise.resolve()).then(() => setTimeout(() => { const b = document.getElementById('badgeBtn'); if (b) b.click(); }, 1500));
 addEventListener('pageshow', (e) => { if (e.persisted) $a('acctLogin').disabled = false; });
 </script>
 <!-- 點兩下不放大網頁（Steven 12/31）：iPhone 不理 user-scalable=no，只寫 touch-action 也不一定擋得住，所以再攔第二下。走走看由這一頁產生，一起有效。 -->

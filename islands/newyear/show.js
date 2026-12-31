@@ -7,7 +7,7 @@
    整點：頁面一直開著的人，整點再看一場；正在寫信、看資訊卡、搭乘或搜尋時不打擾；4 分鐘內剛看過也不重演。
    日期：台灣時間 2026/12/31 00:00 到 2027/1/3 24:00；過了就什麼都不做。
    網址（測試用）：?ny=1 不看日期｜?ny=hour 不演開場，打開 25 秒後當成整點｜?ny=0 整個關掉。 */
-import { createFireworks, VER } from './fireworks.js?v=v261231.5';
+import { createFireworks, VER } from './fireworks.js?v=v261231.6';
 export { VER };
 const FROM = Date.UTC(2026, 11, 30, 16), TO = Date.UTC(2027, 0, 3, 16);   // 台灣時間換成 UTC
 const NEWYEAR = Date.UTC(2026, 11, 31, 16), GAP = 4 * 60000;
@@ -76,6 +76,7 @@ export function createShow(K) {
 
   function start(zeroIn = 0, first = false) {   // zeroIn：整點那場，幾秒後要剛好數到零
     if (S.on && S.phase !== 'out') return; S.on = true; S.first = first; S.phase = 'dim'; S.pre = false; guide.hide(); S.t = 0; S.touched = false; S.q = []; S.n = -1; S.dimFor = zeroIn ? Math.max(0.6, zeroIn - COUNT) : K.night() > 0.7 ? 1 : 2.2; S.dark = true; S.home = K.pose(); led = null;
+    if (first) { S.k = 1; S.dimFor = 1.5; if (K.dusk) K.dusk(); }   // 開場那一次：天色在載入畫面裡就慢慢暗好了，收起來的時候直接是晚上，不閃白天
     root.classList.add('ny-show'); ui.className = 'on'; wall.className = 'ny-wall'; S.eve = Date.now() < NEWYEAR; top.textContent = S.eve ? '一起倒數，迎接 2027' : '一起倒數，新年快樂';   /* 開演那一刻還在 12/31，就說迎接 2027 */ say.textContent = '新年煙火秀，倒數 10 秒'; K.quiet(); K.updateSky(); K.measureFree(); F.sound.load();
     const v = view(); if (!soft) K.flyTo(v.t, v.p, Math.min(2.6, S.dimFor + 0.8)); F.begin();
   }
@@ -123,9 +124,9 @@ export function createShow(K) {
     } };
   })();
 
-  /* 打開頁面後，等畫面順了才開始：連續 12 格都不太慢；最多等 5 秒 */
-  let ok = 0, age = 0;
-  function waitSmooth(raw) { age += Math.min(raw, 0.5); ok = raw < 0.09 ? ok + 1 : 0; if ((age > 0.8 && ok >= 12) || age > 5) { opening = false; if (busy()) { window.__nyOpen = true; S.on = true; S.home = K.pose(); S.touched = true; stop(true); } else start(0, true); } }
+  /* 打開頁面後，等畫面順了才開始：連續 12 格都不太慢；最多等 3 秒（這段時間載入畫面還蓋著） */
+  let ok = 0, age = 0; if (opening) F.sound.load();   // 這時候程式都下載完了，配樂先下載；沒下載好也照樣開演，好了再跟上
+  function waitSmooth(raw) { age += Math.min(raw, 0.5); ok = raw < 0.09 ? ok + 1 : 0; if ((age > 0.8 && ok >= 12) || age > 3) { opening = false; if (busy()) { window.__nyOpen = true; S.on = true; S.home = K.pose(); S.touched = true; stop(true); } else start(0, true); } }
   function checkHour() {
     const now = Date.now(); let left;
     if (hourAt) { left = (hourAt - performance.now()) / 1000; if (left < -1) hourAt = 0; } else { const next = Math.ceil(now / 3600000) * 3600000; left = (next - now) / 1000; if (next === lastHour || !inDates(next)) return; if (left < 12.4) lastHour = next; }
