@@ -13,6 +13,8 @@ export const MOODS = [
   { name: '黃昏', sky: ['#6f8cc8', '#d9b4a8', '#f8c27e', '#f4a463'], sun: [0.82, 0.36, '#ffe1a0'], haze: '#f3c99a', far: '#a99bb0', hill: ['#a8a274', '#c0b083'], light: 'rgba(255,170,90,0.14)', dusk: 0.4 },
   { name: '傍晚', sky: ['#33406f', '#7a6596', '#e88f78', '#f6b977'], sun: [0.86, 0.5, '#ffc98a'], haze: '#c49aa0', far: '#7f7493', hill: ['#77806a', '#8e8f74'], light: 'rgba(255,140,90,0.16)', dusk: 1 },
 ];
+// 1/1 協調者驗收：暗夜小巷、薪火相傳是夜裡（深藍天空、星星、暗的山丘、月光），燈只把附近照成暖色
+export const NIGHT = { name: '夜', night: true, sky: ['#070b1f', '#0d1633', '#182544', '#22304f'], sun: [0.72, 0.12, '#cfd9ff'], haze: '#1b2440', far: '#1d2742', hill: ['#26342f', '#2e3d36'], light: 'rgba(120,140,220,0.05)', dusk: 1 };
 
 export const rng = (seed) => { let s = (seed * 9301 + 49297) % 233280 || 1; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; };
 const hex = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };

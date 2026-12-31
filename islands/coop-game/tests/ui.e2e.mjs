@@ -109,6 +109,27 @@ for (const [u, sel] of [['', '#bMulti'], ['pad.html', '#code']]) { const pg = aw
   const r = await pg.evaluate(() => { const pn = document.querySelector('#settings .pn'), all = [pn, ...pn.querySelectorAll('*')], bad = all.filter((e) => !/pan-y|auto/.test(getComputedStyle(e).touchAction)).map((e) => e.id || e.className || e.tagName);
     return { n: all.length, bad, over: pn.scrollHeight > pn.clientHeight, oy: getComputedStyle(pn).overflowY }; });
   ok(r.bad.length === 0 && /auto|scroll/.test(r.oy), `874×370 設定面板裡 ${r.n} 個元素的 touch-action 都含 pan-y、面板可捲（放不下：${r.over}；不含的：${r.bad.join(',') || '無'}）`); await pg.close(); }
+// 12/28 Steven：「互動操作的按鈕為什麼不排在右下角方便大拇指操作的人體工學弧形？」一個人玩的觸控鍵：跳在右下角，拿燈和三顆指揮鍵沿著弧線往上；都在安全區內、不互相重疊、字不斷行、按得到
+for (const [vp, safe, phone] of [[{ width: 874, height: 402 }, 62, true], [{ width: 812, height: 375 }, 44, true], [{ width: 1180, height: 820 }, 0, false]]) {
+  const pg = await b.newPage({ viewport: vp, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+  if (process.env.THREE) await pg.route(/three@0\.160\.0\/build\/three\.module\.js/, (r) => r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(process.env.THREE) }));
+  await pg.route(/naikaifont|workers\.dev|fonts\.g/, (r) => r.abort()); pg.errs = []; pg.on('pageerror', (e) => pg.errs.push(String(e)));
+  await pg.goto(BASE + (safe ? '?safe=' + safe : ''), { waitUntil: 'load' }); await pg.waitForTimeout(800); await pg.click('#bSolo'); await pg.waitForTimeout(900);
+  const r = await pg.evaluate((safe) => {
+    const sel = ['#tJ', '#tA', '#cmdBar [data-c="follow"]', '#cmdBar [data-c="stay"]', '#cmdBar [data-c="catch"]'], rs = sel.map((q) => document.querySelector(q).getBoundingClientRect());
+    const W = innerWidth, H = innerHeight, c = (r) => [r.left + r.width / 2, r.top + r.height / 2], J = c(rs[0]);
+    const inSafe = rs.every((r) => r.width > 0 && r.left >= 0 && r.right <= W - safe + 0.5 && r.bottom <= H && r.top >= 0);
+    let overlap = 0; for (let i = 0; i < rs.length; i++) for (let k = i + 1; k < rs.length; k++) { const [a, b2] = [c(rs[i]), c(rs[k])]; if (Math.hypot(a[0] - b2[0], a[1] - b2[1]) < (rs[i].width + rs[k].width) / 2 - 0.5) overlap++; }
+    const ang = rs.slice(1).map((r) => { const [x, y] = c(r); return Math.round(Math.atan2(J[1] - y, x - J[0]) * 180 / Math.PI); });   // 從「跳」看過去的角度（180＝正左邊、90＝正上方）
+    const lines = [...document.querySelectorAll('#cmdBar button')].map((e) => { const rg = document.createRange(); rg.selectNodeContents(e.firstChild); return new Set([...rg.getClientRects()].map((q) => Math.round(q.top))).size; });
+    const hitOk = sel.every((q) => { const e = document.querySelector(q), b = e.getBoundingClientRect(), t = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return t && (t === e || e.contains(t)); });
+    const jumpCorner = rs.every((r, i) => i === 0 || c(r)[0] < J[0] + r.width) && rs.every((r, i) => i === 0 || c(r)[1] <= J[1] + 1);
+    return { inSafe, overlap, ang, lines, hitOk, jumpCorner, top: document.body.classList.contains('tkeys') };
+  }, safe);
+  const fan = r.ang.every((a, i) => i === 0 || a < r.ang[i - 1]);
+  ok(r.top && r.inSafe && r.overlap === 0 && r.lines.every((n) => n === 1) && r.hitOk && r.jumpCorner && fan, `${vp.width}×${vp.height} 一個人玩的觸控鍵沿著右下角的弧線（從跳看過去：拿燈、跟我來、站這裡、接燈 = ${r.ang.join('°、')}°），在安全區內、不重疊、字一行、按得到`);
+  ok(pg.errs.length === 0, `${vp.width}×${vp.height} 觸控鍵弧線沒有程式錯誤` + (pg.errs.length ? '：' + pg.errs[0] : '')); await pg.close();
+}
 for (const q of ['?3d=1', '?fps=1', '?low=1', '?3d=1&low=1']) { const pg = await open(q, { width: 1280, height: 720 }); await pg.waitForTimeout(500);
   ok(pg.errs.length === 0 && await vis(pg, '#bMulti'), `舊網址 ${q} 打得開、第一頁正常`); await pg.close(); }
 await b.close();

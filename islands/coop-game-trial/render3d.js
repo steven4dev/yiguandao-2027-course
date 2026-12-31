@@ -836,8 +836,8 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
       for (const q of L.pgates) if (!(G.pg && G.pg[q.k]) && ahead(q.c, q.c + 1)) hi = Math.max(hi, q.c + 1.3);
       if (!G.gateOpen && L.gate.length && ahead(L.gate[0].c, L.gate[0].c + 1)) hi = Math.max(hi, L.gate[0].c + 1.3);
       if (L.doorX >= 0 && ahead(L.doorX, L.doorX + 1)) hi = Math.max(hi, L.doorX + 1.6);   // 門開了也算（大家要走進去）
-      for (const b of L.boulders) if (ahead(b.x, b.x + b.w)) { hi = Math.max(hi, b.x + b.w + 0.3); lo = Math.min(lo, b.x - 0.3); } }
-    const asp = W / H, avail = K0 ? Math.max(0.45, (K0.l - (GO.safeL || 0)) / W - 0.04) : 1, wantH = Math.max(NEAR_H, Math.min(FAR_H, Math.max((hi - lo + 4) / asp, (hi - lo + 2.4) / (asp * avail * (GO.zoom || 1)), yhi - ylo + 3.4)));   // 有按鍵時：要框的東西放得進按鍵左邊那一段，不夠就拉遠一點
+      for (const b of L.boulders) if (b.x + b.w > hi - 0.5 && ahead(b.x, b.x + b.w)) hi = Math.max(hi, b.x + b.w + 0.3); }   /* 只框前面（右邊）的石頭和木箱：身後的不用讓按鍵，框進來只會把鏡頭拉遠 */
+    const asp = W / H, avail = K0 ? Math.max(0.45, (K0.l - (GO.safeL || 0)) / W - 0.04) : 1, base = Math.max(NEAR_H, Math.min(FAR_H, Math.max((hi - lo + 4) / asp, yhi - ylo + 3.4))), wantH = K0 ? Math.min(FAR_H, Math.max(base, Math.min(base * 1.2, (hi - lo + 2.4) / (asp * avail * (GO.zoom || 1))))) : base;   // 有按鍵時：要框的東西放得進按鍵左邊那一段，不夠就拉遠一點
     const avg = ps.reduce((a, p) => a + p.x + (p.w || 0) / 2, 0) / ps.length;
     // 手機橫拿自己玩（12/24）：鏡頭稍微拉遠、把人偶抬到按鍵上方（lift），兩側瀏海和動態島那段不算畫面（safeL、safeR）
     const wantH2 = wantH * (GO.zoom || 1);
@@ -928,7 +928,8 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
       ov.save(); ov.lineCap = 'round'; for (let i = 0; i < n; i++) { const yy = H * (0.18 + ((i * 0.618) % 1) * 0.66), sp = on ? 1.6 : 0.6, len = (on ? 0.16 : 0.08) * W, xx = W + len - ((t * sp * W * 0.9 + i * 97.3) % (W + len * 2)); if (xx + len < x0 || xx > x1) continue; ov.strokeStyle = `rgba(255,255,255,${on ? 0.55 : 0.3})`; ov.lineWidth = on ? 3 : 2; ov.beginPath(); ov.moveTo(xx, yy); ov.quadraticCurveTo(xx + len * 0.5, yy - fs * 0.3, xx + len, yy); ov.stroke(); }
       ov.restore(); }
     const font = (w, s) => { ov.font = `${w} ${s}px sans-serif`; };
-    const pill = (x, y, txt, bg, fg, s = fs) => { font(800, s); const w = ov.measureText(txt).width + s * 0.9, h = s * 1.45; ov.fillStyle = bg; rr(ov, x - w / 2, y - h, w, h, h / 2); ov.fill(); ov.fillStyle = fg; ov.textAlign = 'center'; ov.textBaseline = 'middle'; ov.fillText(txt, x, y - h / 2 + 1); return w; };
+    const stopY = (x0, x1) => { let y = Infinity; const S = SG.stick, K = SG.keys; if (S && x1 > S.l && x0 < S.r) y = Math.min(y, S.t); if (K && x1 > K.l - 6) y = Math.min(y, K.t - 6); return y; };   /* 12/31 協調者：手機橫拿時說明字不被左手搖桿、右手按鍵蓋住：碰到就往上移到它們上面 */
+    const pill = (x, y, txt, bg, fg, s = fs) => { font(800, s); const w = ov.measureText(txt).width + s * 0.9, h = s * 1.45; y = Math.min(y, stopY(x - w / 2, x + w / 2) - 4); ov.fillStyle = bg; rr(ov, x - w / 2, y - h, w, h, h / 2); ov.fill(); ov.fillStyle = fg; ov.textAlign = 'center'; ov.textBaseline = 'middle'; ov.fillText(txt, x, y - h / 2 + 1); return w; };
     // 12/31 第十一關：點亮的人手上一支小火把（畫在名字牌底下）；門前說還有幾個人沒點亮
     if (L.def.ownLamps) { for (const p of G.players) { if (!p.lit || p.inDoor) continue; const d = built.dolls.get(p.id), [x, y] = toScreen((d ? d.position.x : p.x + p.w / 2) + (p.face || 1) * 0.42, (d ? d.position.y : -(p.y + p.h)) + 0.62, 0.3), r = u * 0.19, k = 1 + Math.sin(t * 14 + p.id) * 0.1;
         ov.strokeStyle = '#7a4a26'; ov.lineWidth = Math.max(2, r * 0.45); ov.beginPath(); ov.moveTo(x, y + r * 0.4); ov.lineTo(x - (p.face || 1) * r * 0.5, y + r * 3.2); ov.stroke(); ov.fillStyle = '#ff9a2a'; ov.beginPath(); ov.moveTo(x, y - r * 2.4 * k); ov.quadraticCurveTo(x + r * 1.3, y - r * 0.6, x, y + r * 0.5); ov.quadraticCurveTo(x - r * 1.3, y - r * 0.6, x, y - r * 2.4 * k); ov.fill(); ov.fillStyle = '#fff2a8'; ov.beginPath(); ov.ellipse(x, y - r * 0.3, r * 0.4, r * 0.8, 0, 0, 7); ov.fill(); }
@@ -994,9 +995,9 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
       const rawX = (zone) => toScreen(zone[0].x + zone.length / 2, -12.6, Z_FRONT)[0], seeL = rawX(L.panL) > 0 && rawX(L.panL) < W, seeR = rawX(L.panR) > 0 && rawX(L.panR) < W;
       const near = Math.abs(PL[0] - PR[0]) < fs * 9;   // 12/25 檢討會：兩個秤盤都在畫面外時，字被擠到同一個邊邊疊在一起
       if (!seeL && !seeR) { /* 12/31：兩個秤盤都還在畫面外：先不說 */ } else if (hid(PR) || hid(PL) || near) {   // 手機橫拿：有一邊秤盤被右手按鍵蓋住，兩邊的人數合在看得到的那一邊說
-        const [x0, y] = hid(PL) ? PR : PL; let x = Math.max(fs * 6.5 + sL, Math.min(W - fs * 6.5 - sR, x0)); if (K && x + fs * 6.5 > K.l && y + fs * 2.8 > K.t) x = Math.max(fs * 6.5 + sL, K.l - fs * 6.5 - 8); pill(x, y, `左邊 ${l} ${U2}・右邊 ${r} ${U2}`, '#fff8eae6', '#3a2a1c');   // 合併的字比較長：離左右邊緣再多留一點，不切到
-        if (!G.gateOpen) { const txt = n <= 1 ? (l + r === 0 ? '站上一個秤盤' : '') : KK ? (l < T2 ? `左邊還要 ${T2 - l} 份` : r < T2 ? `右邊還要 ${T2 - r} 份` : '剛好！') : l + r === 0 ? '站上秤盤' : l < r ? `左邊還要 ${r - l} 人` : l > r ? `右邊還要 ${l - r} 人` : '剛好！'; if (txt) pill(x, y + fs * 1.4, txt, l === r && l > 0 ? '#3aa76d' : '#e8a93a', '#fff'); }
-      } else for (const [[x, y], me, other] of [[PL, l, r], [PR, r, l]]) {
+        const [x0, y] = hid(PL) ? PR : PL; let x = Math.max(fs * 6.5 + sL, Math.min(W - fs * 6.5 - sR, x0)); if (K && x + fs * 6.5 > K.l && y + fs * 2.8 > K.t) x = Math.max(fs * 6.5 + sL, K.l - fs * 6.5 - 8); const y2 = Math.min(y, stopY(x - fs * 6.5, x + fs * 6.5) - fs * 1.4 - 4); pill(x, y2, `左邊 ${l} ${U2}・右邊 ${r} ${U2}`, '#fff8eae6', '#3a2a1c');   // 合併的字比較長：離左右邊緣再多留一點，不切到
+        if (!G.gateOpen) { const txt = n <= 1 ? (l + r === 0 ? '站上一個秤盤' : '') : KK ? (l < T2 ? `左邊還要 ${T2 - l} 份` : r < T2 ? `右邊還要 ${T2 - r} 份` : '剛好！') : l + r === 0 ? '站上秤盤' : l < r ? `左邊還要 ${r - l} 人` : l > r ? `右邊還要 ${l - r} 人` : '剛好！'; if (txt) pill(x, y2 + fs * 1.4, txt, l === r && l > 0 ? '#3aa76d' : '#e8a93a', '#fff'); }
+      } else for (const [[x, y0], me, other] of [[PL, l, r], [PR, r, l]]) { const y = Math.min(y0, stopY(x - fs * 4.5, x + fs * 4.5) - fs * 1.4 - 4);
         pill(x, y, KK ? `秤盤上 ${me}／${T2} 份` : `秤盤上 ${me} 人`, '#fff8eae6', '#3a2a1c');   // 人數放在秤盤前緣，不壓在人偶臉上；秤盤在畫面邊邊也不切掉字
         if (G.gateOpen) continue; const txt = hintOf(me, other); if (txt) pill(x, y + fs * 1.4, txt, colOf(me, other), '#fff'); }
       if (!G.gateOpen && G.balT > 0) { const S2 = built.props.scale, [x, y0] = toScreen(S2.mx, -12.6, Z_FRONT), y = y0 - fs * 0.5, w = u * 2, h = Math.max(10, u * 0.22); pill(x, y - h * 0.4, '站穩…', '#fff8eae6', '#3a2a1c');   // 站穩的進度條放在兩個秤盤中間的牆面上（橫桿在畫面上方看不到）
@@ -1011,7 +1012,7 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
       if (!warn || Math.sin(t * 10) > -0.3) pill(x, y, txt, warn ? '#e8453c' : '#fff8eae6', warn ? '#fff' : '#3a2a1c'); }
     // 畫面外的人：邊緣一顆圓頭像＋名字＋往他那邊的箭頭
     const rad = Math.max(22, Math.min(W, H) * 0.05), placed = [];
-    for (const p of offscreen) { const [px, py] = toScreen(p.x + p.w / 2, -p.y - p.h / 2, 0); let x = Math.max(rad + 24 + sL, Math.min(W - rad - 24 - sR, px)), y = Math.max(rad + 24, Math.min(H - rad * 2.2, py)); { const K = SG.keys; if (K && x + rad > K.l && y + rad * 1.9 > K.t) x = K.l - rad - 16; }   /* 手機橫拿：頭像和名字不被右手按鍵壓住 */
+    for (const p of offscreen) { const [px, py] = toScreen(p.x + p.w / 2, -p.y - p.h / 2, 0); let x = Math.max(rad + 24 + sL, Math.min(W - rad - 24 - sR, px)), y = Math.max(rad + 24, Math.min(H - rad * 2.2, py)); { const K = SG.keys, S = SG.stick; if (K && x + rad > K.l && y + rad * 1.9 > K.t) x = K.l - rad - 16; if (S && x + rad > S.l && x - rad < S.r && y + rad * 1.9 > S.t) y = S.t - rad * 1.9; }   /* 手機橫拿：頭像和名字不被右手按鍵壓住 */
       while (placed.some((q) => Math.abs(q[0] - x) < rad * 2.4 && Math.abs(q[1] - y) < rad * 3)) y -= rad * 3; placed.push([x, y]);   // 同一邊好幾個人：頭像往上疊，不要蓋在一起
       const col = colorOf(p.id) || p.color || '#e8453c', ang = Math.atan2(py - y, px - x);
       ov.save(); ov.globalAlpha = isOff(p.id) ? 0.5 : 1; ov.fillStyle = col; ov.beginPath(); ov.moveTo(x + Math.cos(ang) * (rad + 12), y + Math.sin(ang) * (rad + 12)); ov.lineTo(x + Math.cos(ang + 0.5) * rad, y + Math.sin(ang + 0.5) * rad); ov.lineTo(x + Math.cos(ang - 0.5) * rad, y + Math.sin(ang - 0.5) * rad); ov.fill();

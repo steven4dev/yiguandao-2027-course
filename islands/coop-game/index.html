@@ -14,6 +14,8 @@
   #settings .pn, #settings .pn *, #help, #help *, .scroll, .scroll * { touch-action: pan-y; }   /* 子元素也要 pan-y：手指落在面板裡的列、按鈕、文字上照樣能上下捲 */
   :root { --ink: #3a2a1c; --paper: #fff8ea; --gold: #e8a93a; }
   * { box-sizing: border-box; }
+  html, body, * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }   /* 12/31 Steven 用 iPhone 按住不放：不再反白、跳出「拷貝／查詢／翻譯」 */
+  input, textarea, [contenteditable] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #f6e7c8; color: var(--ink); font-family: -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
   canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
   button { font: inherit; cursor: pointer; }
@@ -29,6 +31,23 @@
   #hud .who i.ws { outline: 2px dashed #8a5a1080; } #hud .who i.off { opacity: .3; }
   #tools { position: fixed; right: 12px; top: 10px; z-index: 6; display: flex; gap: 8px; }
   #tools button { width: 44px; height: 44px; border-radius: 22px; border: 0; background: #fff8eadd; font-size: 20px; }
+  /* 12/25 關卡檢討會：卡關 40 秒才出一句提示（設定裡可以關）；一個人玩時叫電腦夥伴的三顆指令鍵 */
+  #hintBox { position: fixed; left: 50%; top: calc(var(--st, 0px) + 58px); transform: translateX(-50%); z-index: 4; max-width: min(72vw, 640px); background: #fff8eaf2; color: #3a2a1c; border: 2px solid #e8a93a; border-radius: 16px; padding: 8px 16px 8px 14px; font-size: min(3vh, 18px); font-weight: 700; line-height: 1.5; box-shadow: 0 4px 14px #0002; pointer-events: none; opacity: 0; transition: opacity .4s; }
+  body.cmds:not(.tkeys) #hintBox { top: calc(var(--st, 0px) + 74px); }   /* 有指令鍵時往下讓開 */
+  #banner .tip.goal { font-size: min(4.6vh, 30px); font-weight: 800; color: #3a2410; padding: 10px 22px; border: 2px solid #e8a93a; }   /* 開頭的目標：跟關名一樣大 */
+  #hintBox.on { opacity: 1; } #hintBox b { color: #c2701a; margin-right: 6px; }
+  #cmdBar { position: fixed; left: 50%; top: calc(var(--st, 0px) + 10px); transform: translateX(-50%); z-index: 4; display: none; gap: 6px; padding: 4px; border-radius: 16px; background: #3a24104d; }
+  body.playing.cmds #cmdBar { display: flex; }
+  #cmdBar button { border: 0; border-radius: 12px; background: #fff8eae6; color: #3a2410; font: inherit; font-weight: 800; font-size: 15px; min-height: 40px; padding: 0 12px; display: flex; align-items: center; gap: 4px; }
+  #cmdBar button.nudge { animation: cmdNudge .5s ease-in-out infinite alternate; } @keyframes cmdNudge { from { background: #fff8eae6; box-shadow: 0 0 0 0 #e8a93a00; } to { background: var(--gold); box-shadow: 0 0 0 4px #e8a93acc; } }
+  #cmdBar button.on { background: var(--gold); } #cmdBar button kbd { font: inherit; font-size: 11px; opacity: .55; }
+  body.tkeys #cmdBar { left: auto; top: auto; right: 0; bottom: 0; width: 0; height: 0; padding: 0; transform: none; background: none; }
+  body.tkeys #cmdBar > button { position: fixed; white-space: nowrap; letter-spacing: -.02em; width: var(--cs); height: var(--cs); min-height: 0; padding: 0; border-radius: 50%; justify-content: center; font-size: calc(var(--cs) * .23); line-height: 1.1; text-align: center; box-shadow: 0 3px 0 #8f6c45, 0 4px 10px rgba(30, 20, 10, .25); border: 2px solid #c9a46e;
+    right: calc(var(--jr) + var(--js) / 2 + var(--js) * 1.37 * var(--cx) - var(--cs) / 2); bottom: calc(var(--jb) + var(--js) / 2 + var(--js) * 1.37 * var(--cy) - var(--cs) / 2); }
+  body.tkeys #cmdBar > button kbd { display: none; }
+  body.tkeys #cmdBar > button[data-c="follow"] { --cx: .643; --cy: .766; } body.tkeys #cmdBar > button[data-c="stay"] { --cx: .259; --cy: .966; } body.tkeys #cmdBar > button[data-c="catch"] { --cx: -.174; --cy: .985; }
+  body.phone #cmdBar button kbd { display: none; } body.phone #cmdBar button { min-height: 44px; font-size: 14px; padding: 0 10px; }
+  #banner .seal { display: inline-block; margin: 0 4px; padding: 2px 10px; border-radius: 12px; background: #3aa76d; color: #fff; font-weight: 800; } #banner .seal.no { background: #b8a58a; text-decoration: line-through; opacity: .8; }
   #banner { position: fixed; left: 50%; top: 22%; transform: translateX(-50%); z-index: 4; text-align: center; pointer-events: none; transition: opacity .5s; opacity: 0; }
   #banner.on { opacity: 1; }
   #banner .w { font-size: min(14vh, 110px); font-weight: 900; color: #fff; text-shadow: 0 4px 0 #a5521d, 0 0 30px #ffb34d; letter-spacing: .1em; }
@@ -46,7 +65,7 @@
   #touch .tb svg { width: 48%; height: 48%; fill: currentColor; position: relative; z-index: 1; }
   #touch .tb .lb { font-size: 12px; position: relative; z-index: 1; }
   #tA svg { width: 62% !important; height: 62% !important; } #tA.s-none svg { opacity: .45; }
-  #tA.s-pick, #tA.s-pass { animation: tglow 1s ease-in-out infinite; }
+  #tA.s-pick, #tA.s-pass, #tA.s-pull { animation: tglow 1s ease-in-out infinite; }
   @keyframes tglow { 50% { box-shadow: inset 0 -6px 0 #c3a47aaa, 0 6px 0 #8f6c45, 0 0 0 6px #ffd98a; } }
   #touch .rip { position: absolute; border-radius: 50%; border: 4px solid var(--tc, #ff8f6b); pointer-events: none; animation: trip .4s ease-out forwards; }
   @keyframes trip { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(1.45); } }
@@ -59,8 +78,10 @@
   #tBase.on, #tKnob.on { display: flex; }
   #tBase { width: 118px; height: 118px; border-radius: 50%; align-items: center; justify-content: space-between; padding: 0 10px; box-sizing: border-box; font-size: 18px; color: #8f6c45; background: radial-gradient(circle, #f1e4c8bb 50%, #b8996ebb 51%, #a98458bb 69%); border: 4px solid #a98458; box-shadow: 0 5px 0 #8f6c45; }
   #tKnob { width: 58px; height: 58px; border-radius: 50%; background: radial-gradient(circle at 40% 32%, #fff, var(--tc, #ff8f6b) 72%); border: 4px solid #fff; box-shadow: 0 4px 0 #8f6c45, 0 0 0 4px var(--tc, #ff8f6b); }
-  #tJ { width: min(18vw, 27vh, 150px); height: min(18vw, 27vh, 150px); right: calc(3vw + env(safe-area-inset-right)); bottom: calc(5vh + env(safe-area-inset-bottom)); font-size: 24px; }
-  #tA { width: min(12vw, 18vh, 102px); height: min(12vw, 18vh, 102px); right: calc(3vw + min(18vw, 27vh, 150px) * 1.0 + env(safe-area-inset-right)); bottom: calc(5vh + min(18vw, 27vh, 150px) * 0.8 + env(safe-area-inset-bottom)); }
+  /* 12/28 Steven：「互動操作的按鈕為什麼不排在右下角方便大拇指操作的人體工學弧形？」右手按鍵沿著大拇指的弧線排：「跳」最大在右下角，「拿燈」在它左邊偏上，三顆指揮鍵在外圈往上排 */
+  :root { --js: min(18vw, 27vh, 150px); --jr: calc(3vw + env(safe-area-inset-right)); --jb: calc(5vh + env(safe-area-inset-bottom)); --as: min(12vw, 18vh, 102px); --cs: min(8.5vw, 13vh, 76px); }
+  #tJ { width: var(--js); height: var(--js); right: var(--jr); bottom: var(--jb); font-size: 24px; }
+  #tA { --ax: .978; --ay: .208; width: var(--as); height: var(--as); right: calc(var(--jr) + var(--js) / 2 + var(--js) * 1.13 * var(--ax) - var(--as) / 2); bottom: calc(var(--jb) + var(--js) / 2 + var(--js) * 1.13 * var(--ay) - var(--as) / 2); }
   #rot { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); z-index: 6; background: #2c2f62e6; color: #fff; padding: 8px 16px; border-radius: 16px; font-size: 14px; display: none; pointer-events: none; }
   @media (orientation: portrait) { body.playing #rot { display: block; } }
   /* ───── 12/24 起始畫面（v261224.14）：照荒誕派對的配置和字體語言，不用大張圖卡，3D 街景當主角 ─────
@@ -119,9 +140,10 @@
   #settings h3 button { border: 3px solid #fff; background: #e8a93a; color: var(--brown); border-radius: 50%; width: 40px; height: 40px; font-size: 17px; font-weight: 900; }
   .srow { display: flex; align-items: center; gap: 10px 12px; padding: 12px 0; border-top: 1px solid rgba(255, 255, 255, .16); flex-wrap: wrap; } .srow > b { width: 7.5em; flex: none; color: rgba(255, 255, 255, .85); }
   .srow .sm { font-size: 13px; color: rgba(255, 255, 255, .72); flex-basis: 100%; }
-  #botSeg, #lvSeg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 12px; background: rgba(0, 0, 0, .28); border: 0; margin: 0; }
-  #botSeg button, #lvSeg button { border: 0; border-radius: 9px; background: transparent; color: #fff; padding: 0 14px; font-size: 16px; font-weight: 800; min-height: 38px; }
-  #botSeg button.on, #lvSeg button.on { background: var(--gold); color: var(--brown); }
+  #botSeg, #lvSeg, #hintSeg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 12px; background: rgba(0, 0, 0, .28); border: 0; margin: 0; }
+  #botSeg button, #lvSeg button, #hintSeg button { border: 0; border-radius: 9px; background: transparent; color: #fff; padding: 0 14px; font-size: 16px; font-weight: 800; min-height: 38px; }
+  #botSeg button.on, #lvSeg button.on, #hintSeg button.on { background: var(--gold); color: var(--brown); }
+  @media (max-width: 560px) { #lvSeg { display: grid; grid-template-columns: repeat(6, minmax(44px, 1fr)); } }   /* 12/31 十一關：手機直拿排兩排（一排 6 個），不超出設定面板 */
   .ghost { min-height: 40px; padding: 0 16px; border-radius: 12px; border: 2px solid #fff; background: rgba(255, 255, 255, .1); color: #fff; font-size: 15px; font-weight: 700; }
   #setCode { font-family: var(--big); letter-spacing: .2em; color: #fff3cf; font-size: 24px; }
   #kbd { font-size: 14px; line-height: 1.6; color: rgba(255, 255, 255, .9); }
@@ -143,7 +165,7 @@
   body.phone .back { font-size: 17px; }
   /* 第 10 輪 觸控大小：手機上每個按得到的東西至少 44×44 點（Apple 建議） */
   body.phone .gear { height: 44px; min-height: 44px; } body.phone .back { min-height: 44px; } body.phone #bSetX { width: 44px; height: 44px; }
-  body.phone #botSeg button, body.phone #lvSeg button { min-width: 44px; min-height: 44px; padding: 0 10px; } body.phone .ghost { min-height: 44px; } body.phone #jName { height: 46px; }
+  body.phone #botSeg button, body.phone #lvSeg button, body.phone #hintSeg button { min-width: 44px; min-height: 44px; padding: 0 10px; } body.phone .ghost { min-height: 44px; } body.phone #jName { height: 46px; }
   body.phone.land #lobby .logo { display: none; }
   /* 手機橫拿當主畫面（QR 頁）：左欄 QR、右欄場次碼和說明，下面「開始」「設定」對齊右欄；整片壓暗，不露出街景邊界 */
   body.phone.land #lobby .side { --pw: 100vw; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto 1fr auto; column-gap: 24px; row-gap: 8px; align-items: center; justify-content: center;
@@ -195,8 +217,7 @@
   body.phone #hud { left: calc(var(--sl) + 12px); top: calc(var(--st) + 8px); } body.phone #hud .lv { font-size: 13px; padding: 4px 10px; }
   body.phone #tZone { left: var(--sl); }
   body.phone #tGhost { left: calc(var(--sl) + 30px); bottom: calc(var(--sb) + 14px); transform: scale(.9); transform-origin: left bottom; }
-  body.phone #tJ { right: calc(var(--sr) + 22px); bottom: calc(var(--sb) + 14px); width: 104px; height: 104px; }
-  body.phone #tA { right: calc(var(--sr) + 134px); bottom: calc(var(--sb) + 64px); width: 74px; height: 74px; }
+  body.phone { --js: 104px; --jr: calc(var(--sr) + 22px); --jb: calc(var(--sb) + 14px); --as: 74px; --cs: 58px; }
   body.phone #banner { transform: translateX(-50%) scale(.75); transform-origin: top center; }
   body.phone #ver { right: calc(var(--sr) + 8px); }
 </style>
@@ -213,6 +234,8 @@
   <div class="tb" id="tJ" aria-label="跳"><svg viewBox="0 0 24 24"><path d="M12 3 4 12h5v4h6v-4h5z"/><rect x="7" y="18" width="10" height="2.6" rx="1.3"/></svg><span class="lb">跳</span></div>
 </div>
 <div id="banner"><div class="w" id="bnW"></div><div class="t" id="bnT"></div><div class="tip" id="bnTip"></div></div>
+<div id="hintBox" role="status" aria-live="polite"><b>提示</b><span id="hintT"></span></div>
+<div id="cmdBar" aria-label="叫電腦夥伴"><button data-c="follow">跟我來<kbd>1</kbd></button><button data-c="stay">站這裡<kbd>2</kbd></button><button data-c="catch">接燈<kbd>3</kbd></button></div>
 
 <!-- 第一頁：島名＋兩顆大按鈕（直接放在街景上，沒有大卡片） -->
 <div class="panel pg" id="home">
@@ -251,6 +274,7 @@
   <div class="srow"><b>電腦夥伴</b><span id="botSeg"><button data-v="auto">自動</button><button data-v="0">0</button><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button></span><span class="sm">自動＝一個人玩時補 1 隻；有人加入就讓位</span></div>
   <div class="srow"><b>場次碼</b><span id="setCode">····</span><button class="ghost" id="bNew">換一個場次碼</button></div>
   <div class="srow"><b>從哪一關開始</b><span id="lvSeg"></span></div>
+  <div class="srow"><b>卡關提示</b><span id="hintSeg" class="seg2"><button data-v="1">開</button><button data-v="0">關</button></span><span class="sm">卡在同一個地方 40 秒，才出一句提示</span></div>
   <div class="srow"><b>這台螢幕也玩</b><button class="ghost" id="bHere">＋ 用這台螢幕玩</button><span class="sm">畫面上會出現按鍵，跟拿手機的人一起玩</span></div>
   <div class="srow"><b>鍵盤</b><span id="kbd">← → 走、↑ 或空白鍵跳、↓ 拿燈傳燈<br>第二位：A D 走、W 跳、S 拿燈；Esc 回大廳</span></div>
 </div></div>
@@ -267,7 +291,7 @@ import { createHelpers } from './bot.js';
 const $ = (s) => document.querySelector(s);
 const QS = new URLSearchParams(location.search);
 const BASE = serverBase(QS);
-$('#ver').textContent = '同心島 ' + VER;
+$('#ver').textContent = '同心島 ' + VER;   // 正式版（12/31 起 11 關）；試玩網址 coop-game-trial 場次互不影響
 const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /* ───── 遊戲與玩家 ───── */
@@ -360,12 +384,12 @@ function kbSync() { for (const [id, m] of Object.entries(KMAP)) { if (!seats.has
 function startGame(level) {
   syncBots();
   G.players.splice(0); for (const [id, s] of seats) { const p = G.addPlayer(id, s.color, s.name); if (p && isBot(id)) p.bot = true; }
-  G.done = false; G.startLevel(level); phase = 'play'; show(null); closeSet(); $('#hud').hidden = false; $('#bMenu').hidden = false; $('#bRetry').hidden = false; document.body.classList.add('playing'); $('#touch').classList.toggle('on', seats.has('t1')); toPads(); audio.resume(); audio.music(level);
+  G.done = false; G.startLevel(level); phase = 'play'; show(null); closeSet(); $('#hud').hidden = false; $('#bMenu').hidden = false; $('#bRetry').hidden = false; document.body.classList.add('playing'); $('#touch').classList.toggle('on', seats.has('t1')); document.body.classList.toggle('tkeys', seats.has('t1')); toPads(); audio.resume(); audio.music(level);
 }
 function backToLobby() { audio.stopMusic(); phase = 'lobby'; G.L = null; $('#tools').classList.remove('open');
   const phones = [...seats.keys()].some((id) => typeof id === 'number');
   if (!phones) { for (const id of [...seats.keys()]) if (id === 't1' || String(id)[0] === 'k') dropSeat(id); $('#bHere').textContent = '＋ 用這台螢幕玩'; }   // 一個人玩完回來：回第一頁，按鍵收起來
-  show(phones ? 'lobby' : 'home'); $('#hud').hidden = true; $('#bMenu').hidden = true; $('#bRetry').hidden = true; document.body.classList.remove('playing'); $('#touch').classList.remove('on'); startLevel = 0; renderLv(); toPads(); }
+  show(phones ? 'lobby' : 'home'); $('#hud').hidden = true; $('#bMenu').hidden = true; $('#bRetry').hidden = true; document.body.classList.remove('playing'); $('#touch').classList.remove('on'); document.body.classList.remove('tkeys'); startLevel = 0; renderLv(); toPads(); }
 $('#bStart').addEventListener('click', () => startGame(startLevel));
 $('#bNew').addEventListener('click', () => { for (const id of [...seats.keys()]) if (typeof id === 'number') dropSeat(id); NET.newRoom().catch(() => {}); });
 /* 第一頁、第二頁、手機的輸入場次碼、設定面板 */
@@ -385,6 +409,25 @@ $('#bSetX').addEventListener('click', closeSet);
 $('#settings').addEventListener('click', (e) => { if (e.target.id === 'settings') closeSet(); });
 $('#lvSeg').innerHTML = LEVELS.map((l, i) => `<button data-i="${i}" title="${esc(l.name)}">${i + 1}</button>`).join('');
 function renderLv() { for (const b of document.querySelectorAll('#lvSeg button')) b.classList.toggle('on', +b.dataset.i === startLevel); }
+/* 卡關提示：開／關（記在這台） */
+try { G.hintsOn = localStorage.getItem('coop-hints') !== '0'; } catch (e) {}
+function renderHintSeg() { for (const b of document.querySelectorAll('#hintSeg button')) b.classList.toggle('on', (b.dataset.v === '1') === G.hintsOn); }
+renderHintSeg();
+$('#hintSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; G.hintsOn = b.dataset.v === '1'; try { localStorage.setItem('coop-hints', G.hintsOn ? '1' : '0'); } catch (x) {} if (!G.hintsOn) { G.hint = null; showHint(''); } renderHintSeg(); });
+let hintTimer = 0;
+function showHint(text) { clearTimeout(hintTimer); $('#hintT').textContent = text || ''; $('#hintBox').classList.toggle('on', !!text); if (text) hintTimer = setTimeout(() => $('#hintBox').classList.remove('on'), 12000); }
+/* 一個人玩：叫電腦夥伴（跟我來／站這裡／接燈），按鍵盤 1 2 3 也可以 */
+const localHuman = () => ['t1', 'k1', 'k2'].find((id) => seats.has(id)) || [...seats.keys()].find((id) => !isBot(id));
+function syncCmdBar() { const on = phase !== 'lobby' && [...seats.keys()].some(isBot) && !!localHuman(); document.body.classList.toggle('cmds', on);
+  if (!on || !G.L) return;
+  const bs = [...seats.keys()].filter(isBot), btns = document.querySelectorAll('#cmdBar button');
+  if (bs.length && bs.every((id) => HELP.modeOf(id) === 'follow')) for (const b of btns) b.classList.toggle('on', b.dataset.c === 'follow');   // 12/26 你把它拉上來，它自己改回「跟我來」：鍵也跟著亮
+  const nd = !!(HELP.nudge && HELP.nudge()); for (const b of btns) b.classList.toggle('nudge', nd && b.dataset.c === 'follow');   // 它喊你按「跟我來」：那顆鍵閃一下
+}
+function sendCmd(c) { const id = localHuman(); if (!id || !G.L) return; HELP.command(c, id); for (const b of document.querySelectorAll('#cmdBar button')) b.classList.toggle('on', b.dataset.c === c); }
+$('#cmdBar').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { sendCmd(b.dataset.c); b.blur(); } });
+addEventListener('keydown', (e) => { if (phase === 'lobby' || e.target.tagName === 'INPUT' || !document.body.classList.contains('cmds')) return; const c = { 1: 'follow', 2: 'stay', 3: 'catch' }[e.key]; if (c) sendCmd(c); });
+setInterval(syncCmdBar, 500);
 $('#lvSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; startLevel = +b.dataset.i; renderLv(); });
 renderLv();
 /* 手機輸入場次碼：自己的大數字鍵；4 位數字填好就能加入，接到搖桿頁（pad.html 會用這個場次碼直接連上） */
@@ -419,9 +462,10 @@ $('#bHere').addEventListener('click', () => {
   // 動作鍵的大圖示跟著狀態換（跟手機搖桿同一套圖）
   const LAMP = '<path d="M20 6h8v3h-8z"/><path d="M15 12c0-2 4-3 9-3s9 1 9 3v18c0 2-4 3-9 3s-9-1-9-3z" fill="#e8453c"/><ellipse cx="24" cy="21" rx="5" ry="7" fill="#ffd98a"/><path d="M20 33h8v3h-8z"/><path d="M15 15h18M15 27h18" stroke="#8f2c22" stroke-width="1.6" fill="none"/>';
   const ACT = { none: ['拿燈', LAMP.replace('#e8453c', '#b8996e').replace('#ffd98a', '#e3cca4')], pick: ['拿燈', LAMP + '<path d="M36 44V34m-5 4 5-5 5 5" stroke="#3aa76d" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'],
-    pass: ['傳燈', LAMP + '<path d="M34 38c6 0 9-4 9-10m-4 3 4-4 4 4" stroke="#3a7fb8" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'], call: ['叫人', LAMP + '<path d="M37 16c3 2 3 8 0 10M41 12c5 4 5 14 0 18" stroke="#d69a2e" stroke-width="3" fill="none" stroke-linecap="round"/>'] };
+    pass: ['傳燈', LAMP + '<path d="M34 38c6 0 9-4 9-10m-4 3 4-4 4 4" stroke="#3a7fb8" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'], call: ['叫人', LAMP + '<path d="M37 16c3 2 3 8 0 10M41 12c5 4 5 14 0 18" stroke="#d69a2e" stroke-width="3" fill="none" stroke-linecap="round"/>'], pull: ['拉一把', '<path d="M8 9h32" stroke="#8f6c45" stroke-width="4" stroke-linecap="round"/><path d="M24 42V17m-9 9 9-9 9 9" stroke="#3aa76d" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'] };
   let tAct = '';
-  setInterval(() => { const p = G.L && G.players.find((q) => q.id === 't1'), a = p ? G.actionOf(p) : 'none'; if (a === tAct) return; tAct = a; const el = $('#tA'); el.className = 'tb s-' + a; $('#tAIco').innerHTML = ACT[a][1]; $('#tALb').textContent = ACT[a][0]; }, 150);
+  ACT.idle = ['動作', '<g opacity=".45">' + ACT.pull[1] + '</g>'];   // 12/31 沒有心燈的時候（第十一關每人一盞、門開了以後）：不寫「拿燈」
+  setInterval(() => { const p = G.L && G.players.find((q) => q.id === 't1'), a0 = p ? G.actionOf(p) : 'none', a = a0 === 'none' && G.lamp && G.lamp.gone ? 'idle' : a0; if (a === tAct) return; tAct = a; const el = $('#tA'); el.className = 'tb s-' + (a === 'idle' ? 'none' : a); $('#tAIco').innerHTML = ACT[a][1]; $('#tALb').textContent = ACT[a][0]; }, 150);
 }
 $('#botSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; botMode = b.dataset.v; try { localStorage.setItem('coop-bots', botMode); } catch (x) {} syncBots(); renderSeats(); });
 renderBotSeg();
@@ -466,6 +510,7 @@ const audio = (() => {
     fall: () => { tone(300, 0, 0.2, 'sawtooth', 0.05); tone(200, 0.12, 0.3, 'sawtooth', 0.05); },
     click: () => tone(880, 0, 0.06, 'square', 0.04),
     boat: () => tone(330, 0, 0.5, 'sine', 0.1),
+    bell: () => { tone(392, 0, 1.4, 'sine', 0.16); tone(784, 0, 0.9, 'sine', 0.06); tone(392, 0.7, 1.2, 'sine', 0.12); },
     land: () => tone(180, 0, 0.06, 'sine', 0.05),
   };
   /* 背景音樂（12/24 音效設計師：原本只有音效、沒有音樂）：自己寫的五聲音階小曲，程式現場合成，不用任何音檔。
@@ -495,7 +540,7 @@ const audio = (() => {
   return A;
 })();
 // 第 9 輪 音效設計師：兩頁上的按鍵（多人一起玩、一個人玩、開始、返回、設定、數字鍵、當主畫面）按下去有一聲輕的「叩」，跟搖桿同一個音色；關掉聲音就不響
-document.addEventListener('pointerdown', (e) => { const b = e.target.closest && e.target.closest('.go, .back, .gear, #jKp button, #jHost, #jBack, #bSetX, #botSeg button, #lvSeg button'); if (b && !b.disabled) { audio.resume(); audio.click(); } });
+document.addEventListener('pointerdown', (e) => { const b = e.target.closest && e.target.closest('.go, .back, .gear, #jKp button, #jHost, #jBack, #bSetX, #botSeg button, #lvSeg button, #hintSeg button, #cmdBar button'); if (b && !b.disabled) { audio.resume(); audio.click(); } });
 $('#bSnd').addEventListener('click', () => { $('#bSnd').textContent = audio.toggle() ? '🔊' : '🔇'; });
 $('#bMus').addEventListener('click', () => { const on = audio.toggleMusic(); $('#bMus').style.opacity = on ? '' : '0.4'; if (on) audio.music(); });
 if (!audio.musOn) $('#bMus').style.opacity = '0.4';
@@ -504,11 +549,24 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) audio
 
 /* ───── 事件：音效、橫幅、手機震動 ───── */
 let bannerT = 0;
-function banner(w, t, tip, sec = 4) { $('#bnW').textContent = w || ''; $('#bnT').textContent = t || ''; $('#bnTip').textContent = tip || ''; $('#bnTip').style.display = tip ? '' : 'none'; $('#banner').classList.add('on'); clearTimeout(bannerT); bannerT = setTimeout(() => $('#banner').classList.remove('on'), sec * 1000); }
+function banner(w, t, tip, sec = 4) { $('#bnTip').classList.remove('goal'); $('#bnW').textContent = w || ''; $('#bnT').textContent = t || ''; $('#bnTip').textContent = tip || ''; $('#bnTip').style.display = tip ? '' : 'none'; $('#banner').classList.add('on'); clearTimeout(bannerT); bannerT = setTimeout(() => $('#banner').classList.remove('on'), sec * 1000); }
+function sealLine(seals) {   // 過關橫幅下面：這關拿到幾個同心印（時間內、沒人掉下去、找到蓮花）
+  if (!seals || !seals.length) return; const got = seals.filter((x) => x.ok).length, el = document.createElement('div');
+  el.style.marginTop = '8px'; el.innerHTML = '同心印 ' + got + '／' + seals.length + '　' + seals.map((x) => `<span class="seal${x.ok ? '' : ' no'}">${esc(x.title)}</span>`).join('');
+  $('#bnTip').style.display = ''; $('#bnTip').appendChild(el);
+}
+let lastKnock = null; const tone2 = (k) => { if (k === 'log') audio.click(); else audio.boat(); };
 const buzz = (id, ms) => { if (typeof id === 'number') NET.toPad(id, { k: 'buzz', ms }); };
 function handleEvents() {
   for (const e of G.events.splice(0)) {
-    if (e.k === 'level') { const d = LEVELS[e.i]; audio.music(e.i); banner(d.word, d.name, d.tip, 5); $('#hudLv').textContent = d.name; toPads(); }
+    if (e.k === 'level') { const d = LEVELS[e.i]; audio.music(e.i); banner(d.word, d.name, d.goal || d.tip, 5); $('#bnTip').classList.add('goal'); showHint(''); if (HELP.reset) HELP.reset(); for (const b of document.querySelectorAll('#cmdBar button')) b.classList.toggle('on', b.dataset.c === 'follow'); $('#hudLv').textContent = d.name; toPads(); }   // 12/25：開頭只講目標，不講解法
+    else if (e.k === 'hint') showHint(e.text);
+    else if (e.k === 'lampout') { audio.fall(); banner('', '心燈熄了，大家回到路燈重來', '', 2.5); for (const id of seats.keys()) buzz(id, 120); }
+    else if (e.k === 'lit') { audio.pick(); banner('', '路燈點亮了：掉下去會從這裡重來', '', 2); }
+    else if (e.k === 'lotus') { audio.door(); banner('', '找到蓮花！' + nameOf(e.id) + ' 拿到同心印', '', 2.2); buzz(e.id, 60); }
+    else if (e.k === 'pull') { audio.pass(); buzz(e.to, 50); }
+    else if (e.k === 'pgate') audio.door();
+    else if (e.k === 'plate') audio.click();
     else if (e.k === 'jump') audio.jump();
     else if (e.k === 'pick') { audio.pick(); buzz(e.id, 40); }
     else if (e.k === 'pass') { audio.pass(); buzz(e.to, 60); }
@@ -524,9 +582,14 @@ function handleEvents() {
     else if (e.k === 'boat') audio.boat();
     else if (e.k === 'stack') { const p = G.players.find((q) => q.id === e.id), u = p && p.ground && p.ground.kind === 'player' ? p.ground.ref : null; if (u) buzz(u.id, 25); }
     else if (e.k === 'fall' && e.rescue) { audio.fall(); banner('', '撲通！大家把 ' + nameOf(e.id) + ' 拉回船上', '', 2); buzz(e.id, 120); }
-    else if (e.k === 'fall') { audio.fall(); if (e.all) { banner('', '有人掉下去了，大家回到路燈重來', '', 2.5); for (const id of seats.keys()) buzz(id, 120); } else buzz(e.id, 120); }
-    else if (e.k === 'clear') { audio.clear(); banner('過關', LEVELS[e.i].word + '・做到了！', (e.awards && e.awards.length ? e.awards.map((a) => a.title + '：' + nameOf(a.id)).join('　') : '一個都沒少，全員進門！'), 3.2); for (const a of e.awards || []) buzz(a.id, 80); phase = 'clear'; toPads(); setTimeout(() => { if (phase === 'clear') phase = 'play'; }, 3300); }
-    else if (e.k === 'alldone') { phase = 'done'; banner('同心圓滿', '五關全部過關！', '手機按「再玩一次」，或按右上角 ☰ 回大廳', 30); toPads(); }
+    else if (e.k === 'knock') { audio.fall(); lastKnock = { why: e.why, t: performance.now() }; buzz(e.id, 150); }
+    else if (e.k === 'log' || e.k === 'bridge') tone2(e.k);
+    else if (e.k === 'bellrang') { audio.bell(); banner('', '鐘響了！回到上一盞路燈重來', '', 2.5); for (const id of seats.keys()) buzz(id, 150); }
+    else if (e.k === 'light') { audio.pick(); if (typeof e.id === 'number') buzz(e.id, 40); }
+    else if (e.k === 'blowout') { audio.fall(); banner('', nameOf(e.id) + ' 的火被風吹熄了：找點亮的夥伴再點', '', 2.5); buzz(e.id, 120); }
+    else if (e.k === 'fall') { audio.fall(); if (e.all) { const kn = lastKnock && performance.now() - lastKnock.t < 4000 ? lastKnock.why : null; lastKnock = null; banner('', kn === 'log' ? '浮木撞上來的時候沒跳：全船回岸邊重來' : kn === 'bridge' ? '跳起來撞到低橋：全船回岸邊重來' : '有人掉下去了，大家回到路燈重來', '', 2.5); for (const id of seats.keys()) buzz(id, 120); } else buzz(e.id, 120); }
+    else if (e.k === 'clear') { audio.clear(); showHint(''); banner('過關', LEVELS[e.i].word + '・做到了！', (e.awards && e.awards.length ? e.awards.map((a) => a.title + '：' + nameOf(a.id)).join('　') : '一個都沒少，全員進門！'), 3.2); sealLine(e.seals); for (const a of e.awards || []) buzz(a.id, 80); phase = 'clear'; toPads(); setTimeout(() => { if (phase === 'clear') phase = 'play'; }, 3300); }
+    else if (e.k === 'alldone') { phase = 'done'; banner('同心圓滿', ['', '一', '兩', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二'][LEVELS.length] + '關全部過關！', '手機按「再玩一次」，或按右上角 ☰ 回大廳', 30); toPads(); }
   }
 }
 
@@ -536,6 +599,12 @@ function bal(p) {   // 天秤關：告訴每個人自己該怎麼站
   const L = G.L; if (!L.panL.length || G.gateOpen || G.players.length < 2) return LEVELS[G.level].name;
   const c = p.x + p.w / 2, inZ = (z) => z.some((t) => c >= t.x && c <= t.x + 1), l = G.balL || 0, r = G.balR || 0;
   const mine = inZ(L.panL) ? 'L' : inZ(L.panR) ? 'R' : null;
+  if (L.def.panNeed) {   // 12/31：每邊要 K 份重（一人或一個木箱算一份），兩邊一樣重
+    const K = G.panK || 1, T = Math.max(K, l, r);
+    if (l === r && l >= K) return '兩邊一樣重了，站好別動！';
+    if (!mine) return '每邊要 ' + K + ' 份重：走到' + (l <= r ? '左' : '右') + '邊的秤盤（木箱也算一份）';
+    return (mine === 'L' ? l : r) >= T ? '你這邊夠了，站好，等另一邊' : '這邊還要 ' + (T - (mine === 'L' ? l : r)) + ' 份：叫夥伴來，或推木箱上來';
+  }
   if (l === r && l > 0) return '兩邊一樣多了，站好別動！';
   if (mine && ((mine === 'L' && l > r) || (mine === 'R' && r > l))) return '你這邊太重了：多 ' + Math.abs(l - r) + ' 人，誰下來一下';
   if (!mine) return l === 0 && r === 0 ? '站上一個秤盤（兩邊要一樣多人）' : '走到' + (l < r ? '左' : '右') + '邊的秤盤，那邊還要 ' + Math.abs(l - r) + ' 人';
@@ -550,9 +619,13 @@ setInterval(() => {
       : onMe ? '有人站在你頭上，穩住！'
       : b ? (b.pushers >= b.need ? '推得動了！' : '推！還差 ' + (b.need - b.pushers) + ' 人')
       : G.L.boat && !G.L.boat.moving && G.L.boat.aboard >= G.players.length - 1 && !G.L.boat.lampOn && !G.doorOpen ? '心燈還在岸上：誰回去把燈帶上船，船才會開'
+      : G.boatCue && G.L.boat && G.L.boat.moving && G.boatCue.t < 1.6 ? (G.boatCue.k === 'log' ? (G.boatCue.t < 0.35 ? '跳！' : '浮木來了：大家一起跳') : '低橋！不要跳')
+      : G.gust && (G.gust.warn || G.gust.on) && p.x > G.L.def.wind.x0 - 4 && p.x < G.L.def.wind.x1 ? (G.isSheltered && G.isSheltered(p) ? '風來了：你躲好了，別動' : '風要來了：躲到石頭或夥伴後面')
+      : G.L.def.ownLamps && !G.doorOpen ? (p.lit ? '你的火點亮了：去幫還沒點亮的夥伴點' : '你的火還沒點：碰火盆或點亮的夥伴')
+      : G.L.def.bell && G.bellT < 20 ? '鐘快響了：快去點亮下一盞路燈'
       : bal(p);   // 不是天秤關時 bal() 回傳關卡名
     if (padSaid.get(p.id) !== t) { padSaid.set(p.id, t); NET.toPad(p.id, { k: 'say', t }); }
-    const a = G.actionOf(p); if (padAct.get(p.id) !== a) { padAct.set(p.id, a); NET.toPad(p.id, { k: 'act', a }); }
+    const a0 = G.actionOf(p), a = a0 === 'none' && G.lamp && G.lamp.gone ? 'idle' : a0; if (padAct.get(p.id) !== a) { padAct.set(p.id, a); NET.toPad(p.id, { k: 'act', a }); }
   }
 }, 250);
 
@@ -575,8 +648,11 @@ function layout() {
 const portraitPhone = () => document.body.classList.contains('phone') && innerHeight > innerWidth;
 /* 鏡頭：手機橫拿自己玩（有觸控按鍵）時把人偶抬到按鍵上方、稍微拉遠；兩側安全區不放提示 */
 let KEYR = null, KEYT = 0;   // 右手按鍵（跳、拿燈）佔的範圍：提示泡泡不鑽到按鍵底下；半秒量一次
-const keyRect = () => { const now = performance.now(); if (now - KEYT > 500) { KEYT = now; const a = $('#tA').getBoundingClientRect(), j = $('#tJ').getBoundingClientRect(); KEYR = a.width && j.width ? { l: Math.min(a.left, j.left), t: Math.min(a.top, j.top) } : null; } return KEYR; };
-const viewOpt = () => { const ph = document.body.classList.contains('phone'), keys = $('#touch').classList.contains('on'); return Object.assign({ safeL: SAFE.l, safeR: SAFE.r }, keys ? { keys: keyRect() } : {}, ph && keys && innerWidth > innerHeight ? { lift: 0.13, zoom: 1.15 } : {}); };
+const keyRect = () => { const now = performance.now(); if (now - KEYT > 500) { KEYT = now; const rs = ['#tA', '#tJ', ...(document.body.classList.contains('cmds') ? ['#cmdBar button'] : [])].flatMap((q) => [...document.querySelectorAll(q)]).map((el) => el.getBoundingClientRect()).filter((r) => r.width); KEYR = rs.length >= 2 ? { l: Math.min(...rs.map((r) => r.left)), t: Math.min(...rs.map((r) => r.top)) } : null; /* 右手按鍵（12/28 起含弧線上的指揮鍵） */ } return KEYR; };
+let HUDR = null, HUDT = 0; const hudRect = () => { const now = performance.now(); if (now - HUDT > 500) { HUDT = now; const r = $('#hud').hidden ? null : $('#hud').getBoundingClientRect(); HUDR = r && r.width ? { l: r.left, b: r.bottom } : null; } return HUDR; };   // 12/31 左上角關卡名字：鐘樓的倒數放在它底下
+let BNR = null, BNT = 0; const bannerRect = () => { const now = performance.now(); if (now - BNT > 150) { BNT = now; const e = $('#banner'), r = e && e.classList.contains('on') ? e.getBoundingClientRect() : null; BNR = r && r.width ? { x0: r.left, x1: r.right, y0: r.top, y1: r.bottom } : null; } return BNR; };   // 1/1：畫面上方的通知（路燈點亮了、火被吹熄了…）：電腦夥伴的泡泡不要疊在它底下
+let STKR = null, STKT = 0; const stickRect = () => { const now = performance.now(); if (now - STKT > 500) { STKT = now; const r = $('#tGhost') && $('#tGhost').getBoundingClientRect(); STKR = r && r.width ? { l: r.left - 12, r: r.right + 12, t: r.top - 10 } : null; } return STKR; };   /* 12/31 協調者：左手搖桿那一圈也不放說明字 */
+const viewOpt = () => { const ph = document.body.classList.contains('phone'), keys = $('#touch').classList.contains('on'); return Object.assign({ safeL: SAFE.l, safeR: SAFE.r, hud: hudRect(), banner: bannerRect() }, keys ? { keys: keyRect(), stick: stickRect() } : {}, ph && keys && innerWidth > innerHeight ? { lift: 0.13, zoom: 1.15 } : {}); };
 const JOIN2 = new Map();   // 2D 大廳：每個人第一次出現的時間（剛加入的跳一下）
 function lobby2D() {   // 2D 的兩頁也畫門前的人偶：第一頁兩隻裝飾，第二頁是真的加入的人
   if (!page || page === 'join') return null;
@@ -691,6 +767,8 @@ window.__coop = { G, seats, NET, addSeat, dropSeat, show, get page() { return pa
     if (b && !b.disabled) b.click();
   }, { passive: false, capture: true });
   for (const ev of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+  const typing = (e) => e.target && e.target.closest && e.target.closest('input, textarea, select, [contenteditable]');   // 12/31 按住不放：不反白、不跳出拷貝／查詢選單（輸入框照常）
+  for (const ev of ['selectstart', 'contextmenu']) document.addEventListener(ev, (e) => { if (!typing(e)) e.preventDefault(); }, { passive: false });
 })();
 </script>
 </body>
