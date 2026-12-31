@@ -1,6 +1,6 @@
-import { el, nb, pic, isle, page, pageNo, go, tips } from './kit.js?v=v261231.9';
+import { el, nb, pic, isle, page, pageNo, go, tips } from './kit.js?v=v261231.10';
 import { AREAS, WIDE, TALL } from '../map-data.js?v=2';
-import { cover } from './cover.js?v=v261231.9';
+import { cover } from './cover.js?v=v261231.10';
 /* 島名不壓在書縫上：這幾座剛好在正中間，名牌往旁邊挪一點 */
 const NUDGE = { temple: 3.4, dock: 2.6, truth: -2.2, c5: .7, c9: .8, gate: -.6, p8: -1.1, chef: 1.2 };
 /* 每座島翻到哪一頁 */
