@@ -830,10 +830,17 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
     const lamp = G.lamp; if (lamp && !lamp.gone && lamp.holder == null) { lo = Math.min(lo, lamp.x); hi = Math.max(hi, lamp.x + 1); }
     const goal = L.lever && !L.lever.on && !G.ladderOn ? L.lever.x + 1.5 : !G.doorOpen && L.doorX >= 0 ? L.doorX + 1.5 : null;
     if (goal != null && goal - hi < 5 && goal > lo - 5) { hi = Math.max(hi, goal); lo = Math.min(lo, goal - 1); }
-    const asp = W / H, wantH = Math.max(NEAR_H, Math.min(FAR_H, Math.max((hi - lo + 4) / asp, yhi - ylo + 3.4)));
+    const GO = view() || {}, K0 = GO.keys;
+    if (K0) {   // 12/31 協調者：手機橫拿時右手按鍵會蓋住壓板門、天秤門、推的石頭：附近的機關也一起框進按鍵左邊
+      const ahead = (x0, x1) => x1 > lo - 1.5 && x0 < hi + 4.5;
+      for (const q of L.pgates) if (!(G.pg && G.pg[q.k]) && ahead(q.c, q.c + 1)) hi = Math.max(hi, q.c + 1.3);
+      if (!G.gateOpen && L.gate.length && ahead(L.gate[0].c, L.gate[0].c + 1)) hi = Math.max(hi, L.gate[0].c + 1.3);
+      if (L.doorX >= 0 && ahead(L.doorX, L.doorX + 1)) hi = Math.max(hi, L.doorX + 1.6);   // 門開了也算（大家要走進去）
+      for (const b of L.boulders) if (ahead(b.x, b.x + b.w)) { hi = Math.max(hi, b.x + b.w + 0.3); lo = Math.min(lo, b.x - 0.3); } }
+    const asp = W / H, avail = K0 ? Math.max(0.45, (K0.l - (GO.safeL || 0)) / W - 0.04) : 1, wantH = Math.max(NEAR_H, Math.min(FAR_H, Math.max((hi - lo + 4) / asp, (hi - lo + 2.4) / (asp * avail * (GO.zoom || 1)), yhi - ylo + 3.4)));   // 有按鍵時：要框的東西放得進按鍵左邊那一段，不夠就拉遠一點
     const avg = ps.reduce((a, p) => a + p.x + (p.w || 0) / 2, 0) / ps.length;
     // 手機橫拿自己玩（12/24）：鏡頭稍微拉遠、把人偶抬到按鍵上方（lift），兩側瀏海和動態島那段不算畫面（safeL、safeR）
-    const GO = view() || {}, wantH2 = wantH * (GO.zoom || 1);
+    const wantH2 = wantH * (GO.zoom || 1);
     let cx = (hi - lo) <= wantH2 * asp - 1 ? (lo + hi) / 2 : avg;
     const holder = lamp && lamp.holder != null ? G.players.find((q) => q.id === lamp.holder) : null;
     if (holder) { const hx = holder.x + holder.w / 2, vw = wantH * asp; cx = Math.max(hx - vw / 2 + 1.2, Math.min(hx + vw / 2 - 1.2, cx)); }
@@ -846,7 +853,7 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
     const cy = -((ylo + yhi) / 2 - 0.6) - (GO.lift || 0) * wantH2;
     if (!cam.set) { cam = { x: cx, y: cy, h: wantH2, set: true }; }
     if (locked) Object.assign(cam, locked); else { cam.x += (cx - cam.x) * 0.08; cam.y += (cy - cam.y) * 0.08; cam.h += (wantH2 - cam.h) * 0.05; }
-    const vw = cam.h * asp; if (!locked) { const sl = GO.safeL ? (GO.safeL + 70) / W * vw : 0, sr = GO.safeR ? (GO.safeR + 70) / W * vw : 0; cam.x = Math.max(vw / 2 - 0.5 - sl, Math.min(L.W - vw / 2 + 0.5 + sr, cam.x)); cam.y = Math.max(-L.H + cam.h / 2 - (GO.lift || 0) * cam.h, Math.min(-cam.h / 2 + 0.2, cam.y)); }
+    const vw = cam.h * asp; if (!locked) { const sl = GO.safeL ? (GO.safeL + 70) / W * vw : 0, sr = (GO.safeR ? (GO.safeR + 70) / W * vw : 0) + (GO.keys ? (W - GO.keys.l) / W * vw : 0);   /* 有按鍵時鏡頭可以往右多走一段，終點的門才讓得出按鍵 */ cam.x = Math.max(vw / 2 - 0.5 - sl, Math.min(L.W - vw / 2 + 0.5 + sr, cam.x)); cam.y = Math.max(-L.H + cam.h / 2 - (GO.lift || 0) * cam.h, Math.min(-cam.h / 2 + 0.2, cam.y)); }
     const fov = camera.fov * Math.PI / 180, d = cam.h / 2 / Math.tan(fov / 2);
     camera.position.set(cam.x, cam.y + Math.sin(PITCH) * d + 0.4, Math.cos(PITCH) * d);
     camera.lookAt(cam.x, cam.y + 0.4, 0); camera.updateMatrixWorld();
@@ -965,8 +972,8 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
     if (leverTodo) { if (inView(L.lever.x + 0.5, -L.lever.y)) { const [x, y] = toScreen(L.lever.x + 0.5, -L.lever.y - 0.2, Z_FRONT); point(x, y, '踩這裡', '#e8453c'); } else edge(L.lever.x + 0.5, -L.lever.y, '開關在前面'); }
     else if (!G.doorOpen && L.doorX >= 0 && !(L.boat && L.boat.x < L.boat.x1) && !inView(L.doorX + 0.5, -Math.max(...L.doorRows))) edge(L.doorX + 0.5, -Math.max(...L.doorRows), '門在前面');
     const lp = G.lamp, r1 = L.doorX >= 0 ? Math.max(...L.doorRows) : 0;
-    if (!G.doorOpen && L.doorX >= 0 && lp && lp.holder != null && !lp.gone && P_door()) { const [x, y] = toScreen(L.doorX + 0.5, -r1 - 1 + Math.min(2.3, built.props.door.dh) + 0.8, Z_FRONT); point(x, Math.max(fs * 2.6, y), '燈帶來這裡', '#e8a93a'); }
-    if (G.doorOpen && L.doorX >= 0) { const [x, y] = toScreen(L.doorX - 0.3, -r1 - 1 + built.props.door.dh + 0.7, 0); point(x, y, '大家都進來', '#3aa76d'); }   // 12/31：標在門洞上方（門洞朝走過來的方向）
+    if (!G.doorOpen && L.doorX >= 0 && lp && lp.holder != null && !lp.gone && P_door()) { const [x, y] = toScreen(L.doorX - 0.3, -r1 - 1 + built.props.door.dh + 0.7, 0); point(x, Math.max(fs * 3.4, y), '燈帶來這裡', '#e8a93a'); }   // 12/31：標在門洞上方；字不切到畫面上緣
+    if (G.doorOpen && L.doorX >= 0) { const [x, y] = toScreen(L.doorX - 0.3, -r1 - 1 + built.props.door.dh + 0.7, 0); point(x, Math.max(fs * 3.4, y), '大家都進來', '#3aa76d'); }   // 12/31：標在門洞上方（門洞朝走過來的方向）
     { const l = G.lamp, D = L.def; let k = 0; if (l && !l.gone && !L.solo) { if (l.holder != null && D.lampHand) k = l.handT / D.lampHand; else if (l.holder == null && l.taken && D.lampGround) k = l.groundT / D.lampGround; }   // 第三關：燈在手上（或地上）的時間，燈外面一圈，快熄時閃
       if (k > 0) { const lpos = built.props.lamp.position, [x, y] = toScreen(lpos.x, lpos.y + 0.15, lpos.z), r = u * 0.48, warn = k > 0.75;
         ov.lineWidth = Math.max(3, u * 0.08); ov.strokeStyle = 'rgba(40,30,20,0.35)'; ov.beginPath(); ov.arc(x, y, r, 0, 7); ov.stroke();
