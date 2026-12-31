@@ -1,5 +1,5 @@
 /* 封面：內容定稿後，從書裡挑四個亮點放上來（課程、遊戲島、跨年、報名） */
-import { el, nb } from './kit.js?v=v261231.7'; import { OVER } from './newyear.js?v=v261231.7'; import { VER } from '../ver.js?v=v261231.7';
+import { el, nb } from './kit.js?v=v261231.8'; import { OVER } from './newyear.js?v=v261231.8'; import { VER } from '../ver.js?v=v261231.8';
 const HI = () => [['c1', 'year', '一年九次相聚', '3／27 開班'], ['game', 'xinmo', '八座遊戲島', '攻略全收錄'], ['ny', 'newyear', '跨年煙火', OVER() ? '精彩回顧' : '12／31 到 1／3'], ['dock', 'join', '登船報名', '26 到 45 歲']];
 export const cover = () => el(`<article class="page cover nc" aria-label="封面">
   <picture><source media="(orientation:landscape) and (max-height:559px)" srcset="img/cv-land-1480.webp 1480w, img/cv-land-2400.webp 2400w" sizes="100vw"><source media="(orientation:portrait)" srcset="img/cv-tall-840.webp 840w, img/cv-tall-1320.webp 1320w" sizes="105vw"><img class="bleed" data-w="620" srcset="img/cv-book-1240.webp 1240w, img/cv-book-2200.webp 2200w" sizes="620px" src="img/cv-book-1240.webp" alt="從空中看全真群島：全真道院的廣場上站滿夥伴，木橋接到四周的小島" draggable="false"></picture>
