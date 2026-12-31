@@ -1,8 +1,8 @@
-import { el, nb, pic, isle, page, pageNo, go, tips } from './kit.js?v=v261231.4';
+import { el, nb, pic, isle, page, pageNo, go, tips } from './kit.js?v=v261231.5';
 import { AREAS, WIDE, TALL } from '../map-data.js?v=2';
-import { cover } from './cover.js?v=v261231.4';
+import { cover } from './cover.js?v=v261231.5';
 /* 島名不壓在書縫上：這幾座剛好在正中間，名牌往旁邊挪一點 */
-const NUDGE = { temple: 3.4, dock: 2.6, truth: -2.2, c5: .7, c9: .8, gate: -.6 };
+const NUDGE = { temple: 3.4, dock: 2.6, truth: -2.2, c5: .7, c9: .8, gate: -.6, p8: -1.1, chef: 1.2 };
 /* 每座島翻到哪一頁 */
 export const WHERE = { temple: 'what', gate: 'team', dock: 'join', hope: 'hope', yoga: 'after', bottle: 'words', truth: 'words', stage: 'hope', zhongyi: 'far', newisle: 'far', c1: 'six-1', c2: 'six-1', c4: 'six-1', c3: 'six-2', c5: 'fahui', c6: 'six-2', c7: 'six-2', c8: 'six-2', c9: 'xianyi', p2: 'after', p4: 'after', p6: 'after', p8: 'after', g1: 'team', g2: 'team', g4: 'team', g5: 'team-2', g6: 'team-2', g7: 'team-2', g8: 'team-2' };
 const star = ['xinmo', 'fuchen', 'touhu', 'chef', 'xuanguan', 'omg', 'jishi', 'puti'];
@@ -27,7 +27,7 @@ function map(o) {
   for (const [title, color, list] of AREAS) {
     const h = document.createElement('h3'), idx = document.createElement('div'); h.textContent = `${title} ${list.length} 座`; h.style.setProperty('--c', color); idx.className = title === '外海' ? 'idx wide' : 'idx'; idx.style.setProperty('--c', color); legend.append(h, idx);
     for (const [k, name] of list) {
-      n++; const hit = star.includes(k), to = hit ? k : WHERE[k], b = document.createElement('button'), x = P[k][0] + (tall ? 0 : NUDGE[k] || 0); b.className = hit ? 'pin go' : 'pin'; b.style.cssText = `left:${x}%;top:${P[k][1]}%;--c:${color}`; b.dataset.page = to; b.dataset.isle = k;
+      n++; const hit = star.includes(k), to = hit ? k : WHERE[k], b = document.createElement('button'), x = P[k][0] + (tall ? (k === 'chef' ? 1.4 : 0) : NUDGE[k] || 0); b.className = hit ? 'pin go' : 'pin'; b.style.cssText = `left:${x}%;top:${P[k][1]}%;--c:${color}`; b.dataset.page = to; b.dataset.isle = k;
       b.textContent = tall ? n : name; b.setAttribute('aria-label', `${name}，翻到第 ${pageNo(o, to)} 頁`); pins.append(b);
       if (tall) { const t = document.createElement('button'); t.innerHTML = `<i>${n}</i>${name.replace('真心話冒險島', '真心話島')}`; t.dataset.page = to; if (hit) t.className = 'go'; idx.append(t); }
     }
@@ -40,7 +40,7 @@ const toc = (o) => page(o, 'toc', '目錄', `<header class="hd"><h2>目錄</h2><
 
 const start = (o) => page(o, 'start', '新手登島', `<header class="hd"><p class="where">第一次來，先看這頁</p><h2>新手登島</h2></header>
   <div class="split"><figure class="ph">${pic('home', [424, 640], 220, '52vw', '手機打開全真群島的畫面')}<i style="left:76%;top:10%">1</i><i style="left:27%;top:70%">2</i><i style="left:50%;top:88.5%">3</i></figure>
-  <ol class="keys tall"><li><b>右上角六顆按鈕</b><span>${nb('目錄、搜尋、搭乘、|徽章、設定、回起點')}</span></li><li><b>轉一轉、點一點</b><span>${nb('一指旋轉，兩指縮放，|點島看介紹')}</span></li><li><b>時光膠囊</b><span>${nb('換一天，|看看那天的群島')}</span></li></ol></div>
+  <ol class="keys tall"><li><b>右上角六顆按鈕</b><span>${nb('目錄、搜尋、搭乘、|徽章、設定、回起點')}</span></li><li><b>轉一轉、點一點</b><span>${nb('一指旋轉，兩指縮放，|點島看介紹')}</span></li><li><b>時光捲軸</b><span>${nb('換一天，|看看那天的群島')}</span></li></ol></div>
   <section><h3>四種逛法</h3><ol class="ways">${[['慢慢看', '從右上角「目錄」挑一座島'], ['找自己', '按搜尋打名字，|鏡頭會飛到你的小人偶'], ['坐著逛', '搭筋斗雲或熱氣球，繞群島一圈'], ['走著逛', '搭船走走看，上岸用搖桿走路']].map(([b, s], i) => `<li><i>${i + 1}</i><b>${b}</b><span>${nb(s)}</span></li>`).join('')}</ol></section>
   ${tips([['手機先開聲音', '每座島|都有自己的聲音，|點進去才聽得到。'], ['晚上再來一次', '天黑後|燈會亮起來，|島上是另一個樣子。'], ['想留下紀錄', '用 LINE 登入，|換手機|徽章也不會不見。']])}`);
 
