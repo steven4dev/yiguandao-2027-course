@@ -2,7 +2,8 @@
    水柱多高、燈往哪裡轉，都照配樂那一刻的低音、中音、高音和拍子走（sound/score.js）。沒開聲音也照樣跟著配樂的時間跳。
    水舞：希望島四周的海上一整圈水柱、外側一圈大水柱，再加島中央噴泉的主水柱。每一滴水往回查「它離開噴嘴那一刻」的音樂強弱，水柱才會像真的一樣一節一節往上送。
    燈光：電視牆鋼架上一排探照燈、舞台兩側各四支、兩把細光束扇，加上電視牆上的節拍畫面。顏色每 8 拍慢慢換一次，不會一閃一閃。 */
-import { ENV, BEATS, DUR, FPS } from './sound/score.js?v=v261231.7';
+import { ENV, BEATS, DUR, FPS } from './sound/score.js?v=v261231.8';
+import { createPyro } from './pyro.js?v=v261231.8';
 export function createDance(K) {
   const { THREE, root, base, NOW, RES, PXR, SEA, islands, camera, soft, MOBILE } = K, V3 = THREE.Vector3, TAU = Math.PI * 2, clamp = THREE.MathUtils.clamp, sm = THREE.MathUtils.smoothstep;
   const nF = ENV.length / 4, env = new Float32Array(nF * 4); for (let i = 0; i < env.length; i++) env[i] = parseInt(ENV[i], 36) / 35;
@@ -106,13 +107,14 @@ export function createDance(K) {
     B.forEach((o, i) => { const a = shape(o, (pat + 3) % 4), c = shape(o, pat), x = a[0] + (c[0] - a[0]) * mix, z = a[1] + (c[1] - a[1]) * mix; d.set(Math.tan(clamp(x, -1.25, 1.25)), 1, Math.tan(clamp(z, -1, 1))).normalize().applyQuaternion(rot).multiplyScalar(o.len); aD.setXYZ(i, d.x, d.y, d.z);
       const e = o.k === 2 ? 0.34 * sm(mid, 0.4, 0.95) : (o.k ? 0.2 + 0.32 * all : 0.24 + 0.36 * low); col.copy(uCA.value).lerp(uCB.value, o.k === 2 ? (o.s + 1) / 2 : 0.5 + 0.5 * Math.sin(i * 1.7)); aC.setXYZW(i, col.r, col.g, col.b, e * on * near * ONL.value); }); aD.needsUpdate = aC.needsUpdate = true; return on;
   }
+  const pyro = createPyro(K);
   return {
-    M, env, at, beat, DUR, water, pool, beams, wall, list: [water, column, pool, beams, wall].filter(Boolean),
-    hide() { for (const m of this.list) m.visible = false; ONW.value = ONL.value = 0; },
+    M, env, pyro, at, beat, DUR, water, pool, beams, wall, list: [water, column, pool, beams, wall, pyro && pyro.sparks].filter(Boolean),
+    hide() { for (const m of this.list) m.visible = false; if (pyro) pyro.hide(); ONW.value = ONL.value = 0; },
     /* 每一格叫一次；m＝配樂第幾秒，fade＝0～1（收場時整個淡掉） */
     step(m, dt, fade) {
       const s = soft ? Math.floor(m / 7) * 7 + 3 : m, p = Math.max(0, Math.floor(m / 15.6)) % PAL.length, k = 1 - Math.exp(-dt * 1.2); M.value = s; uCA.value.lerp(PAL[p][0], k); uCB.value.lerp(PAL[p][1], k); ONW.value = ONL.value = fade;   // 減少動態效果：水柱和燈停在一個姿勢，每 7 秒換一次
-      water.visible = column.visible = pool.visible = m > 27.4 && m < 170.8 && fade > 0; const on = lights(s); beams.visible = on > 0 && fade > 0; if (wall) { ONL.value = fade * on; wall.visible = beams.visible; }
+      water.visible = column.visible = pool.visible = m > 27.4 && m < 170.8 && fade > 0; const on = lights(s); beams.visible = on > 0 && fade > 0; if (wall) { ONL.value = fade * on; wall.visible = beams.visible; } if (pyro) pyro.step(m, fade);
     },
   };
 }

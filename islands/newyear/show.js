@@ -7,7 +7,7 @@
    整點：頁面一直開著的人，整點再看一場；正在寫信、看資訊卡、搭乘或搜尋時不打擾；4 分鐘內剛看過也不重演。
    日期：台灣時間 2026/12/31 00:00 到 2027/1/3 24:00；過了就什麼都不做。
    網址（測試用）：?ny=1 不看日期｜?ny=hour 不演開場，打開 25 秒後當成整點｜?ny=0 整個關掉。 */
-import { createFireworks, VER } from './fireworks.js?v=v261231.7';
+import { createFireworks, VER } from './fireworks.js?v=v261231.8';
 export { VER };
 const FROM = Date.UTC(2026, 11, 30, 16), TO = Date.UTC(2027, 0, 3, 16);   // 台灣時間換成 UTC
 const NEWYEAR = Date.UTC(2026, 11, 31, 16), GAP = 4 * 60000;
@@ -89,7 +89,7 @@ export function createShow(K) {
   function scene(m) {
     const asp = innerWidth / innerHeight, tall = asp < 1, w = 2 * Math.tan((camera.fov * Math.PI) / 360), fit = (wide, high) => Math.max(wide / (w * asp), high / w), T = K.islands.temple;
     if (m >= 27.3 && m < 60.7) { const I = K.islands.hope; return { id: 'hope', dur: 3.4, t: V(I.x, tall ? 9 : 5, I.z), az: 2 + (m - 27.3) * 3, el: tall ? 22 : 17, d: fit(32, 36) }; }
-    if (m >= 60.7 && m < 84.3) { const I = K.islands.stage; return { id: 'stage', dur: 3.2, t: V(I.x, tall ? 18 : 14, I.z), az: 24 - (m - 60.7) * 1.6, el: tall ? 10 : 8, d: fit(29, 40) }; }
+    if (m >= 60.7 && m < 84.3) { const I = K.islands.stage; return { id: 'stage', dur: 3.2, t: V(I.x, tall ? 13 : 8.2, I.z), az: 13 - (m - 60.7) * 1.15, el: tall ? 9 : 7, d: fit(27, 27) }; }   // 高度要裝得下煙花架（pyro.js）和往上噴的火花
     const d = fit(52, 72), y = tall ? 21 : 19, el = tall ? 17 : 15;
     if (m < 27.3) { const k = clamp((m + 8) / 12, 0, 1); return { id: 'open', dur: 2.6, t: V(T.x, y, T.z), az: H0 - 14 + Math.max(0, m + 6) * 1.7, el, d: d * (1.14 - 0.14 * k * k * (3 - 2 * k)) }; }
     const u = clamp((m - 84.3) / 83, 0, 1), last = clamp((m - 150) / 14, 0, 1); return { id: 'round', dur: 3.8, t: V(T.x, y, T.z), az: H0 - 360 * (1 - u), el: el + 3 * Math.sin(u * Math.PI), d: d * (1 + 0.1 * last * last * (3 - 2 * last)) };
@@ -178,7 +178,8 @@ export function createShow(K) {
       F.music = m > 0 ? m : S.phase === 'out' ? F.DUR : -1; F.sound.sync(S.phase === 'out' ? (S.on && !S.cut ? 1e3 : null) : S.on ? m : null);
       hint();
       S.k += ((S.dark ? 1 : 0) - S.k) * (1 - Math.exp(-raw * 2.4)); if (!S.dark && S.k < 0.004) S.k = 0;
-      if (S.phase === 'go' && S.on && m > 126 && m < 158) { const e = (a, b) => { const x = clamp((m - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }; K.movers[0][0].position.y += 78 * (e(126, 135) - e(148, 158)); }   // 環景繞到瞭望氣球後面時，氣球先升高讓開，不擋住全真島（牠自己每一格都會回到原位，這裡只是加高）
+      if (S.phase === 'go' && S.on) {   // 瞭望氣球會飄到鏡頭前面：看舞台、環景繞到牠後面這兩段，氣球先升高讓開（牠自己每一格都會回到原位，這裡只是加高）
+        const e = (a, b) => { const x = clamp((m - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }; K.movers[0][0].position.y += 78 * (e(50, 60) - e(88, 98) + e(126, 135) - e(148, 158)); }
       if (S.on || S.k > 0 || wasOn) F.frame(raw, S.k); wasOn = S.on || S.k > 0;   // 最後多叫一次，把霧和移軸還原
     },
   };
