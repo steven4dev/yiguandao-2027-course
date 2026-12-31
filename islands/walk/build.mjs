@@ -11,6 +11,12 @@ function patch(name, from, to) {
   if (n !== 1) throw new Error(`接點「${name}」在 islands/index.html 找到 ${n} 次（要剛好 1 次），正式版可能改過，請更新 build.mjs`);
   out = out.replace(from, () => to);
 }
+// 新年煙火秀（12/31～1/3）只在正式頁演：走路頁不載入、不倒數、天色也不變
+function cut(name, a, b) { const i = out.indexOf(a), j = out.indexOf(b, i); if (i < 0 || j < 0 || out.indexOf(a, i + 1) >= 0) throw new Error(`接點「${name}」在 islands/index.html 找不到，請更新 build.mjs`); out = out.slice(0, i) + out.slice(j); }
+cut('煙火樣式', '<link rel="stylesheet" href="newyear/show.css', '<script src="../game/qrcode.js"></script>');
+{ const n = out.length; out = out.replace(/  <p class="count bottle-count" id="nyLine".*\n/, ''); if (out.length === n) throw new Error('接點「煙火重看」在 islands/index.html 找不到，請更新 build.mjs'); }
+cut('煙火載入', '\nconst nyLoad = ', '\nconst animeFile = ');
+cut('煙火開場', '\n/* ---------- 新年煙火秀：見 newyear/show.js', '\ntick();\n');
 // 正式頁自己接了動畫風（anime-map.js）；走路頁先拿掉，留給 walk/anime/build.mjs 接走路專用的版本
 { const A = "\n/* ---------- 動畫風（Steven 12/31", B = '\ntick();\n', i = out.indexOf(A), j = out.indexOf(B, i); if (i < 0 || j < 0) throw new Error('接點「動畫風」在 islands/index.html 找不到，請更新 build.mjs'); out = out.slice(0, i) + out.slice(j); }
 { const n = out.length; out = out.replace(/\nconst animeFile = .*/, ''); if (out.length === n) throw new Error('接點「動畫風載入」在 islands/index.html 找不到，請更新 build.mjs'); }
@@ -34,12 +40,12 @@ patch('徽章', 'function award(id) {\n  if (BS.got[id]) return;', 'function awa
 patch('竹筏', 'const smooth = (x) => x * x * (3 - 2 * x);\nanimators.push((t) => {', 'const smooth = (x) => x * x * (3 - 2 * x);\nanimators.push((t) => {\n  if (WALK && WALK.raft(t)) return;');
 patch('迎賓拉炮', 'if (raftPrevC < DWELL + LEG && c >= DWELL + LEG) {', 'if (!WALK && raftPrevC < DWELL + LEG && c >= DWELL + LEG) {');
 // 俯瞰版的歡迎卡、網址跳島在這裡用不到
-patch('歡迎卡', 'if (!seenHowto && !location.hash) setTimeout(showHowto, 900);', '');
+patch('歡迎卡', 'if (!seenHowto && !location.hash) setTimeout(() => nyAfter(showHowto), 900);', '');
 patch('跳島', "openFromHash();\naddEventListener('hashchange', openFromHash);", '');
 // 每一幀：俯瞰的鏡頭算完之後換成跟拍；直接畫到畫面上（不經過移軸），邊緣比較平滑也比較省
 patch('寫字的表單', "const writeEl = $('write'),", "const FORMS = [...document.querySelectorAll('.write')], writeEl = $('write'),");
 patch('送出後的提示', "tip.textContent = msg; tip.classList.add('on');", "tip.textContent = msg; tip.classList.add('on', 'say');");
-patch('每一幀', '  composer.render();\n  placeTags();', '  if (WALK && WALK.frame(dt, t)) WALK.render(); else { composer.render(); placeTags(); }');
+patch('每一幀', '  if (NY) NY.frame(rawDt);\n  composer.render();\n  placeTags();', '  if (WALK && WALK.frame(dt, t)) WALK.render(); else { composer.render(); placeTags(); }');
 patch('開場', '\ntick();\n', `
 WALK = createWalk({
   THREE, scene, camera, renderer, composer, controls, islands, mesh, lam, canvasTex, figure, legGeo, qianMat, kunMat, hexEdge, raft, addObst, bubble, sun, water, waterShadow, soilMat, soilDarkMat, grassSideMat,

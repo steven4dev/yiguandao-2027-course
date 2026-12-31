@@ -861,6 +861,19 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   [hidden] { display: none !important; }
   .ver { font-size: 11px; color: var(--muted); opacity: 0.7; font-variant-numeric: tabular-nums; }
 </style>
+<link rel="stylesheet" href="newyear/show.css?v=v261231.5">
+<script>
+/* 新年煙火秀（12/31～1/3）：從分享連結直接去某座島或某張卡（網址有 # 或指定參數）、從小遊戲或走走看回來、按上一頁的人，不演開場 */
+(function () { try {
+  var q = new URLSearchParams(location.search), ny = q.get('ny'), t = Date.now(), at = ny === '1' || (t >= Date.UTC(2026, 11, 30, 16) && t < Date.UTC(2027, 0, 3, 16));
+  var go = location.hash.length > 1 || ['jishi', 'puti', 'fuchen', 'chef', 'touhu', 'stage', 'omg', 'room', 'vs', 'from'].some(function (k) { return q.has(k); });
+  var r = document.referrer && new URL(document.referrer), home = /\/islands\/(index\.html)?$|\/islands\/newyear\/(index\.html)?$/, back = r && r.origin === location.origin && /\/(islands|game|games)\//.test(r.pathname) && !home.test(r.pathname);
+  var nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+  if (!at || ny === '0' || ny === 'hour' || go || back || (nav && nav.type === 'back_forward')) return;
+  window.__nyOpen = true; document.documentElement.classList.add('ny-show');
+  setTimeout(function () { if (!window.__ny) { window.__nyOpen = false; document.documentElement.classList.remove('ny-show'); (window.__nyQ || []).forEach(function (f) { f(); }); } }, 20000);   // 3D 沒跑起來：把介面還給使用者
+} catch (e) {} })();
+</script>
 <script src="../game/qrcode.js"></script>
 </head>
 <body>
@@ -875,13 +888,14 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count" id="brandCount"></p>
   <p class="count welcome" id="brandWelcome" hidden></p>
   <p class="count brand-next" id="brandNext"></p>
+  <p class="count bottle-count" id="nyLine" role="button" tabindex="0" style="white-space:nowrap" hidden>🎆 新年煙火秀・<span class="go">再看一次 ›</span></p>
   <p class="count party-count" id="partyChip" role="button" tabindex="0" hidden></p>
   <p class="count bottle-count wish-count" id="wishChip" role="button" tabindex="0" aria-label="前往希望島，看祈福卡或寫一張"><span id="wishChipText">祈福卡</span></p>
   <p class="count bottle-count" id="bottleChip" role="button" tabindex="0" aria-label="前往漂流瓶島，看瓶中信或寫一封"><span id="bottleChipText">瓶中信</span></p>
   <p class="count hits-count" id="hitsLine" hidden></p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v261231.2</span>
+  <span class="ver">v261231.3</span>
   </div></div>
 </div>
 
@@ -1078,7 +1092,9 @@ import { HorizontalTiltShiftShader } from 'three/addons/shaders/HorizontalTiltSh
 import { VerticalTiltShiftShader } from 'three/addons/shaders/VerticalTiltShiftShader.js';
 import { templeKit } from './temple-kit.js';
 import { makeDragon } from './dragon.js';
+let NY = null; const nyAfter = (f) => { if (window.__nyOpen) (window.__nyQ = window.__nyQ || []).push(f); else f(); };
 import { landingPlan, buildLanding, landingMats, RAFT_HALF, makePunt, POLE_LEN } from './landing.js?v=3';
+const nyLoad = Date.now() < Date.UTC(2027, 0, 3, 16) || /[?&]ny=(1|hour)\b/.test(location.search) ? Promise.race([import('./newyear/show.js?v=v261231.5'), new Promise((_, no) => setTimeout(() => no(new Error('等太久')), 12000))]).catch((e) => { console.error('煙火秀沒有載到，群島照常', e); return null; }) : null;   // 新年煙火秀（12/31～1/3）
 const animeFile = new URLSearchParams(location.search).get('style') === 'old' ? null : await Promise.race([import('./anime-map.js?v=1'), new Promise((_, no) => setTimeout(() => no(new Error('等太久')), 12000))]).catch((e) => { console.warn('動畫風的檔案載不到，先用原本的畫風', e); return null; });   // 動畫風
 // 濟世靈山島的 108 支籤詩放在獨立檔案，審稿改字只要換這個檔案
 import { JS_FORTUNES, JS_TYPES } from './jishi/fortunes.js?v=1';
@@ -9110,7 +9126,7 @@ function setUI(next) {
   if (next.panel === 'open' || panelMode === 'closed') brandPeek = false;
   if (next.brand != null) brandPeek = next.brand;
   // 點開島（資訊卡出現）時，左上角品牌卡自動收成小膠囊；資訊卡關掉就恢復
-  const foldable = panelMode !== 'closed' || searching, mini = foldable ? !brandPeek || searching : brandFolded;
+  const foldable = panelMode !== 'closed' || searching || !!(NY && NY.guide.on), mini = foldable ? !brandPeek || searching : brandFolded;
   brand.classList.toggle('foldable', foldable);
   brand.classList.toggle('brand-mini', mini);
   const bt = document.getElementById('brandToggle');
@@ -9160,7 +9176,7 @@ const view = { x: 0, y: 0, tx: 0, ty: 0 };
 function measureFree() {
   const W = innerWidth, H = innerHeight;
   // 搭筋斗雲、熱氣球時品牌卡和時光捲軸都淡出、資訊卡關著，畫面不用為它們偏移，構圖才會跟算的一樣
-  if (RIDE.on || BAL.on || window.__omView) { view.tx = view.ty = 0; return; }   // 荒誕派對進場轉場：島要放在畫面正中間
+  if (RIDE.on || BAL.on || window.__omView || (NY && NY.on)) { view.tx = view.ty = 0; return; }   // 荒誕派對進場轉場：島要放在畫面正中間
   let right = W, top = 0, bottom = H;
   if (searching) {
     // 搜尋時資訊卡已經縮起來，改成避開搜尋面板
@@ -9291,6 +9307,7 @@ renderer.domElement.addEventListener('pointermove', (e) => {
   });
 });
 renderer.domElement.addEventListener('pointerup', (e) => {
+  if (NY && NY.on) return;   // 看煙火時點畫面只開聲音，不跳到島上
   if (!downXY || Math.hypot(e.clientX - downXY[0], e.clientY - downXY[1]) > 6) return;
   ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   ray.setFromCamera(ndc, camera);
@@ -9808,7 +9825,7 @@ howto.addEventListener('click', (e) => { if (e.target === howto) hideHowto(); })
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !howto.hidden) hideHowto(); });
 let seenHowto = false;
 try { seenHowto = localStorage.getItem('islands-howto') === '1'; } catch (e) {}
-if (!seenHowto && !location.hash) setTimeout(showHowto, 900);
+if (!seenHowto && !location.hash) setTimeout(() => nyAfter(showHowto), 900);
 // 右上角按鈕的文字標籤：第一次（v261213.9 起）進來，等歡迎卡收掉後全部冒出來 5 秒，點畫面任何地方就收；之後長按按鈕也會跳出名字
 const mapctl = $('mapctl'), TIPS_KEY = 'islands-mapctl-tips';
 function maybeTips() {
@@ -9821,7 +9838,7 @@ function maybeTips() {
   const t = setTimeout(off, 5000);
   setTimeout(() => addEventListener('pointerdown', off, true), 300);
 }
-setTimeout(maybeTips, 1600);
+setTimeout(() => nyAfter(maybeTips), 1600);
 {
   let lpTimer = 0, lpBtn = null, lpDone = false;
   const clear = () => { clearTimeout(lpTimer); if (lpBtn) { const b = lpBtn; setTimeout(() => b.classList.remove('tip-one'), 1200); } lpBtn = null; };
@@ -9872,10 +9889,10 @@ let nightTarget = 0, warmTarget = 0, skyAM = false;
 function updateSky() {
   if (typeof fcT !== 'undefined' && fcT.lockSky) return;   // 拂塵轉場期間天色由轉場控制
   const m = taipeiMinutes();
-  const sky = skyMode === 'auto' ? skyAt(m) : { n: skyMode === 'night' ? 1 : 0, w: 0, am: false };
+  const sky = NY && NY.dark ? { n: 1, w: 0, am: false } : skyMode === 'auto' ? skyAt(m) : { n: skyMode === 'night' ? 1 : 0, w: 0, am: false };
   nightTarget = sky.n; warmTarget = sky.w; skyAM = sky.am;
   // 資訊卡、搜尋面板：自動模式晚上 7 點到清晨 5:45 用深色
-  const dark = skyMode === 'auto' ? m >= 1140 || m < 345 : skyMode === 'night';
+  const dark = NY && NY.dark ? true : skyMode === 'auto' ? m >= 1140 || m < 345 : skyMode === 'night';
   root.dataset.theme = dark ? 'dark' : 'light';
   document.querySelectorAll('#soundPop [data-sky]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.sky === skyMode)));
 }
@@ -10838,7 +10855,7 @@ function audioInit() {
   if (!AC) return;
   const ctx = (SND.ctx = new AC());
   unlockAudio(ctx);
-  ctx.addEventListener('statechange', () => { syncSoundHint(); if (ctx.state !== 'running' && !document.hidden && (SND.sfx || SND.music)) armWake(); });   // 被來電、Siri、別的 App 打斷：等下一次點畫面再恢復
+  ctx.addEventListener('statechange', () => { if (ctx !== SND.ctx) return; if (ctx.state === 'interrupted') SND.stale = true; syncSoundHint(); if (ctx.state !== 'running' && !document.hidden && (SND.sfx || SND.music)) armWake(); });   // 被來電、Siri、別的 App 打斷：等下一次點畫面再恢復
   const comp = ctx.createDynamicsCompressor();
   comp.connect(ctx.destination);
   const bus = () => { const g = ctx.createGain(); g.gain.value = 0; g.connect(comp); return g; };
@@ -11216,7 +11233,7 @@ function audioTick() {
   const duck = (PT.duck || stMV.playing) ? 0 : 1;   // 青春舞台島的 MV 播放中也讓路：背景音樂和音效淡出，暫停／關掉就回來
   SND.sfxBus.gain.setTargetAtTime(SND.sfx ? 0.9 * near * duck : 0, now, 0.4);
   SND.trainBus.gain.setTargetAtTime(SND.sfx ? duck : 0, now, 0.3);
-  SND.musicBus.gain.setTargetAtTime(SND.music ? 0.8 * duck : 0, now, 0.6);
+  SND.musicBus.gain.setTargetAtTime(SND.music && !(NY && NY.slow) ? 0.8 * duck : 0, now, 0.6);
   // 音效：高鐵呼嘯而過＋鏡頭所在那座島的特色音效；海浪、鳥叫蟲鳴這類一直響的背景聲都不放
   if (SND.sfx) {
     for (const tr of trains) trainSound(tr, now);
@@ -11282,6 +11299,9 @@ function wakeEvs() { return ['pointerdown', 'pointerup', 'touchend', 'click', 'k
 function wake(e) {
   if (!SND.sfx && !SND.music) return;
   if (e && e.type === 'pointerdown' && e.pointerType !== 'mouse') return;
+  if (SND.stale && SND.ctx && !['perm', 'calib', 'blow'].includes(PT.phase)) {   // 開著麥克風時不換
+    const old = SND.ctx; SND.stale = false; SND.ctx = null; for (const tr of trains) tr.userData.snd = null; jsWaterNode = null; RIDE.wind = null; try { old.close().catch(() => {}); } catch (err) {}
+  }
   audioInit();
   const done = () => { if (SND.ctx && SND.ctx.state === 'running') { wakeEvs().forEach((ev) => removeEventListener(ev, wake, true)); wakeArmed = false; syncSoundHint(); } };
   if (SND.ctx && SND.ctx.state === 'running') done(); else if (SND.ctx) SND.ctx.resume().then(done, () => {});
@@ -11296,12 +11316,13 @@ $('soundHint').addEventListener('click', () => { audioInit(); });
 // 切到別的分頁就暫停聲音；切回來先試著自動恢復，iPhone 不讓自動恢復時，點一下畫面就會恢復（畫面下方會出現提示）
 function resumeAudio() {
   if (!SND.ctx || !(SND.sfx || SND.music) || document.hidden) return;
+  if (SND.stale) armWake();
   if (SND.ctx.state !== 'running') { armWake(); SND.ctx.resume().then(syncSoundHint, () => {}); }
   syncSoundHint();
 }
 document.addEventListener('visibilitychange', () => {
   if (!SND.ctx) return;
-  if (document.hidden) SND.ctx.suspend(); else resumeAudio();
+  if (document.hidden) { SND.stale = matchMedia('(pointer: coarse)').matches; SND.ctx.suspend(); } else resumeAudio();
 });
 addEventListener('pageshow', resumeAudio);   // 從上一頁返回（瀏覽器快取的頁面）
 addEventListener('focus', resumeAudio);
@@ -11471,6 +11492,7 @@ const Q_STEPS = [
 let qLevel = 0, fpsFrom = 0, fpsFrames = 0;
 function watchFps(t, rawDt) {
   if (qLevel >= Q_STEPS.length || t < 14) return;
+  if (NY && NY.slow) { fpsFrom = 0; return; }   // 煙火秀自己會調，演完再量群島
   if (document.hidden || rawDt > 0.5) { fpsFrom = 0; return; }   // 切到背景、卡一下就重新量，不算數
   if (!fpsFrom) { fpsFrom = t; fpsFrames = 0; return; }
   fpsFrames++;
@@ -11620,7 +11642,7 @@ function tick() {
   const rawDt = clock.getDelta(), dt = Math.min(rawDt, 0.05), t = clock.elapsedTime;
 
   // 晝夜 0.6 秒線性切換，和網站主題一致
-  const stepN = dt / 0.6;
+  const stepN = dt / (NY && NY.slow ? 1.7 : 0.6);
   nightT = nightT < nightTarget ? Math.min(nightTarget, nightT + stepN) : Math.max(nightTarget, nightT - stepN);
   warmT = warmT < warmTarget ? Math.min(warmTarget, warmT + stepN) : Math.max(warmTarget, warmT - stepN);
   if (skyAM) { warmC.copy(WARM_AM); seaC.copy(SEA_AM); } else { warmC.copy(WARM_PM).lerp(DUSK, nightT); seaC.copy(SEA_PM).lerp(SEA_DUSK, nightT); }
@@ -11691,6 +11713,7 @@ function tick() {
   }
   rideCam(dt);   // 搭筋斗雲：鏡頭跟在大聖背後
   balCam(dt);    // 搭熱氣球：鏡頭在瞭望氣球的籃子裡
+  if (NY) NY.frame(rawDt);
   composer.render();
   placeTags();
   requestAnimationFrame(tick);
@@ -11702,6 +11725,19 @@ if (animeFile) try {
 } catch (e) {   // 換到一半出錯：重新打開一次原本的畫風，不留半套的畫面
   console.warn('動畫風出錯，改用原本的畫風', e); const u = new URL(location.href); u.searchParams.set('style', 'old'); location.replace(u);
 }
+/* ---------- 新年煙火秀：見 newyear/show.js ---------- */
+const nyFile = nyLoad && await nyLoad;
+if (!nyFile) { window.__nyoff = true; window.__nyOpen = false; document.documentElement.classList.remove('ny-show'); (window.__nyQ || []).forEach((f) => f()); }
+else try {
+  NY = nyFile.createShow({ THREE, composer, scene, camera, renderer, islands, tops: Object.fromEntries(tags.filter((t) => islands[t.isl.key]).map((t) => [t.isl.key, t.h])), SND, noiseHit, ping, water, hemi, white: new THREE.Color('#ffffff'), MOBILE, reduceMotion, movers: [[lookout, 11, 18, 4], [kinto, 9, 4, 3]],
+    target: controls.target, home: HOME_VIEW, brand, panel, tilt: [[hTilt, 'h', () => innerWidth], [vTilt, 'v', () => innerHeight]], night: () => nightT, level: () => qLevel, updateSky, measureFree,
+    flyTo: (t, p, d, then) => { controls.autoRotateSpeed = 0.25; flyTo(t, p, d, then || null); }, pose: () => ({ t: controls.target.clone(), p: camera.position.clone(), spin: controls.autoRotate }), spin: () => { controls.autoRotate = true; }, refresh: () => setUI({}), touch: TOUCH,
+    joined: () => !!BS.got.joined, join: () => openJoin(), play: () => { if (!navOpen) navOpen = new Set(); showNavPop(true); if (!navOpen.has('games')) navPop.querySelector('[data-tog=games]')?.click(); }, seen: () => { try { localStorage.setItem('islands-howto', '1'); } catch (e) {} },
+    syncHint: () => syncSoundHint(), busy: () => !!(fcT.busy || fcT.rafStop) || RIDE.on || BAL.on || searching || panelMode === 'open', quiet: () => { showNavPop(false); showSoundPop(false); showRidePop(false); setUI({ panel: 'closed', dock: false }); } });
+  NY.F.compile(); window.__ny = NY;
+  const nyLine = document.getElementById('nyLine'), again = () => NY.start(); nyLine.hidden = !NY.inDates(Date.now()); setInterval(() => { nyLine.hidden = !NY.inDates(Date.now()); }, 30000);
+  nyLine.addEventListener('click', (e) => { e.stopPropagation(); again(); }); nyLine.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); again(); } });
+} catch (e) { console.error('煙火秀出錯，群島照常', e); NY = null; window.__nyfail = String(e); window.__nyOpen = false; document.documentElement.classList.remove('ny-show'); (window.__nyQ || []).forEach((f) => f()); }
 tick();
 
 // 網址帶 #島代號（例如 islands/#c5）就直接打開那座島；小遊戲結尾的「回到全真群島」用這個

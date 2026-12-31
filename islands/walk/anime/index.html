@@ -883,7 +883,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine" hidden></p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v261231.2</span>
+  <span class="ver">v261231.3</span>
   </div></div>
 </div>
 
@@ -1083,6 +1083,7 @@ import { makeDragon } from './dragon.js';
 import { createAnime } from './walk/anime/anime.js?v=v261231.4';
 import { createWalk } from './walk/walk.js?v=v261231.4';
 var WALK = null;
+let NY = null; const nyAfter = (f) => { if (window.__nyOpen) (window.__nyQ = window.__nyQ || []).push(f); else f(); };
 import { landingPlan, buildLanding, landingMats, RAFT_HALF, makePunt, POLE_LEN } from './landing.js?v=3';
 // 濟世靈山島的 108 支籤詩放在獨立檔案，審稿改字只要換這個檔案
 import { JS_FORTUNES, JS_TYPES } from './jishi/fortunes.js?v=1';
@@ -9115,7 +9116,7 @@ function setUI(next) {
   if (next.panel === 'open' || panelMode === 'closed') brandPeek = false;
   if (next.brand != null) brandPeek = next.brand;
   // 點開島（資訊卡出現）時，左上角品牌卡自動收成小膠囊；資訊卡關掉就恢復
-  const foldable = panelMode !== 'closed' || searching, mini = foldable ? !brandPeek || searching : brandFolded;
+  const foldable = panelMode !== 'closed' || searching || !!(NY && NY.guide.on), mini = foldable ? !brandPeek || searching : brandFolded;
   brand.classList.toggle('foldable', foldable);
   brand.classList.toggle('brand-mini', mini);
   const bt = document.getElementById('brandToggle');
@@ -9165,7 +9166,7 @@ const view = { x: 0, y: 0, tx: 0, ty: 0 };
 function measureFree() {
   const W = innerWidth, H = innerHeight;
   // 搭筋斗雲、熱氣球時品牌卡和時光捲軸都淡出、資訊卡關著，畫面不用為它們偏移，構圖才會跟算的一樣
-  if (RIDE.on || BAL.on || window.__omView) { view.tx = view.ty = 0; return; }   // 荒誕派對進場轉場：島要放在畫面正中間
+  if (RIDE.on || BAL.on || window.__omView || (NY && NY.on)) { view.tx = view.ty = 0; return; }   // 荒誕派對進場轉場：島要放在畫面正中間
   let right = W, top = 0, bottom = H;
   if (searching) {
     // 搜尋時資訊卡已經縮起來，改成避開搜尋面板
@@ -9296,6 +9297,7 @@ renderer.domElement.addEventListener('pointermove', (e) => {
   });
 });
 renderer.domElement.addEventListener('pointerup', (e) => {
+  if (NY && NY.on) return;   // 看煙火時點畫面只開聲音，不跳到島上
   if (!downXY || Math.hypot(e.clientX - downXY[0], e.clientY - downXY[1]) > 6) return;
   ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   ray.setFromCamera(ndc, camera);
@@ -9826,7 +9828,7 @@ function maybeTips() {
   const t = setTimeout(off, 5000);
   setTimeout(() => addEventListener('pointerdown', off, true), 300);
 }
-setTimeout(maybeTips, 1600);
+setTimeout(() => nyAfter(maybeTips), 1600);
 {
   let lpTimer = 0, lpBtn = null, lpDone = false;
   const clear = () => { clearTimeout(lpTimer); if (lpBtn) { const b = lpBtn; setTimeout(() => b.classList.remove('tip-one'), 1200); } lpBtn = null; };
@@ -9877,10 +9879,10 @@ let nightTarget = 0, warmTarget = 0, skyAM = false;
 function updateSky() {
   if (typeof fcT !== 'undefined' && fcT.lockSky) return;   // 拂塵轉場期間天色由轉場控制
   const m = taipeiMinutes();
-  const sky = skyMode === 'auto' ? skyAt(m) : { n: skyMode === 'night' ? 1 : 0, w: 0, am: false };
+  const sky = NY && NY.dark ? { n: 1, w: 0, am: false } : skyMode === 'auto' ? skyAt(m) : { n: skyMode === 'night' ? 1 : 0, w: 0, am: false };
   nightTarget = sky.n; warmTarget = sky.w; skyAM = sky.am;
   // 資訊卡、搜尋面板：自動模式晚上 7 點到清晨 5:45 用深色
-  const dark = skyMode === 'auto' ? m >= 1140 || m < 345 : skyMode === 'night';
+  const dark = NY && NY.dark ? true : skyMode === 'auto' ? m >= 1140 || m < 345 : skyMode === 'night';
   root.dataset.theme = dark ? 'dark' : 'light';
   document.querySelectorAll('#soundPop [data-sky]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.sky === skyMode)));
 }
@@ -10844,7 +10846,7 @@ function audioInit() {
   if (!AC) return;
   const ctx = (SND.ctx = new AC());
   unlockAudio(ctx);
-  ctx.addEventListener('statechange', () => { syncSoundHint(); if (ctx.state !== 'running' && !document.hidden && (SND.sfx || SND.music)) armWake(); });   // 被來電、Siri、別的 App 打斷：等下一次點畫面再恢復
+  ctx.addEventListener('statechange', () => { if (ctx !== SND.ctx) return; if (ctx.state === 'interrupted') SND.stale = true; syncSoundHint(); if (ctx.state !== 'running' && !document.hidden && (SND.sfx || SND.music)) armWake(); });   // 被來電、Siri、別的 App 打斷：等下一次點畫面再恢復
   const comp = ctx.createDynamicsCompressor();
   comp.connect(ctx.destination);
   const bus = () => { const g = ctx.createGain(); g.gain.value = 0; g.connect(comp); return g; };
@@ -11222,7 +11224,7 @@ function audioTick() {
   const duck = (PT.duck || stMV.playing) ? 0 : 1;   // 青春舞台島的 MV 播放中也讓路：背景音樂和音效淡出，暫停／關掉就回來
   SND.sfxBus.gain.setTargetAtTime(SND.sfx ? 0.9 * near * duck : 0, now, 0.4);
   SND.trainBus.gain.setTargetAtTime(SND.sfx ? duck : 0, now, 0.3);
-  SND.musicBus.gain.setTargetAtTime(SND.music ? 0.8 * duck : 0, now, 0.6);
+  SND.musicBus.gain.setTargetAtTime(SND.music && !(NY && NY.slow) ? 0.8 * duck : 0, now, 0.6);
   // 音效：高鐵呼嘯而過＋鏡頭所在那座島的特色音效；海浪、鳥叫蟲鳴這類一直響的背景聲都不放
   if (SND.sfx) {
     for (const tr of trains) trainSound(tr, now);
@@ -11288,6 +11290,9 @@ function wakeEvs() { return ['pointerdown', 'pointerup', 'touchend', 'click', 'k
 function wake(e) {
   if (!SND.sfx && !SND.music) return;
   if (e && e.type === 'pointerdown' && e.pointerType !== 'mouse') return;
+  if (SND.stale && SND.ctx && !['perm', 'calib', 'blow'].includes(PT.phase)) {   // 開著麥克風時不換
+    const old = SND.ctx; SND.stale = false; SND.ctx = null; for (const tr of trains) tr.userData.snd = null; jsWaterNode = null; RIDE.wind = null; try { old.close().catch(() => {}); } catch (err) {}
+  }
   audioInit();
   const done = () => { if (SND.ctx && SND.ctx.state === 'running') { wakeEvs().forEach((ev) => removeEventListener(ev, wake, true)); wakeArmed = false; syncSoundHint(); } };
   if (SND.ctx && SND.ctx.state === 'running') done(); else if (SND.ctx) SND.ctx.resume().then(done, () => {});
@@ -11302,12 +11307,13 @@ $('soundHint').addEventListener('click', () => { audioInit(); });
 // 切到別的分頁就暫停聲音；切回來先試著自動恢復，iPhone 不讓自動恢復時，點一下畫面就會恢復（畫面下方會出現提示）
 function resumeAudio() {
   if (!SND.ctx || !(SND.sfx || SND.music) || document.hidden) return;
+  if (SND.stale) armWake();
   if (SND.ctx.state !== 'running') { armWake(); SND.ctx.resume().then(syncSoundHint, () => {}); }
   syncSoundHint();
 }
 document.addEventListener('visibilitychange', () => {
   if (!SND.ctx) return;
-  if (document.hidden) SND.ctx.suspend(); else resumeAudio();
+  if (document.hidden) { SND.stale = matchMedia('(pointer: coarse)').matches; SND.ctx.suspend(); } else resumeAudio();
 });
 addEventListener('pageshow', resumeAudio);   // 從上一頁返回（瀏覽器快取的頁面）
 addEventListener('focus', resumeAudio);
@@ -11476,6 +11482,7 @@ const Q_STEPS = [
 let qLevel = 0, fpsFrom = 0, fpsFrames = 0;
 function watchFps(t, rawDt) {
   if (qLevel >= Q_STEPS.length || t < 14) return;
+  if (NY && NY.slow) { fpsFrom = 0; return; }   // 煙火秀自己會調，演完再量群島
   if (document.hidden || rawDt > 0.5) { fpsFrom = 0; return; }   // 切到背景、卡一下就重新量，不算數
   if (!fpsFrom) { fpsFrom = t; fpsFrames = 0; return; }
   fpsFrames++;
@@ -11625,7 +11632,7 @@ function tick() {
   const rawDt = clock.getDelta(), dt = Math.min(rawDt, 0.05), t = clock.elapsedTime;
 
   // 晝夜 0.6 秒線性切換，和網站主題一致
-  const stepN = dt / 0.6;
+  const stepN = dt / (NY && NY.slow ? 1.7 : 0.6);
   nightT = nightT < nightTarget ? Math.min(nightTarget, nightT + stepN) : Math.max(nightTarget, nightT - stepN);
   warmT = warmT < warmTarget ? Math.min(warmTarget, warmT + stepN) : Math.max(warmTarget, warmT - stepN);
   if (skyAM) { warmC.copy(WARM_AM); seaC.copy(SEA_AM); } else { warmC.copy(WARM_PM).lerp(DUSK, nightT); seaC.copy(SEA_PM).lerp(SEA_DUSK, nightT); }
