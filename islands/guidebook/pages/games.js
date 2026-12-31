@@ -1,5 +1,5 @@
 /* 八座遊戲島：規則和數值都對過各遊戲的程式（2026/12/31 的版本） */
-import { nb, pic, gameL, gameR, tips } from './kit.js?v=v261231.6';
+import { nb, pic, gameL, gameR, tips } from './kit.js?v=v261231.7';
 import { WEPS, MOBS, ULTS } from '../data.js?v=2';
 const rows = (cls, list) => `<ol class="rows ${cls}">${list.map((r) => `<li${r.c ? ` style="--c:${r.c}"` : ''}>${r.h || `<b>${r.b}</b>${nb(r.t)}`}</li>`).join('')}</ol>`;
 const list = (s) => s.split('、').map((x, i, a) => `<span class="nb">${x}${i < a.length - 1 ? '、' : ''}</span>`).join('');
@@ -63,7 +63,7 @@ const jishi = { key: 'jishi', name: '濟世靈山島', where: '外海 體感抽�
   why: '沒有動作感應，用手指拖也一樣。|每支手機每天一支，隔天再來。', href: '../#jishi', btn: '去抽籤', bandT: '一百零八支籤，分六類',
   band: rows('six', ['修心', '人際', '家庭', '感情', '工作', '解憂'].map((n) => ({ h: `<b>${n}</b>18 支` }))) };
 const jishiR = `<section><h3>四步，照順序來</h3><ol class="four">${[['淨手洗心', '在葫蘆靈泉的水面上搓洗，大約兩秒。'], ['誠心參拜', '手機直立貼在胸前，向前傾再回正，三次。'], ['搖晃籤筒', '手機保持直立用力搖，越快，竹籤聲越密。'], ['傾斜出籤', '手機往前倒，籤落下，展開卷軸。']].map(([b, s], i) => `<li><i>${'一二三四'[i]}</i><b>${b}</b><span>${s}</span></li>`).join('')}</ol></section>
-  <section class="two"><figure>${pic('x-jishi', [600, 1200], 270, '92vw', '展開的籤詩卷軸')}</figure><div><h3>抽完之後</h3><p>${nb('每支籤有四句籤詩、|一段解籤，|還有一個今天就能做的|小練習。')}</p><p>${nb('抽過的籤收進籤冊，|島上碑廊的石碑、|許願樹的木牌|會跟著亮起來。')}</p></div></section>
+  <section class="jsa"><h3>抽完之後</h3><figure>${pic('x-lingshan', [600, 1200], 564, '100vw', '濟世靈山島：左邊許願樹，中間濟公草堂的籤筒，右邊碑廊')}</figure><div class="two"><p>${nb('每支籤有四句籤詩、|一段解籤，|還有一個今天就能做的|小練習。')}</p><p>${nb('抽過的籤收進籤冊，|右邊碑廊的石碑、|左邊許願樹的木牌|會跟著亮起來。')}</p></div></section>
   <section class="note-box"><b>請留意</b><p>${nb('島上的籤詩和解籤|是由 AI 臨摹，|不是濟公老師慈語，|卷軸上也有標示。')}</p></section>`;
 
 /* ── 清淨菩提島 ── */

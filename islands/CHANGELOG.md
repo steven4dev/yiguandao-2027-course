@@ -14,6 +14,10 @@
 - 走走看由正式頁產生，一起有載入動畫，提示換成走路的。給之後改的人：開場幾秒後要跳出來的東西用 `later()`，下載回來才放上島的東西先 `await READY`；多加或拿掉 `rest('build')` 要改 `BUILD_N`；換檔案版次時 `<head>` 的 modulepreload 要一起換（`tests/loading.mjs files` 會檢查）。
 - 測試：`NODE_LIB=…/lib.mjs node islands/tests/loading.mjs files|moving|storm|css|art|net|gl|err|slow|ny|song|link …`。真 iPhone 還要試。
 
+## 完全攻略手冊 v261231.7（第 23 頁換掉籤詩圖，測試頁，12/31）
+- 濟世靈山島攻略頁不放籤詩卷軸圖了（圖上有「濟公老師慈語」標題，轉傳容易被當成真的慈語），改放島上實景：許願樹、濟公草堂、碑廊。「由 AI 臨摹，不是濟公老師慈語」的說明照留。
+- 測試多一項：書本頁的內容不能壓到頁碼。
+
 ## 完全攻略手冊 v261231.6（LINE 預覽圖換成新封面，測試頁，12/31）
 - 貼連結時的預覽圖（img/og.jpg，1200×630）用新封面重做：書名、「走得進去的招生簡章」、Steven 的那句話、全真島。底稿在 og/og.html，改字後截圖存回 img/og.jpg，並把 index.html 的 og.jpg?v= 加一。
 
