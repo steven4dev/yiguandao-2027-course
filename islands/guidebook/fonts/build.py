@@ -1,0 +1,12 @@
+#!/usr/bin/env python3
+"""把頁面用到的字切成小字型檔。內容改了就重跑：python3 fonts/build.py <放原始字型的資料夾>
+原始字型（SIL OFL 1.1）：github.com/google/fonts 的 ofl/wdxllubrifontsc、ofl/notosanstc"""
+import sys, re, glob, os, subprocess
+here = os.path.dirname(os.path.abspath(__file__)); src = sys.argv[1]
+txt = ''.join(open(f, encoding='utf8').read() for f in glob.glob(here + '/../*.html') + glob.glob(here + '/../*.js'))
+chars = ''.join(sorted({c for c in txt if ord(c) < 0x2000 and c.isprintable() or 0x2010 <= ord(c) < 0x2700 or 0x3000 <= ord(c) < 0xA000 or 0xFF00 <= ord(c) < 0xFFEF}))
+open('/tmp/gb-chars.txt', 'w', encoding='utf8').write(chars)
+TITLE = '全真群島完全攻略手冊大地圖心魔'   # 大標題才用 Lubrifont；用 SC 版是因為它的「真」是平常寫的寫法
+for name, out, t in (('WDXLLubrifontSC-Regular.ttf', 'title', '--text=' + TITLE), ('NotoSansTC[wght].ttf', 'text', '--text-file=/tmp/gb-chars.txt')):
+    subprocess.check_call(['pyftsubset', f'{src}/{name}', t, '--flavor=woff2', '--layout-features=' + ('' if out == 'title' else '*'), f'--output-file={here}/{out}.woff2'])
+print(len(chars), [(f, os.path.getsize(f'{here}/{f}.woff2')) for f in ('title', 'text')])
