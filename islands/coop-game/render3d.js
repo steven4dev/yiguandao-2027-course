@@ -9,7 +9,7 @@
 import * as S from './scene.js';
 
 const PERSON_PROFILE = [[0, 0.16], [0.2, 0.17], [0.28, 0.22], [0.31, 0.32], [0.31, 0.45], [0.33, 0.55], [0.42, 0.66], [0.49, 0.8], [0.51, 0.96], [0.48, 1.12], [0.4, 1.26], [0.26, 1.36], [0.12, 1.41], [0, 1.42]];
-const Z_FRONT = 0.75, Z_BACK = -1.9, WATER_Y = -12.42;   // 水面高度跟 2D 版一樣（船身一半泡在水裡）   // 台階前緣、後緣（人站在 z=0，頂面中間偏前）
+const Z_FRONT = 0.75, Z_BACK = -1.9, WATER_Y = -12.42, DOOR_TURN = 0.42;   // 水面高度跟 2D 版一樣（船身一半泡在水裡）   // 台階前緣、後緣（人站在 z=0，頂面中間偏前）
 
 export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colorOf = () => null, isOff = () => false, low = false, makeCanvas = null, renderer = null, view = () => ({}) } = {}) {
   const R = renderer || new THREE.WebGLRenderer({ canvas, antialias: !low, alpha: false, powerPreference: 'high-performance' });
@@ -99,7 +99,7 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
     for (let k = 0; k < 90; k++) { const x = R2() * w, y = R2() * h, lw = 10 + R2() * 46, lh = 1.5 + R2() * 2.5, bright = R2() < 0.55;
       for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) { g.fillStyle = bright ? 'rgba(255,255,255,0.75)' : 'rgba(150,170,180,0.45)'; g.beginPath(); g.ellipse(x + ox, y + oy, lw, lh, 0, 0, 7); g.fill(); } }
   }, true);
-  const waterNear = () => S.mix('#2f8796', mood.sky[3] || mood.sky[2], 0.12 + mood.dusk * 0.12), waterFar = () => S.mix(S.mix('#5fb4c2', mood.sky[2], 0.45), '#ffffff', 0.08);
+  const waterNear = () => (mood.night ? '#0e2236' : S.mix('#2f8796', mood.sky[3] || mood.sky[2], 0.12 + mood.dusk * 0.12)), waterFar = () => (mood.night ? '#16304a' : S.mix(S.mix('#5fb4c2', mood.sky[2], 0.45), '#ffffff', 0.08));   // 1/1：夜裡的水是深藍色
   const waterTexs = [], chimneys = [];
   const glowStrip = tex(64, 128, (g, w, h) => { const id = g.createImageData(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const ax = Math.exp(-(((x / w - 0.5) / 0.2) ** 2)), v = y / h, ay = Math.min(1, v / 0.25) * Math.min(1, (1 - v) / 0.2), a = Math.round(255 * ax * ay), k = (y * w + x) * 4; id.data[k] = id.data[k + 1] = id.data[k + 2] = a; id.data[k + 3] = 255; } g.putImageData(id, 0, 0); });   // 中間亮、四邊慢慢淡掉的遮罩（不會有硬邊）
   const flagTex = () => tex(128, 64, (g, w, h) => { g.fillStyle = '#d8463a'; g.fillRect(0, 0, w, h); g.fillStyle = '#f6c45a'; g.fillRect(0, 0, w, 6); g.fillRect(0, h - 6, w, 6); g.fillStyle = '#fff4dc'; g.font = 'bold 40px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('心', w * 0.68, h / 2 + 2); });   // 船旗：紅底、金邊、一個「心」字，字放在靠桅桿那半邊（窄的那頭不會切到字）
@@ -128,15 +128,16 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
     waterTexs.length = 0;
     if (built) { scene.remove(built.root); built.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.shadow && o.shadow.map) { o.shadow.map.dispose(); o.shadow.map = null; }   // 太陽的陰影貼圖每關一張，不丟會一直累積（重玩幾輪就吃掉幾百 MB）
       const ms = o.material ? [].concat(o.material) : []; for (const m of ms) if (m.map && !baseTex.has(m.map)) m.map.dispose(); }); if (scene.background && scene.background.dispose) scene.background.dispose(); }   // 換關：舊網格和貼圖都還給顯示卡（共用的貼圖下次用到會自己重新上傳）
-    mood = S.MOODS[((lv % S.MOODS.length) + S.MOODS.length) % S.MOODS.length];
+    mood = L.def.dark ? S.NIGHT : S.MOODS[((lv % S.MOODS.length) + S.MOODS.length) % S.MOODS.length];   // 1/1：暗夜的關卡是夜景
     const root = new THREE.Group(); scene.add(root);
     const at = (c, r) => r >= 1 && r < L.H && c >= 0 && c < L.W && L.solid[r][c];
     // 天空（漸層貼在背景）、霧
-    scene.background = tex(64, 512, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); mood.sky.forEach((c, i) => gr.addColorStop([0, 0.45, 0.78, 1][i], c)); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+    scene.background = tex(mood.night ? 512 : 64, 512, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); mood.sky.forEach((c, i) => gr.addColorStop([0, 0.45, 0.78, 1][i], c)); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      if (mood.night) { const R = S.rng(97); for (let i = 0; i < 260; i++) { const x = R() * w, y = Math.pow(R(), 1.6) * h * 0.72, r = R() < 0.08 ? 1.4 : 0.6 + R() * 0.5; g.fillStyle = `rgba(255,250,235,${(0.35 + R() * 0.6) * (1 - y / h)})`; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } } });   // 夜景：天上一點一點的星星
     scene.fog = new THREE.Fog(new THREE.Color(S.mix(mood.haze, mood.sky[2], 0.4)), 26, 90);
     // 光：天光＋太陽（有影子）
-    const dusk = mood.dusk, hemi = new THREE.HemisphereLight(new THREE.Color(S.mix(S.mix(mood.sky[1], '#fff1dc', 0.55), mood.sky[0], dusk * 0.35)), new THREE.Color(S.mix('#e2c290', '#b88a78', dusk)), 2.1 * (1 - 0.32 * dusk)); root.add(hemi);   // 時段：傍晚天光偏紫、比較暗   // 暖色環境光：影子帶一點暖，不會灰灰髒髒
-    const sun = new THREE.DirectionalLight(new THREE.Color(S.mix(mood.sun[2], dusk > 0.5 ? '#ffb070' : '#fff0d6', 0.3 + dusk * 0.3)), 2.4 * (1 - 0.4 * dusk)); sun.position.set(-14, 22, 18);
+    const dusk = mood.dusk, NT = mood.night, hemi = new THREE.HemisphereLight(new THREE.Color(NT ? '#5a6fae' : S.mix(S.mix(mood.sky[1], '#fff1dc', 0.55), mood.sky[0], dusk * 0.35)), new THREE.Color(NT ? '#2a2a3a' : S.mix('#e2c290', '#b88a78', dusk)), NT ? 0.75 : 2.1 * (1 - 0.32 * dusk)); root.add(hemi);   // 夜裡：天光很暗、偏藍   // 時段：傍晚天光偏紫、比較暗   // 暖色環境光：影子帶一點暖，不會灰灰髒髒
+    const sun = new THREE.DirectionalLight(new THREE.Color(NT ? '#9fb2ff' : S.mix(mood.sun[2], dusk > 0.5 ? '#ffb070' : '#fff0d6', 0.3 + dusk * 0.3)), NT ? 0.55 : 2.4 * (1 - 0.4 * dusk)); sun.position.set(-14, 22, 18);   // 夜裡是淡淡的月光
     sunOff = [(mood.sun[0] - 0.5) * 40, 5 + (1 - Math.min(1, mood.sun[1] * 1.7)) * 18, 16];   // 太陽方向跟著時段：清晨從左邊低低照、正午高、黃昏傍晚從右邊斜斜照，影子變長
     sun.castShadow = !low;
     sun.shadow.mapSize.set(2048, 2048); const sc = sun.shadow.camera; sc.left = -16; sc.right = 16; sc.top = 12; sc.bottom = -12; sc.near = 1; sc.far = 80; sun.shadow.bias = -0.0008; sun.shadow.radius = 4; sun.shadow.normalBias = 0.02;
@@ -173,7 +174,7 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
     for (let r = 1; r < L.H; r++) for (let c = 0; c < L.W; c++) if (at(c, r) && !at(c, r - 1)) {
       trims.push([c + 0.5, -r - 0.06, Z_FRONT + 0.04, 1.02, 0.14, 0.16]);
       grass.push([c + 0.5, -r + 0.03, Z_FRONT - 0.04, 1.0, 0.07, 0.14]);
-      if (r < 12 && !(L.doorX === c)) parapet.push([c + 0.5, -r + 0.17, Z_BACK + 0.09, 1.0, 0.34, 0.18]);   // 高台後緣的矮牆：一看就知道台子到這裡
+      if (r < 12 && !(L.doorX === c || L.doorX === c + 1)) parapet.push([c + 0.5, -r + 0.17, Z_BACK + 0.09, 1.0, 0.34, 0.18]);   // 高台後緣的矮牆：一看就知道台子到這裡
     }
     const merged = (list, geoFn, mat, cast = true) => { if (!list.length) return; const geos = list.map((a) => { const g = geoFn(a); return g; }); const g = mergeGeos(THREE, geos); const m = new THREE.Mesh(g, mat); m.castShadow = cast; m.receiveShadow = true; root.add(m); };
     merged(trims, ([x, y, z, w, h, d]) => new THREE.BoxGeometry(w, h, d).translate(x, y, z), M('#e8d6b0'));
@@ -439,14 +440,14 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
     const RC = S.rng(9 + lv), puffs = [];
     for (let k = 0; k < 9; k++) { const cx = -30 + k * 14 + RC() * 10, cy = ground + 8 + RC() * 7, cz = -76 - RC() * 16, sz = 0.55 + RC() * 0.7, np = 3 + Math.floor(RC() * 5); for (let q = 0; q < np; q++) { const t = q / Math.max(1, np - 1); puffs.push([cx + (q - np / 2) * 1.4 * sz + RC(), cy + Math.sin(t * Math.PI) * 1.2 * sz, cz, (1.0 + Math.sin(t * Math.PI) * 1.1) * sz]); } }   // 雲大小、高低、遠近都不同，不排成一列
     const cg = mergeGeos(THREE, puffs.map(([x, y, z, r]) => new THREE.IcosahedronGeometry(r, 2).scale(1.35, 0.8, 0.6).translate(x, y, z)));
-    root.add(new THREE.Mesh(cg, new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#e8eef4', emissiveIntensity: 0.6, fog: false })));
-    const sun = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: mood.dusk > 0.3 ? '#ffc890' : '#fff3d0', transparent: true, depthWrite: false, fog: false })); sun.scale.set(26 + mood.dusk * 14, 26 + mood.dusk * 14, 1); sun.position.set(-20 + mood.sun[0] * (L.W + 40), ground + 20 - mood.sun[1] * 22, -100); root.add(sun);   // 太陽在天空的位置跟 2D 版同一個時段
+    root.add(new THREE.Mesh(cg, new THREE.MeshLambertMaterial({ color: mood.night ? '#2c3556' : '#ffffff', emissive: mood.night ? '#151b33' : '#e8eef4', emissiveIntensity: mood.night ? 0.5 : 0.6, fog: false })));   // 夜裡的雲是深藍色
+    const sun = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: mood.night ? '#c8d4ff' : mood.dusk > 0.3 ? '#ffc890' : '#fff3d0', transparent: true, depthWrite: false, fog: false, opacity: mood.night ? 0.55 : 1 })); sun.scale.set(mood.night ? 9 : 26 + mood.dusk * 14, mood.night ? 9 : 26 + mood.dusk * 14, 1); sun.position.set(-20 + mood.sun[0] * (L.W + 40), ground + 20 - mood.sun[1] * 22, -100); root.add(sun);   // 太陽在天空的位置跟 2D 版同一個時段   // 夜裡是小小的月亮
     // 遠山：三層起伏的山脊剪影，越遠越淡越藍（空氣感），不再是三角錐
     const ridge = (z, base, amp, col, seed, step) => { const R4 = S.rng(seed), sh = new THREE.Shape(), x0 = -90, x1 = L.W + 90; sh.moveTo(x0, base - 30); let ph = R4() * 6;
       for (let x = x0; x <= x1; x += step) { const y = base + amp * (0.55 * Math.sin(x * 0.045 + ph) + 0.3 * Math.sin(x * 0.11 + ph * 2) + 0.15 * Math.sin(x * 0.27 + ph * 3)); sh.lineTo(x, y); }
       sh.lineTo(x1, base - 30); sh.closePath(); const m = new THREE.Mesh(new THREE.ShapeGeometry(sh), new THREE.MeshBasicMaterial({ color: col, fog: false })); m.position.z = z; root.add(m); };
-    ridge(-118, ground + 9, 4.5, S.mix(S.mix(mood.hill[1], '#7f9fb8', 0.5), mood.sky[1], 0.62), 3, 3);   // 越遠越偏天空的藍（空氣感），不要灰
-    ridge(-104, ground + 6, 3.5, S.mix(S.mix(mood.hill[1], '#7f9fb8', 0.35), mood.sky[1], 0.42), 5, 2.5);
+    ridge(-118, ground + 9, 4.5, S.mix(S.mix(mood.hill[1], mood.night ? '#2a3656' : '#7f9fb8', 0.5), mood.sky[1], 0.62), 3, 3);   // 越遠越偏天空的藍（空氣感），不要灰
+    ridge(-104, ground + 6, 3.5, S.mix(S.mix(mood.hill[1], mood.night ? '#2a3656' : '#7f9fb8', 0.35), mood.sky[1], 0.42), 5, 2.5);
     ridge(-92, ground + 3.5, 2.5, S.mix(mood.hill[1], mood.sky[1], 0.25), 8, 2);
   }
 
@@ -532,11 +533,16 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
       const r0 = Math.min(...L.doorRows), r1 = Math.max(...L.doorRows), base = -r1 - 1, x = L.doorX;
       const g = new THREE.Group(); root.add(g);
       const lob = L.def && L.def.key === 'lobby', wallH = lob ? 3.5 : (r1 + 1) + 2;   // 大廳：門樓只砌到門上方一點、加屋頂（不要一根磚柱把畫面切成兩半）
-      const tt = stoneTex.clone(); tt.repeat.set(0.25, wallH / 8); tt.needsUpdate = true; const wm = new THREE.MeshLambertMaterial({ map: tt, color: '#efe0c4' });
-      box(1, wallH, Z_FRONT - Z_BACK + 0.2, wm, x + 0.5, base + wallH / 2, (Z_FRONT + Z_BACK) / 2, g);
-      const dh = Math.min(2.3, r1 - r0 + 1 - 0.2), dw = 0.74, zf = Z_FRONT + 0.1;
-      const frame = new THREE.Mesh(new THREE.ExtrudeGeometry(archShape(dw + 0.18, dh + 0.1), { depth: 0.1, bevelEnabled: false }), M('#e6d3ab')); frame.position.set(x + 0.5, base, zf - 0.04); g.add(frame);
-      box(0.16, 0.2, 0.14, M('#d8c39a'), x + 0.5, base + dh + 0.08, zf + 0.07, g);   // 拱心石
+      // 12/31 Steven：「門面向位置不對門的寬度也不夠」→ 門樓改成橫跨整條街的城門：拱門通道沿著大家走的方向（x）穿過去，門扇在面向走過來的那一面（-x），門寬是整條街
+      const wm = new THREE.MeshLambertMaterial({ map: stoneTex, color: '#efe0c4' });
+      const zF = Z_FRONT - 0.15, zB = Z_BACK + 0.05, a0 = Z_BACK + 0.35, a1 = Z_FRONT - 0.4, aw = a1 - a0, ac = (a0 + a1) / 2, rr = aw / 2;   // 整座城門再往鏡頭轉一點（DOOR_TURN），從鏡頭也看得到門洞；前後都不超出台階
+      const dh = Math.max(rr + 0.9, Math.min(2.3, r1 - r0 + 0.8)), sp = dh - rr;
+      { const sh = new THREE.Shape(); sh.moveTo(-zF, 0); sh.lineTo(-a1, 0); sh.lineTo(-a1, sp); sh.absarc(-ac, sp, rr, Math.PI, 0, true); sh.lineTo(-a0, 0); sh.lineTo(-zB, 0); sh.lineTo(-zB, wallH); sh.lineTo(-zF, wallH); sh.closePath();   // 形狀的 x＝負的 z，轉 90° 後沿 x 擠出 1 格
+        const geo = new THREE.ExtrudeGeometry(sh, { depth: 1, bevelEnabled: false, curveSegments: 20 }); geo.rotateY(Math.PI / 2);
+        const wall = new THREE.Mesh(geo, wm); wall.position.set(x, base, 0); wall.castShadow = true; wall.receiveShadow = true; g.add(wall); }
+      { const R0 = rr + 0.1, fs2 = new THREE.Shape(); fs2.moveTo(-R0, 0); fs2.lineTo(-R0, sp); fs2.absarc(0, sp, R0, Math.PI, 0, true); fs2.lineTo(R0, 0); fs2.lineTo(rr, 0); fs2.lineTo(rr, sp); fs2.absarc(0, sp, rr, 0, Math.PI, false); fs2.lineTo(-rr, 0); fs2.closePath();   // 拱門外框（淺色石）
+        const fg = new THREE.ExtrudeGeometry(fs2, { depth: 0.06, bevelEnabled: false, curveSegments: 20 }); fg.rotateY(-Math.PI / 2); const frame = new THREE.Mesh(fg, M('#e6d3ab')); frame.position.set(x, base, ac); g.add(frame); }
+      box(0.16, 0.2, 0.18, M('#d8c39a'), x - 0.04, base + dh + 0.08, ac, g);   // 拱心石
       // 門裡面（門開了才看得到）：拱形通道往裡走，兩邊牆由亮到暗、地上石板往遠處縮、盡頭透出暖光
       const inTex = tex(256, 512, (c, w, h) => { const vx = w / 2, vy = h * 0.62, fw = w * 0.34, fh = h * 0.44;
         c.fillStyle = '#2e1e14'; c.fillRect(0, 0, w, h);
@@ -548,25 +554,25 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
         const gl = c.createRadialGradient(vx, vy - fh * 0.45, 4, vx, vy - fh * 0.45, fh * 0.9); gl.addColorStop(0, '#fff6dc'); gl.addColorStop(0.45, '#ffd98a'); gl.addColorStop(1, 'rgba(255,200,110,0)');
         c.fillStyle = '#ffe2a2'; c.beginPath(); c.moveTo(vx - fw / 2, vy); c.lineTo(vx - fw / 2, vy - fh + fw / 2); c.arc(vx, vy - fh + fw / 2, fw / 2, Math.PI, 0); c.lineTo(vx + fw / 2, vy); c.closePath(); c.fill();
         c.fillStyle = gl; c.fillRect(0, 0, w, h); });
-      const ig = new THREE.ShapeGeometry(archShape(dw, dh), 16); { const pa = ig.attributes.position, uv = ig.attributes.uv; for (let k = 0; k < pa.count; k++) uv.setXY(k, (pa.getX(k) + dw / 2) / dw, pa.getY(k) / dh); }
+      const ig = new THREE.ShapeGeometry(archShape(aw, dh), 16); { const pa = ig.attributes.position, uv = ig.attributes.uv; for (let k = 0; k < pa.count; k++) uv.setXY(k, (pa.getX(k) + aw / 2) / aw, pa.getY(k) / dh); } ig.rotateY(-Math.PI / 2);
       const glowIn = new THREE.Group(); glowIn.visible = false; g.add(glowIn);
-      const inner = new THREE.Mesh(ig, new THREE.MeshBasicMaterial({ map: inTex })); inner.position.set(x + 0.5, base, zf + 0.065); glowIn.add(inner);
-      const spill = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.3), new THREE.MeshBasicMaterial({ map: glowTex, color: '#ffc870', transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));   // 門裡的光灑到門前石板
-      spill.rotation.x = -Math.PI / 2; spill.position.set(x + 0.5, base + 0.02, zf - 0.25); glowIn.add(spill);
-      // 兩扇木門：各自從門框兩邊的鉸鏈往外開（開了還看得到門扇）
-      const halfShape = (w, h, sx) => { const s2 = new THREE.Shape(), r = w; s2.moveTo(0, 0); s2.lineTo(0, h - r); s2.absarc(sx * r, h - r, r, sx > 0 ? Math.PI : 0, Math.PI / 2, sx > 0); s2.lineTo(sx * r, 0); s2.closePath(); return s2; };
+      const inner = new THREE.Mesh(ig, new THREE.MeshBasicMaterial({ map: inTex })); inner.position.set(x + 0.97, base, ac); glowIn.add(inner);   // 通道盡頭透出的暖光
+      const spill = new THREE.Mesh(new THREE.PlaneGeometry(1.7, aw + 0.2), new THREE.MeshBasicMaterial({ map: glowTex, color: '#ffc870', transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending }));   // 門裡的光灑到門前石板
+      spill.rotation.x = -Math.PI / 2; spill.position.set(x - 0.7, base + 0.02, ac); glowIn.add(spill);
+      // 兩扇木門：鉸鏈在拱門前後兩邊，往通道裡面開（開了還看得到門扇）
       const wt = woodTex.clone(); wt.repeat.set(1.6, 0.55); wt.needsUpdate = true; const leafM = new THREE.MeshLambertMaterial({ map: wt, color: '#a07048', side: THREE.DoubleSide });
-      const leaves = [-1, 1].map((sx) => { const hg = new THREE.Group(); hg.position.set(x + 0.5 + sx * dw / 2, base, zf + 0.08); g.add(hg); const lf = new THREE.Group(); hg.add(lf);
-        const sh = halfShape(dw / 2, dh, -sx); lf.add(new THREE.Mesh(new THREE.ShapeGeometry(sh, 10), leafM));
-        for (const yy of [0.32, dh * 0.5, dh - 0.55]) { box(dw / 2 - 0.04, 0.06, 0.03, M('#3a3330'), -sx * dw / 4, yy, 0.02, lf, false); const st = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 4), M('#5a5450')); st.position.set(-sx * 0.19, yy, 0.04); lf.add(st); }
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.014, 6, 14), M('#c9a14a')); ring.position.set(-sx * (dw / 2 - 0.08), dh * 0.42, 0.05); lf.add(ring);
-        return hg; });
-      const leaf = { set visible(v) { for (const l of leaves) l.userData.shut = v; } }; leaves.forEach((l) => { l.userData.shut = true; l.userData.ang = 0; l.userData.sx = l.position.x < x + 0.5 ? -1 : 1; });
-      box(dw + 0.3, 0.08, 0.3, M('#c9a879'), x + 0.5, base + 0.04, zf + 0.12, g);   // 門檻石（中間磨低一點）
-      const cg = new THREE.Group(); cg.position.set(x + 0.5, base + dh + 0.18, Z_FRONT + 0.32); g.add(cg); tiledRoof(cg, 0.86, 0.36, 0.22, '#b54d3c', M('#d8c39a'), 0);
-      const ln = lantern(g, x - 0.12, base + dh + 0.05, Z_FRONT + 0.22, 0.8, true);
+      const leaves = [[a1, -1, Math.PI / 2], [a0, 1, -Math.PI / 2]].map(([zh, sx, th0]) => { const hg = new THREE.Group(); hg.position.set(x + 0.03, base, zh); g.add(hg); const lf = new THREE.Group(); lf.rotation.y = th0; hg.add(lf);
+        const ls = new THREE.Shape(); ls.moveTo(0, 0); ls.lineTo(0, sp); ls.absarc(rr, sp, rr, Math.PI, Math.PI / 2, true); ls.lineTo(rr, 0); ls.closePath(); lf.add(new THREE.Mesh(new THREE.ShapeGeometry(ls, 12), leafM));
+        for (const zz of [-0.02, 0.02]) { for (const yy of [0.32, dh * 0.5]) { box(rr - 0.06, 0.06, 0.02, M('#3a3330'), rr / 2, yy, zz, lf, false); for (const sx2 of [0.16, rr - 0.2]) { const st = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 4), M('#5a5450')); st.position.set(sx2, yy, zz * 1.8); lf.add(st); } }
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.014, 6, 14), M('#c9a14a')); ring.position.set(rr - 0.1, dh * 0.42, zz * 2.2); lf.add(ring); }
+        hg.userData.sx = sx; return hg; });
+      const leaf = { set visible(v) { for (const l of leaves) l.userData.shut = v; } }; leaves.forEach((l) => { l.userData.shut = true; l.userData.ang = 0; });
+      box(0.34, 0.08, aw + 0.3, M('#c9a879'), x + 0.1, base + 0.04, ac, g);   // 門檻石
+      const cg = new THREE.Group(); cg.position.set(x - 0.12, base + dh + 0.2, ac); cg.rotation.y = -Math.PI / 2; g.add(cg); tiledRoof(cg, aw + 0.3, 0.36, 0.22, '#b54d3c', M('#d8c39a'), 0);   // 門上的筒瓦小雨簷（面向走過來的人）
+      const ln = lantern(g, x - 0.1, base + dh + 0.05, a1 + 0.16, 0.8, true);
       if (mood.dusk > 0.3) addGlow(ln, 0, 0.1, 0, 1.4, 0.6);
       if (lob) { const rg = new THREE.Group(); rg.position.set(x + 0.5, base + wallH, (Z_FRONT + Z_BACK) / 2); g.add(rg); tiledRoof(rg, 1.7, Z_FRONT - Z_BACK + 0.7, 0.7, '#b54d3c', M('#d8c39a'), 0); }
+      { const cx = x + 0.5, cz = (zF + zB) / 2; for (const ch of g.children) { ch.position.x -= cx; ch.position.z -= cz; } g.position.set(cx, 0, cz); g.rotation.y = DOOR_TURN; }   // 以城門中心轉：門洞朝走過來的方向、微微朝鏡頭
       g.updateMatrixWorld(true); solidObj('門樓', g);
       P.door = { g, leaf, leaves, glowIn, base, dh };
     }
@@ -579,9 +585,57 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
       g.updateMatrixWorld(true); solidObj('開關', g);
       P.lever = { g, arm, bulb, bulbOn, bulbOff, halo };
     }
-    if (L.check && L.check !== L.spawn && L.def.allRespawn) { const lt = new THREE.Group(); lt.position.set(L.check.x + 0.5, -L.check.y - 1, -0.6); root.add(lt);   // 存檔點：鐵製路燈（跟 2D 一樣只有全員重來的關卡才有）
-      box(0.24, 0.16, 0.24, M('#3e3328'), 0, 0.08, 0, lt); box(0.07, 1.8, 0.07, M('#3e3328'), 0, 0.98, 0, lt); const gl = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.12, 0.34, 6), new THREE.MeshBasicMaterial({ color: '#ffd27a' })); gl.position.y = 2.05; lt.add(gl); const cp = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.2, 6), M('#3e3328')); cp.position.y = 2.32; lt.add(cp);
-      addGlow(lt, 0, 2.05, 0.05, 2.2, 0.65); lt.updateMatrixWorld(true); solidObj('存檔路燈', lt); }
+    P.checks = [];
+    if (L.def.allRespawn) for (const ck of L.checks) { const lt = new THREE.Group(); lt.position.set(ck.x + 0.5, -ck.y - 1, -0.6); root.add(lt);   // 存檔點：鐵製路燈；拿燈的人走過去才亮（12/25：一關可以有好幾盞）
+      box(0.24, 0.16, 0.24, M('#3e3328'), 0, 0.08, 0, lt); box(0.07, 1.8, 0.07, M('#3e3328'), 0, 0.98, 0, lt); const onM = new THREE.MeshBasicMaterial({ color: '#ffd27a' }), offM = M('#7d7466'); const gl = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.12, 0.34, 6), offM); gl.position.y = 2.05; lt.add(gl); const cp = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.2, 6), M('#3e3328')); cp.position.y = 2.32; lt.add(cp);
+      const halo = addGlow(lt, 0, 2.05, 0.05, 2.2, 0.65); halo.visible = false; lt.updateMatrixWorld(true); solidObj('存檔路燈', lt); P.checks.push({ ck, gl, onM, offM, halo }); }
+    // 壓板：彩色石板（顏色跟門上的圓牌一樣），沒人踩時凸起來，踩下去沉下去、亮起來
+    const PCOL = { x: '#e8453c', y: '#3a7fb8', z: '#3aa76d', w: '#9a5ec0', v: '#c98a3a' };
+    P.plates = [...L.plates.map((z) => ({ z, k: z.k })), ...L.ladderPlate.map((z) => ({ z, k: 'v' }))].map(({ z, k }) => {
+      const g = new THREE.Group(); g.position.set(z.x + 0.5, -z.y - 1, -0.05); root.add(g);
+      box(0.96, 0.05, 0.86, M('#5a4a3c'), 0, 0.025, 0, g, false);
+      const mat = new THREE.MeshLambertMaterial({ color: PCOL[k], emissive: new THREE.Color(PCOL[k]), emissiveIntensity: 0.15 });
+      const slab = box(0.84, 1, 0.76, mat, 0, 0.5, 0, g, false); slab.scale.y = 0.2; slab.position.y = 0.05 + 0.1;
+      const halo = addGlow(g, 0, 0.25, 0.3, 1.5, 0.55); halo.material = halo.material.clone(); halo.material.color = new THREE.Color(PCOL[k]); halo.visible = false;
+      return { z, k, slab, mat, halo };
+    });
+    // 壓板門：石柱＋木門（鐵條、跟壓板同色的圓牌），打開時沉進地裡
+    P.pgates = [];
+    { const groups = {}; for (const q of L.pgates) (groups[q.c + ':' + q.k] ||= { c: q.c, k: q.k, rs: [] }).rs.push(q.r);
+      for (const gr of Object.values(groups)) {
+        const r0 = Math.min(...gr.rs), r1 = Math.max(...gr.rs), hh = r1 - r0 + 1, base = -r1 - 1, c = gr.c, dep = Z_FRONT - Z_BACK;
+        // 12/31 Steven：「門面向位置不對門的寬度也不夠」→ 壓板門改成橫跨整條街：前後兩根石柱，木門板跟大家走的方向垂直、寬度是整條街；圓牌掛在前面那根石柱上，從鏡頭看得到
+        const posts = new THREE.Group(); root.add(posts); const sm = new THREE.MeshLambertMaterial({ map: stoneTex, color: '#e8d8bc' }), ph = hh + 0.22, zA = Z_FRONT - 0.12, zZ = Z_BACK + 0.12;
+        for (const zz of [zA, zZ]) { box(0.32, ph, 0.24, sm, c + 0.5, base + ph / 2, zz, posts); box(0.4, 0.1, 0.32, M('#d8c39a'), c + 0.5, base + ph + 0.05, zz, posts); }
+        const g = new THREE.Group(); root.add(g);
+        const wt = woodTex.clone(); wt.repeat.set(1.4, hh / 2); wt.needsUpdate = true; const wdm = new THREE.MeshLambertMaterial({ map: wt, color: '#9a6a3e' });
+        const z0 = zZ + 0.12, z1 = zA - 0.12, zl = z1 - z0, zm = (z0 + z1) / 2;
+        for (const [za, zb] of [[z0, zm - 0.01], [zm + 0.01, z1]]) box(0.14, hh - 0.04, zb - za, wdm, c + 0.5, base + (hh - 0.04) / 2, (za + zb) / 2, g);   // 兩扇門板，中間一條縫
+        for (const sx of [-0.08, 0.08]) for (let yy = 0.3; yy < hh - 0.1; yy += 0.9) box(0.02, 0.07, zl - 0.1, M('#3a3330'), c + 0.5 + sx, base + yy, zm, g, false);   // 鐵條（兩面都有）
+        const need = (L.gateNeed && L.gateNeed[gr.k]) || gr.k.toLowerCase(), cols = [...need].map((k) => PCOL[k] || '#c98a3a'), my = Math.min(base + hh - 0.35, hh >= 4 ? base + 1.5 : base + hh / 2);
+        const disc = (cx, yy, zz, rot, col) => { const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.04, 20), M('#fff8ea')); const dot = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.05, 20), new THREE.MeshBasicMaterial({ color: col }));
+          for (const m of [rim, dot]) { if (rot === 'z') m.rotation.x = Math.PI / 2; else m.rotation.z = Math.PI / 2; g.add(m); } rim.position.set(cx, yy, zz); dot.position.set(cx + (rot === 'x' ? -0.006 : 0), yy, zz + (rot === 'z' ? 0.006 : 0)); };
+        cols.forEach((col, i) => { const yy = my + (i - (cols.length - 1) / 2) * 0.45;
+          disc(c + 0.5, yy, zA + 0.14, 'z', col);   // 前面石柱上：鏡頭看得到
+          for (const sx of [-1, 1]) disc(c + 0.5 + sx * 0.09, yy, zm, 'x', col); });   // 門板兩面：走過來的人看得到
+        posts.updateMatrixWorld(true); P.pgates.push({ k: gr.k, g, hh, y: 0 });
+      } }
+    // 同心印：一朵蓮花（花瓣、蓮葉、花心），慢慢轉；拿到就不見
+    if (L.lotus) { const g = new THREE.Group(); g.position.set(L.lotus.x + 0.5, -L.lotus.y - 0.75, 0); root.add(g);
+      const leaf = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.03, 18), M('#4f9a5a')); g.add(leaf);
+      for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2, pe = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), M(i % 2 ? '#f2a2bf' : '#f7b8cf')); pe.scale.set(0.8, 1.7, 0.55); pe.position.set(Math.cos(a) * 0.14, 0.17, Math.sin(a) * 0.14); pe.rotation.set(Math.sin(a) * 0.55, 0, -Math.cos(a) * 0.55); g.add(pe); }
+      const core = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), new THREE.MeshBasicMaterial({ color: '#ffd36a' })); core.position.y = 0.2; g.add(core);
+      const halo = addGlow(g, 0, 0.2, 0.2, 1.4, 0.6); halo.material = halo.material.clone(); halo.material.color = new THREE.Color('#ffc6dc');
+      P.lotus = { g }; }
+    // 水溝：一般關卡的水溝裡也有水（溝壁、水面、前面看得到的水體）
+    if (!L.boat) { const runs = []; for (let c = 0; c < L.W; c++) if (!at(c, 12)) { const r = runs[runs.length - 1]; if (r && r[1] === c - 1) r[1] = c; else runs.push([c, c]); }
+      for (const [a, b] of runs) { const w = b - a + 1, dep = Z_FRONT - Z_BACK, mx = a + w / 2;
+        box(w, 0.7, 0.06, new THREE.MeshLambertMaterial({ map: stoneTex, color: '#a8957a' }), mx, -12.35, Z_BACK + 0.03, root, false);   // 後面的溝壁（石牆，比路面暗一點）
+        const wt = rippleTex.clone(); wt.repeat.set(w / 3, dep / 3); wt.needsUpdate = true; waterTexs.push(wt);
+        const wm = new THREE.MeshPhongMaterial({ map: wt, color: waterNear(), specular: '#fff4d8', shininess: 28, emissive: new THREE.Color(waterNear()), emissiveIntensity: 0.25 });
+        box(w, 1.38, dep - 0.03, wm, mx, -12.62 - 0.69, (Z_FRONT - 0.03 + Z_BACK) / 2, root, false);   // 12/31：水只到溝底（下面是石牆），前面退一點，不跟石牆疊在同一面
+      } }
+
     if (L.ladder.length) {   // 繩梯：還沒放下時收在牆頂的木箱裡、地上淡淡虛線框；放下來變成木箱台階（跟 2D 一樣）
       const g = new THREE.Group(); root.add(g); P.ladder = { g, crates: [], ghosts: [] };
       const xs = L.ladder.map((q) => q.c), cx = Math.max(...xs), cw = cx + 1; let topR = 1; while (topR < L.H && !at(cw, topR)) topR++;
@@ -592,12 +646,39 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
         const e = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(0.9, 0.9, 0.05)), gm); e.position.set(q.c + 0.5, -q.r - 0.5, Z_FRONT + 0.02); g.add(e); P.ladder.ghosts.push(e); }
     }
     P.boulders = L.boulders.map((b, i) => {   // 大石頭：不規則的圓石＋頂上一片青苔，推的時候會滾
+      if (b.box) {   // 12/31 木箱：木板箱、四邊框、正面一條斜撐；推的時候不滾
+        const gg = new THREE.Group(); root.add(gg); const wt = woodTex.clone(); wt.repeat.set(1, 1); wt.needsUpdate = true;
+        box(0.94, 0.94, 0.94, new THREE.MeshLambertMaterial({ map: wt, color: '#d4a06a' }), 0, 0, 0, gg); const fm = M('#7a4a26');
+        for (const sz of [0.475, -0.475]) { for (const sy of [-0.43, 0.43]) box(0.98, 0.12, 0.04, fm, 0, sy, sz, gg, false); for (const sx of [-0.43, 0.43]) box(0.12, 0.98, 0.04, fm, sx, 0, sz, gg, false); }
+        const dg = box(1.08, 0.1, 0.04, fm, 0, 0, 0.48, gg, false); dg.rotation.z = 0.78;
+        for (const sx of [-0.475, 0.475]) for (const sy of [-0.43, 0.43]) box(0.04, 0.12, 0.98, fm, sx, sy, 0, gg, false);
+        blob(gg, 0, -0.5 + 0.012, 0, 1.25, 0.4); const xr = L.panR.length ? Math.max(...L.panR.map((z) => z.x)) + 1 : b.x + 6; solid('木箱', b.x - 0.1, xr + 0.1, -b.y - b.h, -b.y, -0.5, 0.5); return { gg, rock: null };
+      }
       const gg = new THREE.Group(); root.add(gg); const geo = new THREE.IcosahedronGeometry(1, 3), p = geo.attributes.position, R4 = S.rng(91 + i);
-      const ph = [R4() * 6, R4() * 6, R4() * 6]; for (let k = 0; k < p.count; k++) { const x = p.getX(k), y = p.getY(k), z = p.getZ(k), n = 1 + 0.09 * Math.sin(x * 3 + ph[0]) * Math.sin(y * 2.6 + ph[1]) + 0.05 * Math.sin(z * 5 + ph[2]); p.setXYZ(k, x * n, y * n, z * n); } geo.computeVertexNormals();
-      const rock = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: rockTex, color: '#d8d0c4' })); rock.scale.set(b.w * 0.5, b.h * 0.49, 0.95); rock.castShadow = true; rock.receiveShadow = true; gg.add(rock);
+      const ph = [R4() * 6, R4() * 6, R4() * 6]; for (let k = 0; k < p.count; k++) { const x = p.getX(k), y = p.getY(k), z = p.getZ(k), q = Math.pow(x ** 4 + y ** 4 + z ** 4, -0.25), n = q * (0.93 + 0.035 * Math.sin(x * 3 + ph[0]) * Math.sin(y * 2.6 + ph[1]) + 0.025 * Math.sin(z * 5 + ph[2])); p.setXYZ(k, x * n, y * n, z * n); } geo.computeVertexNormals();   // 12/31：方一點的圓石（頂面平，掉進水溝當橋時人站在上面不會浮在半空），凹凸只往裡縮，不會凸出它占的格子
+      const rock = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: rockTex, color: '#d8d0c4' })); rock.scale.set(b.w * 0.5, b.h * 0.5, 0.74); rock.position.z = -0.1; /* 前緣在台階前緣後面，不會穿出石牆 */ rock.castShadow = true; rock.receiveShadow = true; gg.add(rock);
       const moss = new THREE.Mesh(leafBlob(0.5, 33 + i), M('#7fae5e')); moss.scale.set(b.w * 0.55, 0.22, 0.9); moss.position.y = b.h * 0.42; rock.add(moss); moss.scale.divide(rock.scale);
       blob(gg, 0, -b.h / 2 + 0.012, 0, b.w * 1.3, 0.45); solid('巨石', b.x - 0.2, b.x + b.w + 8, -b.y - b.h, -b.y + 0.1, -0.98, 0.98); return { gg, rock };   // 巨石會往右滾：整條路線都算
     });
+    // 12/31 暗夜木板橋：每塊木板一個材質，燈照得到才看得清楚
+    P.planks = L.planks.map((k) => { const g = new THREE.Group(); g.position.set(k.c + 0.5, -k.r, 0); root.add(g); const mat = new THREE.MeshLambertMaterial({ map: woodTex, color: '#c99a62', transparent: true, opacity: 1 });
+      box(1.0, 0.16, 1.6, mat, 0, -0.08, -0.25, g, false); const rm = new THREE.MeshLambertMaterial({ color: '#6a4426', transparent: true, opacity: 1 }); for (const z of [0.5, -1.0]) box(1.02, 0.05, 0.06, rm, 0, -0.19, z, g, false);
+      return { k, key: k.c * 1000 + k.r, g, mats: [mat, rm], a: 1 }; });
+    // 12/31 吊台：木板台、四條繩子拉到上面的橫梁和滑輪
+    P.lifts = L.lifts.map((f) => { const g = new THREE.Group(); root.add(g); const wt = woodTex.clone(); wt.repeat.set(f.w / 1.2, 1); wt.needsUpdate = true;
+      box(f.w - 0.04, 0.4, 1.5, new THREE.MeshLambertMaterial({ map: wt, color: '#d9a86c' }), f.w / 2, -0.2, -0.05, g); const fm = M('#6e4424'); box(f.w + 0.04, 0.08, 0.08, fm, f.w / 2, -0.36, 0.72, g, false); box(f.w + 0.04, 0.08, 0.08, fm, f.w / 2, -0.04, 0.72, g, false);
+      const topY = -f.y1 + 1.6, zr = -0.75, beam = new THREE.Group(); root.add(beam); box(f.w + 0.6, 0.22, 0.22, M('#7a4a24'), f.x + f.w / 2, topY, zr, beam); for (const sx of [0.25, f.w - 0.25]) { const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.12, 14), M('#8a8f98')); wh.rotation.x = Math.PI / 2; wh.position.set(f.x + sx, topY - 0.28, zr + 0.16); beam.add(wh); }
+      for (const sx of [-0.3, f.w + 0.3]) box(0.12, 12 + topY, 0.12, M('#8a5a32'), f.x + sx, (topY - 12) / 2, zr, beam);
+      solid('吊台', f.x - 0.4, f.x + f.w + 0.4, -12, topY + 0.2, zr - 0.2, 0.75);
+      const ropeM = M('#d8c39a'), ropes = [0.25, f.w - 0.25].map((sx) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1, 5), ropeM); m.userData.sx = sx; root.add(m); return m; });
+      return { f, g, ropes, topY, zr }; });
+    // 12/31 火盆：銅盆、三隻腳、火焰
+    P.fires = L.fires.map((F) => { const g = new THREE.Group(); g.position.set(F.x + 0.5, -F.y - 1, -0.55); root.add(g); const bz = new THREE.MeshPhongMaterial({ color: '#b8742e', specular: '#ffd090', shininess: 30 });
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.26, 0.3, 14, 1, true), bz); bowl.position.y = 0.85; g.add(bowl); const rim = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.04, 6, 18), bz); rim.rotation.x = Math.PI / 2; rim.position.y = 1.0; g.add(rim);
+      for (let k = 0; k < 3; k++) { const a = k * 2.1, l = box(0.05, 0.8, 0.05, bz, Math.cos(a) * 0.22, 0.4, Math.sin(a) * 0.22, g, false); l.rotation.z = Math.cos(a) * 0.25; l.rotation.x = -Math.sin(a) * 0.25; }
+      const fl = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.6, 10), new THREE.MeshBasicMaterial({ color: '#ffb23a' })); fl.position.y = 1.25; g.add(fl); const fl2 = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.38, 8), new THREE.MeshBasicMaterial({ color: '#fff0a0' })); fl2.position.y = 1.18; g.add(fl2);
+      addGlow(g, 0, 1.2, 0.1, 2.6, 0.7); const pl = new THREE.PointLight('#ffb05a', low ? 0 : 2.2, 6, 2); pl.position.y = 1.3; g.add(pl);
+      g.updateMatrixWorld(true); solidObj('火盆', g); return { g, fl, fl2 }; });
     if (L.boat) {   // 同心船：船身木板、甲板、船緣、船頭桅杆和紅旗（到岸前擋著）、船尾欄杆（開船才升起）、船名牌
       const B = L.boat, g = new THREE.Group(); root.add(g);
       const hullS = new THREE.Shape(); hullS.moveTo(0.35, -0.72); hullS.lineTo(B.w - 0.35, -0.72); hullS.quadraticCurveTo(B.w + 0.15, -0.6, B.w + 0.28, 0); hullS.lineTo(-0.28, 0); hullS.quadraticCurveTo(-0.15, -0.6, 0.35, -0.72);
@@ -611,6 +692,17 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
       const flag = new THREE.Mesh(fgeo, new THREE.MeshLambertMaterial({ map: flagTex(), side: THREE.DoubleSide })); flag.position.set(B.w - 0.1 - 0.37, 1.5, 0.01);   // 不翻面：從前面看「心」字是正的
         mast.add(flag);
       const stern = new THREE.Group(); g.add(stern); box(0.1, 0.9, 0.1, M('#7a4a24'), 0.05, 0.45, 0, stern); box(0.5, 0.06, 0.06, M('#7a4a24'), 0.2, 0.75, 0, stern);
+      P.hz = L.hazards.map((z, i) => {   // 12/31 浮木、低橋
+        const g = new THREE.Group(); root.add(g);
+        if (z.k === 'log') { const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.3, 1.9, 12), new THREE.MeshLambertMaterial({ map: woodTex, color: '#8a6040' })); lg.rotation.x = Math.PI / 2; g.add(lg); for (const sz of [-0.95, 0.95]) { const end = new THREE.Mesh(new THREE.CircleGeometry(0.28, 12), M('#d8b07a')); end.position.z = sz; end.rotation.y = sz > 0 ? 0 : Math.PI; g.add(end); }
+          g.position.set(z.x + 0.32, WATER_Y + 0.12, 0); }
+        else {   // 低橋：橫過運河的木頭便橋（從前面看是一條橋面、兩邊欄杆，船從底下鑽過去）
+          const yb = -B.y + 1.25, x0 = z.x + 0.6, z0 = -3.6, z1 = 2.6, zl = z1 - z0, zc = (z0 + z1) / 2, wt = woodTex.clone(); wt.repeat.set(1, zl / 1.2); wt.needsUpdate = true;
+          box(1.3, 0.2, zl, new THREE.MeshLambertMaterial({ map: wt, color: '#c08a52' }), x0, yb + 0.1, zc, g); const rm = M('#7a4a26');
+          for (const sx of [-0.6, 0.6]) { box(0.07, 0.07, zl, rm, x0 + sx, yb + 0.62, zc, g, false); for (let zz = z0 + 0.3; zz <= z1 - 0.2; zz += 0.9) box(0.07, 0.42, 0.07, rm, x0 + sx, yb + 0.41, zz, g, false); }
+          for (const zz of [z0 + 0.4, z1 - 0.4]) for (const sx of [-0.45, 0.45]) box(0.16, yb - WATER_Y + 0.3, 0.16, M('#5e3a22'), x0 + sx, (yb + WATER_Y) / 2 - 0.15, zz, g);   // 木樁（在船走的那條水道外面）
+        }
+        return { z, g, k: z.k, t0: null }; });
       P.boat = { g, mast, flag, stern }; solid('同心船', B.x0 - 0.4, B.x1 + B.w + 0.4, WATER_Y - 0.8, -B.y + 3.2, -0.85, 0.85);
       // 水：運河水面（會起伏、有反光）＋前面看得到的水體；有船的關卡後面接到港口和海
       const c0 = canal.c0, c1 = canal.c1 + 1, ww = c1 - c0;
@@ -738,10 +830,17 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
     const lamp = G.lamp; if (lamp && !lamp.gone && lamp.holder == null) { lo = Math.min(lo, lamp.x); hi = Math.max(hi, lamp.x + 1); }
     const goal = L.lever && !L.lever.on && !G.ladderOn ? L.lever.x + 1.5 : !G.doorOpen && L.doorX >= 0 ? L.doorX + 1.5 : null;
     if (goal != null && goal - hi < 5 && goal > lo - 5) { hi = Math.max(hi, goal); lo = Math.min(lo, goal - 1); }
-    const asp = W / H, wantH = Math.max(NEAR_H, Math.min(FAR_H, Math.max((hi - lo + 4) / asp, yhi - ylo + 3.4)));
+    const GO = view() || {}, K0 = GO.keys;
+    if (K0) {   // 12/31 協調者：手機橫拿時右手按鍵會蓋住壓板門、天秤門、推的石頭：附近的機關也一起框進按鍵左邊
+      const ahead = (x0, x1) => x1 > lo - 1.5 && x0 < hi + 4.5;
+      for (const q of L.pgates) if (!(G.pg && G.pg[q.k]) && ahead(q.c, q.c + 1)) hi = Math.max(hi, q.c + 1.3);
+      if (!G.gateOpen && L.gate.length && ahead(L.gate[0].c, L.gate[0].c + 1)) hi = Math.max(hi, L.gate[0].c + 1.3);
+      if (L.doorX >= 0 && ahead(L.doorX, L.doorX + 1)) hi = Math.max(hi, L.doorX + 1.6);   // 門開了也算（大家要走進去）
+      for (const b of L.boulders) if (b.x + b.w > hi - 0.5 && ahead(b.x, b.x + b.w)) hi = Math.max(hi, b.x + b.w + 0.3); }   /* 只框前面（右邊）的石頭和木箱：身後的不用讓按鍵，框進來只會把鏡頭拉遠 */
+    const asp = W / H, avail = K0 ? Math.max(0.45, (K0.l - (GO.safeL || 0)) / W - 0.04) : 1, base = Math.max(NEAR_H, Math.min(FAR_H, Math.max((hi - lo + 4) / asp, yhi - ylo + 3.4))), wantH = K0 ? Math.min(FAR_H, Math.max(base, Math.min(base * 1.2, (hi - lo + 2.4) / (asp * avail * (GO.zoom || 1))))) : base;   // 有按鍵時：要框的東西放得進按鍵左邊那一段，不夠就拉遠一點
     const avg = ps.reduce((a, p) => a + p.x + (p.w || 0) / 2, 0) / ps.length;
     // 手機橫拿自己玩（12/24）：鏡頭稍微拉遠、把人偶抬到按鍵上方（lift），兩側瀏海和動態島那段不算畫面（safeL、safeR）
-    const GO = view() || {}, wantH2 = wantH * (GO.zoom || 1);
+    const wantH2 = wantH * (GO.zoom || 1);
     let cx = (hi - lo) <= wantH2 * asp - 1 ? (lo + hi) / 2 : avg;
     const holder = lamp && lamp.holder != null ? G.players.find((q) => q.id === lamp.holder) : null;
     if (holder) { const hx = holder.x + holder.w / 2, vw = wantH * asp; cx = Math.max(hx - vw / 2 + 1.2, Math.min(hx + vw / 2 - 1.2, cx)); }
@@ -754,7 +853,7 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
     const cy = -((ylo + yhi) / 2 - 0.6) - (GO.lift || 0) * wantH2;
     if (!cam.set) { cam = { x: cx, y: cy, h: wantH2, set: true }; }
     if (locked) Object.assign(cam, locked); else { cam.x += (cx - cam.x) * 0.08; cam.y += (cy - cam.y) * 0.08; cam.h += (wantH2 - cam.h) * 0.05; }
-    const vw = cam.h * asp; if (!locked) { const sl = GO.safeL ? (GO.safeL + 70) / W * vw : 0, sr = GO.safeR ? (GO.safeR + 70) / W * vw : 0; cam.x = Math.max(vw / 2 - 0.5 - sl, Math.min(L.W - vw / 2 + 0.5 + sr, cam.x)); cam.y = Math.max(-L.H + cam.h / 2 - (GO.lift || 0) * cam.h, Math.min(-cam.h / 2 + 0.2, cam.y)); }
+    const vw = cam.h * asp; if (!locked) { const sl = GO.safeL ? (GO.safeL + 70) / W * vw : 0, sr = (GO.safeR ? (GO.safeR + 70) / W * vw : 0) + (GO.keys ? (W - GO.keys.l) / W * vw : 0);   /* 有按鍵時鏡頭可以往右多走一段，終點的門才讓得出按鍵 */ cam.x = Math.max(vw / 2 - 0.5 - sl, Math.min(L.W - vw / 2 + 0.5 + sr, cam.x)); cam.y = Math.max(-L.H + cam.h / 2 - (GO.lift || 0) * cam.h, Math.min(-cam.h / 2 + 0.2, cam.y)); }
     const fov = camera.fov * Math.PI / 180, d = cam.h / 2 / Math.tan(fov / 2);
     camera.position.set(cam.x, cam.y + Math.sin(PITCH) * d + 0.4, Math.cos(PITCH) * d);
     camera.lookAt(cam.x, cam.y + 0.4, 0); camera.updateMatrixWorld();
@@ -774,9 +873,18 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
     // 機關狀態
     if (P.door) { P.door.leaf.visible = !G.doorOpen; P.door.glowIn.visible = !!G.doorOpen; swing(P.door); }
     if (P.lever) { const on = L.lever.on; P.lever.arm.rotation.z = on ? -0.7 : 0.7; P.lever.bulb.material = on ? P.lever.bulbOn : P.lever.bulbOff; P.lever.halo.visible = on; }
+    for (const c of P.checks || []) { c.gl.material = c.ck.lit ? c.onM : c.offM; c.halo.visible = !!c.ck.lit; }
+    for (const pl of P.plates || []) { const on = pl.k === 'v' ? G.ladderOn : pl.z.on, h = on ? 0.06 : 0.2; pl.slab.scale.y += (h - pl.slab.scale.y) * 0.3; pl.slab.position.y = 0.05 + pl.slab.scale.y / 2; pl.mat.emissiveIntensity = on ? 0.6 : 0.15 + 0.08 * Math.sin(t * 3); pl.halo.visible = on; }
+    for (const pg of P.pgates || []) { const tgt = G.pg && G.pg[pg.k] ? -(pg.hh + 0.1) : 0; pg.y += (tgt - pg.y) * 0.15; pg.g.position.y = pg.y; pg.g.visible = pg.y > -0.35; }   // 門板一沉下去就整個收起來（門板上的圓牌不會透出地面）
+    if (P.lotus) { P.lotus.g.visible = !L.lotus.got; P.lotus.g.rotation.y = t * 0.6; P.lotus.g.position.y = -L.lotus.y - 0.75 + Math.sin(t * 2.2) * 0.05; }
     if (P.ladder) { const on = G.ladderOn; P.ladder.crates.forEach((m) => (m.visible = on)); P.ladder.ghosts.forEach((m) => (m.visible = !on)); P.ladder.roll.visible = !on; }
-    P.boulders.forEach((o, i) => { const b = L.boulders[i]; o.gg.position.set(b.x + b.w / 2, -b.y - b.h / 2, 0); o.rock.rotation.z = -(b.x - (b.x0 ?? b.x)) / (b.w * 0.5) - b.x * 0.0; o.rock.rotation.z = -b.x / (b.w * 0.5); });
+    P.boulders.forEach((o, i) => { const b = L.boulders[i]; o.gg.position.set(b.x + b.w / 2, -b.y - b.h / 2, 0); if (o.rock) o.rock.rotation.z = -0.07 * Math.sin((b.x - b.x0) * Math.PI); });   // 12/31：推的時候前後晃，不整顆滾（滾的時候角會穿進地面和水溝壁）
+    for (const pk of P.planks || []) { const on = L.plankOn && L.plankOn.has(pk.key), tg = on ? 1 : 0.06; pk.a += (tg - pk.a) * 0.2; pk.mats.forEach((m) => { m.opacity = pk.a; m.depthWrite = pk.a > 0.5; }); pk.g.visible = pk.a > 0.02; }
+    for (const lf of P.lifts || []) { const f = lf.f; lf.g.position.set(f.x, -f.y, 0); for (const rp of lf.ropes) { const y0 = -f.y - 0.05, len = lf.topY - 0.3 - y0; rp.scale.y = Math.max(0.01, len); rp.position.set(f.x + rp.userData.sx, y0 + len / 2, lf.zr + 0.16); } }
+    for (const fr of P.fires || []) { const k = 1 + Math.sin(t * 13) * 0.08 + Math.sin(t * 7.3) * 0.06; fr.fl.scale.set(1, k, 1); fr.fl2.scale.set(1, 2 - k, 1); }
+    for (const h of P.hz || []) { if (h.k !== 'log') continue; const z = h.z; if (z.t >= 0 || z.done) { if (h.t0 == null) h.t0 = t; const e = Math.min(1, (t - h.t0) / 0.8); h.g.position.set(z.x + 0.32 + e * 0.6, WATER_Y + 0.12 - e * 0.1, e * 2.6); h.g.rotation.y = e * 0.5; } else { h.t0 = null; h.g.position.set(z.x + 0.32, WATER_Y + 0.12 + Math.sin(t * 2 + z.x) * 0.03, 0); h.g.rotation.y = 0; } }
     if (P.boat) { const B = L.boat; P.boat.g.position.set(B.x, -B.y, 0); P.boat.mast.visible = B.x < B.x1; P.boat.stern.visible = (B.moving || B.pauseT > 0) && B.x < B.x1;
+      { const bow = B.x + B.w, nb = (P.hz || []).some((h) => h.k === 'bridge' && !h.z.done && bow > h.z.x - 2.2 && B.x < h.z.x + 1.4), k0 = P.boat.mast.scale.y, k = k0 + ((nb ? 0.52 : 1) - k0) * 0.15; P.boat.mast.scale.y = k; P.boat.flag.scale.y = 1 / k; }   // 12/31 快到低橋：船頭旗桿收短（旗子不會穿過橋）
       const fp = P.boat.flag.geometry.attributes.position; for (let i = 0; i < fp.count; i++) { const x = fp.getX(i); fp.setZ(i, Math.sin(t * 6 + x * 5) * 0.06 * (0.35 - x)); } fp.needsUpdate = true; }
     if (P.water) { const pa = P.water.surf.geometry.attributes.position, b0 = P.water.base; for (let i = 0; i < pa.count; i++) pa.setY(i, b0[i * 3 + 1] + Math.sin(t * 2 + b0[i * 3] * 1.3) * 0.025 + Math.sin(t * 1.3 + b0[i * 3 + 2] * 0.9) * 0.015); pa.needsUpdate = true; }
     for (const wt of waterTexs) { wt.offset.x = (t * 0.012) % 1; wt.offset.y = (t * 0.03) % 1; }   // 波紋慢慢往前漂
@@ -806,8 +914,28 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
     ov.clearRect(0, 0, W, H);
     const SG = view() || {}, sL = SG.safeL || 0, sR = SG.safeR || 0;   // 手機橫拿：兩側瀏海、動態島那段不放提示
     const fs = Math.max(13, H / 8 * 0.34), u = H / cam.h;   // u：一格約幾像素
+    if (L.def.dark && !G.doorOpen) {   // 12/31 暗夜：整個畫面暗下來，只有心燈（第十一關：點亮的人、火盆、點亮的路燈）照得到的地方看得見
+      const src = []; const lp = G.lamp, dl = (id) => built.dolls.get(id);
+      if (L.def.ownLamps) { for (const p of G.players) if (p.lit && !p.inDoor) { const d = dl(p.id); src.push([d ? d.position.x : p.x + p.w / 2, (d ? d.position.y : -(p.y + p.h)) + 0.6, 1]); } for (const F of L.fires) src.push([F.x + 0.5, -F.y - 0.2, 1.1]); for (const c of L.checks) if (c.lit) src.push([c.x + 0.5, -c.y - 0.2, 0.8]); }
+      else if (lp && !lp.gone) { const pp = built.props.lamp.position; src.push([pp.x, pp.y + 0.3, 1]); }
+      ov.save(); ov.fillStyle = 'rgba(12,14,34,0.86)'; ov.fillRect(0, 0, W, H); ov.globalCompositeOperation = 'destination-out';
+      for (const [x, y, k] of src) { const [sx, sy] = toScreen(x, y, 0), r = L.def.dark * u * k * (1 + Math.sin(t * 9 + x) * 0.015), gr = ov.createRadialGradient(sx, sy, r * 0.25, sx, sy, r); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.7, 'rgba(0,0,0,0.85)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); ov.fillStyle = gr; ov.beginPath(); ov.arc(sx, sy, r, 0, 7); ov.fill(); }
+      ov.globalCompositeOperation = 'source-over';   // 1/1：燈照到的地方（地面、房子、人）染上暖暖的燈光
+      for (const [x, y, k] of src) { const [sx, sy] = toScreen(x, y, 0), r = L.def.dark * u * k * 0.95, gr = ov.createRadialGradient(sx, sy, 0, sx, sy, r); gr.addColorStop(0, 'rgba(255,184,96,0.26)'); gr.addColorStop(0.55, 'rgba(255,160,80,0.14)'); gr.addColorStop(1, 'rgba(255,150,70,0)'); ov.fillStyle = gr; ov.beginPath(); ov.arc(sx, sy, r, 0, 7); ov.fill(); }
+      ov.restore(); }
+    if (L.def.wind && G.gust) {   // 12/31 風口：風來的時候一條條風線從右邊吹過來；要來之前先說
+      const Wd = L.def.wind, [x0] = toScreen(Wd.x0, -6, 0), [x1] = toScreen(Wd.x1, -6, 0), on = G.gust.on, n = on ? 46 : G.gust.warn ? 12 : 0;
+      ov.save(); ov.lineCap = 'round'; for (let i = 0; i < n; i++) { const yy = H * (0.18 + ((i * 0.618) % 1) * 0.66), sp = on ? 1.6 : 0.6, len = (on ? 0.16 : 0.08) * W, xx = W + len - ((t * sp * W * 0.9 + i * 97.3) % (W + len * 2)); if (xx + len < x0 || xx > x1) continue; ov.strokeStyle = `rgba(255,255,255,${on ? 0.55 : 0.3})`; ov.lineWidth = on ? 3 : 2; ov.beginPath(); ov.moveTo(xx, yy); ov.quadraticCurveTo(xx + len * 0.5, yy - fs * 0.3, xx + len, yy); ov.stroke(); }
+      ov.restore(); }
     const font = (w, s) => { ov.font = `${w} ${s}px sans-serif`; };
-    const pill = (x, y, txt, bg, fg, s = fs) => { font(800, s); const w = ov.measureText(txt).width + s * 0.9, h = s * 1.45; ov.fillStyle = bg; rr(ov, x - w / 2, y - h, w, h, h / 2); ov.fill(); ov.fillStyle = fg; ov.textAlign = 'center'; ov.textBaseline = 'middle'; ov.fillText(txt, x, y - h / 2 + 1); return w; };
+    const stopY = (x0, x1) => { let y = Infinity; const S = SG.stick, K = SG.keys; if (S && x1 > S.l && x0 < S.r) y = Math.min(y, S.t); if (K && x1 > K.l - 6) y = Math.min(y, K.t - 6); return y; };   /* 12/31 協調者：手機橫拿時說明字不被左手搖桿、右手按鍵蓋住：碰到就往上移到它們上面 */
+    const pill = (x, y, txt, bg, fg, s = fs) => { font(800, s); const w = ov.measureText(txt).width + s * 0.9, h = s * 1.45; y = Math.min(y, stopY(x - w / 2, x + w / 2) - 4); ov.fillStyle = bg; rr(ov, x - w / 2, y - h, w, h, h / 2); ov.fill(); ov.fillStyle = fg; ov.textAlign = 'center'; ov.textBaseline = 'middle'; ov.fillText(txt, x, y - h / 2 + 1); return w; };
+    // 12/31 第十一關：點亮的人手上一支小火把（畫在名字牌底下）；門前說還有幾個人沒點亮
+    if (L.def.ownLamps) { for (const p of G.players) { if (!p.lit || p.inDoor) continue; const d = built.dolls.get(p.id), [x, y] = toScreen((d ? d.position.x : p.x + p.w / 2) + (p.face || 1) * 0.42, (d ? d.position.y : -(p.y + p.h)) + 0.62, 0.3), r = u * 0.19, k = 1 + Math.sin(t * 14 + p.id) * 0.1;
+        ov.strokeStyle = '#7a4a26'; ov.lineWidth = Math.max(2, r * 0.45); ov.beginPath(); ov.moveTo(x, y + r * 0.4); ov.lineTo(x - (p.face || 1) * r * 0.5, y + r * 3.2); ov.stroke(); ov.fillStyle = '#ff9a2a'; ov.beginPath(); ov.moveTo(x, y - r * 2.4 * k); ov.quadraticCurveTo(x + r * 1.3, y - r * 0.6, x, y + r * 0.5); ov.quadraticCurveTo(x - r * 1.3, y - r * 0.6, x, y - r * 2.4 * k); ov.fill(); ov.fillStyle = '#fff2a8'; ov.beginPath(); ov.ellipse(x, y - r * 0.3, r * 0.4, r * 0.8, 0, 0, 7); ov.fill(); }
+      const lit = G.players.filter((p) => p.lit).length, n = G.players.length; if (!G.doorOpen && L.doorX >= 0 && n) { const r0 = Math.max(...L.doorRows), [x, y] = toScreen(L.doorX + 0.5, -r0 - 1 + 2.9, Z_FRONT); if (x > fs * 4 && x < W - fs * 4) pill(x, Math.max(fs * 2.6, y), lit >= n ? '大家都點亮了：碰門' : `${lit}／${n} 人點亮`, lit >= n ? '#3aa76d' : '#fff8eae6', lit >= n ? '#fff' : '#3a2a1c'); } }
+    let bellR = null; if (L.def.bell && G.phase === 'play' && G.players.length) { font(800, fs); const tw = ov.measureText(`🔔 ${Math.max(0, Math.ceil(G.bellT))} 秒內點亮下一盞路燈`).width + fs * 0.9, hb = (SG.hud || { l: sL + 74, b: 38 }); bellR = { x0: hb.l, x1: hb.l + tw, y0: hb.b + 8, y1: hb.b + 8 + fs * 1.45 }; }
+    const cueBig = !!(G.boatCue && L.boat && L.boat.moving && G.boatCue.t < 1.6);
     // 名字
     const labels = [];
     for (const p of G.players) { if (p.inDoor || offscreen.includes(p)) continue; const nm = nameOf(p.id); if (!nm) continue;   /* 跑到畫面外的人：名字和泡泡改畫在邊緣頭像旁邊 */
@@ -822,24 +950,37 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
     for (const l of labels) { const w = ov.measureText(l.nm).width + fs * 0.9, h = fs * 1.45; if (l.below) l.y += h; l.x = Math.max(w / 2 + 4 + sL, Math.min(W - w / 2 - 4 - sR, l.x));   /* 名字牌不切到畫面外（人偶站在邊邊也看得到是誰） */ ov.fillStyle = '#ffffffee'; rr(ov, l.x - w / 2, l.y - h, w, h, h / 2); ov.fill(); ov.lineWidth = Math.max(2, fs * 0.14); ov.strokeStyle = l.col; ov.stroke(); ov.fillStyle = '#3a2a1c'; ov.fillText(l.nm, l.x, l.y - h / 2 + 1);
       if (isOff(l.p.id)) { ov.font = `${fs}px sans-serif`; ov.fillText('💤', l.x + w / 2 + fs * 0.5, l.y - h); font(800, fs); }
       // 電腦夥伴的提示泡泡；拿燈的人叫夥伴回來接燈
-      const call = G.call && G.call.from === l.p.id ? nameOf(G.call.to) + '，回來接燈！' : '', hint = call || (G.hints && G.hints[l.p.id]);
+      const call = G.call && G.call.from === l.p.id ? nameOf(G.call.to) + '，回來接燈！' : '', hint0 = call || (G.hints && G.hints[l.p.id]), hint = cueBig && hint0 && /浮木|低橋|一起跳/.test(hint0) ? '' : hint0;   // 畫面中間已經有大字：同一句不再冒泡泡
       if (hint) { font(700, fs); const tw = ov.measureText(hint).width + fs * 1.2, bh = fs * 1.6; let bx = Math.max(4 + sL, Math.min(W - tw - 4 - sR, l.x - tw / 2)); let by = Math.max(58, l.y - h - fs * 0.6 - bh); const K = SG.keys; if (K && bx + tw > K.l && by + bh > K.t) { if (K.l - tw - 8 >= 4 + sL) bx = K.l - tw - 8; else by = K.t - bh - 8; }   // 手機橫拿：泡泡不鑽到右手按鍵底下
+        if (bellR && bx < bellR.x1 + 4 && bx + tw > bellR.x0 - 4 && by < bellR.y1 + 4) by = bellR.y1 + 6;   // 不蓋住左上角的鐘樓倒數
+        { const BN = SG.banner; if (BN && bx < BN.x1 + 4 && bx + tw > BN.x0 - 4 && by < BN.y1 + 4 && by + bh > BN.y0 - 4) { by = BN.y1 + 6; if (by + bh > l.y - h - 2) by = -1e4; } }   // 1/1：上方的通知出現時：泡泡移到通知底下；放不下就等通知收起來再出現
+        for (const o of labels) { if (o === l) continue; const ow = ov.measureText(o.nm).width + fs * 1.1, oh = fs * 1.45; if (bx < o.x + ow / 2 + 4 && bx + tw > o.x - ow / 2 - 4 && by < o.y + 2 && by + bh > o.y - oh - 2) by = Math.max(58, o.y - oh - bh - fs * 0.5); }   // 12/31：泡泡不蓋住旁邊夥伴的名字牌
+        if (by < -1e3) continue;   // 等上方的通知收起來
         ov.fillStyle = '#fffdf6'; ov.strokeStyle = S.shade(l.col, 0.6); ov.lineWidth = 2; rr(ov, bx, by, tw, bh, bh / 2); ov.fill(); ov.stroke(); ov.beginPath(); ov.moveTo(l.x - fs * 0.25, by + bh); ov.lineTo(l.x, by + bh + fs * 0.4); ov.lineTo(l.x + fs * 0.25, by + bh); ov.fill();
         ov.fillStyle = '#2c2f62'; ov.fillText(hint, bx + tw / 2, by + bh / 2 + 1); font(800, fs); BUBS.push({ x: bx, y: by, w: tw, h: bh }); } }
     // 箭頭
     const b = Math.sin(t * 5) * fs * 0.3;
     const point = (sx2, sy2, txt, col) => { ov.fillStyle = col; ov.beginPath(); ov.moveTo(sx2 - fs * 0.7, sy2 - fs * 1.4 + b); ov.lineTo(sx2 + fs * 0.7, sy2 - fs * 1.4 + b); ov.lineTo(sx2, sy2 - fs * 0.3 + b); ov.closePath(); ov.fill(); ov.lineWidth = 3; ov.strokeStyle = '#fff'; ov.stroke(); if (!txt) return; font(800, fs); ov.textAlign = 'center'; ov.lineWidth = Math.max(3, fs * 0.25); ov.strokeText(txt, sx2, sy2 - fs * 2 + b); ov.fillText(txt, sx2, sy2 - fs * 2 + b); };
-    const edge = (wx, wy, txt) => { const [lx] = toScreen(wx, wy, Z_FRONT); const right = lx > W, ex = right ? W - fs * 1.2 - sR : fs * 1.2 + sL; let ey = Math.max(H * 0.16, 96); { font(800, fs); const tw2 = ov.measureText(txt).width + fs * 1.6, ax0 = right ? ex - tw2 : ex - fs, ax1 = right ? ex + fs : ex + tw2; for (const u of BUBS) if (u.x < ax1 && u.x + u.w > ax0 && u.y < ey + fs && u.y + u.h > ey - fs) { const up = u.y - fs * 1.1; ey = up >= 58 + fs ? up : u.y + u.h + fs * 3.4; } }   /* 箭頭碰到電腦夥伴的提示泡泡：先往上讓到泡泡上面（不碰右上的按鈕），沒位置才讓到泡泡和名字牌下面 */ ov.fillStyle = '#e8453c'; ov.beginPath(); ov.moveTo(ex + (right ? fs : -fs), ey); ov.lineTo(ex, ey - fs * 0.8); ov.lineTo(ex, ey + fs * 0.8); ov.closePath(); ov.fill(); ov.lineWidth = Math.max(3, fs * 0.22); ov.strokeStyle = '#fff'; font(800, fs); ov.textAlign = right ? 'right' : 'left'; ov.textBaseline = 'middle'; ov.strokeText(txt, ex + (right ? -fs * 0.4 : fs * 0.4), ey); ov.fillText(txt, ex + (right ? -fs * 0.4 : fs * 0.4), ey); ov.textAlign = 'center'; };
+    const edge = (wx, wy, txt, dy = 0) => { const [lx] = toScreen(wx, wy, Z_FRONT); const right = lx > W, ex = right ? W - fs * 1.2 - sR : fs * 1.2 + sL; let ey = Math.max(H * 0.16, 96) + dy; { font(800, fs); const tw2 = ov.measureText(txt).width + fs * 1.6, ax0 = right ? ex - tw2 : ex - fs, ax1 = right ? ex + fs : ex + tw2; for (const u of BUBS) if (u.x < ax1 && u.x + u.w > ax0 && u.y < ey + fs && u.y + u.h > ey - fs) { const up = u.y - fs * 1.1; ey = up >= 58 + fs ? up : u.y + u.h + fs * 3.4; } }   /* 箭頭碰到電腦夥伴的提示泡泡：先往上讓到泡泡上面（不碰右上的按鈕），沒位置才讓到泡泡和名字牌下面 */ ov.fillStyle = '#e8453c'; ov.beginPath(); ov.moveTo(ex + (right ? fs : -fs), ey); ov.lineTo(ex, ey - fs * 0.8); ov.lineTo(ex, ey + fs * 0.8); ov.closePath(); ov.fill(); ov.lineWidth = Math.max(3, fs * 0.22); ov.strokeStyle = '#fff'; font(800, fs); ov.textAlign = right ? 'right' : 'left'; ov.textBaseline = 'middle'; ov.strokeText(txt, ex + (right ? -fs * 0.4 : fs * 0.4), ey); ov.fillText(txt, ex + (right ? -fs * 0.4 : fs * 0.4), ey); ov.textAlign = 'center'; };
     const inView = (wx, wy) => { const [x] = toScreen(wx, wy, Z_FRONT); return x >= fs && x <= W - fs; };
     if (G.call) { const q = G.players.find((r) => r.id === G.call.to); if (q) { const [x, y] = toScreen(q.x + q.w / 2, -q.y + 0.9, 0); point(x, y, '', '#e8a93a'); } }
     const leverTodo = L.lever && !L.lever.on && !G.ladderOn;
+    if (G.botAsk) { const A = G.botAsk, there = G.players.some((q) => !q.bot && q.ground && Math.abs(q.x + q.w / 2 - A.x) < 0.5 && Math.abs(q.y + q.h - (A.y + 1)) < 0.4);   // 1/1 協調者驗收：你已經站到它指的位置：箭頭收起來
+      if (!there) { if (inView(A.x, -A.y)) { let [x, y] = toScreen(A.x, -A.y - 0.2, Z_FRONT); font(800, fs); const hw = Math.max(fs * 0.8, ov.measureText(A.t || '').width / 2 + fs * 0.3);
+          const hit = (yy) => { const x0 = x - hw, x1 = x + hw, y0 = yy - fs * 2.7 - Math.abs(b), y1 = yy - fs * 0.2 + Math.abs(b); if (labels.some((o) => { const ow = ov.measureText(o.nm).width / 2 + fs * 0.5, oh = fs * 1.45; return x0 < o.x + ow && x1 > o.x - ow && y0 < o.y + 2 && y1 > o.y - oh - 2; })) return true; return BUBS.some((q) => x0 < q.x + q.w && x1 > q.x && y0 < q.y + q.h && y1 > q.y); };
+          for (let k = 0; k < 8 && hit(y); k++) y -= fs * 0.9;   // 沒站到：箭頭和字往上挪，不蓋住名字牌和對話框
+          point(x, y, A.t, '#e8a93a'); } else edge(A.x, -A.y, A.t, fs * 2.6); } }   // 12/27（畫面外：箭頭放在「門在前面」下面，不疊在一起） 電腦夥伴指給你看：站這裡、踩這裡
     if (leverTodo) { if (inView(L.lever.x + 0.5, -L.lever.y)) { const [x, y] = toScreen(L.lever.x + 0.5, -L.lever.y - 0.2, Z_FRONT); point(x, y, '踩這裡', '#e8453c'); } else edge(L.lever.x + 0.5, -L.lever.y, '開關在前面'); }
     else if (!G.doorOpen && L.doorX >= 0 && !(L.boat && L.boat.x < L.boat.x1) && !inView(L.doorX + 0.5, -Math.max(...L.doorRows))) edge(L.doorX + 0.5, -Math.max(...L.doorRows), '門在前面');
     const lp = G.lamp, r1 = L.doorX >= 0 ? Math.max(...L.doorRows) : 0;
-    if (!G.doorOpen && L.doorX >= 0 && lp && lp.holder != null && !lp.gone && P_door()) { const [x, y] = toScreen(L.doorX + 0.5, -r1 - 1 + Math.min(2.3, built.props.door.dh) + 0.8, Z_FRONT); point(x, Math.max(fs * 2.6, y), '燈帶來這裡', '#e8a93a'); }
-    if (G.doorOpen && L.doorX >= 0) { const [x, y] = toScreen(L.doorX + 2, -r1 + 0.6, Z_FRONT); point(x, y, '大家都進來', '#3aa76d'); }
+    if (!G.doorOpen && L.doorX >= 0 && lp && lp.holder != null && !lp.gone && P_door()) { const [x, y] = toScreen(L.doorX - 0.3, -r1 - 1 + built.props.door.dh + 0.7, 0); point(x, Math.max(fs * 3.4, y), '燈帶來這裡', '#e8a93a'); }   // 12/31：標在門洞上方；字不切到畫面上緣
+    if (G.doorOpen && L.doorX >= 0) { const [x, y] = toScreen(L.doorX - 0.3, -r1 - 1 + built.props.door.dh + 0.7, 0); point(x, Math.max(fs * 3.4, y), '大家都進來', '#3aa76d'); }   // 12/31：標在門洞上方（門洞朝走過來的方向）
+    { const l = G.lamp, D = L.def; let k = 0; if (l && !l.gone && !L.solo) { if (l.holder != null && D.lampHand) k = l.handT / D.lampHand; else if (l.holder == null && l.taken && D.lampGround) k = l.groundT / D.lampGround; }   // 第三關：燈在手上（或地上）的時間，燈外面一圈，快熄時閃
+      if (k > 0) { const lpos = built.props.lamp.position, [x, y] = toScreen(lpos.x, lpos.y + 0.15, lpos.z), r = u * 0.48, warn = k > 0.75;
+        ov.lineWidth = Math.max(3, u * 0.08); ov.strokeStyle = 'rgba(40,30,20,0.35)'; ov.beginPath(); ov.arc(x, y, r, 0, 7); ov.stroke();
+        if (!warn || Math.sin(t * 16) > -0.2) { ov.strokeStyle = warn ? '#e8453c' : '#ffd27a'; ov.beginPath(); ov.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - Math.min(1, k))); ov.stroke(); } } }
     // 推石頭：幾個人一起推
-    for (const bd of L.boulders) { const [x, y] = toScreen(bd.x + bd.w / 2, -bd.y + 0.25, Z_FRONT); const ok = bd.pushers >= bd.need; pill(x, y, `${Math.min(bd.pushers, bd.need)}／${bd.need} 人推`, ok ? '#3aa76d' : '#fff8eae6', ok ? '#fff' : '#3a2a1c'); }
+    for (const bd of L.boulders) { if (bd.box) continue; const [x, y] = toScreen(bd.x + bd.w / 2, -bd.y + 0.25, Z_FRONT); const ok = bd.pushers >= bd.need; pill(x, y, `${Math.min(bd.pushers, bd.need)}／${bd.need} 人推`, ok ? '#3aa76d' : '#fff8eae6', ok ? '#fff' : '#3a2a1c'); }
     // 同心船：幾個人上船了
     const B = L.boat; if (B && G.players.length && B.x < B.x1 && !B.moving) { const n = G.players.length, a = B.aboard || 0, full = a >= Math.floor(B.w) && a < n, noLamp = a >= n && !B.lampOn;
       const txt = noLamp ? '心燈還在岸上：帶上船才開' : full ? `船站滿了！還有 ${n - a} 人：疊到夥伴頭上` : `${a}／${n} 人上船`; const [x, y0] = toScreen(B.x + B.w / 2, -B.y + 3.2, 0), y = Math.max(y0, H * 0.16 + fs * 2.4);   // 不跟「門在前面」箭頭、右上按鈕疊在一起
@@ -848,20 +989,30 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
     if (L.panL.length && L.panR.length) { const l = G.balL || 0, r = G.balR || 0, n = G.players.length, K = SG.keys;
       const pos = (zone) => { const [x0, y] = toScreen(zone[0].x + zone.length / 2, -12.6, Z_FRONT); return [Math.max(fs * 4 + sL, Math.min(W - fs * 4 - sR, x0)), Math.min(y, H - fs * 1.4 - fs * 1.7 - 8)]; };   // 12/25 驗收：兩行字都留在畫面內，也不壓到右下角的版本字
       const hid = ([x, y]) => K && x + fs * 4 > K.l && y + fs * 2.8 > K.t, PL = pos(L.panL), PR = pos(L.panR);
-      const hintOf = (me, other) => n <= 1 ? (me + other === 0 ? '站上一個秤盤' : '') : me === 0 && other === 0 ? '站上來' : me < other ? `還要 ${other - me} 人` : me > other ? `多 ${me - other} 人` : '剛好！';
-      const colOf = (me, other) => me < other || (me === 0 && other === 0) ? '#e8a93a' : me > other ? '#d9534f' : '#3aa76d';
+      const KK = L.def.panNeed ? (G.panK || 1) : 0, U2 = KK ? '份' : '人', T2 = Math.max(KK, l, r);   // 12/31 木箱也算一份重：每邊要 K 份、兩邊一樣重
+      const hintOf = (me, other) => n <= 1 ? (me + other === 0 ? '站上一個秤盤' : '') : KK ? (me < T2 ? `還要 ${T2 - me} 份` : '剛好！') : me === 0 && other === 0 ? '站上來' : me < other ? `還要 ${other - me} 人` : me > other ? `多 ${me - other} 人` : '剛好！';
+      const colOf = (me, other) => KK ? (me < T2 ? '#e8a93a' : '#3aa76d') : me < other || (me === 0 && other === 0) ? '#e8a93a' : me > other ? '#d9534f' : '#3aa76d';
+      const rawX = (zone) => toScreen(zone[0].x + zone.length / 2, -12.6, Z_FRONT)[0], seeL = rawX(L.panL) > 0 && rawX(L.panL) < W, seeR = rawX(L.panR) > 0 && rawX(L.panR) < W;
       const near = Math.abs(PL[0] - PR[0]) < fs * 9;   // 12/25 檢討會：兩個秤盤都在畫面外時，字被擠到同一個邊邊疊在一起
-      if (hid(PR) || hid(PL) || near) {   // 手機橫拿：有一邊秤盤被右手按鍵蓋住，兩邊的人數合在看得到的那一邊說
-        const [x0, y] = hid(PL) ? PR : PL, x = Math.max(fs * 6.5 + sL, Math.min(W - fs * 6.5 - sR, x0)); pill(x, y, `左邊 ${l} 人・右邊 ${r} 人`, '#fff8eae6', '#3a2a1c');   // 合併的字比較長：離左右邊緣再多留一點，不切到
-        if (!G.gateOpen) { const txt = n <= 1 ? (l + r === 0 ? '站上一個秤盤' : '') : l + r === 0 ? '站上秤盤' : l < r ? `左邊還要 ${r - l} 人` : l > r ? `右邊還要 ${l - r} 人` : '剛好！'; if (txt) pill(x, y + fs * 1.4, txt, l === r && l > 0 ? '#3aa76d' : '#e8a93a', '#fff'); }
-      } else for (const [[x, y], me, other] of [[PL, l, r], [PR, r, l]]) {
-        pill(x, y, `秤盤上 ${me} 人`, '#fff8eae6', '#3a2a1c');   // 人數放在秤盤前緣，不壓在人偶臉上；秤盤在畫面邊邊也不切掉字
+      if (!seeL && !seeR) { /* 12/31：兩個秤盤都還在畫面外：先不說 */ } else if (hid(PR) || hid(PL) || near) {   // 手機橫拿：有一邊秤盤被右手按鍵蓋住，兩邊的人數合在看得到的那一邊說
+        const [x0, y] = hid(PL) ? PR : PL; let x = Math.max(fs * 6.5 + sL, Math.min(W - fs * 6.5 - sR, x0)); if (K && x + fs * 6.5 > K.l && y + fs * 2.8 > K.t) x = Math.max(fs * 6.5 + sL, K.l - fs * 6.5 - 8); const y2 = Math.min(y, stopY(x - fs * 6.5, x + fs * 6.5) - fs * 1.4 - 4); pill(x, y2, `左邊 ${l} ${U2}・右邊 ${r} ${U2}`, '#fff8eae6', '#3a2a1c');   // 合併的字比較長：離左右邊緣再多留一點，不切到
+        if (!G.gateOpen) { const txt = n <= 1 ? (l + r === 0 ? '站上一個秤盤' : '') : KK ? (l < T2 ? `左邊還要 ${T2 - l} 份` : r < T2 ? `右邊還要 ${T2 - r} 份` : '剛好！') : l + r === 0 ? '站上秤盤' : l < r ? `左邊還要 ${r - l} 人` : l > r ? `右邊還要 ${l - r} 人` : '剛好！'; if (txt) pill(x, y2 + fs * 1.4, txt, l === r && l > 0 ? '#3aa76d' : '#e8a93a', '#fff'); }
+      } else for (const [[x, y0], me, other] of [[PL, l, r], [PR, r, l]]) { const y = Math.min(y0, stopY(x - fs * 4.5, x + fs * 4.5) - fs * 1.4 - 4);
+        pill(x, y, KK ? `秤盤上 ${me}／${T2} 份` : `秤盤上 ${me} 人`, '#fff8eae6', '#3a2a1c');   // 人數放在秤盤前緣，不壓在人偶臉上；秤盤在畫面邊邊也不切掉字
         if (G.gateOpen) continue; const txt = hintOf(me, other); if (txt) pill(x, y + fs * 1.4, txt, colOf(me, other), '#fff'); }
       if (!G.gateOpen && G.balT > 0) { const S2 = built.props.scale, [x, y0] = toScreen(S2.mx, -12.6, Z_FRONT), y = y0 - fs * 0.5, w = u * 2, h = Math.max(10, u * 0.22); pill(x, y - h * 0.4, '站穩…', '#fff8eae6', '#3a2a1c');   // 站穩的進度條放在兩個秤盤中間的牆面上（橫桿在畫面上方看不到）
         ov.fillStyle = '#fff8ea'; rr(ov, x - w / 2, y, w, h, h / 2); ov.fill(); ov.fillStyle = '#e8a93a'; rr(ov, x - w / 2, y, w * Math.min(1, G.balT / 1), h, h / 2); ov.fill(); } }
+    // 12/31 同心船：浮木、低橋快到的時候，畫面中間大字
+    if (G.boatCue && L.boat && L.boat.moving) { const q = G.boatCue; if (q.t < 1.6) { const jump = q.k === 'log', now = jump && q.t < 0.35, txt = jump ? (now ? '跳！' : '浮木來了，準備一起跳') : '低橋！大家都不要跳', s2 = now ? fs * 2.6 : fs * 1.5;
+        font(900, s2); ov.textAlign = 'center'; ov.textBaseline = 'middle'; ov.lineWidth = Math.max(4, s2 * 0.18); ov.strokeStyle = '#3a2410'; const yy = H * 0.3; ov.strokeText(txt, W / 2, yy); ov.fillStyle = jump ? (now ? '#ffd23a' : '#fff4d0') : '#ff8a6a'; ov.fillText(txt, W / 2, yy); } }
+    // 12/31 風口：風要來了
+    if (L.def.wind && G.gust && G.gust.warn && G.players.some((p) => p.x + p.w > L.def.wind.x0 - 6 && p.x < L.def.wind.x1)) { font(900, fs * 1.4); ov.textAlign = 'center'; ov.textBaseline = 'middle'; ov.lineWidth = Math.max(4, fs * 0.25); ov.strokeStyle = '#2c3a5a'; ov.strokeText('風要來了！躲到石頭或夥伴後面', W / 2, H * 0.3); ov.fillStyle = '#eaf4ff'; ov.fillText('風要來了！躲到石頭或夥伴後面', W / 2, H * 0.3); }
+    // 12/31 鐘樓：鐘響前要點亮下一盞路燈
+    if (L.def.bell && G.phase === 'play' && G.players.length) { const sec = Math.max(0, Math.ceil(G.bellT)), warn = sec <= 15; const txt = `🔔 ${sec} 秒內點亮下一盞路燈`; font(800, fs); const tw = ov.measureText(txt).width + fs * 0.9, hb = (SG.hud || { l: sL + 74, b: 38 }), x = hb.l + tw / 2, y = hb.b + 8 + fs * 1.45;   // 放在左上角關卡名字底下，不跟電腦夥伴的泡泡疊在一起
+      if (!warn || Math.sin(t * 10) > -0.3) pill(x, y, txt, warn ? '#e8453c' : '#fff8eae6', warn ? '#fff' : '#3a2a1c'); }
     // 畫面外的人：邊緣一顆圓頭像＋名字＋往他那邊的箭頭
     const rad = Math.max(22, Math.min(W, H) * 0.05), placed = [];
-    for (const p of offscreen) { const [px, py] = toScreen(p.x + p.w / 2, -p.y - p.h / 2, 0); let x = Math.max(rad + 24 + sL, Math.min(W - rad - 24 - sR, px)), y = Math.max(rad + 24, Math.min(H - rad * 2.2, py)); { const K = SG.keys; if (K && x + rad > K.l && y + rad * 1.9 > K.t) x = K.l - rad - 16; }   /* 手機橫拿：頭像和名字不被右手按鍵壓住 */
+    for (const p of offscreen) { const [px, py] = toScreen(p.x + p.w / 2, -p.y - p.h / 2, 0); let x = Math.max(rad + 24 + sL, Math.min(W - rad - 24 - sR, px)), y = Math.max(rad + 24, Math.min(H - rad * 2.2, py)); { const K = SG.keys, S = SG.stick; if (K && x + rad > K.l && y + rad * 1.9 > K.t) x = K.l - rad - 16; if (S && x + rad > S.l && x - rad < S.r && y + rad * 1.9 > S.t) y = S.t - rad * 1.9; }   /* 手機橫拿：頭像和名字不被右手按鍵壓住 */
       while (placed.some((q) => Math.abs(q[0] - x) < rad * 2.4 && Math.abs(q[1] - y) < rad * 3)) y -= rad * 3; placed.push([x, y]);   // 同一邊好幾個人：頭像往上疊，不要蓋在一起
       const col = colorOf(p.id) || p.color || '#e8453c', ang = Math.atan2(py - y, px - x);
       ov.save(); ov.globalAlpha = isOff(p.id) ? 0.5 : 1; ov.fillStyle = col; ov.beginPath(); ov.moveTo(x + Math.cos(ang) * (rad + 12), y + Math.sin(ang) * (rad + 12)); ov.lineTo(x + Math.cos(ang + 0.5) * rad, y + Math.sin(ang + 0.5) * rad); ov.lineTo(x + Math.cos(ang - 0.5) * rad, y + Math.sin(ang - 0.5) * rad); ov.fill();
