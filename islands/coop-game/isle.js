@@ -88,7 +88,7 @@ export async function coopIsle(THREE, world, rest = async () => {}) {
   barrel(-0.72, -3.15); barrel(-0.4, -3.42); pot(-3.62, -3.12, '#ffd24a'); pot(0.28, -3.3, '#ff8fb8'); pot(2.72, -3.3, '#ffffff'); pot(-3.3, 0.18, '#ff8fb8');
   { const g = grp(3.1, -1.5, 0.3); box(0.4, 0.3, 0.34, M('#a87a4a'), 0, 0.17, 0, g); box(0.34, 0.26, 0.3, M('#b8895a'), 0.05, 0.45, -0.01, g).rotation.y = 0.2; box(0.36, 0.28, 0.32, M('#9a6a42'), 0.42, 0.16, 0.06, g).rotation.y = -0.25; for (const y of [0.1, 0.24]) box(0.41, 0.03, 0.35, M('#7a5030'), 0, y, 0, g, false); }
   { const g = grp(-4.25, 2.35, Math.PI / 2 - 0.5); box(1.0, 0.05, 0.3, wood(), 0, 0.27, 0, g); box(1.0, 0.07, 0.04, wood(), 0, 0.46, -0.15, g); box(1.0, 0.07, 0.04, wood(), 0, 0.58, -0.17, g); for (const k of [-0.4, 0.4]) { box(0.06, 0.26, 0.28, M('#3a3330'), k, 0.14, 0, g); box(0.05, 0.36, 0.05, M('#3a3330'), k, 0.46, -0.17, g); } }
-  lampPost(-3.35, 3.75, 0); lampPost(5.55, -0.55, Math.PI);
+  lampPost(-5.2, 1.3, 0); lampPost(5.55, -0.55, Math.PI);
   await rest();
 
   K.bake(still); world.add(still);
