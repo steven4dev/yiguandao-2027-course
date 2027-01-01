@@ -2909,6 +2909,7 @@ function bridge(a, b) {
   if (turn) bend(g, p, (qa * Math.PI) / 180, R, R * turn);
   const n = turn ? 8 : 1, at = (k) => { const e = (qa * Math.PI) / 180, w = (turn * k) / n; return turn ? new THREE.Vector3(p.x + R * (Math.cos(e) - Math.cos(e + w)), 0, p.z + R * (Math.sin(e + w) - Math.sin(e))) : k ? q : p; };
   for (let k = 0; k < n; k++) SPANS.push([at(k), at(k + 1)]);
+  if (window.__onBridge) window.__onBridge(g, a, b);   // 測試用：walk/tests/mid.mjs 量橋是不是從邊的正中間、垂直伸出去
 }
 // 把直的橋彎成圓弧：從 p 點朝 e 方向出發，半徑 R（正的往左轉）
 function bend(g, p, e, R, len) {
@@ -3171,6 +3172,7 @@ let pierMats = null;   // 十幾座棧橋共用同一組木料顏色，合併後
 function pier(key, isl, dir) {
   const s = isl.landing = landingPlan(THREE, key, isl, dir, hexEdge);
   buildLanding({ THREE, scene, mesh, lam, M: pierMats || (pierMats = landingMats(lam)) }, s);
+  if (window.__onPier) window.__onPier(s.group, isl);
   clearMouth(isl, s.at(s.d0), s.dir);
   const e = s.at(s.d0 - 0.9); addObst(isl.group, { x: e.x - isl.x, z: e.z - isl.z, r: 1.1 });
   return s.berth;
@@ -6826,7 +6828,7 @@ const thTester = (() => {
   } catch (e) { return false; }
 })();
 const thOpen = TH_LIVE || thTester;
-const TH_ANG = (5 * Math.PI) / 180, TH_R = 13;
+const TH_ANG = 0, TH_R = 13;   // 2027/1/1 從 5° 移到正前方 0°（往左 9 格），左右各讓出位置給禮節島、同心島
 const thIsl = makeIsland('touhu', TH_R, Math.sin(TH_ANG) * 108, Math.cos(TH_ANG) * 108, 'touhu');
 {
   const g = thIsl.group;
@@ -7674,13 +7676,13 @@ const xgIsl = makeIsland('xuanguan', XG_R, Math.sin(XG_ANG) * 120, Math.cos(XG_A
 }
 
 /* ---------- 同心島：薪火相傳（投壺島右前方）／禮節島：執禮之路（投壺島左前方）----------
-   位置：2027/1/1 新增，在投壺島一左一右，三座遊戲島排成一排；手機直拿一打開就看得到。跟投壺島中心相距 34、37，離渡口島的竹筏航線 7 以上、離高鐵橋 50 以外。
+   位置：2027/1/1 新增。Steven：「可以讓島嶼的分布在均勻一點……從地圖的鳥瞰圖去檢討」，所以從整張鳥瞰圖排：濟世靈山、禮節島、投壺島、同心島、玄關錄在前方外海散成一圈，彼此隔海 24 以上（一座島寬約 24）；離渡口島的竹筏航線 10 以上。
    島上直接用遊戲的模型零件搭：coop-game/isle.js（render3d.js 的街屋、門樓、心燈、人偶）、zhili-game/isle.js（art.js 的石台、涼亭、燈架、岩峰、人偶）。
    遊戲那邊改了零件，兩座島下次載入就跟著變。樹、樹叢用群島自己的。兩份模型都等畫面出來才下載，不拖慢開場。
    恭敬：禮節島燈架上的卷軸在這裡一律收著，不寫任何名號。
    互動：資訊卡 →「進入同心島」→ islands/coop-game/；「進入執禮之路」→ islands/zhili-game/。 */
 const ISLE_V = '270101.2';   // 兩份 isle.js 的版本：改了 isle.js 就往上加
-const txIsl = makeIsland('tongxin', 13, 45.5, 117, 'tongxin'), zlIsl = makeIsland('zhili', 13, -22, 121.5, 'zhili');
+const txIsl = makeIsland('tongxin', 13, 47, 120, 'tongxin'), zlIsl = makeIsland('zhili', 13, -52, 118.5, 'zhili');
 for (const [isl, turn, k, file, fn] of [[txIsl, 0, 1.7, './coop-game/isle.js', 'coopIsle'], [zlIsl, Math.PI / 12, 1.15, './zhili-game/isle.js', 'zhiliIsle']]) {
   const g = isl.group, mark = new THREE.Group(); mark.rotation.y = turn; g.add(mark); isl.mark = mark;
   const plain = (geo, c, x, y, z) => { const m = mesh(geo, lam(c), x, y, z, mark, false); return m; };

@@ -1,0 +1,24 @@
+// 橋的規則（Steven 2026/12/30、2027/1/1）：「不但要垂直也要從六邊的邊線中間延伸出去」。
+// 打開正式頁，直接拿蓋好的模型頂點來量（不看程式裡的公式）：每座木橋的兩頭、每座棧橋，離那一邊的正中間差多少、跟那一邊的夾角差 90 度多少。
+//   NODE_LIB=…/lib.mjs node islands/walk/tests/mid.mjs
+import { pathToFileURL } from 'url';
+const { serve, launch, newPage } = await import(pathToFileURL(process.env.NODE_LIB).href), s = await serve(21000 + process.pid % 9000), port = s.address().port, b = await launch(), p = await newPage(b, 402, 874, { dpr: 1 });
+const MID = 0.05, DEG = 0.5;   // 容許：差 0.05 格（橋寬 2.2 格）、0.5 度
+await p.evaluateOnNewDocument(() => {
+  const out = (window.__mid = []), pts = (m) => { m.updateWorldMatrix(true, false); const P = m.geometry.attributes.position, L = []; for (let i = 0; i < P.count; i++) { const v = m.position.clone().fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld); L.push([v.x, v.y, v.z]); } return L; };
+  // 島的六條邊：拿草皮那塊六角柱最上面的六個頂點
+  const edges = (isl) => { const top = isl.group.children.find((m) => m.geometry && m.geometry.type === 'CylinderGeometry' && m.geometry.parameters.radialSegments === 6 && m.geometry.parameters.radiusTop === isl.R); const V = []; for (const [x, , z] of pts(top)) if (Math.hypot(x - isl.x, z - isl.z) > isl.R * 0.9 && !V.some((q) => Math.hypot(q[0] - x, q[1] - z) < 0.01)) V.push([x, z]); V.sort((a, c) => Math.atan2(a[1] - isl.z, a[0] - isl.x) - Math.atan2(c[1] - isl.z, c[0] - isl.x)); if (V.length !== 6) throw new Error(isl.key + ' 量到 ' + V.length + ' 個角');
+    return V.map((a, i) => { const c = V[(i + 1) % 6], L = Math.hypot(c[0] - a[0], c[1] - a[1]), t = [(c[0] - a[0]) / L, (c[1] - a[1]) / L], m = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2], r = Math.hypot(m[0] - isl.x, m[1] - isl.z); return { m, t, n: [(m[0] - isl.x) / r, (m[1] - isl.z) / r], L }; }); };
+  // 一排橫向的頂點 → 中點和左右方向
+  const face = (L) => { let a, c, D = -1; for (const p of L) for (const q of L) { const d = Math.hypot(p[0] - q[0], p[2] - q[2]); if (d > D) { D = d; a = p; c = q; } } const side = (o, u) => { const Q = L.filter((p) => Math.hypot(p[0] - o[0], p[2] - o[2]) < Math.hypot(p[0] - u[0], p[2] - u[2])); return [0, 2].map((i) => Q.reduce((n, p) => n + p[i], 0) / Q.length); }, l = side(a, c), r = side(c, a), W = Math.hypot(r[0] - l[0], r[1] - l[1]); return { m: [(l[0] + r[0]) / 2, (l[1] + r[1]) / 2], d: [(r[0] - l[0]) / W, (r[1] - l[1]) / W] }; };   // 左邊、右邊各取平均
+  const near = (L, x, z, n) => L.slice().sort((p, q) => Math.hypot(p[0] - x, p[2] - z) - Math.hypot(q[0] - x, q[2] - z)).slice(0, n);
+  const add = (kind, name, isl, m, axis) => { const E = edges(isl).sort((a, c) => (c.n[0] * (m[0] - isl.x) + c.n[1] * (m[1] - isl.z)) - (a.n[0] * (m[0] - isl.x) + a.n[1] * (m[1] - isl.z)))[0], off = (m[0] - E.m[0]) * E.t[0] + (m[1] - E.m[1]) * E.t[1], c = Math.min(1, Math.abs(axis[0] * E.n[0] + axis[1] * E.n[1])); out.push({ kind, name, isl: isl.key, off: +off.toFixed(3), deg: +(Math.acos(c) * 180 / Math.PI).toFixed(2), edge: +E.L.toFixed(1) }); };
+  window.__onBridge = (g, a, c) => { g.updateMatrixWorld(true); const D = g.children.filter((m) => m.geometry && m.geometry.type === 'BoxGeometry' && m.geometry.parameters.width === 2.2); for (const [isl, seg] of [[a, D[0]], [c, D[D.length - 1]]]) { const f = face(near(pts(seg), isl.x, isl.z, 12)); add('木橋', a.key + '→' + c.key, isl, f.m, [-f.d[1], f.d[0]]); } };   // 橋面那一頭的左右兩邊連線，跟橋的走向垂直
+  window.__onPier = (g, isl) => { g.updateMatrixWorld(true); const B = g.children.filter((m) => m.geometry && m.geometry.type === 'BoxGeometry' && Math.abs(m.geometry.parameters.depth - 3.7) < 1e-6), L = B.flatMap(pts).sort((p, q) => Math.hypot(p[0] - isl.x, p[2] - isl.z) - Math.hypot(q[0] - isl.x, q[2] - isl.z)), avg = (Q) => [Q.reduce((n, p) => n + p[0], 0) / Q.length, Q.reduce((n, p) => n + p[2], 0) / Q.length], h = L.length / 2, i = avg(L.slice(0, h)), o = avg(L.slice(h)), d = Math.hypot(o[0] - i[0], o[1] - i[1]); add('棧橋', isl.key, isl, i, [(o[0] - i[0]) / d, (o[1] - i[1]) / d]); };   // 棧橋底下的兩根縱樑
+});
+await p.goto(`http://localhost:${port}/yiguandao-2027-course/islands/?ny=0`, { waitUntil: 'domcontentloaded' }); await p.waitForFunction('window.__load && __load.over', { timeout: 90000 });
+const R = await p.evaluate(() => __mid), bad = R.filter((r) => Math.abs(r.off) > MID || r.deg > DEG), n = (k) => R.filter((r) => r.kind === k).length;
+if (process.env.ALL) for (const r of R) console.log(`${r.kind} ${r.name}（${r.isl} 那頭）離中間 ${r.off}、歪 ${r.deg} 度、邊長 ${r.edge}`);
+console.log(`棧橋 ${n('棧橋')} 座、木橋 ${n('木橋') / 2} 座（兩頭都量）；最大偏差 ${Math.max(...R.map((r) => Math.abs(r.off)))}、${Math.max(...R.map((r) => r.deg))} 度`);
+for (const r of bad) console.log(`✗ ${r.kind} ${r.name}（${r.isl} 那頭）離邊的正中間 ${r.off}，歪 ${r.deg} 度`); if (p.errs.length) console.log(p.errs.slice(0, 3));
+console.log(!bad.length && n('木橋') === 48 && n('棧橋') === 14 && !p.errs.length ? '✓ 每座橋都從邊的正中間、垂直伸出去' : '✗ 有不合的，或座數不對'); await b.close(); process.exit(bad.length || n('木橋') !== 48 || n('棧橋') !== 14 ? 1 : 0);
