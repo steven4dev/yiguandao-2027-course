@@ -2,10 +2,10 @@
    主島（全真島）是主秀：從三座煙火台升空 → 菊花、牡丹 → 雙環、蓮花 → 金色垂柳 → 無人機表演（drones.js）→ 跟無人機一起收尾齊放。
    其他島：歸零時一座接一座齊放，之後輪流各放一小朵；顏色和樣式每座島固定一種，主島收尾時讓位。
    畫法：每一朵只有一次繪製，火花的飛行全部在顯示卡上算（位置＝時間的公式），程式每一格只改幾個數字。 */
-import { createDance } from './dance.js?v=v270101.1';
-import { ZERO, DUR, LEAD, STEP } from './sound/score.js?v=v270101.1';
-import { createDrones } from './drones.js?v=v270101.1';
-export const VER = 'v270101.1';
+import { createDance } from './dance.js?v=v270101.2';
+import { ZERO, DUR, LEAD, STEP } from './sound/score.js?v=v270101.2';
+import { createDrones } from './drones.js?v=v270101.2';
+export const VER = 'v270101.2';
 /* 要演開場的人：這個檔案一到就開始下載配樂，跟蓋島同時進行，島蓋好時配樂通常也到了 */
 const track = () => fetch(new URL(`./sound/score.mp3?v=${VER}`, import.meta.url).href).then((r) => (r.ok ? r.arrayBuffer() : null)).then((b) => b && new Blob([b], { type: 'audio/mpeg' })).catch(() => null);
 const TRACK = window.__nyOpen ? track() : null;
@@ -427,6 +427,7 @@ export function createFireworks(K) {
     decor(on) { root.visible = on; const n = night(); lanternM.emissiveIntensity = 0.12 + n * 0.75; capM.emissiveIntensity = 0.1 + n * 0.5; },
     ZERO, DUR, LEAD, STEP, prelude, dance, set music(m) { musicT = m; },
     begin() { clear(); live = true; ending = false; musicT = -1; own = 0; mT = mN = 0; }, script, sound,
+    pads: () => MAIN.map((p) => new V3(p.x, SEA + 1.2, p.z)),   // 三座煙火台：倒數的空拍機從這裡起飛
     finish(fast) { queue = []; rota = false; ending = true; if (fast) { drone.stop(); for (const s of SLOTS) if (s.on && s.t0 + s.rise > clk) free1(s); } }, clear,
     /* 每一格叫一次（天色算完之後、畫面畫之前）；k：看秀的暗度 0～1 */
     frame(raw, k) {

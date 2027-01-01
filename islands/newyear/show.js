@@ -7,7 +7,7 @@
    整點：頁面一直開著的人，整點再看一場；正在寫信、看資訊卡、搭乘或搜尋時不打擾；4 分鐘內剛看過也不重演。
    日期：台灣時間 2026/12/31 00:00 到 2027/1/3 24:00；過了就什麼都不做。
    網址（測試用）：?ny=1 不看日期｜?ny=hour 不演開場，打開 25 秒後當成整點｜?ny=0 整個關掉。 */
-import { createFireworks, VER } from './fireworks.js?v=v270101.1';
+import { createFireworks, VER } from './fireworks.js?v=v270101.2';
 export { VER };
 const FROM = Date.UTC(2026, 11, 30, 16), TO = Date.UTC(2027, 0, 3, 16);   // 台灣時間換成 UTC
 const NEWYEAR = Date.UTC(2026, 11, 31, 16), GAP = 4 * 60000;
@@ -21,7 +21,7 @@ export function createShow(K) {
   let opening = !!window.__nyOpen && inDates(Date.now()), hourAt = q === 'hour' ? performance.now() + 25000 : 0, lastHour = 0;
 
   /* ---------- 倒數：大大的數字直接浮在夜空裡，沒有外框（Steven 12/31：「倒數不要有外框，感覺很像一個視窗」「倒數的數字再螢光燈效果一些」）。
-     數字是一根彎出來的霓虹燈管：中間亮白、外圍有色光暈，每跳一個數字柔柔地亮一下、換一個顏色。燈管先畫好放著，每一格只貼圖 ---------- */
+     數字用空拍機的光點排出來，每一拍換一個數字、換一個顏色（1/1 起；之前是霓虹燈管） ---------- */
   const ui = document.createElement('div'); ui.id = 'nyShow';
   ui.innerHTML = '<div class="ny-wall" aria-hidden="true"><canvas></canvas><p class="ny-top"></p></div><p class="ny-say" role="status" aria-live="polite"></p>';
   document.body.appendChild(ui);
@@ -32,37 +32,72 @@ export function createShow(K) {
     3: (p) => { p.moveTo(0.04, 0.15); p.bezierCurveTo(0.26, -0.08, 0.94, -0.06, 0.94, 0.24); p.bezierCurveTo(0.94, 0.42, 0.7, 0.47, 0.4, 0.47); p.bezierCurveTo(0.74, 0.47, 1, 0.55, 1, 0.74); p.bezierCurveTo(1, 1.08, 0.2, 1.08, 0, 0.84); }, 4: (p) => { p.moveTo(0.74, 1); p.lineTo(0.74, 0); p.lineTo(0, 0.69); p.lineTo(1, 0.69); },
     5: (p) => { p.moveTo(0.92, 0); p.lineTo(0.14, 0); p.lineTo(0.07, 0.45); p.bezierCurveTo(0.34, 0.31, 1, 0.33, 1, 0.68); p.bezierCurveTo(1, 1.08, 0.22, 1.08, 0, 0.86); }, 6: (p) => { p.moveTo(0.84, 0); p.bezierCurveTo(0.34, 0.14, 0, 0.42, 0, 0.7); p.bezierCurveTo(0, 1.1, 1, 1.1, 1, 0.69); p.bezierCurveTo(1, 0.33, 0.18, 0.31, 0.02, 0.62); },
     7: (p) => { p.moveTo(0, 0); p.lineTo(1, 0); p.lineTo(0.36, 1); }, 8: (p) => { p.ellipse(0.5, 0.235, 0.4, 0.235, 0, 1.5708, 7.854); p.ellipse(0.5, 0.735, 0.5, 0.265, 0, -1.5708, 4.7124); }, 9: (p) => { p.moveTo(0.16, 1); p.bezierCurveTo(0.66, 0.86, 1, 0.58, 1, 0.3); p.bezierCurveTo(1, -0.1, 0, -0.1, 0, 0.31); p.bezierCurveTo(0, 0.67, 0.82, 0.69, 0.98, 0.38); } };
-  let led = null, dust = [];
-  function fit() {
-    const W = innerWidth, H = innerHeight, tall = H > W, cd = Math.min(devicePixelRatio || 1, 1.6), h = Math.round(tall ? Math.min(W * 0.72, H * 0.4) : H * (H < 500 ? 0.56 : 0.5)), cy = H / 2 + (H < 500 ? 12 : 0);
-    cv.width = W * cd; cv.height = H * cd; cv.style.width = W + 'px'; cv.style.height = H + 'px'; top.style.top = Math.max(10, cy - h / 2 - (H < 500 ? 52 : 84)) + 'px'; ui.style.setProperty('--ny-low', cy + h / 4 + (H < 500 ? 22 : 34) + 'px'); dust = [];
-    led = { cd, W: W * cd, h: h * cd, cx: (W * cd) / 2, cy: cy * cd, txt: '', on: [], spark: {} };
-  }
+  let led = null;
   const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil(h); return c; };
-  const spark = (col) => led.spark[col] || (led.spark[col] = (() => { const s = Math.ceil(led.h * 0.075), c = canvas(s, s), x = c.getContext('2d'), r = s / 2, gr = x.createRadialGradient(r, r, 0, r, r, r); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.16, '#ffffff'); gr.addColorStop(0.3, col); gr.addColorStop(1, col + '00'); x.fillStyle = gr; x.fillRect(0, 0, s, s); return c; })());
-  function glyph(txt) {
-    const long = txt.length > 2, n = txt.length, cw = (c) => (c === '1' && !long ? 0.42 : 0.6), col = long ? '#ffb020' : NEON[(+txt - 1 + 10) % 10]; let h = led.h * (long ? 0.5 : 1); const gap = 0.3, wide = (hh) => [...txt].reduce((s, c) => s + cw(c) * hh, 0) + gap * hh * (n - 1); h = Math.min(h, (h * led.W * 0.84) / wide(h));
-    const tw = h * (long ? 0.105 : 0.085), pad = tw * 4.6, w = wide(h) + pad * 2, H = h + pad * 2, path = new Path2D(); let x0 = pad; for (const c of txt) { const p = new Path2D(); TUBE[c](p); path.addPath(p, new DOMMatrix([cw(c) * h, 0, 0, h, x0, pad])); x0 += cw(c) * h + gap * h; }
-    const lay = (f) => { const c = canvas(w, H), x = c.getContext('2d'); x.lineCap = x.lineJoin = 'round'; f(x); return c; }, st = (x, c, k, blur = 0, sc = c) => { x.strokeStyle = c; x.lineWidth = tw * k; x.shadowBlur = blur * tw; x.shadowColor = sc; x.stroke(path); };
-    led.glow = lay((x) => { st(x, col, 1.1, 4.4); st(x, col, 0.9, 2.2); }); led.tube = lay((x) => { st(x, 'rgba(6,8,26,0.5)', 1.7, 0.9, 'rgba(6,8,26,0.9)'); st(x, col, 1.06, 1.3); st(x, '#ffffff', 0.62, 0.55, col); st(x, '#ffffff', 0.4); });   // 深色墊底：白天剛變暗時也看得清楚
-    led.col = col; led.gw = w; led.gh = H;
-    // 消散用的光點：沿著燈管撒
-    const q = 7 * led.cd, m = canvas(w / q, H / q), mx = m.getContext('2d', { willReadFrequently: true }); mx.scale(1 / q, 1 / q); mx.lineCap = mx.lineJoin = 'round'; mx.lineWidth = tw * 1.05; mx.strokeStyle = '#fff'; mx.stroke(path); const d = mx.getImageData(0, 0, m.width, m.height).data; led.on = []; for (let y = 0; y < m.height; y++) for (let x = 0; x < m.width; x++) if (d[(y * m.width + x) * 4 + 3] > 90) for (let k = 0; k < 2; k++) led.on.push([(x + Math.random()) * q - w / 2, (y + Math.random()) * q - H / 2, Math.random() * 6.3]);
+  function fit() {
+    const W = innerWidth, H = innerHeight, tall = H > W, cd = Math.min(devicePixelRatio || 1, 2), h = Math.round(tall ? Math.min(W * 0.76, H * 0.42) : H * (H < 500 ? 0.58 : 0.52)), cy = H / 2 + (H < 500 ? 12 : 0);
+    cv.width = W * cd; cv.height = H * cd; cv.style.width = W + 'px'; cv.style.height = H + 'px'; top.style.top = Math.max(10, cy - h / 2 - (H < 500 ? 52 : 84)) + 'px';
+    led = { cd, W: W * cd, H: H * cd, h: h * cd, cx: (W * cd) / 2, cy: cy * cd, low: H * (tall ? 0.05 : 0.1) * cd, form: {}, spark: {} };
   }
-  /* u：這個數字出現多久（0～1）。換下一個時，燈管碎成一顆一顆的光點往四面八方飛散：先衝開、再像灰燼一樣慢慢飄、越來越小（Steven 12/31：「每一個數字消散可以在消散的更散的感覺」） */
-  function draw(txt, u, dt = 0.016) {
-    if (!led) fit(); const { cx, cy } = led, unit = Math.min(cv.width, cv.height * 0.7);
-    if (led.txt !== txt) { if (led.txt && !soft) for (const [x, y, r] of led.on) { const a = Math.atan2(y, x) + Math.sin(r * 5) * 0.9, v = unit * (0.35 + 2.3 * Math.pow((r * 13.7) % 1, 1.5)); dust.push([x + cx, y + cy, Math.cos(a) * v, Math.sin(a) * v - unit * 0.05, 0, 0.9 + ((r * 7.3) % 1) * 1.3, r, spark(led.col)]); } led.txt = txt; if (txt) glyph(txt); }
-    g.clearRect(0, 0, cv.width, cv.height); g.globalCompositeOperation = 'lighter';
-    dust = dust.filter((d) => { d[4] += dt; const k = d[4] / d[5]; if (k >= 1) return false; const f = Math.exp(-dt * 2.6); d[2] *= f; d[3] = d[3] * f + unit * 0.05 * dt; d[0] += d[2] * dt + Math.sin(d[6] * 9 + d[4] * 3.1) * unit * 0.035 * dt; d[1] += d[3] * dt + Math.cos(d[6] * 7 + d[4] * 2.7) * unit * 0.035 * dt; const w = (d[7].width / 2) * (1.05 - 0.6 * k); g.globalAlpha = (1 - k) * (1 - k); g.drawImage(d[7], d[0] - w, d[1] - w, w * 2, w * 2); return true; });
-    if (txt) {   // 亮起來用 0.2 秒、再慢慢回到平常的亮度，不會一閃一閃
-      const inn = soft ? 1 : 1 - Math.pow(1 - Math.min(1, u / 0.2), 3), pulse = soft ? 0.4 : Math.min(1, u / 0.16) * Math.exp(-Math.max(0, u - 0.16) * 3.2), z = 0.92 + 0.08 * inn, w = led.gw * z, h = led.gh * z, x = cx - w / 2, y = cy - h / 2;
-      g.globalAlpha = inn * (0.55 + 0.45 * pulse); g.drawImage(led.glow, x, y, w, h); if (pulse > 0.05) { const k = 1 + pulse * 0.05; g.globalAlpha = inn * pulse * 0.8; g.drawImage(led.glow, cx - (w * k) / 2, cy - (h * k) / 2, w * k, h * k); }
-      g.globalCompositeOperation = 'source-over'; g.globalAlpha = inn; g.drawImage(led.tube, x, y, w, h);
+  // 一架空拍機＝一顆光點：中間亮白，外圍是燈的顏色，跟後面無人機表演同一個樣子
+  const spark = (col) => led.spark[col] || (led.spark[col] = (() => { const s = Math.ceil(led.h * 0.1), c = canvas(s, s), x = c.getContext('2d'), r = s / 2, gr = x.createRadialGradient(r, r, 0, r, r, r); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.13, '#ffffff'); gr.addColorStop(0.2, col); gr.addColorStop(0.3, col + 'c0'); gr.addColorStop(0.42, col + '40'); gr.addColorStop(1, col + '00'); x.fillStyle = gr; x.fillRect(0, 0, s, s); return c; })());
+  /* ---------- 空拍機倒數（Steven 1/1：「前面倒數的部分可不可以用空拍機來組成那些阿拉伯數字的方式來呈現」）----------
+     先從海上的煙火台起飛，歸位成 10；之後每一拍換一個數字：拍子到的前 0.36 秒起飛，拍子一到剛好排好，停半秒多讓人看清楚。歸零排成 Happy New Year，再往四面八方散開。
+     用不到的空拍機把燈調暗，停在旁邊的夜空裡，像星星。位置只看「現在是第幾秒」（now，倒數開始＝0），跟配樂、整點對時都不會跑掉。 */
+  const FLY = 0.36, NUM = 480, D = [], R = Array.from({ length: NUM }, (_, i) => [0, 1, 2, 3].map((k) => { const x = Math.sin((i + 1) * (12.9898 + k * 37.719)) * 43758.5453; return x - Math.floor(x); }));
+  const trace = (f) => { const L = []; let x = 0, y = 0; const to = (a, b) => { L.at(-1).push([(x = a), (y = b)]); }; f({ moveTo(a, b) { L.push([[(x = a), (y = b)]]); }, lineTo: to, bezierCurveTo(a, b, c, d, e, g) { const X = x, Y = y; for (let i = 1; i <= 24; i++) { const t = i / 24, u = 1 - t; to(u * u * u * X + 3 * u * u * t * a + 3 * u * t * t * c + t * t * t * e, u * u * u * Y + 3 * u * u * t * b + 3 * u * t * t * d + t * t * t * g); } }, ellipse(cx, cy, rx, ry, rot, a0, a1) { L.push([]); for (let i = 0; i <= 48; i++) { const a = a0 + ((a1 - a0) * i) / 48; to(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry); } } }); return L; };
+  // 一個隊形：每個數字畫成兩條線，照同樣的間距排上空拍機；回傳 [x, y, 顏色]，以畫面中心為準
+  function formation(txt) {   // 排不下 NUM 架就把間距放寬一點再排
+    if (led.form[txt]) return led.form[txt]; let P; for (let k = 1; k < 2; k += 0.04) { P = txt === WISH ? wish(k) : arrange(txt, k); if (P.length <= NUM) break; } return (led.form[txt] = P);
+  }
+  function arrange(txt, loose) {
+    const n = txt.length, cw = (c) => (c === '1' ? 0.34 : 0.62), gap = 0.32, wide = [...txt].reduce((s, c) => s + cw(c), 0) + gap * (n - 1), h = Math.min(led.h, (led.W * 0.8) / wide), lane = h * 0.078, P = []; let x0 = -wide / 2, gapPx = h * 0.036 * loose;
+    [...txt].forEach((c) => { const col = NEON[(+txt - 1 + 10) % 10], mine = [];
+      for (const q of trace(TUBE[c])) { const pts = q.map(([x, y]) => [(x0 + x * cw(c)) * h, (y - 0.5) * h]), shut = Math.hypot(pts[0][0] - pts.at(-1)[0], pts[0][1] - pts.at(-1)[1]) < 1;
+        for (const side of [-0.5, 0.5]) { const o = pts.map(([x, y], i) => { const a = pts[i ? i - 1 : shut ? pts.length - 2 : 0], b = pts[i < pts.length - 1 ? i + 1 : shut ? 1 : i], u = [x - a[0], y - a[1]], v = [b[0] - x, b[1] - y], lu = Math.hypot(...u) || 0, lv = Math.hypot(...v) || 0, A = lu ? [u[0] / lu, u[1] / lu] : [v[0] / lv, v[1] / lv], B = lv ? [v[0] / lv, v[1] / lv] : A, nx = -(A[1] + B[1]), ny = A[0] + B[0], l = Math.hypot(nx, ny) || 1, m = Math.min(1.5, 1 / Math.max(0.5, l / 2)); return [x + (nx / l) * lane * side * m, y + (ny / l) * lane * side * m]; });
+          let L = 0; const acc = o.map((p, i) => (i ? (L += Math.hypot(p[0] - o[i - 1][0], p[1] - o[i - 1][1])) : 0)), N = Math.max(1, Math.round(L / gapPx)); for (let i = 0, j = 1; i < N + (shut ? 0 : 1); i++) { const w = (i / N) * L; while (j < o.length - 1 && acc[j] < w) j++; const f = (w - acc[j - 1]) / (acc[j] - acc[j - 1] || 1), p = [o[j - 1][0] + (o[j][0] - o[j - 1][0]) * f, o[j - 1][1] + (o[j][1] - o[j - 1][1]) * f, col]; if (!mine.some((z) => Math.hypot(z[0] - p[0], z[1] - p[1]) < gapPx * 0.72)) mine.push(p); } } }   // 筆畫交叉的地方不擠在一起
+      P.push(...mine); x0 += cw(c) + gap; });
+    P.dot = 1; return P;
+  }
+  /* 歸零之後（Steven 1/1：「改成 Happy New Year 空拍機來組成這些字，動作的順序就是倒數的阿拉伯數字，最後再組成 Happy New Year，如果一橫排太長可以考慮組成兩排」）：直拿兩排、橫的一排 */
+  const WISH = 'Happy New Year', ABC = { H: [0.62, (p) => { p.moveTo(0, 0); p.lineTo(0, 1); p.moveTo(0.62, 0); p.lineTo(0.62, 1); p.moveTo(0, 0.5); p.lineTo(0.62, 0.5); }], a: [0.5, (p) => { p.ellipse(0.25, 0.69, 0.25, 0.31, 0, 0, 6.2832); p.moveTo(0.5, 0.38); p.lineTo(0.5, 1); }], p: [0.5, (p) => { p.moveTo(0, 0.38); p.lineTo(0, 1.36); p.ellipse(0.25, 0.69, 0.25, 0.31, 0, 0, 6.2832); }], y: [0.5, (p) => { p.moveTo(0, 0.38); p.lineTo(0.27, 0.99); p.moveTo(0.52, 0.38); p.lineTo(0.13, 1.36); }],
+    N: [0.64, (p) => { p.moveTo(0, 1); p.lineTo(0, 0); p.lineTo(0.64, 1); p.lineTo(0.64, 0); }], e: [0.52, (p) => { p.moveTo(0.02, 0.68); p.lineTo(0.52, 0.68); p.ellipse(0.26, 0.69, 0.26, 0.31, 0, 0, -5.5); }], w: [0.78, (p) => { p.moveTo(0, 0.38); p.lineTo(0.2, 1); p.lineTo(0.39, 0.42); p.lineTo(0.58, 1); p.lineTo(0.78, 0.38); }], Y: [0.64, (p) => { p.moveTo(0, 0); p.lineTo(0.32, 0.5); p.lineTo(0.64, 0); p.moveTo(0.32, 0.5); p.lineTo(0.32, 1); }], r: [0.32, (p) => { p.moveTo(0, 0.38); p.lineTo(0, 1); p.moveTo(0, 0.66); p.bezierCurveTo(0.03, 0.42, 0.18, 0.36, 0.32, 0.4); }] };
+  function wish(loose) {
+    const rows = led.H > led.W ? ['Happy', 'New Year'] : [WISH], gap = 0.19, sp = 0.42, w1 = (r) => [...r].reduce((s, c, i) => s + (c === ' ' ? sp - gap : ABC[c][0] + (i ? gap : 0)), 0), hs = rows.map((r) => Math.min((led.W * 0.86) / w1(r), led.H * 0.25) * (rows.length > 1 && r === 'Happy' ? 0.9 : 1)), d = hs.at(-1) * 0.072 * loose, P = [], tops = [0]; hs.forEach((h, k) => tops.push(tops[k] + h * (k === hs.length - 1 ? 1.18 : 1.36) + hs.at(-1) * 0.22)); const y0 = -tops[hs.length] / 2 + led.low; let word = 0;
+    rows.forEach((r, k) => { const h = hs[k]; let x0 = (-w1(r) / 2) * h; [...r].forEach((c, i) => { if (c === ' ') { x0 += (sp - gap) * h; word++; return; } if (i) x0 += gap * h; const mine = [], col = word === 1 ? '#ff4a38' : '#ffb42e';
+        for (const q of trace(ABC[c][1])) { const o = q.map(([x, y]) => [x0 + x * h, y0 + tops[k] + y * h]); let L = 0; const acc = o.map((p, j) => (j ? (L += Math.hypot(p[0] - o[j - 1][0], p[1] - o[j - 1][1])) : 0)), n = Math.max(1, Math.round(L / d)); for (let a = 0, j = 1; a <= n; a++) { const w = (a / n) * L; while (j < o.length - 1 && acc[j] < w) j++; const f = (w - acc[j - 1]) / (acc[j] - acc[j - 1] || 1), p = [o[j - 1][0] + (o[j][0] - o[j - 1][0]) * f, o[j - 1][1] + (o[j][1] - o[j - 1][1]) * f, col]; if (!mine.some((z) => Math.hypot(z[0] - p[0], z[1] - p[1]) < d * 0.7)) mine.push(p); } }
+        P.push(...mine); x0 += ABC[c][0] * h; }); word++; });
+    P.dot = Math.min(1.3, (d / led.h) * 36); P.pad = d * 1.7; return P;
+  }
+  // 沒排進數字的：散在數字外圍的夜空，燈很暗
+  const spare = (i) => { const [a, b, c] = R[i], t = a * 6.2832, r = 0.72 + 0.5 * b; return [Math.cos(t) * led.W * 0.5 * r, Math.sin(t) * Math.min(led.H * 0.5, led.h * 1.05) * r - led.h * 0.05 * c]; };
+  const PLAN = [...Array(10).keys()].map((k) => [String(10 - k), k * STEP]).concat([[WISH, COUNT]]), LAND = 0.45, OFF = COUNT + 5, GONE = COUNT + 7.2; let step = -1;
+  const pos = (d, now) => { const k = clamp01((now - d.t0) / (d.t1 - d.t0)), e = k * k * (3 - 2 * k), m = Math.sin(e * Math.PI); return [d.x0 + (d.x1 - d.x0) * e + d.bx * m, d.y0 + (d.y1 - d.y0) * e + d.by * m, m, e]; }, clamp01 = (x) => Math.max(0, Math.min(1, x));
+  function fly(txt, t0, t1, now) {   // 每一個位置找最近的那一架飛過去，飛的距離短、不會亂成一團
+    const F2 = formation(txt), left = new Set(D.keys()), set = (i, x, y, col, a, dot) => { const d = D[i], [X, Y] = pos(d, now), L = Math.hypot(x - X, y - Y), lag = R[i][0] * 0.22 * (t1 - t0); Object.assign(d, { x0: X, y0: Y, x1: x, y1: y, c0: d.c1, c1: col, a0: d.a1, a1: a, s0: d.s1, s1: dot, t0: t0 + lag, t1: t1 - (0.22 * (t1 - t0) - lag) * 0.5, bx: (R[i][1] - 0.5) * L * 0.5, by: (R[i][2] - 0.7) * L * 0.4 }); };
+    const order = F2.map((_, i) => i).sort((a, b) => R[a][3] - R[b][3]), now2 = D.map((d) => pos(d, now)); for (const j of order) { const p = F2[j]; let best = -1, bd = 1e18; for (const i of left) { const q = now2[i], d = (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2 + (D[i].a1 < 0.5 ? led.h * led.h * 0.02 : 0); if (d < bd) { bd = d; best = i; } } left.delete(best); set(best, p[0], p[1], p[2], 1, F2.dot); }
+    for (const i of left) { const [x, y] = spare(i); set(i, x, y, F2[0][2], 0.3, 0.7); }
+  }
+  function swarm(now) {
+    if (!led) { const was = step; fit(); if (was >= 0) { D.length = 0; } step = -1; }
+    if (!D.length) {   // 起飛：從海上的三座煙火台（看不到就從畫面下緣）
+      const from = F.pads().map((v) => { const p = v.project(camera); return Math.abs(p.x) < 1.1 && p.z < 1 ? [p.x * led.W / 2, clamp01((1 - p.y) / 2) * led.H - led.cy] : null; }).filter(Boolean); if (!from.length) from.push([-led.W * 0.3, led.H * 0.56], [0, led.H * 0.56], [led.W * 0.3, led.H * 0.56]);
+      for (let i = 0; i < NUM; i++) { const p = from[i % from.length], x = p[0] + (R[i][1] - 0.5) * led.h * 0.12, y = p[1] + (R[i][2] - 0.5) * led.h * 0.05; D.push({ x0: x, y0: y, x1: x, y1: y, t0: now - 1, t1: now, bx: 0, by: 0, c0: NEON[9], c1: NEON[9], a0: 0, a1: 0, s0: 0.6, s1: 0.6 }); }
+      if (now < 0) { step = 0; fly('10', now, 0, now); } else { step = PLAN.findLastIndex(([, t]) => now >= t); fly(PLAN[step][0], now - 0.02, now - 0.01, now - 0.02); }   // 轉了手機、半路才開始：直接排好現在這個數字
     }
+    while (step < PLAN.length - 1 && now >= PLAN[step + 1][1] - (soft ? 0 : FLY)) { step++; fly(PLAN[step][0], PLAN[step][1] - FLY, PLAN[step][1] + (step === 10 ? LAND : 0), Math.min(now, PLAN[step][1] - FLY + 0.001)); }
+    g.clearRect(0, 0, cv.width, cv.height); if (now >= GONE) return; 
+    const yaw = soft ? 0 : Math.sin(now * 0.8) * 0.2, cs = Math.cos(yaw), sn = Math.sin(yaw), far = led.h * 3.4, k0 = soft ? clamp01((now - PLAN[step][1]) / 0.25) : 1, out = soft ? 0 : clamp01((now - OFF) / (GONE - OFF)), fade = soft ? 1 - clamp01((now - OFF) / 1.2) : 1;
+    if (step === 10 && !out) { const W2 = formation(WISH), q = led.dim || (led.dim = (() => { const r = Math.ceil(W2.pad * 1.9), c = canvas(r * 2, r * 2), x = c.getContext('2d'), gr = x.createRadialGradient(r, r, 0, r, r, r); gr.addColorStop(0, 'rgba(6,8,26,0.3)'); gr.addColorStop(0.5, 'rgba(6,8,26,0.16)'); gr.addColorStop(1, 'rgba(6,8,26,0)'); x.fillStyle = gr; x.fillRect(0, 0, r * 2, r * 2); return c; })()); g.globalAlpha = clamp01((now - COUNT) / LAND) * fade; for (const p of W2) { const f = far / (far - p[0] * sn); g.drawImage(q, led.cx + p[0] * cs * f - q.width / 2, led.cy + p[1] * f - q.width / 2); } }   // 字的後面就是煙火：光點底下墊一層暗，才讀得到
+    g.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < NUM; i++) { const d = D[i], r = R[i], put = (t, al, big) => { let [x, y, m, e] = soft ? [d.x1, d.y1, 0, 1] : pos(d, t);
+        if (out > 0) { const q = 1 - Math.pow(1 - out, 2.2), a = Math.atan2(y, x) + (r[1] - 0.5) * 1.4; x += Math.cos(a) * led.h * (0.5 + 1.5 * r[0]) * q; y += Math.sin(a) * led.h * (0.5 + 1.1 * r[2]) * q - led.h * 0.35 * q * q; }
+        if (!soft) { x += Math.sin(now * 1.7 + r[1] * 6.3) * led.h * 0.0026; y += Math.cos(now * 2.1 + r[2] * 6.3) * led.h * 0.0026; }
+        const z = x * sn + m * led.h * (r[3] - 0.5) * 0.7, f = far / (far - z), a = (d.a0 + (d.a1 - d.a0) * e) * al * (1 - out) * fade * k0 * (d.a1 < 0.5 ? 0.75 + 0.25 * Math.sin(now * 3 + r[0] * 6.3) : 1), s = spark(e < 0.5 ? d.c0 : d.c1), w = s.width * (d.s0 + (d.s1 - d.s0) * e) * f * big; if (a < 0.01) return; g.globalAlpha = Math.min(1, a); g.drawImage(s, led.cx + x * cs * f - w / 2, led.cy + y * f - w / 2, w, w); };
+      if (!soft && now > d.t0 && now < d.t1) { put(now - 0.045, 0.22, 0.7); put(now - 0.022, 0.4, 0.85); } put(now, 1, 1); }   // 飛的時候拖一小段尾巴
     g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
   }
-  addEventListener('resize', () => { led = null; S.n = -1; });
+  addEventListener('resize', () => { led = null; });
 
   /* 演出中還沒有聲音：提示放大、寫清楚（剛切回來、系統不讓自動播時也會出現）；演完還給群島原本那一句 */
   const tip = $('soundHint'), tipWas = tip ? tip.textContent : ''; let tipOn = '';
@@ -75,7 +110,7 @@ export function createShow(K) {
   const busy = () => K.busy() || [...document.querySelectorAll('[role=dialog]:not([hidden])')].some((e) => !ui.contains(e) && shown(e)) || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '');
 
   function start(zeroIn = 0, first = false) {   // zeroIn：整點那場，幾秒後要剛好數到零
-    if (S.on && S.phase !== 'out') return; S.on = true; S.first = first; S.phase = 'dim'; S.pre = false; S.lead = false; guide.hide(); S.t = 0; S.drag = -1e9; S.skip = false; S.q = []; S.n = -1; S.dimFor = zeroIn ? Math.max(0.6, zeroIn - COUNT) : K.night() > 0.7 ? 1 : 2.2; S.dark = true; S.home = K.pose(); led = null;
+    if (S.on && S.phase !== 'out') return; S.on = true; S.first = first; S.phase = 'dim'; S.pre = false; S.lead = false; guide.hide(); S.t = 0; S.drag = -1e9; S.skip = false; S.q = []; S.n = -1; S.dimFor = zeroIn ? Math.max(0.6, zeroIn - COUNT) : K.night() > 0.7 ? 1 : 2.2; S.dark = true; S.home = K.pose(); led = null; D.length = 0; step = -1;
     if (first) { S.k = 1; S.lead = true; S.dimFor = F.LEAD - COUNT + ZERO; if (K.dusk) K.dusk(); }   // 開場那一次：天色在載入畫面裡就慢慢暗好了，收起來的時候直接是晚上，不閃白天
     root.classList.add('ny-show'); ui.className = 'on'; wall.className = 'ny-wall'; S.eve = Date.now() < NEWYEAR; top.textContent = S.eve ? '一起倒數，迎接 2027' : '一起倒數，新年快樂';   /* 開演那一刻還在 12/31，就說迎接 2027 */ say.textContent = '新年煙火秀，倒數 10 秒'; K.quiet(); K.updateSky(); K.measureFree(); if (!first) F.sound.load();
     cam.id = ''; if (first) { cam.id = 'open'; cam.k = 1; } F.begin();
@@ -111,8 +146,8 @@ export function createShow(K) {
     addEventListener('pointerup', out, true); addEventListener('pointercancel', out, true); addEventListener('wheel', hold, { capture: true, passive: true }); }
   const at = (t, f) => S.q.push([t, f]);
   function zero() {
-    S.phase = 'go'; S.t = 0; top.textContent = S.eve ? '新年快樂' : '歡迎來到新的一年'; say.textContent = '煙火秀開始'; S.n = '2027'; S.nAt = 0; wall.classList.add('party');
-    S.end = F.script(at); at(2.6, () => wall.classList.add('gone')); at(4.3, () => wall.classList.add('off'));
+    S.phase = 'go'; S.t = 0; say.textContent = 'Happy New Year，煙火秀開始'; S.n = WISH; S.nAt = 0; wall.classList.add('party');
+    S.end = F.script(at); at(5, () => wall.classList.add('gone')); at(7.2, () => wall.classList.add('off'));
   }
   function stop(fast) {   // fast：頁面切走、有別的事要忙，提早收掉
     if (!S.on || S.phase === 'out') return; S.phase = 'out'; S.cut = !!fast; S.t = 0; S.q = []; S.dark = false; F.finish(fast); wall.classList.add('off'); ui.classList.remove('on'); root.classList.remove('ny-show'); window.__nyOpen = false; K.updateSky(); K.measureFree(); S.last = Date.now();
@@ -174,12 +209,11 @@ export function createShow(K) {
       F.decor(inDates(Date.now()));
       if (S.on) {
         const dt = cap(raw); S.t += dt;
-        if (S.phase === 'dim') { if (S.zeroAt ? performance.now() >= S.zeroAt - COUNT * 1000 : S.t >= S.dimFor) { S.phase = 'count'; S.t = 0; wall.classList.add('in'); } }
-        if (S.phase === 'count') { if (S.zeroAt) S.t = COUNT - (S.zeroAt - performance.now()) / 1000; const n = Math.max(1, Math.min(10, Math.ceil((COUNT - S.t) / STEP))), u = S.t / STEP - (10 - n);
-          if (n !== S.n) { S.n = n; S.nAt = 0; }
+        if (S.phase === 'dim') { if (S.zeroAt ? performance.now() >= S.zeroAt - COUNT * 1000 : S.t >= S.dimFor) { S.phase = 'count'; S.t = 0; wall.classList.add('in'); } else { const left = S.zeroAt ? (S.zeroAt - performance.now()) / 1000 - COUNT : S.dimFor - S.t; if (left < 2) { wall.classList.add('in'); swarm(-Math.max(0.001, left)); } } }
+        if (S.phase === 'count') { if (S.zeroAt) S.t = COUNT - (S.zeroAt - performance.now()) / 1000; 
           if (!S.pre && S.t >= COUNT - 1.6) { S.pre = true; F.prelude(); }
-          if (S.t >= COUNT) { S.zeroAt = 0; zero(); } else draw(!soft && u > 0.66 ? '' : String(n), u, dt);   /* 每個數字停三分之二，剩下的時間留給飛散的光點 */ }
-        if (S.phase === 'go') { if (S.t < 4.4) draw(S.t < 2.3 ? '2027' : '', S.t, dt); for (let i = 0; i < S.q.length; i++) if (S.q[i][0] <= S.t) { const f = S.q[i][1]; S.q.splice(i--, 1); f(); } if (S.t >= S.end) stop(false); }
+          if (S.t >= COUNT) { S.zeroAt = 0; zero(); } else swarm(S.t); }
+        if (S.phase === 'go') { if (S.t < 7.4) swarm(COUNT + S.t); for (let i = 0; i < S.q.length; i++) if (S.q[i][0] <= S.t) { const f = S.q[i][1]; S.q.splice(i--, 1); f(); } if (S.t >= S.end) stop(false); }
         if (S.phase === 'out' && S.t > 6) { S.on = false; F.clear(); }
       }
       /* 整場以配樂的時間為主：m＝配樂第幾秒（還沒開始是負的）；有在放音樂時，畫面的時鐘跟著音樂走 */

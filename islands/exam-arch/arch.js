@@ -4,7 +4,7 @@
    立在迎賓島（公關禮節島）牌樓的位置，台灣時間 2027/1/2 00:00～24:00 換上，時間一到自動換回牌樓；網頁開著不用重新整理。
    網址（測試用）：?exam=1 不看日期，直接換上｜?exam=0 整個關掉。
    整座只畫 4 次：圓柱、橫拱、單色布料和小道具、旗子。搖晃在顯示卡算，綁在地上的那一頭不動。 */
-export const VER = 'v270101.1';
+export const VER = 'v270101.2';
 export const FROM = Date.UTC(2027, 0, 1, 16), TO = Date.UTC(2027, 0, 2, 16);   // 台灣時間換成 UTC
 const q = new URLSearchParams(location.search).get('exam');
 export const isOn = (ms) => q !== '0' && (q === '1' || (ms >= FROM && ms < TO));
