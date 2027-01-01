@@ -1,8 +1,10 @@
 /* 全真群島・新年無人機表演秀（Steven 12/31：「我希望有無人機表演秀，也有煙火秀」）
    全真島上空 300 架小無人機：從海上的煙火台起飛 → 2027 → 全真道院 → 手牽手的夥伴 → 排成一艘小船，在主島煙火下面一起收尾，最後往夜空飛去，邊升高邊熄燈。
-   Steven 12/31 看過四旋翼的畫法後：「空拍機可以恢復成原本的那種感覺比較好」→ 每架就是一個光點。「最後的收場是在水上，怎麼感覺好像有一部分的空拍機掉到水裡」→ 不畫海面倒影、小船下面不排波浪，從頭到尾都在天上。
+   Steven 12/31 看過四旋翼的畫法後：「空拍機可以恢復成原本的那種感覺比較好」→ 每架就是一個光點。「最後的收場是在水上，怎麼感覺好像有一部分的空拍機掉到水裡」→ 小船下面不排波浪，從頭到尾都在天上。
+   2027/1/1 他說「水舞沒有倒映？」「選擇性啊你」，會發光的都補倒影：空拍機的倒影只畫成一片模糊的光，被波紋拉長切碎，看不出一顆一顆，才不會又像掉進水裡。
    隊形永遠慢慢轉過來面向你，所以把地圖轉到哪個角度都看得懂；大小照畫面空出來的地方算，手機直拿也認得出來。
    一次繪製：每架無人機的「從哪裡、到哪裡、什麼顏色」放在頂點資料裡，換隊形時才寫一次，飛的過程在顯示卡上算。 */
+import { RIPPLE, mirrorGLSL } from './reflect.js?v=v270101.8';
 export function createDrones(K) {
   const { soft, THREE, root, base, NOW, DAY, RES, PXR, SEA } = K, V3 = THREE.Vector3, N = 300, rnd = (a, b) => a + Math.random() * (b - a);
   const hex = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
@@ -79,8 +81,11 @@ export function createDrones(K) {
     uniform float uDay; varying vec2 vP; varying vec4 vC;
     void main() { float r = length(vP) * 3.0; if (r > 3.0) discard; float core = smoothstep(1.15, 0.6, r), halo = exp(-r * r * 0.6) * 0.42; vec3 n = (vC.rgb * (core * 1.7 + halo * 1.2) + vec3(1.0, 0.95, 0.85) * smoothstep(0.7, 0.0, r) * 0.5) * vC.a;
       float a = (core + halo * 0.35) * vC.a; gl_FragColor = vec4(mix(n, vC.rgb * vC.rgb * 0.95 * a, uDay), mix(core * 0.8 * vC.a, a, uDay)); }`;
-  const mk = (uniforms, o) => { const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ ...base, uniforms, vertexShader: vs, fragmentShader: fs })); m.frustumCulled = false; m.renderOrder = o; m.visible = false; m.raycast = () => {}; root.add(m); return m; };
-  const body = mk(u, 23);
+  // 水面上的倒影：同一批空拍機上下對調，每一架拉成一道又寬又淡的光
+  const mirV = mirrorGLSL(SEA) + vs.replace('varying vec2 vP;', 'varying vec2 vP, vQ;').replace('q = projectionMatrix * viewMatrix * vec4(w, 1.0);', 'vec3 mw = flip(w); q = projectionMatrix * viewMatrix * vec4(mw, 1.0);').replace('q.xy += position.xy * px * 3.0', 'q.xy += position.xy * vec2(4.2, 11.0) * px').replace('vC = vec4(c, a);', 'vC = vec4(c, a * (w.y > SY + 1.0 ? 1.0 : 0.0)); q = onSea(q, mw, vQ); vQ.y += position.y * uS * 0.12;'),
+    mirF = /* glsl */`uniform float uNow, uDay; varying vec2 vP, vQ; varying vec4 vC; ${RIPPLE} void main() { float w = ns(vec2(vQ.x * 0.4 + uNow * 0.25, vQ.y * 1.5 + uNow)), w2 = ns(vec2(vQ.x * 0.9 - uNow * 0.35, vQ.y * 3.0 - uNow * 0.8)), r = dot(vP, vP); if (r > 1.0) discard; float e = 1.0 - r, a = e * e * (0.12 + 0.9 * smoothstep(0.38, 0.64, w * 0.55 + w2 * 0.45)) * vC.a * 0.3 * (1.0 - uDay); gl_FragColor = vec4(vC.rgb * a, 0.0); }`;
+  const mk = (uniforms, o, vs, fs) => { const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ ...base, uniforms, vertexShader: vs, fragmentShader: fs })); m.frustumCulled = false; m.renderOrder = o; m.visible = false; m.raycast = () => {}; root.add(m); return m; };
+  const body = mk(u, 23, vs, fs), mir = mk(u, 18, mirV, mirF);
   const write = (a, c, L) => { L.forEach((p, i) => { a.setXYZ(i, p[0], p[1], p[2]); c.setXYZW(i, p[3], p[4], p[5], p[6]); }); a.needsUpdate = c.needsUpdate = true; };
 
   /* ---------- 飛行：每一段＝換到哪個隊形、飛幾秒、停幾秒 ---------- */
@@ -99,14 +104,14 @@ export function createDrones(K) {
     write(A, CA, soft ? L : cur); write(B, CB, L); cur = L; u.uK.value = 0;
   }
   return {
-    get on() { return S.on; }, get key() { return S.on ? S.key : ''; }, S, body, u, SHAPES,
+    get on() { return S.on; }, get key() { return S.on ? S.key : ''; }, S, body, mir, u, SHAPES,
     /* 畫面上佔的範圍（像素），島名用來讓位 */
     rect(cx, cy) { if (!S.on || u.uA.value < 0.3) return null; const sh = SHAPES[S.key]; return { l: cx - (sh.w / 2) * S.px, r: cx + (sh.w / 2) * S.px, t: cy - (sh.h / 2) * S.px, b: cy + (sh.h / 2) * S.px }; },
     start(cam, box, pads, list) { if (S.on || !box) return; SHOW = soft ? list.map(([k, a, b]) => [k, 0.01, a + b]) : list; S.on = true; snap = true; sail = 0; S.key = list[0][0]; aim(cam, box, 0); u.uA.value = 0; go(0, pads, cam); },
-    stop() { S.on = false; body.visible = false; },
+    stop() { S.on = false; body.visible = mir.visible = false; },
     step(dt, cam, box) {
       if (!S.on) return; S.t += dt; const [, fly, stay] = SHOW[S.i], end = last(); sail = end && !soft ? Math.min(1, Math.max(0, (S.t - fly - stay + 4.6) / 4)) : 0; aim(cam, box, dt);
-      u.uK.value = Math.min(1, S.t / fly); u.uA.value = soft ? Math.max(0, Math.min(1, S.t / 1.2, (fly + stay - S.t) / 1.2)) : end ? Math.min(1, Math.max(0, (fly + stay - S.t) / 1.8)) : Math.min(1, u.uA.value + dt * 0.8); body.visible = true;
+      u.uK.value = Math.min(1, S.t / fly); u.uA.value = soft ? Math.max(0, Math.min(1, S.t / 1.2, (fly + stay - S.t) / 1.2)) : end ? Math.min(1, Math.max(0, (fly + stay - S.t) / 1.8)) : Math.min(1, u.uA.value + dt * 0.8); body.visible = true; mir.visible = DAY.value < 0.5;
       if (S.t >= fly + stay) { if (end) this.stop(); else go(S.i + 1); }
     },
   };

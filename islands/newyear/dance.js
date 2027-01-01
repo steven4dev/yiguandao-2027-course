@@ -2,8 +2,9 @@
    水柱多高、燈往哪裡轉，都照配樂那一刻的低音、中音、高音和拍子走（sound/score.js）。沒開聲音也照樣跟著配樂的時間跳。
    水舞：希望島四周的海上一整圈水柱、外側一圈大水柱，再加島中央噴泉的主水柱。每一滴水往回查「它離開噴嘴那一刻」的音樂強弱，水柱才會像真的一樣一節一節往上送。
    燈光：電視牆鋼架上一排探照燈、舞台兩側各四支、兩把細光束扇，加上電視牆上的節拍畫面。顏色每 8 拍慢慢換一次，不會一閃一閃。 */
-import { ENV, BEATS, DUR, FPS } from './sound/score.js?v=v270101.7';
-import { createPyro } from './pyro.js?v=v270101.7';
+import { ENV, BEATS, DUR, FPS } from './sound/score.js?v=v270101.8';
+import { RIPPLE, mirrorGLSL } from './reflect.js?v=v270101.8';
+import { createPyro } from './pyro.js?v=v270101.8';
 export function createDance(K) {
   const { THREE, root, base, NOW, RES, PXR, SEA, islands, camera, soft, MOBILE } = K, V3 = THREE.Vector3, TAU = Math.PI * 2, clamp = THREE.MathUtils.clamp, sm = THREE.MathUtils.smoothstep;
   const nF = ENV.length / 4, env = new Float32Array(nF * 4); for (let i = 0; i < env.length; i++) env[i] = parseInt(ENV[i], 36) / 35;
@@ -56,15 +57,31 @@ export function createDance(K) {
   // 水柱的主體：每支噴嘴一條連續的水帶，形狀跟水滴走同一個公式，所以水滴剛好從水柱散開
   const gc = new THREE.InstancedBufferGeometry(), SEG = 26; { const P = [], I = []; for (let i = 0; i <= SEG; i++) P.push(-1, i / SEG, 0, 1, i / SEG, 0); for (let i = 0; i < SEG; i++) { const a = i * 2; I.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } gc.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); gc.setIndex(I);
     const J = [], T = []; for (const [p, deg, grp, u] of noz) { const a = (deg * Math.PI) / 180; J.push(p.x, p.y, p.z); T.push(Math.sin(a), Math.cos(a), grp, u); } gc.setAttribute('aJ', new THREE.InstancedBufferAttribute(new Float32Array(J), 3)); gc.setAttribute('aT', new THREE.InstancedBufferAttribute(new Float32Array(T), 4)); gc.instanceCount = noz.length; gc.boundingSphere = new THREE.Sphere(new V3(), 1e4); }
-  const column = new THREE.Mesh(gc, new THREE.ShaderMaterial({ ...base, uniforms: wu, vertexShader: LEVEL + /* glsl */`
+  /* 同一條水帶再畫一次倒過來的，就是水面的倒影（Steven 2027/1/1：「水舞沒有倒映？」）。
+     倒影的位置照鏡子算（海面上下對調），前後遠近改成「海面上那一點」，所以島、木橋、小木筏會自然擋住它；波紋把它切成一段一段，邊緣跟著水晃 */
+  const jets = (mir) => new THREE.Mesh(gc, new THREE.ShaderMaterial({ ...base, uniforms: wu, defines: mir ? { MIR: 1, WIDE: '2.3' } : { WIDE: '1.0' }, vertexShader: LEVEL + /* glsl */`
+    varying vec2 vQ;
     attribute vec3 aJ; attribute vec4 aT; uniform vec2 uRes; uniform float uPxr; uniform vec3 uCA, uCB; varying vec2 vP; varying vec4 vC;
     vec3 where(float age, out float H, out float k) { float sw, l = level(aT.z, aT.w, uM - age, sw); H = (aT.z > 1.5 ? 17.0 : aT.z > 0.5 ? 15.0 : 9.0) * l; float v = sqrt(18.0 * max(H, 0.0)); k = age * 9.0 / max(v, 0.1); vec3 d = normalize(vec3(0.0, 1.0, 0.0) + vec3(aT.y, 0.0, -aT.x) * (aT.z > 1.5 ? 0.0 : sw) + vec3(aT.x, 0.0, aT.y) * (aT.z > 1.5 ? 0.0 : 0.05)); return aJ + d * v * age - vec3(0.0, 4.5 * age * age, 0.0); }
     void main() {
-      float T = aT.z > 1.5 ? 2.2 : aT.z > 0.5 ? 2.05 : 1.6, s = position.y, H, k, H2, k2; vec3 p = where(s * T, H, k), q = where(s * T + 0.05, H2, k2);
+      float T = aT.z > 1.5 ? 2.2 : aT.z > 0.5 ? 2.05 : 1.6, s = position.y, H, k, H2, k2; vec3 p = where(s * T, H, k), q = where(s * T + 0.05, H2, k2); vQ = vec2(0.0);
+      #ifdef MIR
+      const float SY = ${(SEA + 0.06).toFixed(2)}; p.y = 2.0 * SY - max(p.y, SY + 0.02); q.y = 2.0 * SY - max(q.y, SY + 0.01);
+      #endif
       vec4 c0 = projectionMatrix * viewMatrix * vec4(p, 1.0), c1 = projectionMatrix * viewMatrix * vec4(q, 1.0); vec2 asp = vec2(uRes.x / uRes.y, 1.0), e = (c1.xy / c1.w - c0.xy / c0.w) * asp; float L = length(e); vec2 dir = L > 1e-5 ? e / L : vec2(0.0, 1.0); dir = normalize(mix(vec2(0.0, 1.0), dir, smoothstep(1.0, 0.6, k)) + vec2(0.0, 1e-3)); vec2 nor = vec2(-dir.y, dir.x);
-      float px = max((0.1 + 0.05 * aT.z + 0.26 * k * k) * projectionMatrix[1][1] / c0.w * uRes.y * 0.5, 1.0 * uPxr); c0.xy += nor * position.x * px * 1.6 / (uRes * 0.5) * c0.w;
+      float px = max((0.1 + 0.05 * aT.z + 0.26 * k * k) * WIDE * projectionMatrix[1][1] / c0.w * uRes.y * 0.5, 1.0 * uPxr); c0.xy += nor * position.x * px * 1.6 / (uRes * 0.5) * c0.w;
       vec3 tint = mix(uCA, uCB, aT.z > 0.5 ? 0.5 + 0.5 * sin(aT.w * 6.0) : aT.w); vP = vec2(position.x, s); vC = vec4(mix(vec3(0.9, 0.97, 1.0), tint * 1.2, smoothstep(0.0, 0.5, k) * 0.75), smoothstep(1.25, 0.55, k) * step(0.4, H) * uOnW * 0.8); gl_Position = c0;
-    }`, fragmentShader: /* glsl */`uniform float uNow; varying vec2 vP; varying vec4 vC; void main() { float x = 1.0 - vP.x * vP.x, a = x * x * vC.a * (0.82 + 0.18 * sin(vP.y * 60.0 - uNow * 22.0)); gl_FragColor = vec4(vC.rgb * a * 1.1, a * 0.5); }` }));
+      #ifdef MIR
+      vec3 f = cameraPosition + (p - cameraPosition) * (cameraPosition.y - SY) / (cameraPosition.y - p.y); vec4 cf = projectionMatrix * viewMatrix * vec4(f, 1.0); gl_Position = vec4(c0.xy / c0.w * cf.w, cf.zw);
+      vec2 d = normalize(cameraPosition.xz - vec2(${H0.x.toFixed(2)}, ${H0.z.toFixed(2)})), a = f.xz - vec2(${H0.x.toFixed(2)}, ${H0.z.toFixed(2)}); vQ = vec2(dot(a, vec2(-d.y, d.x)) + position.x * 0.3, dot(a, d)); vC.rgb = mix(vC.rgb, tint * 1.25, 0.45);
+      #endif
+    }`, fragmentShader: /* glsl */`uniform float uNow; varying vec2 vP, vQ; varying vec4 vC;
+    #ifdef MIR
+    ${RIPPLE}
+    void main() { float w = ns(vec2(vQ.x * 0.7 + uNow * 0.3, vQ.y * 2.2 + uNow * 1.1)), w2 = ns(vec2(vQ.x * 1.3 - uNow * 0.4, vQ.y * 4.2 - uNow * 0.9)), x = vP.x + (w - 0.5) * 0.9 + (w2 - 0.5) * 0.5, e = max(0.0, 1.0 - x * x), edge = 1.0 - vP.x * vP.x, a = e * e * sqrt(max(0.0, edge)) * vC.a * (0.25 + 0.95 * smoothstep(0.34, 0.66, w * 0.55 + w2 * 0.45)); gl_FragColor = vec4(vC.rgb * a * 0.7, a * 0.12); }
+    #else
+    void main() { float x = 1.0 - vP.x * vP.x, a = x * x * vC.a * (0.82 + 0.18 * sin(vP.y * 60.0 - uNow * 22.0)); gl_FragColor = vec4(vC.rgb * a * 1.1, a * 0.5); }
+    #endif` })), column = jets(false), mirror = jets(true);
   // 水面上一圈一圈的燈光和水花
   const gp = new THREE.InstancedBufferGeometry(); gp.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); gp.setIndex([0, 1, 2, 0, 2, 3]);
   { const J = [], T = []; for (const [p, deg, grp, u] of noz) if (grp < 1.5) { J.push(p.x, SEA + 0.06, p.z); T.push(0, 0, grp, u); } gp.setAttribute('aJ', new THREE.InstancedBufferAttribute(new Float32Array(J), 3)); gp.setAttribute('aT', new THREE.InstancedBufferAttribute(new Float32Array(T), 4)); gp.instanceCount = J.length / 3; gp.boundingSphere = new THREE.Sphere(new V3(), 1e4); }
@@ -80,10 +97,24 @@ export function createDance(K) {
     for (const s of [-1, 1]) for (let i = 0; i < 7; i++) B.push({ p: L(s * 6.2, 7.7, -5.7), k: 2, u: i / 6 - 0.5, s, len: 30, w: [0.05, 0.12] }); }                // 兩個轉角各一把細光束扇
   const n = B.length, gb = new THREE.InstancedBufferGeometry(); { const P = [], I = []; for (let i = 0; i <= 6; i++) P.push(-1, i / 6, 0, 1, i / 6, 0); for (let i = 0; i < 6; i++) { const a = i * 2; I.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } gb.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); gb.setIndex(I); }
   const ia = (k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, n) * k), k); a.setUsage(THREE.DynamicDrawUsage); return a; }, aP = ia(3), aD = ia(3), aC = ia(4), aW = ia(2); B.forEach((b, i) => { aP.setXYZ(i, b.p.x, b.p.y, b.p.z); aW.setXY(i, ...b.w); }); Object.entries({ aP, aD, aC, aW }).forEach(([k, v]) => gb.setAttribute(k, v)); gb.instanceCount = n; gb.boundingSphere = new THREE.Sphere(new V3(), 1e4);
-  const beams = new THREE.Mesh(gb, new THREE.ShaderMaterial({ ...base, uniforms: { uRes: RES, uPxr: PXR, uNow: NOW }, vertexShader: /* glsl */`
+  const rays = (mir) => new THREE.Mesh(gb, new THREE.ShaderMaterial({ ...base, uniforms: { uRes: RES, uPxr: PXR, uNow: NOW }, defines: mir ? { MIR: 1, WIDE: '2.6' } : { WIDE: '1.0' }, vertexShader: mirrorGLSL(SEA) + /* glsl */`
+    varying vec2 vQ;
     attribute vec3 aP, aD; attribute vec4 aC; attribute vec2 aW; uniform vec2 uRes; uniform float uPxr; varying vec2 vP; varying vec4 vC;
-    void main() { float s = position.y; vec3 p = aP + aD * s, side = normalize(cross(aD, cameraPosition - p)); vec4 c = viewMatrix * vec4(p, 1.0); float w = max(mix(aW.x, aW.y, s), 1.1 * uPxr / (projectionMatrix[1][1] * uRes.y * 0.5) * -c.z); vP = vec2(position.x, s); vC = aC; gl_Position = aC.a < 0.004 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(p + side * position.x * w, 1.0); }`,
-    fragmentShader: /* glsl */`varying vec2 vP; varying vec4 vC; void main() { float x = abs(vP.x), a = pow(1.0 - x, 1.4) * pow(1.0 - vP.y, 1.3) * vC.a; gl_FragColor = vec4((vC.rgb + vec3(1.0, 0.97, 0.9) * exp(-vP.y * 16.0) * 0.8) * a, a * 0.1); }` }));
+    void main() { float s = position.y; vec3 p = aP + aD * s; vQ = vec2(0.0);
+      #ifdef MIR
+      p = flip(p);
+      #endif
+      vec3 side = normalize(cross(aD, cameraPosition - (aP + aD * s))); vec4 c = viewMatrix * vec4(p, 1.0); float w = max(mix(aW.x, aW.y, s), 1.1 * uPxr / (projectionMatrix[1][1] * uRes.y * 0.5) * -c.z); vP = vec2(position.x, s); vC = aC; gl_Position = aC.a < 0.004 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(p + side * position.x * w * WIDE, 1.0);
+      #ifdef MIR
+      if (aW.y < 1.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); else if (aC.a >= 0.004) { vec3 m = p + side * position.x * w * WIDE; m.y = min(m.y, SY - 0.02); gl_Position = onSea(projectionMatrix * viewMatrix * vec4(m, 1.0), m, vQ); }
+      #endif
+    }`, fragmentShader: /* glsl */`uniform float uNow; varying vec2 vP, vQ; varying vec4 vC;
+    #ifdef MIR
+    ${RIPPLE}
+    void main() { float w = ns(vec2(vQ.x * 0.35 + uNow * 0.25, vQ.y * 1.3 + uNow * 1.0)), w2 = ns(vec2(vQ.x * 0.8 - uNow * 0.35, vQ.y * 2.8 - uNow * 0.8)), x = min(1.0, abs(vP.x + (w - 0.5) * 0.7)), a = pow(max(0.0, 1.0 - x), 1.4) * max(0.0, 1.0 - abs(vP.x)) * pow(max(0.0, 1.0 - vP.y), 1.3) * vC.a * (0.15 + 1.0 * smoothstep(0.36, 0.64, w * 0.55 + w2 * 0.45)); gl_FragColor = vec4(vC.rgb * a * 0.7 * smoothstep(0.0, 0.14, vP.y), 0.0); }
+    #else
+    void main() { float x = abs(vP.x), a = pow(1.0 - x, 1.4) * pow(1.0 - vP.y, 1.3) * vC.a; gl_FragColor = vec4((vC.rgb + vec3(1.0, 0.97, 0.9) * exp(-vP.y * 16.0) * 0.8) * a, a * 0.1); }
+    #endif` })), beams = rays(false), beamsM = rays(true);   // beamsM：光束在水面上的倒影
   // 電視牆上的節拍畫面：同心光圈跟著低音往外擴、下面一排音量條，中間寫「2027 新年快樂」
   let wall = null;
   if (ST && ST.led) { const c = document.createElement('canvas'); c.width = 512; c.height = 256; const x = c.getContext('2d'); x.textAlign = 'center'; x.fillStyle = '#fff'; x.font = '900 118px "Arial Black", Arial, sans-serif'; x.fillText('2027', 256, 128); x.font = '700 50px "Noto Sans TC", "PingFang TC", sans-serif'; x.fillText('新年快樂', 256, 192); const tx = new THREE.CanvasTexture(c);
@@ -91,7 +122,7 @@ export function createDance(K) {
       fragmentShader: /* glsl */`uniform sampler2D uE, uT; uniform float uM, uOnL, uB; uniform vec3 uCA, uCB; varying vec2 vU; vec4 snd(float t) { return texture2D(uE, vec2((t * ${FPS.toFixed(1)} + 0.5) / ${nF.toFixed(1)}, 0.5)); }
         void main() { vec2 p = (vU - 0.5) * vec2(2.0, 1.0); float r = length(p), s = snd(uM - r * 0.7).r; vec3 c = mix(uCB, uCA, clamp(r, 0.0, 1.0)) * (0.1 + 0.75 * smoothstep(0.35, 0.95, s)); float i = floor(vU.x * 24.0), h = 0.06 + 0.3 * mix(snd(uM - abs(i - 11.5) * 0.03).g, snd(uM).b, abs(i - 11.5) / 12.0) * (0.55 + 0.45 * sin(i * 12.9 + floor(uM * 6.0) * 1.7)); float bar = step(vU.y, h) * step(0.18, fract(vU.x * 24.0)); c = mix(c, mix(uCA, vec3(1.0), 0.35), bar * 0.8); float t = texture2D(uT, vU).a; c = mix(c, vec3(1.0, 0.96, 0.82), t); gl_FragColor = vec4(c, uOnL); }` }));
     ST.led.updateWorldMatrix(true, false); ST.led.matrixWorld.decompose(wall.position, wall.quaternion, wall.scale); wall.position.add(new V3(0, 0, 0.05).applyQuaternion(wall.quaternion)); }
-  for (const [m, o] of [[pool, 19], [column, 20], [water, 21], [beams, 22], [wall, 1]]) if (m) { m.frustumCulled = false; m.renderOrder = o; m.visible = false; m.raycast = () => {}; root.add(m); }
+  for (const [m, o] of [[mirror, 18], [beamsM, 18], [pool, 19], [column, 20], [water, 21], [beams, 22], [wall, 1]]) if (m) { m.frustumCulled = false; m.renderOrder = o; m.visible = false; m.raycast = () => {}; root.add(m); }
 
   const d = new V3(), col = new THREE.Color(), rot = mk ? new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().extractRotation(mk.matrixWorld)) : new THREE.Quaternion();
   function lights(m) {
@@ -108,13 +139,15 @@ export function createDance(K) {
       const e = o.k === 2 ? 0.34 * sm(mid, 0.4, 0.95) : (o.k ? 0.2 + 0.32 * all : 0.24 + 0.36 * low); col.copy(uCA.value).lerp(uCB.value, o.k === 2 ? (o.s + 1) / 2 : 0.5 + 0.5 * Math.sin(i * 1.7)); aC.setXYZW(i, col.r, col.g, col.b, e * on * near * ONL.value); }); aD.needsUpdate = aC.needsUpdate = true; return on;
   }
   const pyro = createPyro(K);
+  /* 水面上要映出來的光點（reflect.js 來問）：電視牆一大片，加上舞台煙花 */
+  const spots = pyro ? [...pyro.spots] : []; if (ST && ST.led) { const p = wall.position.clone(), s = { p, r: 5.2, c: new THREE.Color(), on: () => { if (!beams.visible) return 0; s.c.copy(uCA.value).lerp(uCB.value, 0.35); return 0.5 * ONL.value; } }; spots.push(s); }
   return {
-    M, env, pyro, at, beat, DUR, water, pool, beams, wall, list: [water, column, pool, beams, wall, pyro && pyro.sparks].filter(Boolean),
+    M, env, pyro, spots, at, beat, DUR, water, mirror, pool, beams, wall, list: [water, column, mirror, pool, beams, beamsM, wall, pyro && pyro.sparks].filter(Boolean),
     hide() { for (const m of this.list) m.visible = false; if (pyro) pyro.hide(); ONW.value = ONL.value = 0; },
     /* 每一格叫一次；m＝配樂第幾秒，fade＝0～1（收場時整個淡掉） */
     step(m, dt, fade) {
       const s = soft ? Math.floor(m / 7) * 7 + 3 : m, p = Math.max(0, Math.floor(m / 15.6)) % PAL.length, k = 1 - Math.exp(-dt * 1.2); M.value = s; uCA.value.lerp(PAL[p][0], k); uCB.value.lerp(PAL[p][1], k); ONW.value = ONL.value = fade;   // 減少動態效果：水柱和燈停在一個姿勢，每 7 秒換一次
-      water.visible = column.visible = pool.visible = m > 27.4 && m < 170.8 && fade > 0; const on = lights(s); beams.visible = on > 0 && fade > 0; if (wall) { ONL.value = fade * on; wall.visible = beams.visible; } if (pyro) pyro.step(m, fade);
+      water.visible = column.visible = mirror.visible = pool.visible = m > 27.4 && m < 170.8 && fade > 0; const on = lights(s); beams.visible = beamsM.visible = on > 0 && fade > 0; if (wall) { ONL.value = fade * on; wall.visible = beams.visible; } if (pyro) pyro.step(m, fade);
     },
   };
 }

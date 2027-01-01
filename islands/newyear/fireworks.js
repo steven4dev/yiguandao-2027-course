@@ -2,10 +2,11 @@
    主島（全真島）是主秀：從三座煙火台升空 → 菊花、牡丹 → 雙環、蓮花 → 金色垂柳 → 無人機表演（drones.js）→ 跟無人機一起收尾齊放。
    其他島：歸零時一座接一座齊放，之後輪流各放一小朵；顏色和樣式每座島固定一種，主島收尾時讓位。
    畫法：每一朵只有一次繪製，火花的飛行全部在顯示卡上算（位置＝時間的公式），程式每一格只改幾個數字。 */
-import { createDance } from './dance.js?v=v270101.7';
-import { ZERO, DUR, LEAD, STEP } from './sound/score.js?v=v270101.7';
-import { createDrones } from './drones.js?v=v270101.7';
-export const VER = 'v270101.7';
+import { createDance } from './dance.js?v=v270101.8';
+import { ZERO, DUR, LEAD, STEP } from './sound/score.js?v=v270101.8';
+import { createReflect } from './reflect.js?v=v270101.8';
+import { createDrones } from './drones.js?v=v270101.8';
+export const VER = 'v270101.8';
 /* 要演開場的人：這個檔案一到就開始下載配樂，跟蓋島同時進行，島蓋好時配樂通常也到了 */
 const track = () => fetch(new URL(`./sound/score.mp3?v=${VER}`, import.meta.url).href).then((r) => (r.ok ? r.arrayBuffer() : null)).then((b) => b && new Blob([b], { type: 'audio/mpeg' })).catch(() => null);
 const TRACK = window.__nyOpen ? track() : null;
@@ -485,15 +486,17 @@ export function createFireworks(K) {
     drift(dt, 1 - DAY.value);
     glow.k += (Math.min(1, g) - glow.k) * Math.min(1, dt * 6);
   }
-  function clear() { queue = []; rota = live = over = false; pending = null; drone.stop(); dance.hide(); danceK = 0; SMOKE.length = 0; smokeM.visible = false; for (const s of SLOTS) if (s.on) free1(s); for (const p of POOLS) p.mesh.visible = p.mir.visible = false; POOLS.sea.visible = false; TEX.needsUpdate = true; glow.k = 0; }
+  function clear() { wash.a = 0; queue = []; rota = live = over = false; pending = null; drone.stop(); dance.hide(); danceK = 0; SMOKE.length = 0; smokeM.visible = false; for (const s of SLOTS) if (s.on) free1(s); for (const p of POOLS) p.mesh.visible = p.mir.visible = false; POOLS.sea.visible = false; TEX.needsUpdate = true; glow.k = 0; }
+  /* 水面上的倒影（reflect.js）：燈籠、火把、舞台煙花、電視牆，加上倒數的數字（wash：show.js 每一格給顏色和亮度）和 1/2 的會考拱門 */
+  const wash = { c: '#ffb42e', a: 0 }, TP = islands.temple, GT = K.gate, reflect = createReflect({ THREE, root, base, soft, SEA, lanterns, torches: K.torches, spots: [...dance.spots, { p: new V3(TP.x, 30, TP.z), r: 11, get c() { return wash.c; }, on: () => wash.a }, ...(GT ? [{ p: new V3(GT.x, 3.4, GT.z), r: 3.2, c: '#ff5a48', on: () => (K.exam && K.exam() ? 0.5 : 0) }] : [])] });
   const FOG = { near: scene.fog.near, far: scene.fog.far, on: -1 }, NIGHT_SKY = new THREE.Color('#18203f'), NIGHT_SEA = new THREE.Color('#1c2552'), warm = new THREE.Color(); let air = 0; const DUSK = new THREE.Color(1.05, 0.6, 1);   // 映亮的天空偏紫紅，不會灰灰的
   return {
     /* 紅燈籠和煙火台：這幾天一直都在；晚上燈籠亮起來 */
-    decor(on) { root.visible = on; const n = night(); lanternM.emissiveIntensity = 0.12 + n * 0.75; capM.emissiveIntensity = 0.1 + n * 0.5; },
-    ZERO, DUR, LEAD, STEP, WAIT, prelude, dance, set music(m) { musicT = m; },
+    decor(on) { root.visible = on; const n = night(); if (on) reflect.step(n);  lanternM.emissiveIntensity = 0.12 + n * 0.75; capM.emissiveIntensity = 0.1 + n * 0.5; },
+    ZERO, DUR, LEAD, STEP, WAIT, prelude, dance, wash, reflect, set music(m) { musicT = m; },
     begin() { clear(); live = true; ending = false; musicT = -1; own = bad = good = age = 0; back = false; mT = mN = 0; mMin = 1; }, script, sound,
     pads: () => MAIN.map((p) => new V3(p.x, SEA + 1.2, p.z)),   // 三座煙火台：倒數的空拍機從這裡起飛
-    finish(fast) { queue = []; rota = false; ending = true; if (fast) { drone.stop(); for (const s of SLOTS) if (s.on && s.t0 + s.rise > clk) free1(s); } }, clear,
+    finish(fast) { wash.a = 0; queue = []; rota = false; ending = true; if (fast) { drone.stop(); for (const s of SLOTS) if (s.on && s.t0 + s.rise > clk) free1(s); } }, clear,
     /* 每一格叫一次（天色算完之後、畫面畫之前）；k：看秀的暗度 0～1 */
     frame(raw, k) {
       if (!hold) { if (!K.noGauge) gauge(raw); step(Math.min(raw, 0.25)); }
@@ -504,7 +507,7 @@ export function createFireworks(K) {
       for (const [p, u, sz] of K.tilt) p.uniforms[u].value = (1.3 / sz()) * (1 - 0.78 * n);   // 看秀時移軸的模糊收起來，煙火和隊形才清楚；演完回到原本的值
       if (glow.k > 0.003) { K.hemi.intensity += glow.k * n * 0.4; warm.copy(glow.c).lerp(K.white, 0.45); K.hemi.color.lerp(warm, glow.k * n * 0.5); }   // 主島的煙火把島映亮一點點
     },
-    compile() { const L = [...POOLS.flatMap((p) => [p.mesh, p.mir]), POOLS.sea, smokeM, drone.body, ...dance.list]; for (const m of L) m.visible = true; try { renderer.compile(root, camera, scene); } catch (e) {} for (const m of L) m.visible = false; },
+    compile() { const L = [...POOLS.flatMap((p) => [p.mesh, p.mir]), POOLS.sea, smokeM, drone.body, drone.mir, reflect.mesh, ...dance.list]; for (const m of L) m.visible = true; try { renderer.compile(root, camera, scene); } catch (e) {} for (const m of L) m.visible = false; },
     dbg: { K, drone, free, SLOTS, POOLS, PADS, MAIN, STYLE, KIND, GEO, root, main, small, salvo, dance, ring, step, lanterns, clear, get clk() { return clk; }, get queue() { return queue; }, get own() { return own; }, pace(list) { own = bad = good = age = 0; back = false; mT = mN = 0; mMin = 1; for (const r of list) gauge(r); return own; }, set hold(v) { hold = v; }, set lv(v) { fixLv = v; }, SMOKE, NOFAN },
   };
 }

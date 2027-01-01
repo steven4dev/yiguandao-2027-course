@@ -7,7 +7,7 @@
    整點：頁面一直開著的人，整點再看一場；正在寫信、看資訊卡、搭乘或搜尋時不打擾；4 分鐘內剛看過也不重演。
    日期：台灣時間 2026/12/31 00:00 到 2027/1/3 24:00；過了就什麼都不做。
    網址（測試用）：?ny=1 不看日期｜?ny=hour 不演開場，打開 25 秒後當成整點｜?ny=0 整個關掉。 */
-import { createFireworks, VER } from './fireworks.js?v=v270101.7';
+import { createFireworks, VER } from './fireworks.js?v=v270101.8';
 export { VER };
 const FROM = Date.UTC(2026, 11, 30, 16), TO = Date.UTC(2027, 0, 3, 16);   // 台灣時間換成 UTC
 const NEWYEAR = Date.UTC(2026, 11, 31, 16), GAP = 4 * 60000;
@@ -86,7 +86,7 @@ export function createShow(K) {
       if (now < 0) { step = 0; fly('10', now, 0, now); } else { step = PLAN.findLastIndex(([, t]) => now >= t); fly(PLAN[step][0], now - 0.02, now - 0.01, now - 0.02); }   // 轉了手機、半路才開始：直接排好現在這個數字
     }
     while (step < PLAN.length - 1 && now >= PLAN[step + 1][1] - (soft ? 0 : FLY)) { step++; fly(PLAN[step][0], PLAN[step][1] - FLY, PLAN[step][1] + (step === 10 ? LAND : 0), Math.min(now, PLAN[step][1] - FLY + 0.001)); }
-    g.clearRect(0, 0, cv.width, cv.height); if (now >= GONE) return; 
+    g.clearRect(0, 0, cv.width, cv.height); F.wash.c = step === 10 ? '#ff9a3a' : NEON[(10 - step - 1 + 10) % 10]; F.wash.a = now >= GONE ? 0 : 0.42 * clamp01((now + 1) / 1.2) * (1 - clamp01((now - OFF) / 1.2)); if (now >= GONE) return; 
     const yaw = soft ? 0 : Math.sin(now * 0.8) * 0.2, cs = Math.cos(yaw), sn = Math.sin(yaw), far = led.h * 3.4, k0 = soft ? clamp01((now - PLAN[step][1]) / 0.25) : 1, out = soft ? 0 : clamp01((now - OFF) / (GONE - OFF)), fade = soft ? 1 - clamp01((now - OFF) / 1.2) : 1;
     if (step === 10 && !out) { const W2 = formation(WISH), q = led.dim || (led.dim = (() => { const r = Math.ceil(W2.pad * 1.9), c = canvas(r * 2, r * 2), x = c.getContext('2d'), gr = x.createRadialGradient(r, r, 0, r, r, r); gr.addColorStop(0, 'rgba(6,8,26,0.3)'); gr.addColorStop(0.5, 'rgba(6,8,26,0.16)'); gr.addColorStop(1, 'rgba(6,8,26,0)'); x.fillStyle = gr; x.fillRect(0, 0, r * 2, r * 2); return c; })()); g.globalAlpha = clamp01((now - COUNT) / LAND) * fade; for (const p of W2) { const f = far / (far - p[0] * sn); g.drawImage(q, led.cx + p[0] * cs * f - q.width / 2, led.cy + p[1] * f - q.width / 2); } }   // 字的後面就是煙火：光點底下墊一層暗，才讀得到
     g.globalCompositeOperation = 'lighter';
@@ -125,7 +125,7 @@ export function createShow(K) {
   function scene(m) {
     const asp = innerWidth / innerHeight, tall = asp < 1, w = 2 * Math.tan((camera.fov * Math.PI) / 360), fit = (wide, high) => Math.max(wide / (w * asp), high / w), T = K.islands.temple;
     if (m >= 27.3 && m < 60.7) { const I = K.islands.hope; return { id: 'hope', dur: 3.4, t: V(I.x, tall ? 9 : 5, I.z), az: 2 + (m - 27.3) * 3, el: tall ? 22 : 17, d: fit(32, 36) }; }
-    if (m >= 60.7 && m < 84.3) { const I = K.islands.stage; return { id: 'stage', dur: 3.2, t: V(I.x, tall ? 13 : 8.2, I.z), az: 13 - (m - 60.7) * 1.15, el: tall ? 9 : 7, d: fit(27, 27) }; }   // 高度要裝得下煙花架（pyro.js）和往上噴的火花
+    if (m >= 60.7 && m < 84.3) { const I = K.islands.stage; return { id: 'stage', dur: 3.2, t: V(I.x, tall ? 13 : 6.4, I.z), az: 13 - (m - 60.7) * 1.15, el: tall ? 9 : 8, d: fit(27, tall ? 27 : 31) }; }   // 高度要裝得下煙花架（pyro.js）和往上噴的火花；下面留一截海面，看得到倒影
     if (m >= 84.3 && m < 93.5 && K.exam && K.exam()) { const I = K.islands.g3; return { id: 'exam', dur: 3.2, t: V(I.x, tall ? 8.5 : 6.2, I.z), az: -7 + (m - 84.3) * 1.6, el: tall ? 7 : 6, d: fit(11.5, 15) }; }   // 讀經會考當天（2027/1/2）：先到門口看充氣拱門，再接環景（Steven 1/1：「上架，加運鏡」）
     const d = fit(52, 72), y = tall ? 21 : 19, el = tall ? 17 : 15;
     if (m < 27.3) { const k = clamp((m + 8) / 12, 0, 1); return { id: 'open', dur: 2.6, t: V(T.x, y, T.z), az: H0 - 14 + Math.max(0, m + 6) * 1.7, el, d: d * (1.14 - 0.14 * k * k * (3 - 2 * k)) }; }

@@ -58,8 +58,12 @@ export function createPyro(K) {
       float x = abs(vP.x), core = smoothstep(0.5, 0.2, x), halo = exp(-x * x * 5.0) * 0.32, s = (1.0 - vP.y) * smoothstep(0.0, 0.06, vP.y), a = (core + halo) * s * vC.a; gl_FragColor = vec4(vC.rgb * a * 1.1, core * s * vC.a * 0.7); }` });
   const sparks = new THREE.Mesh(g, mat); sparks.frustumCulled = false; sparks.renderOrder = 23; sparks.visible = false; sparks.raycast = () => {}; root.add(sparks);
   const all = Object.values(CUE).flat(), LAST = 2.8, lit = (m) => all.some(([a, b]) => m >= a && m <= b + LAST + 0.5);
+  /* 水面上的倒影：瀑布分成七段、每支噴花一段，亮不亮看那一刻噴口有沒有開 */
+  const open = (w, t) => (t >= w[0] && t <= w[1]) || (t >= w[2] && t <= w[3]) || (t >= w[4] && t <= w[5]), spots = [], spot = (p, r, a, list, h) => { const s = { p: p.clone().applyMatrix4(mk.matrixWorld), r, c: '#ffc36a', v: 0, on: () => { const t = sparks.visible ? M.value : -99, want = list.some((w) => open(w, t - h)) ? 1 : 0; s.v += (want - s.v) * 0.12; return s.v < 0.01 ? 0 : a * s.v * ON.value; } }; spots.push(s); };
+  const F = noz.filter((n) => n[3] === 0); for (let i = 0; i < 7; i++) { const part = F.slice(Math.round((i * F.length) / 7), Math.round(((i + 1) * F.length) / 7)); spot(new V3(part[part.length >> 1][0].x, TOP - 2.5, Z), [1.3, 1.7, 2, 2, 2, 1.7, 1.3][i], i % 6 ? 0.5 : 0.28, part.map((n) => n[4]), 0.4); }
+  for (const [p, d, sp, type, w] of noz) if (type) spot(p.clone().addScaledVector(d, sp * 0.26), 1.1, 0.5, [w], 0.3);
   return {
-    CUE, sparks, rig: G, noz, pods, TOP, ARM, Z,
+    CUE, sparks, spots, rig: G, noz, pods, TOP, ARM, Z,
     hide() { sparks.visible = false; ON.value = 0; steel.emissiveIntensity = 0; },
     step(m, fade) {
       if (soft) { const k = Math.max(sm(m, 64, 68) * (1 - sm(m, 82, 86)), sm(m, 160, 163) * (1 - sm(m, 164, 167.5))); M.value = 83.6; ON.value = 0.6 * k * fade; sparks.visible = ON.value > 0.01; return; }
