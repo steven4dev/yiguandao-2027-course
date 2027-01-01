@@ -7,7 +7,7 @@
    整點：頁面一直開著的人，整點再看一場；正在寫信、看資訊卡、搭乘或搜尋時不打擾；4 分鐘內剛看過也不重演。
    日期：台灣時間 2026/12/31 00:00 到 2027/1/3 24:00；過了就什麼都不做。
    網址（測試用）：?ny=1 不看日期｜?ny=hour 不演開場，打開 25 秒後當成整點｜?ny=0 整個關掉。 */
-import { createFireworks, VER } from './fireworks.js?v=v270101.2';
+import { createFireworks, VER } from './fireworks.js?v=v270101.3';
 export { VER };
 const FROM = Date.UTC(2026, 11, 30, 16), TO = Date.UTC(2027, 0, 3, 16);   // 台灣時間換成 UTC
 const NEWYEAR = Date.UTC(2026, 11, 31, 16), GAP = 4 * 60000;
@@ -110,8 +110,9 @@ export function createShow(K) {
   const busy = () => K.busy() || [...document.querySelectorAll('[role=dialog]:not([hidden])')].some((e) => !ui.contains(e) && shown(e)) || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '');
 
   function start(zeroIn = 0, first = false) {   // zeroIn：整點那場，幾秒後要剛好數到零
-    if (S.on && S.phase !== 'out') return; S.on = true; S.first = first; S.phase = 'dim'; S.pre = false; S.lead = false; guide.hide(); S.t = 0; S.drag = -1e9; S.skip = false; S.q = []; S.n = -1; S.dimFor = zeroIn ? Math.max(0.6, zeroIn - COUNT) : K.night() > 0.7 ? 1 : 2.2; S.dark = true; S.home = K.pose(); led = null; D.length = 0; step = -1;
-    if (first) { S.k = 1; S.lead = true; S.dimFor = F.LEAD - COUNT + ZERO; if (K.dusk) K.dusk(); }   // 開場那一次：天色在載入畫面裡就慢慢暗好了，收起來的時候直接是晚上，不閃白天
+    if (S.on && S.phase !== 'out') return; S.on = true; S.first = first; S.phase = 'dim'; S.pre = false; guide.hide(); S.t = 0; S.drag = -1e9; S.skip = false; S.q = []; S.n = -1; S.dimFor = zeroIn ? Math.max(0.6, zeroIn - COUNT) : F.LEAD - COUNT + ZERO;   // 每一場的配樂都從檔案最前面放起，畫面跟著它走
+     S.dark = true; S.home = K.pose(); led = null; D.length = 0; step = -1;
+    if (first) { S.k = 1; if (K.dusk) K.dusk(); }   // 開場那一次：天色在載入畫面裡就慢慢暗好了，收起來的時候直接是晚上，不閃白天
     root.classList.add('ny-show'); ui.className = 'on'; wall.className = 'ny-wall'; S.eve = Date.now() < NEWYEAR; top.textContent = S.eve ? '一起倒數，迎接 2027' : '一起倒數，新年快樂';   /* 開演那一刻還在 12/31，就說迎接 2027 */ say.textContent = '新年煙火秀，倒數 10 秒'; K.quiet(); K.updateSky(); K.measureFree(); if (!first) F.sound.load();
     cam.id = ''; if (first) { cam.id = 'open'; cam.k = 1; } F.begin();
   }
@@ -162,7 +163,7 @@ export function createShow(K) {
   const guide = (() => {
     const el = document.createElement('div'); el.id = 'nyGuide'; el.className = 'card'; el.hidden = true; el.setAttribute('role', 'region'); el.setAttribute('aria-label', '接下來去哪裡'); document.body.appendChild(el);
     const G = { on: false }, hide = () => { if (!G.on) return; el.classList.remove('on'); root.classList.remove('ny-guide'); G.on = false; K.refresh(); setTimeout(() => { if (!G.on) el.hidden = true; }, 350); K.seen(); };
-    el.addEventListener('click', (e) => { const b = e.target.closest('[data-ny]'); if (!b) return; const a = b.dataset.ny; hide(); if (a === 'join') K.join(); if (a === 'play') K.play(); if (a === 'again') start(); });
+    el.addEventListener('click', (e) => { const b = e.target.closest('[data-ny]'); if (!b) return; const a = b.dataset.ny; hide(); if (a === 'join') K.join(); if (a === 'play') K.play(); if (a === 'again') { if (SND.music) F.sound.go(); start(); } });   // 跟第一次按啟動球一樣：按下去那一刻就從頭放，畫面跟著音樂
     new MutationObserver(() => { if (!K.panel.hidden) hide(); }).observe(K.panel, { attributes: true, attributeFilter: ['hidden'] });   // 點了島、資訊卡打開，小卡就收掉
     const boat = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 16.5h18l-2.2 4H5.2z"/><path d="M12 16.5V4l6 8.5h-6"/></svg>';
     return { el, hide, get on() { return G.on; }, show() {
@@ -203,7 +204,8 @@ export function createShow(K) {
   let wasOn = false;
   const cap = (raw) => Math.min(raw, 0.25);   // 卡一下就等一下，數字不會跳過去
   return {
-    F, S, K, start, stop, guide, get on() { return S.on && S.phase !== 'out'; }, get dark() { return S.dark; }, get slow() { return S.on; }, get opening() { return opening; }, inDates, scene,
+    F, S, K, start, stop, guide, get on() { return S.on && S.phase !== 'out'; }, get dark() { return S.dark; }, get slow() { return S.on; }, get opening() { return opening; }, inDates, scene, hour(sec) { hourAt = performance.now() + sec * 1000; S.last = 0; },   // hour：測試用，假裝幾秒後就是整點
+   
     frame(raw) {
       if (opening) waitSmooth(raw); else checkHour();
       F.decor(inDates(Date.now()));
@@ -217,10 +219,10 @@ export function createShow(K) {
         if (S.phase === 'out' && S.t > 6) { S.on = false; F.clear(); }
       }
       /* 整場以配樂的時間為主：m＝配樂第幾秒（還沒開始是負的）；有在放音樂時，畫面的時鐘跟著音樂走 */
-      const song = () => (S.phase === 'go' ? S.t + ZERO : S.phase === 'count' ? S.t - COUNT + ZERO : S.phase === 'dim' && S.lead ? S.t - S.dimFor - COUNT + ZERO : -9), pos = F.sound.pos; let m = song();
-      if (pos !== null && (S.phase === 'go' || ((S.phase === 'count' || (S.phase === 'dim' && S.lead)) && !S.zeroAt))) { const d = pos - m; if (d > -0.6 && d < 8) { S.t += Math.abs(d) < 0.2 ? d * Math.min(1, raw * 3) : d; m = song(); } }   // 手機忙不過來、畫面慢了，就跳到音樂那一刻；音樂慢太多（剛載入）才去調音樂
+      const song = () => (S.phase === 'go' ? S.t + ZERO : S.phase === 'count' ? S.t - COUNT + ZERO : S.phase === 'dim' ? (S.zeroAt ? ZERO - (S.zeroAt - performance.now()) / 1000 : S.t - S.dimFor - COUNT + ZERO) : -9), pos = F.sound.pos; let m = song();
+      if (pos !== null && (S.phase === 'go' || ((S.phase === 'count' || S.phase === 'dim') && !S.zeroAt))) { const d = pos - m; if (d > -F.WAIT - 0.5 && d < 60) { S.t += Math.abs(d) < 0.2 ? d * Math.min(1, raw * 3) : Math.max(d, -cap(raw)); m = song(); } }   // 手機忙不過來、畫面慢了，就跳到音樂那一刻；音樂慢了，畫面停著等它（不倒退），不去動音樂
       if (S.on && S.phase !== 'out') direct(S.phase === 'dim' ? ZERO - COUNT - 0.01 : m, cap(raw));
-      F.music = m > 0 ? m : S.phase === 'out' ? F.DUR : -1; F.sound.sync(S.phase === 'out' ? (S.on && !S.cut ? 1e3 : null) : S.on ? m : null);
+      F.music = m > 0 ? m : S.phase === 'out' ? F.DUR : -1; F.sound.sync(S.phase === 'out' ? (S.on && !S.cut ? 1e3 : null) : S.on ? m : null, !!S.zeroAt);
       hint();
       S.k += ((S.dark ? 1 : 0) - S.k) * (1 - Math.exp(-raw * 2.4)); if (!S.dark && S.k < 0.004) S.k = 0;
       if (S.phase === 'go' && S.on) {   // 瞭望氣球會飄到鏡頭前面：看舞台、環景繞到牠後面這兩段，氣球先升高讓開（牠自己每一格都會回到原位，這裡只是加高）

@@ -2,10 +2,10 @@
    主島（全真島）是主秀：從三座煙火台升空 → 菊花、牡丹 → 雙環、蓮花 → 金色垂柳 → 無人機表演（drones.js）→ 跟無人機一起收尾齊放。
    其他島：歸零時一座接一座齊放，之後輪流各放一小朵；顏色和樣式每座島固定一種，主島收尾時讓位。
    畫法：每一朵只有一次繪製，火花的飛行全部在顯示卡上算（位置＝時間的公式），程式每一格只改幾個數字。 */
-import { createDance } from './dance.js?v=v270101.2';
-import { ZERO, DUR, LEAD, STEP } from './sound/score.js?v=v270101.2';
-import { createDrones } from './drones.js?v=v270101.2';
-export const VER = 'v270101.2';
+import { createDance } from './dance.js?v=v270101.3';
+import { ZERO, DUR, LEAD, STEP } from './sound/score.js?v=v270101.3';
+import { createDrones } from './drones.js?v=v270101.3';
+export const VER = 'v270101.3';
 /* 要演開場的人：這個檔案一到就開始下載配樂，跟蓋島同時進行，島蓋好時配樂通常也到了 */
 const track = () => fetch(new URL(`./sound/score.mp3?v=${VER}`, import.meta.url).href).then((r) => (r.ok ? r.arrayBuffer() : null)).then((b) => b && new Blob([b], { type: 'audio/mpeg' })).catch(() => null);
 const TRACK = window.__nyOpen ? track() : null;
@@ -297,24 +297,26 @@ export function createFireworks(K) {
      sound/score.mp3＝Steven 用 Suno 做的《Islands Alight》，從頭到尾完整一首；前面多接 LEAD 秒，是把它自己開頭的鐘擺聲重複三小節，讓音樂從數到 10 就開始。
      用 <audio> 播，不走群島的聲音引擎（AudioContext）：iPhone 切到別的 App 再回來，AudioContext 常常叫不醒、或回報「正在播放」其實沒聲音；<audio> 只要點過一次，回來就可以直接接著播（Steven 12/31：「切換回瀏覽器的時候聲音消失」）。
      切走時音樂和畫面一起停、回來從同一秒一起繼續。系統還是不讓播的話，畫面會提示點一下。 ---------- */
+  const WAIT = 2.5;   // 音樂慢了，畫面最多等幾秒
   const sound = (() => {
     const el = new Audio(), A = { el, blessed: false, blocked: false, stuck: false, plays: 0 }; el.preload = 'none'; el.setAttribute('playsinline', ''); try { el.volume = 0.9; } catch (e) {}
-    let want = null, busyPlay = false, retry = 0, seekAt = -9, last = -1, still = 0, was = 0; const url = new URL(`./sound/score.mp3?v=${VER}`, import.meta.url).href, now = () => performance.now() / 1000;
+    let want = null, live = false, rewound = false, busyPlay = false, retry = 0, seekAt = -9, last = -1, still = 0, was = 0; const url = new URL(`./sound/score.mp3?v=${VER}`, import.meta.url).href, now = () => performance.now() / 1000;
     /* 配樂整首先下載好放在手機裡，按下去才能馬上出聲：iPhone 不會自己預先載配樂，按了才開始抓，慢的時候整場都沒聲音（Steven 12/31 22:04：「載入之後竟然沒有煙火的音樂」）。下載不到才用網址邊載邊播 */
+    const rewind = () => { if (rewound || busyPlay || !el.paused && !el.ended || !(el.readyState > 0)) return; rewound = true; if (el.currentTime > 0.05) el.currentTime = 0; }; el.addEventListener('ended', rewind);   // 沒在演的時候先倒回開頭：下一場直接從頭放，不用一邊放一邊找位置（iPhone 找位置要一兩秒，會聽到前面重複）
     let src = ''; const use = (u) => { if (src === u) return; src = u; el.preload = 'auto'; el.src = u; el.load(); };
     let got = null; const fetchTrack = () => got || (got = (TRACK || track()).then((b) => { if (!b) return false; if (!src) use(URL.createObjectURL(b)); return true; }));
     const load = () => { if (!src) use(url); };
     const should = () => want !== null && want < 900 && want >= 0 && !A.hold && want < DUR + LEAD - 1 && SND.music && !document.hidden;
     function play() {
-      if (busyPlay) return; load(); if (A.stuck) { A.stuck = false; el.load(); } busyPlay = true; if (el.readyState > 0 && Math.abs(el.currentTime - want) > 0.12) { el.currentTime = want + 0.05; seekAt = now(); }
+      if (busyPlay) return; load(); if (A.stuck) { A.stuck = false; el.load(); } busyPlay = true; rewound = false; if (el.readyState > 0 && Math.abs(el.currentTime - want) > 1) { el.currentTime = want + 0.05; seekAt = now(); }
       const done = (ok) => { busyPlay = false; if (ok) { A.blessed = true; A.blocked = false; A.plays++; still = 0; if (!should()) el.pause(); } else { A.blocked = true; } };
       let p; try { p = el.play(); } catch (e) { return done(false); } if (p && p.then) p.then(() => done(true), (e) => { if (e && e.name === 'AbortError') busyPlay = false; else { if (e && e.name === 'NotSupportedError' && src !== url) { use(url); retry = 0; busyPlay = false; return; } done(false); } }); else done(true);
     }
     /* 按下啟動球那一刻直接開始播（檔案開頭多接了幾秒，後面的畫面跟著音樂走）。iPhone 只認這一下，不能先靜音播、晚一點再打開 */
-    function go() { want = 0; A.hold = false; A.blocked = false; busyPlay = false; retry = 0; load(); el.muted = false; if (el.readyState > 0) el.currentTime = 0; let p; try { p = el.play(); } catch (e) { return Promise.resolve(false); } return Promise.resolve(p).then(() => { A.blessed = true; A.plays++; return true; }, () => false); }
+    function go() { want = 0; A.hold = false; A.blocked = false; busyPlay = false; retry = 0; load(); el.muted = false; if (el.readyState > 0 && el.currentTime > 0.05 && !rewound) el.currentTime = 0; rewound = false; let p; try { p = el.play(); } catch (e) { return Promise.resolve(false); } return Promise.resolve(p).then(() => { A.blessed = true; A.plays++; return true; }, () => false); }
     function touch(e) {   // 手指放開（touchend）或點擊才算數：iPhone 不認 pointerup，用它靜音解鎖會以為成功、其實沒有。沒在演的時候先靜靜地解鎖，整點那場才能自己出聲
       if (K.asking && K.asking()) return; if (navigator.userActivation && !navigator.userActivation.isActive) return; if (should()) { if (el.paused || A.stuck) { busyPlay = false; play(); } return; }
-      if (A.blessed || busyPlay || !SND.music || !inDates()) return; load(); busyPlay = true; el.muted = true; const end = () => { el.pause(); el.muted = false; busyPlay = false; }; try { el.play().then(() => { A.blessed = true; end(); }, end); } catch (e2) { end(); }
+      if (A.blessed || busyPlay || !SND.music || !inDates()) return; load(); busyPlay = true; rewound = false; el.muted = true; const end = () => { el.pause(); el.muted = false; busyPlay = false; }; try { el.play().then(() => { A.blessed = true; end(); }, end); } catch (e2) { end(); }
     }
     for (const n of ['touchend', 'click', 'keydown']) addEventListener(n, touch, true);
     const back = () => { if (document.hidden) { el.pause(); return; } A.blocked = false; retry = 0; still = 0; if (should() && el.paused) play(); };   // 切回來：先自己接著播，不行再請人點
@@ -323,13 +325,15 @@ export function createFireworks(K) {
     return {
       A, load, go, ready: fetchTrack, get playing() { return !el.paused && SND.music; }, get needTap() { return should() && (el.paused || A.stuck) && (A.blocked || A.stuck); },
       get pos() { return !el.paused && !el.seeking && el.readyState > 2 && A.blessed && !A.stuck ? el.currentTime - LEAD : null; },
-      /* 每一格叫一次；m＝配樂應該播到第幾秒（可以是負的，最早 -LEAD），1000＝演完、讓尾音自己收，null＝沒在演 */
-      sync(m) {
-        want = m === null || m > 900 ? m : m + LEAD; if (want < 0 && want > -0.3 && want !== null) want = 0; if (m > 900 && m !== null) return; const t = now();
-        if (!should()) { if (!el.paused && !busyPlay) el.pause(); return; }
+      /* 每一格叫一次；m＝配樂應該播到第幾秒（可以是負的，最早 -LEAD），1000＝演完、讓尾音自己收，null＝沒在演；real＝整點那場，要對真的時鐘，畫面不能等音樂 */
+      sync(m, real = false) {
+        live = real; want = m === null || m > 900 ? m : m + LEAD; if (want < 0 && want > -0.3 && want !== null) want = 0; if (m > 900 && m !== null) return; const t = now();
+        if (!should()) { if (!el.paused && !busyPlay) el.pause(); else if (m === null) rewind(); return; }
         if (el.paused) { if (!A.blocked && !busyPlay && t > retry) { retry = t + 1; play(); } return; }
         if (el.currentTime !== last) { last = el.currentTime; still = 0; was = t; } else if (el.readyState > 2 && !el.seeking) { still += Math.min(0.25, t - was); was = t; if (still > 1.2) { A.stuck = true; still = 0; el.pause(); } }   // 說在播、其實沒往前走：當成沒聲音，請人點一下重來
-        if (!el.seeking && el.readyState > 2 && t - seekAt > 1.5 && Math.abs(el.currentTime - want) > 0.6) { seekAt = t; el.currentTime = want + 0.08; }   // 差太多才重新對時，平常是畫面跟著音樂走
+        /* 對時：平常是畫面等音樂、跟著音樂走（show.js），音樂不動。iPhone 在音樂裡跳到別的秒數要一兩秒，跳完又慢了、又再跳，就會一直重複前面幾秒（Steven 1/1：「按了再看一次，他的音樂會一直Repeat前面幾秒」）。
+           差到畫面等不了才跳，而且隔很久才准再跳一次 */
+        const d = el.currentTime - want; if (!el.seeking && el.readyState > 2 && t - seekAt > (live ? 30 : 6) && (live ? Math.abs(d) > 1.5 : d < -WAIT - 0.5 || d > 60)) { seekAt = t; el.currentTime = want + 0.3; }
       },
     };
   })();
@@ -425,7 +429,7 @@ export function createFireworks(K) {
   return {
     /* 紅燈籠和煙火台：這幾天一直都在；晚上燈籠亮起來 */
     decor(on) { root.visible = on; const n = night(); lanternM.emissiveIntensity = 0.12 + n * 0.75; capM.emissiveIntensity = 0.1 + n * 0.5; },
-    ZERO, DUR, LEAD, STEP, prelude, dance, set music(m) { musicT = m; },
+    ZERO, DUR, LEAD, STEP, WAIT, prelude, dance, set music(m) { musicT = m; },
     begin() { clear(); live = true; ending = false; musicT = -1; own = 0; mT = mN = 0; }, script, sound,
     pads: () => MAIN.map((p) => new V3(p.x, SEA + 1.2, p.z)),   // 三座煙火台：倒數的空拍機從這裡起飛
     finish(fast) { queue = []; rota = false; ending = true; if (fast) { drone.stop(); for (const s of SLOTS) if (s.on && s.t0 + s.rise > clk) free1(s); } }, clear,
