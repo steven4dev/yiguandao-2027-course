@@ -41,6 +41,10 @@
   /* 島、竹筏、船伕、小人偶都是從群島自己的 3D 拍下來的圖（islands/loading/，重拍跑 tests/sprites.mjs）；海、天、卡片的顏色也跟群島一樣，載入完接進真的群島才不會跳風格 */
   #load { position: fixed; inset: 0; z-index: 90; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; background: #60b5da; color: #3f2c22; font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif; text-align: center; user-select: none; -webkit-user-select: none; transition: opacity 0.8s ease; --w: min(98vw, 500px); }
   #load.bye { opacity: 0; pointer-events: none; }
+  /* iPhone 瀏覽器的上下列會跟著這兩條的顏色走（下面 __edge 那一段）；大部分藏在畫面外，露出來的 5px 跟旁邊同色，看不出來 */
+  .edge { position: fixed; left: 0; right: 0; height: 18px; z-index: 25; pointer-events: none; }
+  #load ~ .edge { z-index: 95; }   /* 載入時蓋在載入畫面上；之後退到轉場、卡片後面 */
+  .edge.t { top: -13px; } .edge.b { bottom: -13px; }
   #load .ld-sky, #load .ld-dark { position: absolute; inset: 0; }
   #load .ld-dark { background: #19245c; }
   @media (orientation: portrait) { #load .ld-sky { background: linear-gradient(#d6dadb 14%, #b6c9d8 24%, #74b3d7 40%, #5caed7 48%); } #load .ld-dark { background: linear-gradient(#0b183b 18%, #171b4a 34%, #182359 50%, #19245c); } }
@@ -1009,6 +1013,19 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
 </div>
 <noscript><style>#load .ld-now, #load .ld-tips { display: none; }</style><p style="position:fixed;z-index:91;left:0;right:0;bottom:16%;margin:0;text-align:center;color:#fff">請打開 JavaScript，再重新整理一次</p></noscript>
 <script>
+/* 瀏覽器上下列的顏色。Steven 1/1（iPhone 截圖）：「但是上下為什麼會有不相容的區塊淺藍色的」
+   iOS 26 的 Safari 不看 theme-color，改看貼在畫面上下緣的固定元素；滿版的元素（載入畫面、3D 畫面、煙火的字）它只記第一次看到的顏色，所以整晚都是載入畫面的天空藍。
+   做法：上下緣各放一條不是滿版的固定色條，顏色變了就整條換新的（換新的它才會重看一次）。其他瀏覽器照舊看 theme-color，一起改 */
+(function () {
+  var ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1), strips = (ios && !navigator.standalone) || /[?&]edge\b/.test(location.search), now = [null, null], el = [null, null], meta = document.querySelectorAll('meta[name="theme-color"]');
+  window.__edge = { now: now, hold: false, set: function (top, bot) {   // top、bot：[r, g, b]，0～255
+    [top, bot].forEach(function (c, i) {
+      var o = now[i]; if (!c || (o && Math.abs(o[0] - c[0]) + Math.abs(o[1] - c[1]) + Math.abs(o[2] - c[2]) < 9)) return; c = now[i] = c.map(Math.round); var s = 'rgb(' + c.join(',') + ')';
+      if (!i && !window.__edge.hold) for (var k = 0; k < meta.length; k++) meta[k].content = s;
+      if (strips) { var n = document.createElement('div'); n.className = 'edge ' + (i ? 'b' : 't'); n.setAttribute('aria-hidden', 'true'); n.style.backgroundColor = s; document.body.appendChild(n); if (el[i]) el[i].remove(); el[i] = n; }
+    });
+  } };
+})();
 /* 載入畫面的進度：主程式做完一段就叫 step；全部好了叫 done；真的出錯才叫 fail。進度只往前，不倒退 */
 (function () {
   var el = document.getElementById('load'), $ = function (id) { return document.getElementById(id); }, isles = el.querySelectorAll('.ld-isle'), nite = el.querySelector('.ld-nite'), sail = el.querySelector('.ld-sail'), dark = el.querySelector('.ld-dark'), now = $('ldNow');
@@ -1020,6 +1037,9 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
     var q = new URLSearchParams(location.search).get('t'), h = /^(\d{1,2}):?(\d{2})$/.exec(q || ''), d = new Date(Date.now() + 288e5), m = h ? (h[1] % 24) * 60 + +h[2] : d.getUTCHours() * 60 + d.getUTCMinutes(), mode = localStorage.getItem('islands-sky');
     if (mode === 'night' || (mode !== 'day' && (m < 330 || m >= 1110))) el.classList.add('night'); else if (mode !== 'day' && ((m >= 330 && m < 420) || m >= 1005)) el.classList.add('warm');
   } catch (e) {}
+  // 上下列跟載入畫面的天、海同色；新年開場一路跟著暗下去
+  var tall = innerHeight > innerWidth, DAYC = el.classList.contains('warm') ? [[233, 198, 180], [127, 162, 208]] : tall ? [[214, 218, 219], [92, 174, 215]] : [[96, 181, 218], [96, 181, 218]], NITEC = tall ? [[11, 24, 59], [25, 36, 92]] : [[25, 36, 92], [25, 36, 92]];
+  var edge = function (k) { var c = DAYC.map(function (d, i) { return d.map(function (v, j) { return v + (NITEC[i][j] - v) * k; }); }); window.__edge.set(c[0], c[1]); }; edge(el.classList.contains('night') ? 1 : 0);
   // 島和竹筏的圖：白天、晚上只拿用得到的；沒拿到也沒關係，海浪、文字照樣在動
   var pic = function (f, c) { var m = new Image(); m.fetchPriority = 'high'; m.onload = function () { el.classList.add(c); }; m.src = 'loading/' + f + '.webp?v=1'; }, dn = el.classList.contains('night'); if (!dn) pic('isles-day', 'pic'); pic('raft-day', 'raft'); if (dn || eve) pic('isles-night', 'pin');
   L.step = function (key, k, n) {   // key：哪一段；k／n：這一段做到第幾個
@@ -1028,7 +1048,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
     if (key !== stage) { stage = key; L.log.push([key, Math.round(L.last)]); }
     var s = SAY[key] + (n && (key === 'plant' || key === 'grass') ? '，' + Math.min(k, n) + '／' + n + ' 座島' : ''); if (now.textContent !== s) now.textContent = s;
     [].forEach.call(isles, function (o) { var j = +o.getAttribute('data-n'); if (j < i || (j === i && f === 1)) o.classList.add('on'); });
-    sail.style.transform = 'translateX(' + (p * 100).toFixed(1) + '%)'; if (eve) { dark.style.opacity = nite.style.opacity = p.toFixed(2); if (p > 0.5) el.classList.add('eve'); }
+    sail.style.transform = 'translateX(' + (p * 100).toFixed(1) + '%)'; if (eve) { dark.style.opacity = nite.style.opacity = p.toFixed(2); if (!el.classList.contains('night')) edge(p); if (p > 0.5) el.classList.add('eve'); }
   };
   /* 啟動球：外圈切面水晶（先畫好一張，慢慢轉）、玻璃球、隨機的電弧。電弧每一道活 0.15～0.4 秒，柔柔亮起再淡掉，不整片閃；按下去電光往外炸開。
      減少動態效果的人看到的是靜止的水晶和電弧 */
@@ -1112,7 +1132,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine" hidden></p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v270101.6</span>
+  <span class="ver">v270101.7</span>
   </div></div>
 </div>
 
@@ -11953,6 +11973,21 @@ await rest('build', ++built, BUILD_N);
     }
   });
 }
+/* 瀏覽器上下列跟著畫面走：大約每半秒讀最上面、最下面各一排的顏色，取中間值，慢慢靠過去。用非同步的方式讀，不會讓畫面等 */
+const EDGE = { t: 0, buf: null, sync: null, w: 0, c: [null, null] };
+function edgeColor(dt) {
+  const E = window.__edge, gl = renderer.getContext(); if (!E || !LOAD.over || !gl.fenceSync || document.hidden) return;
+  E.hold = !!omT.tm; if (omT.tm) return E.set([94, 177, 177], [94, 177, 177]);   // 荒誕派對的轉場自己有顏色
+  if (EDGE.sync) {
+    const s = gl.clientWaitSync(EDGE.sync, 0, 0); if (s === gl.TIMEOUT_EXPIRED) return; gl.deleteSync(EDGE.sync); EDGE.sync = null; if (s === gl.WAIT_FAILED) return;
+    const px = new Uint8Array(EDGE.w * 8); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, EDGE.buf); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    for (let i = 0; i < 2; i++) { const m = [0, 1, 2].map((k) => { const a = []; for (let x = 0; x < EDGE.w; x += 4) a.push(px[(i * EDGE.w + x) * 4 + k]); return a.sort((p, q) => p - q)[a.length >> 1]; }), o = EDGE.c[i]; EDGE.c[i] = o ? o.map((v, k) => v + (m[k] - v) * 0.5) : m; }
+    return E.set(EDGE.c[0], EDGE.c[1]);
+  }
+  EDGE.t += dt; if (EDGE.t < 0.45 || renderer.getRenderTarget()) return; EDGE.t = 0;
+  const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight; if (!EDGE.buf) EDGE.buf = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, EDGE.buf); if (EDGE.w !== W) { EDGE.w = W; gl.bufferData(gl.PIXEL_PACK_BUFFER, W * 8, gl.STREAM_READ); }
+  gl.readPixels(0, H - 2, W, 1, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.readPixels(0, 1, W, 1, gl.RGBA, gl.UNSIGNED_BYTE, W * 4); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); EDGE.sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+}
 function tick() {
   // 遊戲開在上面時，群島先不畫（遊戲要用 3D 和感測器，兩個 WebGL 同時跑手機會吃力）；時鐘照走，回島時不會跳
   if (typeof fcT !== 'undefined' && fcT.rafStop) { clock.getDelta(); requestAnimationFrame(tick); return; }
@@ -12032,6 +12067,7 @@ function tick() {
   balCam(dt);    // 搭熱氣球：鏡頭在瞭望氣球的籃子裡
   if (EXAM) EXAM.tick(t);
   if (WALK && WALK.frame(dt, t)) WALK.render(); else { composer.render(); placeTags(); }
+  edgeColor(rawDt);
   requestAnimationFrame(tick);
 }
 
