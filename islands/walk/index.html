@@ -1112,7 +1112,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine" hidden></p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v261231.8</span>
+  <span class="ver">v270101.1</span>
   </div></div>
 </div>
 
@@ -1317,6 +1317,8 @@ const BUILD_N = 35;   // 下面有幾個 rest('build')；多加或拿掉要跟�
 const rest = async (key, k, n) => { LOAD.step(key, k, n); if (performance.now() - restAt > 90) { await paint(); restAt = performance.now(); } };
 let NY = null; const nyAfter = (f) => { if (window.__nyOpen) (window.__nyQ = window.__nyQ || []).push(f); else f(); };
 import { landingPlan, buildLanding, landingMats, RAFT_HALF, makePunt, POLE_LEN } from './landing.js?v=3';
+let EXAM = null; const gateName = () => (EXAM && EXAM.on ? '會考拱門' : '迎賓牌樓');
+const examLoad = Date.now() < Date.UTC(2027, 0, 2, 16) || /[?&]exam=1\b/.test(location.search) ? Promise.race([import('./exam-arch/arch.js?v=v270101.1'), new Promise((_, no) => setTimeout(() => no(new Error('等太久')), 12000))]).catch((e) => { console.error('會考拱門沒有載到，維持原本的牌樓', e); return null; }) : null;   // 讀經會考的充氣拱門（只有 2027/1/2）
 await Promise.race([Promise.all([...document.querySelectorAll('link[data-late]')].map((l) => l.media === 'all' || new Promise((ok) => { l.addEventListener('load', ok); l.addEventListener('error', ok); }))), new Promise((ok) => setTimeout(ok, 1500))]);   // 字型和煙火秀的樣式表
 // 濟世靈山島的 108 支籤詩放在獨立檔案，審稿改字只要換這個檔案
 import { JS_FORTUNES, JS_TYPES } from './jishi/fortunes.js?v=1';
@@ -3122,7 +3124,7 @@ function buildOuter(o, x, z, ang, faceY) {
   const isl = makeIsland(o.key, o.R, x, z, o.kind || 'cadre');
   isl.info = o;
   const b = new THREE.Group(); b.rotation.y = faceY; isl.group.add(b);
-  cadreBuilding(o.mark, b, o.color);
+  cadreBuilding(o.mark, b, o.color); isl.house = b;
   addObst(isl.group, { x: 0, z: 0, r: o.R * 0.42 });
   bush(o.R * 0.4, -o.R * 0.39, 0.55, isl.group);
   bush(-o.R * 0.45, -o.R * 0.33, 0.6, isl.group);
@@ -9327,9 +9329,9 @@ function renderPanel() {
   } else if (isl.kind === 'cadre') {
     const o = isl.info;
     title = o.isle; info = `已登島 ${isl.joined}/${o.size}`;
-    html = `<header><span class="eyebrow">幹部島・${esc(o.what)}</span><h2>${esc(o.isle)}</h2>
+    html = `<header><span class="eyebrow">幹部島・${esc(o.key === GATE.key ? gateName() : o.what)}</span><h2>${esc(o.isle)}</h2>
       <p class="sub">${o.key === GATE.key ? '站在佛堂正門前，第一個迎接大家登島。' : `${esc(o.group)}的 ${o.size} 位幹部`}</p></header>
-      ${o.key === GATE.key ? `<div class="cta"><p>歡迎登島！竹筏從渡口島載大家到這裡上岸，穿過迎賓牌樓，就是一整年的課程路線。</p><a href="${SIGNUP_URL}" target="_blank" rel="noopener">🛶 我要登島</a></div>` : ''}
+      ${o.key === GATE.key ? `<div class="cta"><p>歡迎登島！竹筏從渡口島載大家到這裡上岸，穿過${gateName()}，就是一整年的課程路線。</p><a href="${SIGNUP_URL}" target="_blank" rel="noopener">🛶 我要登島</a></div>` : ''}
       ${bars('登島進度', [['已登島', isl.joined], ['還沒登島', o.size - isl.joined]], o.size)}
       <div class="bars"><h3>幹部名單（點一下看執掌）</h3><div class="roster">${o.slots.map((sl) => {
         const on = joinedUids.has(sl.uid);
@@ -9339,7 +9341,7 @@ function renderPanel() {
   } else if (isl.kind === 'dock') {
     title = '渡口島'; info = '登島報名處・竹筏往返迎賓島';
     html = `<header><span class="eyebrow">登島報名處</span><h2>🛶 渡口島</h2>
-      <p class="sub">還沒登島的夥伴，從這裡搭竹筏，穿過好玩島和歡樂島之間的開口，到迎賓島上岸，再穿過迎賓牌樓就登島了。</p></header>
+      <p class="sub">還沒登島的夥伴，從這裡搭竹筏，穿過好玩島和歡樂島之間的開口，到迎賓島上岸，再穿過${gateName()}就登島了。</p></header>
       ${visitorsNow().length ? `<div class="bars"><h3>🏝️ 來逛逛的旅人：${visitorsNow().length} 位</h3><p class="note" style="margin:0">戴草帽、揹背包的小人偶，是報名時選「我只想先登島逛逛而已」的夥伴。點他們看看是誰。</p></div>` : ''}
       <div class="cta"><p>填好報名表，就是買好船票。想正式上課，你的小人偶會出現在佛堂廣場上；只想先逛逛也沒關係，所屬單位選「我只想先登島逛逛而已」，就會在渡口島上看風景。</p><a href="${SIGNUP_URL}" target="_blank" rel="noopener">🛶 我要登島</a></div>
       <div class="cta"><p>想自己到島上走走？從這座渡口搭竹筏出發，上岸後用搖桿走路參觀。</p><a href="walk/anime/">👣 搭船走走看</a></div>
@@ -11980,6 +11982,7 @@ function tick() {
   }
   rideCam(dt);   // 搭筋斗雲：鏡頭跟在大聖背後
   balCam(dt);    // 搭熱氣球：鏡頭在瞭望氣球的籃子裡
+  if (EXAM) EXAM.tick(t);
   if (WALK && WALK.frame(dt, t)) WALK.render(); else { composer.render(); placeTags(); }
   requestAnimationFrame(tick);
 }
@@ -12487,6 +12490,14 @@ async function warmUp(target) {
   finally { if (target) { target.scissorTest = false; target.scissor.set(0, 0, target.width, target.height); } else { renderer.setScissorTest(false); renderer.setScissor(0, 0, full.x, full.y); }
     for (const [o, m] of all) o.layers.mask = m; renderer.setRenderTarget(was); renderer.shadowMap.needsUpdate = true; }
 }
+/* ---------- 讀經會考當天（2027/1/2 台灣時間）：迎賓牌樓換成會場的充氣拱門，煙火演出時也一樣。見 exam-arch/arch.js ---------- */
+{ const f = examLoad && await examLoad; if (f) try {
+  const old = gateIsl.house.children.filter((m) => !(m.geometry && m.geometry.parameters && m.geometry.parameters.depth === 4.4));   // 牌樓；紅地毯留著
+  for (const m of old) m.userData.detail = true;   // 要能收起來、再放回去：不能跟島上其他東西併成一塊
+  // 前面那棵大樹從上面看會擋住拱門，當天縮成矮樹叢；走路頁不縮，人從樹下走過去，縮了葉子會碰到頭
+  EXAM = await f.createExamArch({ THREE, group: gateIsl.group, old, trees: ((typeof WALK === 'undefined' && ANIME && ANIME.SITES.find((o) => o.isl === gateIsl) || {}).plants || []).filter((p) => p.z > 1.5 && p.x < 0), night: () => nightT, mergeGeometries, renderer, reduceMotion }); window.__exam = EXAM;
+} catch (e) { console.error('會考拱門出錯，維持原本的牌樓', e); EXAM = null; } }
+/* ---------- 會考拱門到這裡 ---------- */
 { const z = renderer.getSize(new THREE.Vector2()); if (z.x !== innerWidth || z.y !== innerHeight) dispatchEvent(new Event('resize')); }   // 載入途中轉了手機：那時候還沒有人在聽，補一次
 WALK = createWalk({
   THREE, scene, camera, renderer, composer, controls, islands, mesh, lam, canvasTex, figure, legGeo, qianMat, kunMat, hexEdge, raft, addObst, bubble, sun, water, waterShadow, soilMat, soilDarkMat, grassSideMat,
