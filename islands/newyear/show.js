@@ -7,7 +7,7 @@
    整點：頁面一直開著的人，整點再看一場；正在寫信、看資訊卡、搭乘或搜尋時不打擾；4 分鐘內剛看過也不重演。
    日期：台灣時間 2026/12/31 00:00 到 2027/1/3 24:00；過了就什麼都不做。
    網址（測試用）：?ny=1 不看日期｜?ny=hour 不演開場，打開 25 秒後當成整點｜?ny=0 整個關掉。 */
-import { createFireworks, VER } from './fireworks.js?v=v270101.5';
+import { createFireworks, VER } from './fireworks.js?v=v270101.6';
 export { VER };
 const FROM = Date.UTC(2026, 11, 30, 16), TO = Date.UTC(2027, 0, 3, 16);   // 台灣時間換成 UTC
 const NEWYEAR = Date.UTC(2026, 11, 31, 16), GAP = 4 * 60000;

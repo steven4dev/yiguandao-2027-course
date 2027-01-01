@@ -73,6 +73,11 @@ if (what === 'pyro') {   // 舞台煙花：噴座都鎖在鋼架或台面上；�
     await p.run(s.frame ? 0.5 : s.go === 'go' && s.m > 60 ? 0.4 : 1, 0.1); }
   ok(seen.size > 14, `舞台那段看了 ${seen.size} 個時間點`); ok(!bad.length, '氣球不擋、字不被蓋、整座架子都在畫面裡 ' + [...new Set(bad)].slice(0, 6).join('、')); ok(!p.errs.length, '沒有錯誤 ' + p.errs.slice(0, 2)); await p.close2();
 }
+if (what === 'pace') {   // 什麼時候少畫一點：省電模式（固定 30 格）和剛開演頓一下都不算跑不動
+  const p = await open(402, 874, { q: 'ny=1&t=20:00' }); const r = await p.evaluate(() => { const g = __ny.F.dbg.pace, f = (ms, sec) => Array(Math.round((sec * 1000) / ms)).fill(ms / 1000), mix = (sec) => { const a = []; let s = 0; for (let i = 0; s < sec; i++) { const v = i % 6 ? 0.0334 : 0.0668; a.push(v); s += v; } return a; };
+    return { '每秒 60 格': g(f(16.7, 30)), '省電模式，固定 30 格': g(f(33.4, 60)), '省電模式，偶爾漏一格': g(mix(60)), '開演頓 3 秒再順': g([...f(120, 3), ...f(16.7, 20)]), '中間頓一下': g([...f(16.7, 10), ...f(70, 2), ...f(16.7, 20)]), '真的跑不動，每秒 15 格': g(f(66, 30)) }; }); console.log(r);
+  const v = Object.values(r); ok(v.slice(0, 5).every((x) => x === 0), '順的、省電模式、只頓一下：不減'); ok(v[5] === 2, '真的跑不動：減到最少'); await end(p);
+}
 if (what === 'clear') {   // 煙火不穿過建築和人偶：每一朵的火花最低點、升空路線，跟所有模型的表面比
   const p = await open(+process.env.W || 402, +process.env.H || 874, { now: T('2026-12-31T20:20:00') }); await p.stop();
   await p.evaluate(async () => { const THREE = await import('three'), V = THREE.Vector3, root = __ny.F.dbg.root, sc = root.parent, H = (window.__H = new Map()), M = new THREE.Matrix4(), m2 = new THREE.Matrix4(), a = new V(), b = new V(), c = new V(); sc.updateMatrixWorld(true);

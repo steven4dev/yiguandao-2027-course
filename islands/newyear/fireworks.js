@@ -2,10 +2,10 @@
    主島（全真島）是主秀：從三座煙火台升空 → 菊花、牡丹 → 雙環、蓮花 → 金色垂柳 → 無人機表演（drones.js）→ 跟無人機一起收尾齊放。
    其他島：歸零時一座接一座齊放，之後輪流各放一小朵；顏色和樣式每座島固定一種，主島收尾時讓位。
    畫法：每一朵只有一次繪製，火花的飛行全部在顯示卡上算（位置＝時間的公式），程式每一格只改幾個數字。 */
-import { createDance } from './dance.js?v=v270101.5';
-import { ZERO, DUR, LEAD, STEP } from './sound/score.js?v=v270101.5';
-import { createDrones } from './drones.js?v=v270101.5';
-export const VER = 'v270101.5';
+import { createDance } from './dance.js?v=v270101.6';
+import { ZERO, DUR, LEAD, STEP } from './sound/score.js?v=v270101.6';
+import { createDrones } from './drones.js?v=v270101.6';
+export const VER = 'v270101.6';
 /* 要演開場的人：這個檔案一到就開始下載配樂，跟蓋島同時進行，島蓋好時配樂通常也到了 */
 const track = () => fetch(new URL(`./sound/score.mp3?v=${VER}`, import.meta.url).href).then((r) => (r.ok ? r.arrayBuffer() : null)).then((b) => b && new Blob([b], { type: 'audio/mpeg' })).catch(() => null);
 const TRACK = window.__nyOpen ? track() : null;
@@ -353,7 +353,7 @@ export function createFireworks(K) {
 
   /* ---------- 煙霧：每朵大煙火炸開後留下一團煙，跟著風慢慢飄、慢慢散，被旁邊還亮著的煙火照成那個顏色（Steven 1/1 的淡水照片）。
      很淡、只有幾團，減動態和很卡的手機不畫 ---------- */
-  const SMOKE = [], NS = MOBILE ? 20 : 28; let smokeM = null, smokeA = null, smokeB = null, smokeC = null;
+  const SMOKE = [], NSMOKE = MOBILE ? 20 : 28; let smokeM = null, smokeA = null, smokeB = null, smokeC = null;
   {
     const W = 160, cv = document.createElement('canvas'); cv.width = cv.height = W; const g = cv.getContext('2d'), im = g.createImageData(W, W), P = new Float32Array(4096); let seed = 7; for (let i = 0; i < 4096; i++) P[i] = (seed = (seed * 16807) % 2147483647) / 2147483647;
     const ns = (x, y) => { const X = Math.floor(x), Y = Math.floor(y), a = x - X, b = y - Y, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b), q = (i, k) => P[((i & 63) + (k & 63) * 64)]; return (q(X, Y) * (1 - u) + q(X + 1, Y) * u) * (1 - v) + (q(X, Y + 1) * (1 - u) + q(X + 1, Y + 1) * u) * v; };
@@ -362,15 +362,15 @@ export function createFireworks(K) {
     g.putImageData(im, 0, 0);
     const tex = new THREE.CanvasTexture(cv); tex.premultiplyAlpha = true;
     const geo = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(2, 2); geo.setAttribute('position', q.attributes.position); geo.setIndex(q.index); geo.instanceCount = 0; geo.boundingSphere = new THREE.Sphere(new V3(), 1e4);
-    smokeA = new THREE.InstancedBufferAttribute(new Float32Array(NS * 4), 4); smokeB = new THREE.InstancedBufferAttribute(new Float32Array(NS * 4), 4); smokeC = new THREE.InstancedBufferAttribute(new Float32Array(NS * 4), 4); geo.setAttribute('aA', smokeA); geo.setAttribute('aB', smokeB); geo.setAttribute('aC', smokeC);
+    smokeA = new THREE.InstancedBufferAttribute(new Float32Array(NSMOKE * 4), 4); smokeB = new THREE.InstancedBufferAttribute(new Float32Array(NSMOKE * 4), 4); smokeC = new THREE.InstancedBufferAttribute(new Float32Array(NSMOKE * 4), 4); geo.setAttribute('aA', smokeA); geo.setAttribute('aB', smokeB); geo.setAttribute('aC', smokeC);
     smokeM = new THREE.Mesh(geo, new THREE.ShaderMaterial({ ...base, uniforms: { uTex: { value: tex } }, vertexShader: `attribute vec4 aA, aB, aC; varying vec2 vU, vP; varying vec4 vB; varying vec3 vC; void main() { vB = aB; vC = aC.rgb; vP = position.xy; float c = cos(aC.w), s = sin(aC.w); vU = mat2(c, s, -s, c) * position.xy * 0.5 + 0.5; vec4 m = viewMatrix * vec4(aA.xyz, 1.0); m.xy += position.xy * vec2(1.35, 0.85) * aA.w; gl_Position = aB.a <= 0.002 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * m; }`,
       fragmentShader: `uniform sampler2D uTex; varying vec2 vU, vP; varying vec4 vB; varying vec3 vC; void main() { vec4 t = texture2D(uTex, vU); float e = smoothstep(1.0, 0.35, length(vP)), a = t.a * e; float lum = t.r / max(t.a, 0.01); gl_FragColor = vec4((vB.rgb * 0.5 + vC * (0.35 + lum * 0.9)) * a * vB.a, a * vB.a * 0.4); }` }));
     smokeM.frustumCulled = false; smokeM.visible = false; smokeM.renderOrder = 18; smokeM.raycast = () => {}; root.add(smokeM);
   }
-  function puff(p, R, life = 7.5, low = 0) { if (soft || Math.max(level(), own) > 1) return; let s = SMOKE.length < NS ? (SMOKE.push({}), SMOKE.at(-1)) : SMOKE.reduce((a, b) => (b.t / b.life > a.t / a.life ? b : a)); if (s.t !== undefined && s.t / s.life < 0.55 && SMOKE.length >= NS) return;
+  function puff(p, R, life = 7.5, low = 0) { const NS = Math.max(level(), own) > 1 ? 9 : NSMOKE; if (soft) return; let s = SMOKE.length < NS ? (SMOKE.push({}), SMOKE.at(-1)) : SMOKE.reduce((a, b) => (b.t / b.life > a.t / a.life ? b : a)); if (s.t !== undefined && s.t / s.life < 0.55 && SMOKE.length >= NS) return;
     Object.assign(s, { p: p.clone().add(tmp.set(rnd(-0.3, 0.3) * R, rnd(-0.75, -0.1) * R, rnd(-0.3, 0.3) * R)), R: R * rnd(0.5, 0.8), t: 0, life: life * rnd(0.85, 1.15), rot: rnd(0, 6.28), spin: rnd(-0.06, 0.06), low, c: new THREE.Color(0, 0, 0) }); }
   function drift(dt, n) {
-    let k = 0; const lv = Math.max(level(), own); if (lv > 1) SMOKE.length = 0;
+    let k = 0;
     for (let i = SMOKE.length - 1; i >= 0; i--) { SMOKE[i].t += dt; if (SMOKE[i].t > SMOKE[i].life) SMOKE.splice(i, 1); }
     for (const s of SMOKE) {
       const u = s.t / s.life, size = s.R * (0.55 + 1.1 * Math.sqrt(u)); s.p.x += dt * 1.3; s.p.y -= dt * (s.low ? -0.5 : 0.35); let r = 0, g = 0, b = 0;
@@ -444,9 +444,16 @@ export function createFireworks(K) {
   /* 近景時的背景煙火：鏡頭看得到、在主角後面或畫面兩側的島，不會擋在噴泉和舞台前面 */
   function backdrop(key) { const h = islands[key], L = ring.filter((k) => k !== key && Math.hypot(islands[k].x - h.x, islands[k].z - h.z) > 20 && inView(tmp.set(islands[k].x, 12, islands[k].z), -0.05) && (Math.abs(scrX(tmp) - 0.5) > 0.3 || camera.position.distanceTo(tmp) > camera.position.distanceTo(new V3(h.x, 12, h.z)) + 12)); for (let i = 0; i < 3 && L.length; i++) small(L.splice((Math.random() * L.length) | 0, 1)[0]); }
 
-  /* ---------- 手機順不順：演出中每 2 秒量一次，不到 38 格就少畫一點（先拿掉倒影，再減火花），不動群島本身的畫質 ---------- */
-  let own = 0, mT = 0, mN = 0;
-  function gauge(raw) { if (raw > 0.4) { mT = mN = 0; return; } mT += raw; mN++; if (mT < 2) return; if (mN / mT < 38 && own < 2) own++; mT = mN = 0; }
+  /* ---------- 手機順不順：演出中每 2 秒量一次，連續兩次不夠順才少畫一點（先減火花和陪襯，倒影和煙霧留到最後），不動群島本身的畫質。
+     Steven 1/1：「為什麼實際的畫面沒有像你上面的預覽圖……是我手機不好嗎？」→ 以前太敏感，剛開演頓一下就把倒影拿掉、整場不加回來。
+     iPhone 開省電模式時，系統把網頁固定在每秒 30 格，也不是跑不動：
+     整段都沒有快過 28 毫秒的格子，就當成被固定在 30 格，掉到 23 格以下才減；開演頭 4 秒（第一次畫、編著色器）不算；之後順了會加回來一次 ---------- */
+  let own = 0, mT = 0, mN = 0, mMin = 1, bad = 0, good = 0, age = 0, back = false;
+  function gauge(raw) {
+    age += raw; if (raw > 0.4 || age < 4) { mT = mN = 0; mMin = 1; return; } mT += raw; mN++; mMin = Math.min(mMin, raw); if (mT < 2) return;
+    const fps = mN / mT, cap = mMin > 0.028, low = fps < (cap ? 23 : 36), fine = cap ? fps > 28 : fps > 50; mT = mN = 0; mMin = 1; bad = low ? bad + 1 : 0; good = fine ? good + 1 : 0;
+    if (bad > 1 && own < 2) { own++; bad = 0; } else if (good > 3 && own && !back) { own--; back = true; good = 0; }
+  }
 
   let dirty = false, pending = null, hold = false, musicT = -1, danceK = 0, ending = false;
   function step(dt) {
@@ -462,19 +469,19 @@ export function createFireworks(K) {
     if (drone.on) drone.step(dt, camera, droneBox() || db);
     danceK += ((live && !ending ? 1 : 0) - danceK) * (1 - Math.exp(-dt * (ending ? 3 : 20))); if (danceK > 0.01) dance.step(musicT, dt, danceK); else if (dance.water.visible || dance.beams.visible) dance.hide();
     let g = 0;
-    LOD.value = lv > 1 ? 0.45 : lv ? 0.7 : 1;
+    LOD.value = lv > 1 ? 0.5 : lv ? 0.75 : 1;
     for (const s of SLOTS) {
       if (!s.on) continue; const T = clk - s.t0, B = T - s.rise, life = soft ? 5.2 : s.life;
       if (B > life) { free1(s); continue; }
-      const mir = !lv && !soft && (s.big || s.kind === 'mine') && DAY.value < 0.5 ? 1 : 0; s.u.uT.value = soft ? s.life * 0.3 : Math.max(0, B); s.u.uAl.value = soft ? Math.min(1, B / 1.2, (life - B) / 1.6) : 1;
+      const mir = lv < 2 && !soft && (s.big || s.kind === 'mine') && DAY.value < 0.5 ? 1 : 0; s.u.uT.value = soft ? s.life * 0.3 : Math.max(0, B); s.u.uAl.value = soft ? Math.min(1, B / 1.2, (life - B) / 1.6) : 1;
       if (s.r) { if (!soft && T < s.rise + 0.8) pack(s.r.row, s.ur, T, mir); else { s.r.on = false; PAR[s.r.row * 36 + 3] = -1; s.r = null; } }
-      s.burst.visible = B >= 0; if (B >= 0 && !s.popped) { s.popped = true; if (s.big && (!lv || Math.random() < 0.5) && !drone.on) puff(s.to, s.R); }
+      s.burst.visible = B >= 0; if (B >= 0 && !s.popped) { s.popped = true; if (s.big && (!lv || Math.random() < 0.6) && !drone.on) puff(s.to, s.R); }
       const k = B < 0 ? 0 : soft ? s.u.uAl.value * 0.6 : Math.min(1, B / 0.18) * Math.exp(-B * (s.kind === 'willow' ? 0.5 : s.kind === 'chrys' ? 0.75 : 1)); s.lit = soft ? 0 : k * (s.big ? 1 : 0.5);   // 亮起來用 0.18 秒、慢慢暗下去：不會一閃一閃
-      pack(s.row, s.u, B >= 0 ? s.u.uT.value : -1, mir, lv < 2 && s.glow ? k * (s.big ? 0.34 : s.kind === 'mine' ? 0.34 : 0.17) * (1 - DAY.value) : 0);
+      pack(s.row, s.u, B >= 0 ? s.u.uT.value : -1, mir, s.glow ? k * (s.big ? 0.34 : s.kind === 'mine' ? 0.34 : 0.17) * (1 - DAY.value) : 0);
       if (s.big && k > 0) { g += k * 0.5; glow.c.lerp(s.u.uC1.value, 0.04); }
     }
-    let any = false; for (const p of POOLS) { let hi = -1; for (let i = p.list.length - 1; i >= 0; i--) if (p.list[i].on) { hi = i; break; } p.g.instanceCount = (hi + 1) * p.n; p.mesh.visible = hi >= 0; p.mir.visible = hi >= 0 && !lv && !soft && DAY.value < 0.5; if (hi >= 0) any = true; }
-    POOLS.sea.visible = any && lv < 2 && DAY.value < 0.98; if (any || dirty) TEX.needsUpdate = true; dirty = any;
+    let any = false; for (const p of POOLS) { let hi = -1; for (let i = p.list.length - 1; i >= 0; i--) if (p.list[i].on) { hi = i; break; } p.g.instanceCount = (hi + 1) * p.n; p.mesh.visible = hi >= 0; p.mir.visible = hi >= 0 && lv < 2 && !soft && DAY.value < 0.5; if (hi >= 0) any = true; }
+    POOLS.sea.visible = any && DAY.value < 0.98; if (any || dirty) TEX.needsUpdate = true; dirty = any;
     drift(dt, 1 - DAY.value);
     glow.k += (Math.min(1, g) - glow.k) * Math.min(1, dt * 6);
   }
@@ -484,7 +491,7 @@ export function createFireworks(K) {
     /* 紅燈籠和煙火台：這幾天一直都在；晚上燈籠亮起來 */
     decor(on) { root.visible = on; const n = night(); lanternM.emissiveIntensity = 0.12 + n * 0.75; capM.emissiveIntensity = 0.1 + n * 0.5; },
     ZERO, DUR, LEAD, STEP, WAIT, prelude, dance, set music(m) { musicT = m; },
-    begin() { clear(); live = true; ending = false; musicT = -1; own = 0; mT = mN = 0; }, script, sound,
+    begin() { clear(); live = true; ending = false; musicT = -1; own = bad = good = age = 0; back = false; mT = mN = 0; mMin = 1; }, script, sound,
     pads: () => MAIN.map((p) => new V3(p.x, SEA + 1.2, p.z)),   // 三座煙火台：倒數的空拍機從這裡起飛
     finish(fast) { queue = []; rota = false; ending = true; if (fast) { drone.stop(); for (const s of SLOTS) if (s.on && s.t0 + s.rise > clk) free1(s); } }, clear,
     /* 每一格叫一次（天色算完之後、畫面畫之前）；k：看秀的暗度 0～1 */
@@ -498,6 +505,6 @@ export function createFireworks(K) {
       if (glow.k > 0.003) { K.hemi.intensity += glow.k * n * 0.4; warm.copy(glow.c).lerp(K.white, 0.45); K.hemi.color.lerp(warm, glow.k * n * 0.5); }   // 主島的煙火把島映亮一點點
     },
     compile() { const L = [...POOLS.flatMap((p) => [p.mesh, p.mir]), POOLS.sea, smokeM, drone.body, ...dance.list]; for (const m of L) m.visible = true; try { renderer.compile(root, camera, scene); } catch (e) {} for (const m of L) m.visible = false; },
-    dbg: { K, drone, free, SLOTS, POOLS, PADS, MAIN, STYLE, KIND, GEO, root, main, small, salvo, dance, ring, step, lanterns, clear, get clk() { return clk; }, get queue() { return queue; }, get own() { return own; }, set hold(v) { hold = v; }, set lv(v) { fixLv = v; }, SMOKE, NOFAN },
+    dbg: { K, drone, free, SLOTS, POOLS, PADS, MAIN, STYLE, KIND, GEO, root, main, small, salvo, dance, ring, step, lanterns, clear, get clk() { return clk; }, get queue() { return queue; }, get own() { return own; }, pace(list) { own = bad = good = age = 0; back = false; mT = mN = 0; mMin = 1; for (const r of list) gauge(r); return own; }, set hold(v) { hold = v; }, set lv(v) { fixLv = v; }, SMOKE, NOFAN },
   };
 }

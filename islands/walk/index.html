@@ -1112,7 +1112,7 @@ body.fcT-hide .card,body.fcT-hide .dock,body.fcT-hide #navPop,body.fcT-hide .tag
   <p class="count hits-count" id="hitsLine" hidden></p>
   <div class="boards"><a class="board" href="https://forms.gle/PG7yAsyz1r4unXXZ8" target="_blank" rel="noopener">🛶 我要登島</a></div>
   <span class="status" id="status" data-state="loading" role="button" tabindex="0" title="點一下重新讀取"><i></i><span id="statusText">讀取即時報名資料中…</span></span>
-  <span class="ver">v270101.5</span>
+  <span class="ver">v270101.6</span>
   </div></div>
 </div>
 
@@ -11804,17 +11804,18 @@ const Q_STEPS = [
   () => { const pr = Math.min(devicePixelRatio, MOBILE ? 1.15 : 1.4); renderer.setPixelRatio(pr); composer.setPixelRatio(pr); },
   () => { renderer.setPixelRatio(1); composer.setPixelRatio(1); hTilt.enabled = vTilt.enabled = false; },
 ];
-let qLevel = 0, fpsFrom = 0, fpsFrames = 0;
+let qLevel = 0, fpsFrom = 0, fpsFrames = 0, fpsMin = 1;
 function watchFps(t, rawDt) {
   if (qLevel >= Q_STEPS.length || t < 14) return;
   if (NY && NY.slow) { fpsFrom = 0; return; }   // 煙火秀自己會調，演完再量群島
   if (document.hidden || rawDt > 0.5) { fpsFrom = 0; return; }   // 切到背景、卡一下就重新量，不算數
-  if (!fpsFrom) { fpsFrom = t; fpsFrames = 0; return; }
-  fpsFrames++;
+  if (!fpsFrom) { fpsFrom = t; fpsFrames = 0; fpsMin = 1; return; }
+  fpsFrames++; fpsMin = Math.min(fpsMin, rawDt);
   if (t - fpsFrom < 4) return;
   const fps = fpsFrames / (t - fpsFrom);
   fpsFrom = 0;
-  if (fps < 40) { Q_STEPS[qLevel++](); console.info(`全真群島：每秒 ${fps.toFixed(0)} 格，畫質降到第 ${qLevel} 級`); }
+  if (fps < (fpsMin > 0.028 ? 24 : 40)) {   // 整段沒有快過 28 毫秒的格子＝手機開省電模式，被固定在每秒 30 格，不是跑不動
+    Q_STEPS[qLevel++](); console.info(`全真群島：每秒 ${fps.toFixed(0)} 格，畫質降到第 ${qLevel} 級`); }
 }
 // 手機上影子每 3 幀更新一次（影子要把整個場景再畫一遍，最吃效能）
 renderer.shadowMap.autoUpdate = false;
