@@ -1080,6 +1080,9 @@ export function createRenderer3D(THREE, canvas, ov, G, { nameOf = () => '', colo
   return {
     resize(w, h) { W = w; H = h; camera.aspect = w / h; camera.updateProjectionMatrix(); R.setSize(w, h, false); },   // 疊字的 2D 畫布由呼叫端管大小和縮放
     draw, lobby, stats, scene, camera, get cam() { return cam; }, lock(c) { locked = c; }, snap() { cam.set = false; },
+    // 群島地圖上的同心島（isle.js）借用同一份零件：改了這裡，島上的模型跟著變；遊戲本身用不到
+    kit: { M, S, box, tiledRoof, windowAt, doorAt, makeDoll, poseDoll, leafBlob, addGlow, bake, mergeGeos: (g) => mergeGeos(THREE, g), textures: allTex, tex: { stoneTex, paverTex, tileTex, plasterOld, woodTex, glowTex },
+      props: (root, L) => buildProps(root, L, () => false, null) },
   };
 }
 

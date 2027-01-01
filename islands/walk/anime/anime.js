@@ -11,7 +11,7 @@ import { createHouses } from './houses.js?v=v261231.5';
 import { createProps } from './props.js?v=v261231.5';
 export const LIST = ['dock', 'gate'];
 // 還走不上去的島：只換自然景物，樹和草用減量的版本；一座一座慢慢鋪，不會卡住畫面
-export const FAR = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8', 'c9', 'p2', 'p4', 'p6', 'p8', 'g1', 'g2', 'g4', 'g5', 'g6', 'g7', 'g8', 'hope', 'yoga', 'chef', 'temple', 'newisle', 'zhongyi', 'truth', 'jishi', 'puti', 'stage', 'touhu', 'xuanguan', 'xinmo', 'bottle'];
+export const FAR = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8', 'c9', 'p2', 'p4', 'p6', 'p8', 'g1', 'g2', 'g4', 'g5', 'g6', 'g7', 'g8', 'hope', 'yoga', 'chef', 'temple', 'newisle', 'zhongyi', 'truth', 'jishi', 'puti', 'stage', 'touhu', 'xuanguan', 'xinmo', 'bottle', 'tongxin', 'zhili'];
 // 磚瓦打樣：先做這兩座島的建築
 const HOUSES = ['dock', 'g3', 'temple'];
 // 其他島：建築和道具照材質換畫法（props.js），一批一批加
@@ -469,14 +469,15 @@ void main() {
     /* 鏡頭：走路頁算好的位置偶爾剛好落在屋簷、柱子的格子裡（渡口亭旁邊），往小人偶的頭靠近一點點，直到離開為止 */
     { const cp = W.C.pos, hd = new V3(), q = new V3(), st = () => W.ST[W.P.st], hit = (v) => W.camHit(st(), v.x, v.y, v.z); cp.copy = function (v) { V3.prototype.copy.call(this, v); if (W.S.mode !== 'walk' || W.P.on === 'raft' || !st() || !hit(this)) return this; hd.set(W.P.x, W.me().position.y + 1.15, W.P.z); q.copy(this); q.y -= 0.12; if (!hit(q)) return V3.prototype.copy.call(this, q); const d = this.distanceTo(hd); for (let e = d - 0.06; e > 0.3; e -= 0.06) { q.copy(v).sub(hd).multiplyScalar(e / d).add(hd); if (!hit(q)) return V3.prototype.copy.call(this, q); } return this; }; }
     const todo = SITES.filter((o) => o.far).sort((a, b) => Math.hypot(a.isl.x - K.dockIsl.x, a.isl.z - K.dockIsl.z) - Math.hypot(b.isl.x - K.dockIsl.x, b.isl.z - K.dockIsl.z)); let job = null;
-    const work = (ms) => { const t = performance.now(); while (todo.length || job) { if (!job) { job = { o: todo.shift() }; job.it = dressIsle(job.o, W); } use(job.o); if (job.it.next().done) job = null; if (performance.now() - t > ms) break; } use(FC); return !!(todo.length || job); };
+    const work = (ms) => { const t = performance.now(); while (todo.length || job) { if (!job) { const i = todo.findIndex((o) => o.isl.ready !== false); if (i < 0) break; job = { o: todo.splice(i, 1)[0] }; job.it = dressIsle(job.o, W); } use(job.o); if (job.it.next().done) job = null; if (performance.now() - t > ms) break; } use(FC); return !!(todo.length || job); };
     // 建築和道具換材質：離渡口近的先，一次一座；頁面合併零件之前由 dressAll 做完剩下的
     const sea = scene.children.filter((g) => g.isGroup && !SITES.some((o) => o.isl.group === g) && !['arms', 'isle', 'noMerge', 'noGhibli', 'cloud'].some((k) => g.userData[k]));
     const wear = SITES.filter((o) => PROPS.includes(o.key)).sort((a, b) => Math.hypot(a.isl.x - K.dockIsl.x, a.isl.z - K.dockIsl.z) - Math.hypot(b.isl.x - K.dockIsl.x, b.isl.z - K.dockIsl.z)), one = () => { const o = wear.shift(); if (!o && sea.length) { const t = performance.now(); for (const g of sea.splice(0, 6)) PR.dress('sea', g, {}); ms.換材質 = Math.round((ms.換材質 || 0) + performance.now() - t); } if (o) { const t = performance.now(); use(o); PR.dress(o.key, o.root, { roof: HS.roof }); use(FC); ms.換材質 = Math.round((ms.換材質 || 0) + performance.now() - t); } }; dressAll = () => { while (wear.length || sea.length) one(); };
     // 玄關錄島的牌樓和樹是另外下載的遊戲模型，等它蓋好才換；小人偶、怪物、法陣不動
     let wait = 0; const late = () => { const o = SITES.find((q) => q.key === 'xuanguan'), w = o && o.isl.world; if (!w) return; if (w.children.length < 6) { if (++wait < 120) setTimeout(late, 500); return; } use(o); const n = cores.length; plantIsle(o); place(o); for (const c of cores.slice(n)) c.visible = true; PR.dress('xuanguan', o.root, { only: true, skip: o.G }); use(FC); ms.玄關錄 = true; }; setTimeout(late, 1500);
     const step = () => { one(); if (wear.length || sea.length) setTimeout(step, 40); }; setTimeout(step, 1700);
-    const later = () => { if (work(5)) setTimeout(later, 12); }; setTimeout(later, 300);
+    const later = () => { if (work(5)) setTimeout(later, job ? 12 : 200); };   // 同心島、禮節島的房子是另外下載的（isl.ready 先是 false），蓋好才種草，草才不會長進屋裡
+    setTimeout(later, 300);
     use(FC); const s = W.ST.fuchen;
     const ab = new V3(), ac = new V3(); let kt = 0;
     function part(cam, now) {   // 哪幾棵擋在鏡頭和小人偶中間：縮下去、長回來各約 0.3 秒；離開一點點不會來回閃
