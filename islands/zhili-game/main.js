@@ -7,7 +7,7 @@ import { CHAPTERS, MNEMO, SCRIPT, text, chars, G5, G3, G1, Q5, Q3 } from './data
 import * as net from './net.js';
 import { initAccount, onAccount, accountState, loginLine, logout } from '../account.js?v=261225';
 
-export const VER = 'v261229.1';
+export const VER = 'v270101.1';
 const $ = (s) => document.querySelector(s), Q = new URLSearchParams(location.search), esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const NUM = ['', '第一章', '第二章', '第三章', '第四章', '第五章', '第六章', '終章'], LV = ['自己來', '看口訣', '跟著唸'];
 const KEY = 'islands-zhili';
@@ -88,7 +88,7 @@ $('#bHow').onclick = () => { sfx.play('tap'); panel('怎麼玩', `<p><b>走：</
 $('#bSet').onclick = () => { sfx.play('tap'); settings(); };
 const seg = (id, opts, cur) => `<span class="seg" id="${id}">${opts.map(([v, t]) => `<button data-v="${v}" class="${String(v) === String(cur) ? 'on' : ''}">${t}</button>`).join('')}</span>`;
 function settings() {
-  const a = accountState().acct; panel('設定', `<div class="sr"><span>自稱<br><small>影響愿懺文和人偶</small></span>${seg('sG', [['qian', '乾道'], ['kun', '坤道']], save.g || 'qian')}</div><div class="sr"><span>音效</span>${seg('sS', [[1, '開'], [0, '關']], +save.snd)}</div><div class="sr"><span>音樂</span>${seg('sM', [[1, '開'], [0, '關']], +save.mus)}</div><div class="sr"><span>LINE<br><small>${a ? '已登入' + (a.nm ? '：' + esc(a.nm) : '') : '登入才能上英雄榜'}</small></span><button class="bt ${a ? 'w' : 'g'}" id="sL">${a ? '登出' : '用 LINE 登入'}</button></div><p class="sm">${VER}</p>`, [], { onX: () => mode === 'home' && home() });
+  const a = accountState().acct; panel('設定', `<div class="sr"><span>自稱<br><small>影響愿懺文和人偶</small></span>${seg('sG', [['qian', '乾道'], ['kun', '坤道']], save.g || 'qian')}</div><div class="sr"><span>音效</span>${seg('sS', [[1, '開'], [0, '關']], +save.snd)}</div><div class="sr"><span>音樂</span>${seg('sM', [[1, '開'], [0, '關']], +save.mus)}</div><div class="sr"><span>LINE<br><small>${a ? '已登入' + (a.nm ? '：' + esc(a.nm) : '') : '登入才能上英雄榜'}</small></span><button class="bt ${a ? 'w' : 'g'}" id="sL">${a ? '登出' : '用 LINE 登入'}</button></div><div class="sr"><span>全真群島</span><a class="bt w" id="sIsle" href="../#zhili">回群島</a></div><p class="sm">${VER}</p>`, [], { onX: () => mode === 'home' && home() });
   const bind = (id, f) => $(id).querySelectorAll('button').forEach((b) => { b.onclick = () => { f(b.dataset.v); store(); settings(); sfx.play('tap'); }; }); bind('#sG', (v) => { save.g = v; }); bind('#sS', (v) => { save.snd = v === '1'; sfx.setOn(save.snd); }); bind('#sM', (v) => { save.mus = v === '1'; sfx.setMusic(save.mus); }); $('#sL').onclick = () => { if (a) { logout(); settings(); } else loginLine(); };
 }
 $('#bMe').onclick = () => { sfx.play('tap'); if (accountState().acct) settings(); else panel('LINE 登入', '<p>終章滿分的成績可以上英雄榜。<br>換手機也能取回進度。</p><p class="sm">不登入照樣能玩每一章。<br>榜上只會出現你自己取的名字。</p>', [['用 LINE 登入', () => loginLine(), 'g']]); };

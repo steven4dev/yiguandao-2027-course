@@ -21,7 +21,7 @@ cut('煙火開場', '\n/* ---------- 新年煙火秀：見 newyear/show.js', '\n
 { const A = "\n/* ---------- 動畫風（Steven 12/31", B = '\n/* ---------- 第一格之前的準備', i = out.indexOf(A), j = out.indexOf(B, i); if (i < 0 || j < 0) throw new Error('接點「動畫風」在 islands/index.html 找不到，請更新 build.mjs'); out = out.slice(0, i) + out.slice(j); }
 { const n = out.length; out = out.replace(/\nconst animeFile = .*/, ''); if (out.length === n) throw new Error('接點「動畫風載入」在 islands/index.html 找不到，請更新 build.mjs'); }
 // 載入畫面跟正式頁同一份：先下載的檔案換成走路頁用的，提示換成走路的
-patch('先下載', '<link rel="modulepreload" href="anime-map.js?v=2">', `<link rel="modulepreload" href="walk/walk.js?v=${VER}">\n<link rel="modulepreload" href="walk/isles.js?v=${ISLES}">`);
+patch('先下載', '<link rel="modulepreload" href="anime-map.js?v=3">', `<link rel="modulepreload" href="walk/walk.js?v=${VER}">\n<link rel="modulepreload" href="walk/isles.js?v=${ISLES}">`);
 { const n = out.length; out = out.replace(/<link rel="modulepreload" href="walk\/anime\/[^\n]*\n/g, ''); if (out.length === n) throw new Error('接點「先下載動畫風」在 islands/index.html 找不到，請更新 build.mjs'); }
 { const a = out.indexOf('<i>島很多，第一次打開會久一點</i>'), b = out.indexOf('</div>', a); if (a < 0) throw new Error('接點「載入提示」在 islands/index.html 找不到，請更新 build.mjs'); out = out.slice(0, a) + '<i>島很多，第一次打開會久一點</i><i>左邊推著走，右邊轉頭看</i><i>走近小人偶，可以打招呼</i><i>回到竹筏上，就能去下一座島</i><i>打開地圖，點一座島就出發</i>' + out.slice(b); }
 patch('動畫風合併前', '\n    if (ANIME) ANIME.dressAll();   // 動畫風：還沒換材質的建築先換完再合併', '');

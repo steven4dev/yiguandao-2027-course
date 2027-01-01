@@ -50,6 +50,7 @@ export async function zhiliIsle(THREE, world, rest = async () => {}) {
   // 木欄杆：路的外側，一根歪了
   for (let k = 0; k < 6; k++) { const x = -8.2 + k * 1.15, z = 5.0 + k * 0.28; b.add('wood', A.rbox(0.15, 0.95, 0.15, 0.03, k, 0.02), x, 0.42, z, { rz: k === 3 ? 0.1 : 0, c: '#8a6242' }); if (k < 5) for (const y of [0.38, 0.72]) b.add('wood', A.rbox(1.2, 0.09, 0.08, 0.02, k, 0.01), x + 0.575, y + 0.0, z + 0.14, { ry: -0.24, rz: k === 2 ? 0.05 : 0, c: k % 2 ? '#94704f' : '#a07a55' }); }
   b.done(still); await rest();
+  A.M.leaf.side = THREE.DoubleSide;   // 遊戲裡只看得到正面；島會轉到背面，兩面都要有葉子
   // 松：葉片在遊戲裡只面向鏡頭；島會轉著看，所以每棵再加一份轉 90 度的
   for (const [x, y, z, s] of pineAt) for (const ry of [0, Math.PI / 2]) { const q = A.bake(), g = new THREE.Group(); A.pine(q, 0, 0, 0, s, rng(77)); q.done(g); g.position.set(x, y, z); g.rotation.y = ry; still.add(g); }
   world.traverse((o) => { if (o.isMesh) { o.castShadow = !(o.material.userData && o.material.userData.noCast); o.receiveShadow = true; } });
@@ -64,6 +65,9 @@ export async function zhiliIsle(THREE, world, rest = async () => {}) {
   const hero = A.doll({ g: 'qian' }), friend = A.doll({ g: 'kun' }), foes = [[-7.9, 2.9, 1.0, 0], [6.4, 2.2, 1.2, 2.1]].map(([x, z, amp, ph]) => { const f = A.foe(false); world.add(f); return { f, x, z, amp, ph }; });
   const sc = 1.12; for (const d of [hero, friend]) { d.scale.setScalar(sc); world.add(d); } friend.position.set(3.55, 0.77, -1.45); friend.rotation.y = -0.5;
   for (const o of [hero, friend, ...foes.map((q) => q.f)]) o.userData.noMerge = true; world.traverse((o) => { if (o.isMesh && !o.material.isMeshBasicMaterial && o.material.side !== THREE.DoubleSide) o.receiveShadow = true; });
+
+  // 走走看的時候，人偶、雜念會走動的範圍不讓玩家站進去
+  Object.assign(hero.userData, { home: { x: -4.13, z: ZF + 0.12 }, roam: 3.08 }); for (const q of foes) Object.assign(q.f.userData, { arms: [], home: { x: q.x, z: q.z }, roam: q.amp });
 
   /* 一輪：走到第一盞燈下跳一下、燈亮，再走到下一盞；四盞都亮了歡喜一下，走回去重來 */
   const LEG = 1.9, CY = LEG * 4 + 3.2 + 3.4, Z = ZF + 0.12, START = -7.2;

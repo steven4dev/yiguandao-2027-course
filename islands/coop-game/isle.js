@@ -97,7 +97,7 @@ export async function coopIsle(THREE, world, rest = async () => {}) {
   const beam = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex.glowTex, color: '#ffe7b0', transparent: true, opacity: 0, depthWrite: false })); beam.scale.setScalar(3.4); beam.position.set(4.55, 6.92 * lk, -2.62); world.add(beam);
 
   /* 大家：排最前面的舉著心燈走向門口，後面的跟上，最後兩位疊在一起（遊戲的招牌動作） */
-  const team = [[0.85, 2.3, 0], [-0.12, 2.5, 1], [-1.08, 2.42, 2], [-2.1, 2.62, 3], [-2.1, 2.62, 4]].map(([x, z, i]) => { const d = makeDoll(PEOPLE[i]); d.userData.noMerge = true; d.rotation.y = 0.5; world.add(d); const p = { id: i, x, y: 0, w: 0.8, h: 0.8, vy: 0, ground: { kind: 'ground' }, face: 1, dx: 0, lamp: i === 0 }; G.players.push(p); d.userData.ring.visible = i < 4;
+  const team = [[0.85, 2.3, 0], [-0.12, 2.5, 1], [-1.08, 2.42, 2], [-2.1, 2.62, 3], [-2.1, 2.62, 4]].map(([x, z, i]) => { const d = makeDoll(PEOPLE[i]); d.userData.noMerge = true; Object.assign(d.userData, { home: { x: x + 0.36, z }, roam: 0.36 }); d.rotation.y = 0.5; world.add(d); const p = { id: i, x, y: 0, w: 0.8, h: 0.8, vy: 0, ground: { kind: 'ground' }, face: 1, dx: 0, lamp: i === 0 }; G.players.push(p); d.userData.ring.visible = i < 4;
     { const u = d.userData; for (const o of [...u.dust, u.sweat, u.line, u.oMouth, ...u.strainEyes]) { o.parent.remove(o); } u.fine = []; d.traverse((o) => { if (o.isMesh && o.geometry.type !== 'LatheGeometry') u.fine.push(o); }); u.far = false; }   // 島上用不到的表情拿掉；很遠的時候只畫身體和頭帶，近了才有手腳、表情
     return { d, p, x, z, i }; });
   team[4].p.ground = { kind: 'player', ref: team[3].p };

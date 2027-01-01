@@ -1,10 +1,10 @@
 /* 沉浸式參觀（打樣）：從渡口島搭竹筏出發，上岸用自己的小人偶走路，走到機關前進遊戲，玩完回到原來站的地方。
    只在 walk/index.html（由 build.mjs 從正式版產生）裡執行；正式的俯瞰版完全沒有載入這個檔案。
    座標：島的 group 只有平移、沒有旋轉，所以這裡一律用世界座標；島面 y=0、海面 y=-3.4。 */
-import { landingMats, DECK_HW, DECK_TOP, STAIR_LEN, FLOAT_TOP, FLOAT_HW, RAFT_HALF } from '../landing.js?v=3';   // 棧橋、階梯、浮台：跟群島正式頁同一份
-import { MENU, NAMES as ALL_NAMES, inland, makeBridges, RAIL, makeCloud, CLOUD_TOP, ACTS, layout, THUMBS } from './isles.js?v=v261231.4';
+import { landingMats, DECK_HW, DECK_TOP, STAIR_LEN, FLOAT_TOP, FLOAT_HW, RAFT_HALF } from '../landing.js?v=4';   // 棧橋、階梯、浮台：跟群島正式頁同一份
+import { MENU, NAMES as ALL_NAMES, inland, makeBridges, RAIL, makeCloud, CLOUD_TOP, ACTS, layout, THUMBS } from './isles.js?v=v270101.3';
 
-export const VER = 'v261231.5';
+export const VER = 'v270101.3';
 
 const SEA_Y = -3.4, PLAYER_S = 1.4, PLAYER_R = 0.47, PLAYER_H = 1.35;
 const RAFT_TOP = 0.21;                                      // 筏面高
@@ -119,7 +119,7 @@ export function createWalk(K) {
         for (let i = 0; i <= m; i++) for (let j = 0; j <= m - i; j++) { put(p.copy(a).addScaledVector(ab, i / m).addScaledVector(ac, j / m), bit); if (flat) { const q = (((p.z - oz) / CS) | 0) * n + (((p.x - ox) / CS) | 0); if (q >= 0 && q < n * n && p.y > step[q]) step[q] = p.y; } }
       }
     };
-    const list = [], walk = (o, bit) => { if (o.visible === false || (o !== isl.group && o.userData.arms) || (o.isInstancedMesh && HOME.includes(s.key)) || o === isl.flowers) return; if (o.isMesh) list.push([o, bit]); for (const ch of o.children) walk(ch, bit); };
+    const list = [], walk = (o, bit) => { if ((o.visible === false && !(o.userData.hold && (o.userData.keep || isl.ready === false))) || (o !== isl.group && o.userData.arms) || (o.isInstancedMesh && HOME.includes(s.key)) || o === isl.flowers) return; if (o.isMesh) list.push([o, bit]); for (const ch of o.children) walk(ch, bit); };
     isl.group.updateMatrixWorld(true); if (s.group) s.group.updateMatrixWorld(true);
     walk(isl.group, 3); if (s.group) walk(s.group, 2);
     const foe = (o) => { if (!isl.foes) return false; for (let y = o; y && y !== isl.group; y = y.parent) if (isl.foes.some((e) => e.g === y)) return true; return false; }, one = new V3(), im4 = new THREE.Matrix4(), qt = new THREE.Quaternion(), UPY = new V3(0, 1, 0);
@@ -147,6 +147,8 @@ export function createWalk(K) {
   // 其他島等快到了才量，一格一格分開做，畫面才不會頓；真的來不及就當場量完
   const jobs = new Map(), prep = (key) => { const s = ST[key]; if (s && !s.col && !jobs.has(key)) jobs.set(key, voxelSteps(s)); };
   const need = (key) => { const s = ST[key]; if (s.col) return s; const j = jobs.get(key) || voxelSteps(s); while (!j.next().done); jobs.delete(key); return s; };
+  // 同心島、禮節島的房子晚一點才從遊戲那邊載進來：先用佔位的方塊量，房子到了再重量一次
+  for (const s of Object.values(ST)) if (s.isl.ready === false) { const w = () => { if (!s.isl.ready) return setTimeout(w, 400); const had = s.col || jobs.has(s.key); jobs.delete(s.key); s.fkL = null; if (had) { s.col = null; prep(s.key); } }; w(); }
   function chores(ms) { const j = jobs.entries().next().value; if (!j) return; const t0 = performance.now(); while (performance.now() - t0 < ms) if (j[1].next().done) { jobs.delete(j[0]); return; } }
   // 從哪裡踏上這座島：橋口或棧橋口往裡一點，頭上沒有屋簷、旁邊也空曠的地方；兩種都沒有的島挑正前方
   const FRONT = { newisle: [2.4, 11.6, 2, 1.5] };   // 忠恕島四周是施工圍籬：降落在道院大門前面，臉朝大門（島上的座標：站的 x、z，看的 x、z）
@@ -175,7 +177,7 @@ export function createWalk(K) {
         s.fk = s.fkL.map((f) => { const h = f.userData.home, w = f.userData.roam || 0, c = h && w ? h : f.position; f.parent.localToWorld(fa.set(c.x - w, 0, c.z)); f.parent.localToWorld(fb.set(c.x + w, 0, c.z)); let vis = true; for (let o = f; o && o !== s.isl.group; o = o.parent) if (!o.visible) vis = false; if (!vis || f.getWorldPosition(fbx.min).y > 1.4) return null; const ax = fa.x, az = fa.z;   // 樓上、天上的不擋路
           return [ax, az, fb.x, fb.z, girth(f)]; }).filter(Boolean);
         for (const e of s.isl.foes || []) { e.body.getWorldPosition(fa); s.fk.push([fa.x, fa.z, fa.x, fa.z, e.body.getWorldScale(fb).x * 1.06]); } }   // 玄關錄島的三隻心魔會前後撲
-      for (const [ax, az, bx, bz, R] of s.fk) if (Math.abs(ax - x) < 4 && segD(x, z, ax, az, bx, bz) < R + r) return true; return false;
+      for (const [ax, az, bx, bz, R] of s.fk) if (x > Math.min(ax, bx) - 4 && x < Math.max(ax, bx) + 4 && segD(x, z, ax, az, bx, bz) < R + r) return true; return false;
     }
     for (const f of folk(s)) { const u = f.userData, h = u.home, roam = u.roam || 0, R = 0.34 * (u.grow || 1.2) + r; const hx = s.isl.x + (h ? h.x : f.position.x), hz = s.isl.z + (h ? h.z : f.position.z); const dx = x - clamp(x, hx - roam, hx + roam), dz = z - hz; if (dx * dx + dz * dz < R * R) return true; }
     return false;
