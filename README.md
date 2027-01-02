@@ -87,9 +87,9 @@ https://steven4dev.github.io/yiguandao-2027-course/islands/（LINE 預覽圖 `is
 
 https://steven4dev.github.io/yiguandao-2027-course/recruit/
 
-2027/1/3 聯合結班使用的簡報，15 頁，先初級部一年級、後全真社青班。大字、只放關鍵字，講稿另外存放。
+2027/1/3 聯合結班使用的簡報，14 頁，先初級部一年級、後全真社青班。大字、只放關鍵字，講稿另外存放。
 
-- 操作：→／空白鍵／翻頁筆下一步，← 上一步，右上角按鈕或 F 切換全螢幕（中文輸入法開著也可以）；手機左右滑。網址加 `#7` 直接開到第 7 頁
+- 操作：→／空白鍵／翻頁筆下一步，← 上一步，右上角按鈕或 F 切換全螢幕（中文輸入法開著也可以）；手機左右滑。網址加 `#6` 直接開到第 6 頁
 - QR Code：`img/qr-chuyi.svg`（初級部一年級第 49 期報名表）、`img/qr-sheqing.svg`（社青班網站）
 - 改文字後要重新切字型，見 `recruit/fonts/README.md`
 
