@@ -3,7 +3,7 @@ import { AREAS, WIDE, TALL } from '../map-data.js?v=3';
 import { cover } from './cover.js?v=v270102.1';
 /* 島名不壓在書縫上：這幾座剛好在正中間，名牌往旁邊挪一點 */
 const NUDGE = { temple: 3.4, dock: 2.6, truth: -2.2, c5: .7, c9: .8, gate: -.6, p8: -1.1, chef: 1.2 };
-const TNUDGE = { p4: -.3, g6: -1.1 };   // 手機的編號圓點擠在一起的，往旁邊挪一點
+const TNUDGE = { p4: -1.4, g6: -2.2 };   // 手機的編號圓點擠在一起的，往旁邊挪一點
 /* 每座島翻到哪一頁 */
 export const WHERE = { temple: 'what', gate: 'team', dock: 'join', hope: 'hope', yoga: 'after', bottle: 'words', truth: 'words', stage: 'hope', zhongyi: 'far', newisle: 'far', c1: 'six-1', c2: 'six-1', c4: 'six-1', c3: 'six-2', c5: 'fahui', c6: 'six-2', c7: 'six-2', c8: 'six-2', c9: 'xianyi', p2: 'after', p4: 'after', p6: 'after', p8: 'after', g1: 'team', g2: 'team', g4: 'team', g5: 'team-2', g6: 'team-2', g7: 'team-2', g8: 'team-2' };
 const star = ['xinmo', 'fuchen', 'touhu', 'chef', 'xuanguan', 'omg', 'jishi', 'puti', 'tongxin', 'zhili', 'rixing'];
@@ -24,7 +24,7 @@ const what2 = (o) => page(o, 'what w2', '全真群島是什麼', `<h2>全真群�
 function map(o) {
   const tall = o.tall, P = tall ? TALL : WIDE;
   const p = el(`<article class="page map" aria-label="全島大地圖"><div class="sea"><img class="aerial" alt="" draggable="false" data-w="1240"><div class="pins"></div></div><header class="mhead"><h2>全島大地圖</h2><p>點島名，直接翻到那一頁。</p></header><div class="legend"></div><p class="note">金色的${CN[star.length]}座是遊戲島。廣場上的小人偶是示意。</p></article>`), pins = p.querySelector('.pins'), legend = p.querySelector('.legend'), im = p.querySelector('.aerial');
-  if (tall) { im.sizes = 'min(112vw, 83vh)'; im.srcset = 'img/map-tall-1320.webp 1320w, img/map-tall-1906.webp 1906w'; } else { im.sizes = '1240px'; im.srcset = 'img/map-wide-1240.webp 1240w, img/map-wide-2480.webp 2480w, img/map-wide-4400.webp 4400w'; }
+  if (tall) { im.sizes = 'min(112vw, 83vh)'; im.srcset = 'img/map-tall-1320.webp?v=2 1320w, img/map-tall-1906.webp?v=2 1906w'; } else { im.sizes = '1240px'; im.srcset = 'img/map-wide-1240.webp?v=2 1240w, img/map-wide-2480.webp?v=2 2480w, img/map-wide-4400.webp?v=2 4400w'; }
   let n = 0;
   for (const [title, color, list] of AREAS) {
     const h = document.createElement('h3'), idx = document.createElement('div'); h.textContent = `${title} ${list.length} 座`; h.style.setProperty('--c', color); idx.className = title === '外海' ? 'idx wide' : 'idx'; idx.style.setProperty('--c', color); legend.append(h, idx);
