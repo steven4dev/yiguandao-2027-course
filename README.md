@@ -83,11 +83,11 @@ https://steven4dev.github.io/yiguandao-2027-course/islands/（LINE 預覽圖 `is
 - 課程資料寫在 `islands/index.html` 的 `COURSES`；幹部名單與各組執掌寫在同一檔的 `CADRE_GROUPS`、`ROLE_DUTIES`，跟 `signup/index.html`、首頁「同行夥伴」人事異動時要一起改
 - 左上角有版本編號，各版內容見 [`islands/CHANGELOG.md`](islands/CHANGELOG.md)
 
-## 開班招生簡報（`recruit/`）
+## 招生宣傳簡報（`recruit/`）
 
 https://steven4dev.github.io/yiguandao-2027-course/recruit/
 
-2027/1/3 聯合結班的招生宣傳簡報，15 頁，先初級部一年級、後全真社青班。大字、只放關鍵字，講稿另外存放。
+2027/1/3 聯合結班使用的簡報，15 頁，先初級部一年級、後全真社青班。大字、只放關鍵字，講稿另外存放。
 
 - 操作：→／空白鍵／翻頁筆下一步，← 上一步，右上角按鈕或 F 切換全螢幕（中文輸入法開著也可以）；手機左右滑。網址加 `#7` 直接開到第 7 頁
 - QR Code：`img/qr-chuyi.svg`（初級部一年級第 49 期報名表）、`img/qr-sheqing.svg`（社青班網站）
