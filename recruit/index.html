@@ -52,6 +52,9 @@ em{font-style:normal;color:var(--red)}
 .grid img{display:block;width:100%;height:330px;object-fit:cover}
 .grid b{display:block;font:400 82px/1 Lub,serif;padding:38px 0 44px;white-space:nowrap}
 #no{position:absolute;right:34px;bottom:22px;font-size:28px;z-index:9;color:#fff;background:rgba(30,18,14,.55);border-radius:20px;padding:4px 18px}
+#fs{position:fixed;right:16px;top:16px;z-index:20;display:flex;align-items:center;gap:10px;padding:12px 20px;border:2px solid #fff;border-radius:14px;background:rgba(30,18,14,.82);color:#fff;font:800 22px/1 Sans,"Microsoft JhengHei",sans-serif;cursor:pointer}
+#fs:hover{background:var(--red)}#fs:focus-visible{outline:4px solid var(--sun)}#fs[hidden]{display:none}
+#fs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:3}
 @media (prefers-reduced-motion:reduce){section,[data-s],.card{transition:none!important}}
 </style>
 </head>
@@ -126,6 +129,7 @@ em{font-style:normal;color:var(--red)}
 
 <div id="no"></div>
 </main>
+<button id="fs" type="button" title="切換全螢幕（快速鍵 F）"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8V2h6M16 2h6v6M22 16v6h-6M8 22H2v-6"/></svg>全螢幕 F</button>
 <script>
 // 餅乾：前四片被咬過，第五片完整
 document.getElementById('ck').innerHTML=[1,2,3,4,5].map(n=>`<svg viewBox="0 0 100 100"><mask id="m${n}"><rect width="100" height="100" fill="#fff"/>${n<5?'<circle cx="88" cy="20" r="20"/><circle cx="98" cy="46" r="13"/><circle cx="62" cy="4" r="13"/>':''}</mask><g mask="url(#m${n})"><circle cx="50" cy="50" r="46" fill="${n<5?'#dba765':'#a93a2a'}"/><circle cx="50" cy="50" r="39" fill="${n<5?'#e9bd80':'#bd4a38'}"/></g><text x="47" y="67" font-size="46" font-weight="900" text-anchor="middle" fill="${n<5?'#5b3313':'#fff8ea'}">${n}</text></svg>`).join('');
@@ -139,7 +143,12 @@ function prev(){if(k>0)k--;else if(i>0){i--;k=max[i]}show()}
 function go(n){i=Math.max(0,Math.min(S.length-1,n));k=0;show()}
 function read(){const m=/^#(\d+)(?:\.(\d+))?$/.exec(location.hash);if(m){go(m[1]-1);k=Math.min(+m[2]||0,max[i])}show()}
 function full(){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()}
-addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const f={ArrowRight:next,ArrowDown:next,PageDown:next,' ':next,Enter:next,ArrowLeft:prev,ArrowUp:prev,PageUp:prev,Backspace:prev,Home:()=>go(0),End:()=>go(S.length-1),f:full,F:full}[e.key];if(f){e.preventDefault();f()}});
+// 進入全螢幕後按鈕自動隱藏；不支援全螢幕的手機（iPhone）不顯示
+const fs=document.getElementById('fs');
+function fsState(){fs.hidden=!document.fullscreenEnabled||!!document.fullscreenElement}
+fs.addEventListener('click',e=>{e.stopPropagation();fs.blur();full()});
+document.addEventListener('fullscreenchange',fsState);fsState();
+addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.repeat&&e.code==='KeyF')return;const f={ArrowRight:next,ArrowDown:next,PageDown:next,' ':next,Enter:next,ArrowLeft:prev,ArrowUp:prev,PageUp:prev,Backspace:prev,Home:()=>go(0),End:()=>go(S.length-1)}[e.key]||{KeyF:full,Space:next}[e.code];if(f){e.preventDefault();f()}});
 let sx=null,swiped=0;
 addEventListener('touchstart',e=>{sx=e.touches.length===1?e.touches[0].clientX:null},{passive:true});
 addEventListener('touchend',e=>{if(sx===null)return;const d=e.changedTouches[0].clientX-sx;if(Math.abs(d)>50){swiped=Date.now();d<0?next():prev()}});
