@@ -476,8 +476,10 @@ void main() {
     // 玄關錄島的牌樓和樹是另外下載的遊戲模型，等它蓋好才換；小人偶、怪物、法陣不動
     let wait = 0; const late = () => { const o = SITES.find((q) => q.key === 'xuanguan'), w = o && o.isl.world; if (!w) return; if (w.children.length < 6) { if (++wait < 120) setTimeout(late, 500); return; } use(o); const n = cores.length; plantIsle(o); place(o); for (const c of cores.slice(n)) c.visible = true; PR.dress('xuanguan', o.root, { only: true, skip: o.G }); use(FC); ms.玄關錄 = true; }; setTimeout(late, 1500);
     const step = () => { one(); if (wear.length || sea.length) setTimeout(step, 40); }; setTimeout(step, 1700);
-    const later = () => { if (work(5)) setTimeout(later, job ? 12 : 200); };   // 同心島、禮節島的房子是另外下載的（isl.ready 先是 false），蓋好才種草，草才不會長進屋裡
-    setTimeout(later, 300);
+    // first(島)：有人點了這座，就排到最前面先鋪，飛到的時候草已經鋪好；正在鋪的那座先做完
+    let hurry = 0; const first = (key) => { const i = todo.findIndex((o) => o.key === key); if (i > 0) todo.unshift(todo.splice(i, 1)[0]); if (i >= 0) { hurry = performance.now() + 1500; clearTimeout(tm); tm = setTimeout(later, 0); } };
+    let tm = 0; const later = () => { const fast = performance.now() < hurry; if (work(fast ? 9 : 5)) tm = setTimeout(later, job ? (fast ? 4 : 12) : fast ? 30 : 200); };   // 同心島、禮節島的房子是另外下載的（isl.ready 先是 false），蓋好才種草，草才不會長進屋裡
+    tm = setTimeout(later, 300);
     use(FC); const s = W.ST.fuchen;
     const ab = new V3(), ac = new V3(); let kt = 0;
     function part(cam, now) {   // 哪幾棵擋在鏡頭和小人偶中間：縮下去、長回來各約 0.3 秒；離開一點點不會來回閃
@@ -517,13 +519,13 @@ void main() {
       HS.lod(cam); PR.glow(); const n0 = T.level === 0, f = Q[T.level], cx = cam.position.x, cz = cam.position.z;
       for (const im of leaves) { const u = im.userData, d = cam.position.distanceTo(q3.copy(u.at).applyMatrix4(u.site.root.matrixWorld)), q = Math.max(0, d - u.r), F = u.site.far, g = F ? lerp(1.35, 3.3, sst(8, 72, d - u.site.isl.R * 0.7)) : lerp(1, 2.9, sst(12, 92, u.far ? q : 0)); im.count = Math.ceil(u.full * f * (u.far ? 1 / Math.pow(g, 1.8) : lerp(1, 0.33, sst(12, 46, q)) * lerp(1, 0.4, sst(50, 95, q)))); if (n0) im.castShadow = d < 45 + u.r; }
       for (const im of grass) { const u = im.userData, F = u.site.far, q = Math.max(0, cam.position.distanceTo(q3.copy(u.at).applyMatrix4(u.site.root.matrixWorld)) - u.r * 0.8); im.count = Math.ceil(u.full * f * (F ? lerp(1, 0.3, sst(5, 26, q)) : lerp(1, 0.4, sst(5, 22, q))) * (1 - sst(45, F ? 70 : 80, q))); im.visible = q < (F ? 70 : 80); }
-      for (const im of extra) { const u = im.userData, d = Math.hypot(u.site.isl.x - cx, u.site.isl.z - cz) - u.site.isl.R; if (u.full) { im.visible = d < (u.site.far ? 26 : 47); im.count = Math.ceil(u.full * Math.sqrt(f)); } else im.visible = d < (u.site.far ? 70 : 110); }
+      for (const im of extra) { const u = im.userData, d = Math.hypot(u.site.isl.x - cx, u.site.isl.z - cz) - u.site.isl.R; if (u.full) { im.visible = d < (u.site.far ? 26 : 47); im.count = Math.ceil(u.full * Math.sqrt(f)); } else im.visible = d < (u.site.far ? 70 * (u.site.isl.lookFar || 1) : 110);   /* lookFar：選這座島時鏡頭比別座遠，岸石才不會被藏起來 */ }
     };
     setLevel(T.level); for (const o of SITES) { try { W.renderer.compile(o.root, W.camera, scene); } catch (e) {} yield did(); }   // 先把著色器編好，靠近島時才不會頓一下
     const v = document.querySelector('.wk-ver'), h = document.querySelector('.wk-start h1 small'); if (v) v.textContent = `動畫風 ${VER}`; if (h) h.textContent = '全真群島';
     // 直接上島：打樣只看這一座，不想從渡口島搭船的話可以直接開始
     const go = document.querySelector('.wk-go'); if (go) { const b = document.createElement('button'); b.type = 'button'; b.className = 'wk-resume wk-direct'; b.textContent = '直接上拂塵淨心島'; go.after(b); let used = false; for (const ev of ['pointerup', 'click']) b.addEventListener(ev, () => { if (used) return; used = true; const p = s.at(s.d0 + 1.2), on = () => W.place('fuchen', p.x, p.z, s.ang + Math.PI); W.moor('fuchen'); on(); W.start(false); on(); W.C.trans = 0; }); }
-    ms.鋪草 = Math.round(performance.now() - t0); window.__anime = { VER, ms, HS, PR, flush: () => work(1e9), T, setLevel, grass, leaves, extra, G: FC.G, SITES, info: () => ({ 草: grass.reduce((a, m) => a + m.userData.full, 0), 葉簇: leaves.reduce((a, m) => a + m.userData.full, 0), 小花: extra.reduce((a, m) => a + (m.userData.full || 0), 0) }) };
+    ms.鋪草 = Math.round(performance.now() - t0); window.__anime = { VER, ms, HS, PR, flush: () => work(1e9), first, T, setLevel, grass, leaves, extra, G: FC.G, SITES, info: () => ({ 草: grass.reduce((a, m) => a + m.userData.full, 0), 葉簇: leaves.reduce((a, m) => a + m.userData.full, 0), 小花: extra.reduce((a, m) => a + (m.userData.full || 0), 0) }) };
   }
   const all = (it) => { for (const _ of it); }, plant = () => all(plantSteps()), live = (W) => all(liveSteps(W));
   return { plant, live, plantSteps, liveSteps, SITES, dressAll: () => dressAll() };

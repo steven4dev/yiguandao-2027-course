@@ -33,5 +33,5 @@ export async function animeMap(K) {
   const add = Array.prototype.push; for (const L of [I.leaves, I.grass, I.extra]) { L.forEach(tune); L.push = function (...a) { a.forEach(tune); return add.apply(this, a); }; }
   for (const o of A.SITES) { try { renderer.compile(o.root, camera, scene); } catch (e) {} await rest('grass', A.SITES.length, A.SITES.length); }   // 先把著色器編好，拉近時才不會頓一下
   I.tuned = () => uLod.value;
-  return { dressAll: A.dressAll, setLevel: I.setLevel, SITES: A.SITES };
+  return { dressAll: A.dressAll, setLevel: I.setLevel, first: I.first, SITES: A.SITES };
 }
