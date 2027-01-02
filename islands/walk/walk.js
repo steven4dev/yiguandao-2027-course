@@ -1,10 +1,10 @@
 /* 沉浸式參觀（打樣）：從渡口島搭竹筏出發，上岸用自己的小人偶走路，走到機關前進遊戲，玩完回到原來站的地方。
    只在 walk/index.html（由 build.mjs 從正式版產生）裡執行；正式的俯瞰版完全沒有載入這個檔案。
    座標：島的 group 只有平移、沒有旋轉，所以這裡一律用世界座標；島面 y=0、海面 y=-3.4。 */
-import { landingMats, DECK_HW, DECK_TOP, STAIR_LEN, FLOAT_TOP, FLOAT_HW, RAFT_HALF } from '../landing.js?v=4';   // 棧橋、階梯、浮台：跟群島正式頁同一份
-import { MENU, NAMES as ALL_NAMES, inland, makeBridges, RAIL, makeCloud, CLOUD_TOP, ACTS, layout, THUMBS } from './isles.js?v=v270101.5';
+import { landingMats, DECK_HW, DECK_TOP, STAIR_LEN, FLOAT_TOP, FLOAT_HW, RAFT_HALF } from '../landing.js?v=5';   // 棧橋、階梯、浮台：跟群島正式頁同一份
+import { MENU, NAMES as ALL_NAMES, inland, makeBridges, RAIL, makeCloud, CLOUD_TOP, ACTS, layout, THUMBS } from './isles.js?v=v270102.1';
 
-export const VER = 'v270101.5';
+export const VER = 'v270102.1';
 
 const SEA_Y = -3.4, PLAYER_S = 1.4, PLAYER_R = 0.47, PLAYER_H = 1.35;
 const RAFT_TOP = 0.21;                                      // 筏面高

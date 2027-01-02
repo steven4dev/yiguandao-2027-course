@@ -6,18 +6,18 @@ export const MENU = [
   ['佛堂和渡口', [['temple', '全真'], ['gate', '迎賓'], ['dock', '渡口'], ['hope', '希望'], ['yoga', '瑜伽']]],
   ['課程', [['c1', '好玩'], ['c2', '好愛'], ['c3', '春遊'], ['c4', '好賺'], ['c5', '法會'], ['c6', '重啟'], ['c7', '秋遊'], ['c8', '走走'], ['c9', '歡樂'], ['p2', '氣球'], ['p4', '靈數'], ['p6', '翻轉'], ['p8', '料理'], ['chef', '廚神養成']]],
   ['幹部', [['g1', '班務'], ['g2', '人事'], ['g4', '學術'], ['g5', '輔導'], ['g6', '總務'], ['g7', '影音'], ['g8', '活動']]],
-  ['外海', [['fuchen', '拂塵淨心'], ['jishi', '濟世靈山'], ['puti', '清淨菩提'], ['xinmo', '心魔'], ['xuanguan', '玄關錄'], ['touhu', '投壺'], ['tongxin', '同心'], ['zhili', '禮節'], ['truth', '真心話'], ['stage', '青春舞台'], ['omg', '荒誕派對'], ['bottle', '漂流瓶'], ['zhongyi', '中一'], ['newisle', '忠恕']]],
+  ['外海', [['fuchen', '拂塵淨心'], ['jishi', '濟世靈山'], ['puti', '清淨菩提'], ['xinmo', '心魔'], ['xuanguan', '玄關錄'], ['touhu', '投壺'], ['tongxin', '同心'], ['zhili', '禮節'], ['rixing', '日行疑善'], ['truth', '真心話'], ['stage', '青春舞台'], ['omg', '荒誕派對'], ['bottle', '漂流瓶'], ['zhongyi', '中一'], ['newisle', '忠恕']]],
 ];
 export const NAMES = Object.fromEntries(MENU.flatMap(([, L]) => L.map(([k, n]) => [k, n + '島'])));
 Object.assign(NAMES, { truth: '真心話冒險島' });
 
 /* 每座島的主鍵：圖示、字（四個字以內）、按了做什麼（'card'＝打開這座島的資訊卡，其他是 K.card 裡的名字） */
-const ACT = { stage: ['▶️', '看 MV', 'mv'], truth: ['🎤', '聽心聲', 'truth'], bottle: ['🍾', '寫瓶中信', 'letter'], fuchen: ['🪶', '玩遊戲'], touhu: ['🏺', '玩投壺'], tongxin: ['🏮', '玩遊戲'], zhili: ['🎐', '玩遊戲'], xinmo: ['⚔️', '玩遊戲'], xuanguan: ['⛩️', '玩遊戲'], omg: ['🎉', '玩遊戲'], chef: ['🍳', '玩遊戲'], jishi: ['🎋', '抽籤'], puti: ['🪷', '吹雲霧'],
+const ACT = { stage: ['▶️', '看 MV', 'mv'], truth: ['🎤', '聽心聲', 'truth'], bottle: ['🍾', '寫瓶中信', 'letter'], fuchen: ['🪶', '玩遊戲'], touhu: ['🏺', '玩投壺'], tongxin: ['🏮', '玩遊戲'], zhili: ['🎐', '玩遊戲'], rixing: ['🩴', '玩遊戲'], xinmo: ['⚔️', '玩遊戲'], xuanguan: ['⛩️', '玩遊戲'], omg: ['🎉', '玩遊戲'], chef: ['🍳', '玩遊戲'], jishi: ['🎋', '抽籤'], puti: ['🪷', '吹雲霧'],
   temple: ['⛩️', '看道院'], dock: ['🛶', '看渡口'], gate: ['🎊', '看介紹'], hope: ['🍎', '掛祈福卡', 'wish'], yoga: ['🧘', '看瑜伽'], zhongyi: ['🏮', '看晚會'], newisle: ['🏛️', '看道院'] };
 export const ACTS = (key, kind) => { const [a, b, f = 'card'] = ACT[key] || (kind === 'course' ? ['📖', '看課程'] : kind === 'pm' ? ['🌤️', '看活動'] : kind === 'cadre' ? ['🙋', '看幹部'] : ['📍', '看介紹']); return [a, b, f]; };
 
 /* 選島地圖的圖示：每座島從斜上方拍的樣子拼成一張圖（walk/tests/thumbs.mjs 產生），順序照 keys */
-export const THUMBS = { src: 'walk/isles.webp?v=2', cols: 8, rows: 5, keys: MENU.flatMap(([, L]) => L.map(([k]) => k)) };
+export const THUMBS = { src: 'walk/isles.webp?v=3', cols: 7, rows: 6, keys: MENU.flatMap(([, L]) => L.map(([k]) => k)) };
 /* 把島排開：手機畫面上照真的位置畫，島會擠在一起點不到。這裡切成蜂巢一樣錯開的格子，每座島放進離自己方位最近的格子，
    左右前後的關係大致不變，每一座都有夠大的地方可以點。回傳每座島的中心和一格的大小。 */
 export function layout(pts, W, H) {

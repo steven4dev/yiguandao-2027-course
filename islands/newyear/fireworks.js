@@ -2,18 +2,18 @@
    主島（全真島）是主秀：從三座煙火台升空 → 菊花、牡丹 → 雙環、蓮花 → 金色垂柳 → 無人機表演（drones.js）→ 跟無人機一起收尾齊放。
    其他島：歸零時一座接一座齊放，之後輪流各放一小朵；顏色和樣式每座島固定一種，主島收尾時讓位。
    畫法：每一朵只有一次繪製，火花的飛行全部在顯示卡上算（位置＝時間的公式），程式每一格只改幾個數字。 */
-import { createDance } from './dance.js?v=v270101.8';
-import { ZERO, DUR, LEAD, STEP } from './sound/score.js?v=v270101.8';
-import { createReflect } from './reflect.js?v=v270101.8';
-import { createDrones } from './drones.js?v=v270101.8';
-export const VER = 'v270101.8';
+import { createDance } from './dance.js?v=v270102.1';
+import { ZERO, DUR, LEAD, STEP } from './sound/score.js?v=v270102.1';
+import { createReflect } from './reflect.js?v=v270102.1';
+import { createDrones } from './drones.js?v=v270102.1';
+export const VER = 'v270102.1';
 /* 要演開場的人：這個檔案一到就開始下載配樂，跟蓋島同時進行，島蓋好時配樂通常也到了 */
 const track = () => fetch(new URL(`./sound/score.mp3?v=${VER}`, import.meta.url).href).then((r) => (r.ok ? r.arrayBuffer() : null)).then((b) => b && new Blob([b], { type: 'audio/mpeg' })).catch(() => null);
 const TRACK = window.__nyOpen ? track() : null;
 const SEA = -3.4;
 
 /* 煙火台放在島邊的海上：[角度, 離島中心多遠]。角度照島的邊算（0＝正前方），避開木橋、棧橋、竹筏航線和高架橋；用 newyear/tests/sites.mjs 算好、寫死在這裡 */
-export const SITES = /*SITES*/{c1: [50, 10.0], c2: [30, 10.6], c3: [50, 10.0], c4: [50, 10.0], c5: [60, 9.4], c6: [0, 9.4], c7: [50, 10.0], c8: [20, 10.6], c9: [0, 9.4], g1: [50, 7.8], g2: [50, 7.8], g4: [50, 7.8], g5: [50, 7.8], g6: [50, 7.8], g7: [0, 7.2], g8: [50, 7.8], g3: [30, 7.8], dock: [50, 8.2], p2: [50, 7.3], p4: [20, 7.3], p6: [50, 7.3], p8: [50, 8.7], hope: [50, 8.7], yoga: [50, 8.2], newisle: [60, 21.1], zhongyi: [10, 16.9], truth: [60, 12.1], bottle: [50, 7.8], jishi: [60, 16.6], puti: [60, 13.9], fuchen: [50, 14.5], chef: [50, 9.1], touhu: [60, 13.9], tongxin: [60, 13.9], zhili: [60, 13.9], stage: [50, 13.6], xinmo: [60, 13.9], xuanguan: [50, 15.1], omg: [60, 15.4]}/*SITES*/;
+export const SITES = /*SITES*/{c1: [50, 10.0], c2: [30, 10.6], c3: [50, 10.0], c4: [50, 10.0], c5: [60, 9.4], c6: [0, 9.4], c7: [50, 10.0], c8: [20, 10.6], c9: [0, 9.4], g1: [50, 7.8], g2: [50, 7.8], g4: [50, 7.8], g5: [50, 7.8], g6: [50, 7.8], g7: [0, 7.2], g8: [50, 7.8], g3: [30, 7.8], dock: [50, 8.2], p2: [50, 7.3], p4: [20, 7.3], p6: [50, 7.3], p8: [50, 8.7], hope: [50, 8.7], yoga: [50, 8.2], newisle: [60, 21.1], zhongyi: [10, 16.9], truth: [60, 12.1], bottle: [50, 7.8], jishi: [60, 16.6], puti: [60, 13.9], fuchen: [50, 14.5], chef: [50, 9.1], touhu: [60, 13.9], tongxin: [60, 13.9], zhili: [60, 13.9], rixing: [60, 13.9], stage: [50, 13.6], xinmo: [60, 13.9], xuanguan: [50, 15.1], omg: [60, 15.4]}/*SITES*/;
 export const MAIN_SITES = /*MAIN*/[[320, 20.0], [160, 20.0], [40, 20.0]]/*MAIN*/;
 
 /* 每座島自己的顏色和樣式：[樣式, 主色, 副色] */

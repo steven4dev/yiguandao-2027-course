@@ -21,4 +21,4 @@ const R = await p.evaluate(() => __mid), bad = R.filter((r) => Math.abs(r.off) >
 if (process.env.ALL) for (const r of R) console.log(`${r.kind} ${r.name}（${r.isl} 那頭）離中間 ${r.off}、歪 ${r.deg} 度、邊長 ${r.edge}`);
 console.log(`棧橋 ${n('棧橋')} 座、木橋 ${n('木橋') / 2} 座（兩頭都量）；最大偏差 ${Math.max(...R.map((r) => Math.abs(r.off)))}、${Math.max(...R.map((r) => r.deg))} 度`);
 for (const r of bad) console.log(`✗ ${r.kind} ${r.name}（${r.isl} 那頭）離邊的正中間 ${r.off}，歪 ${r.deg} 度`); if (p.errs.length) console.log(p.errs.slice(0, 3));
-console.log(!bad.length && n('木橋') === 48 && n('棧橋') === 14 && !p.errs.length ? '✓ 每座橋都從邊的正中間、垂直伸出去' : '✗ 有不合的，或座數不對'); await b.close(); process.exit(bad.length || n('木橋') !== 48 || n('棧橋') !== 14 ? 1 : 0);
+console.log(!bad.length && n('木橋') === 48 && n('棧橋') === 15 && !p.errs.length ? '✓ 每座橋都從邊的正中間、垂直伸出去' : '✗ 有不合的，或座數不對'); await b.close(); process.exit(bad.length || n('木橋') !== 48 || n('棧橋') !== 15 ? 1 : 0);

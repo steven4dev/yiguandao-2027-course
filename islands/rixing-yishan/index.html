@@ -1143,6 +1143,71 @@
   #loadBar{height:100%;width:38%;border-radius:99px;
     background:linear-gradient(92deg,#fbbf24,#fb923c);transition:width .3s ease}
   #loadStatus{font-size:13px;font-weight:800;color:#33506e}
+  /* ================================================================
+     v.270102.1 文字不擋畫面（Steven 2027/1/2：「常常會被中間的文字提示對話框擋住畫面」）
+     畫面中間留給阿日、怪和路人。文字只放兩個地方：
+       #topDock 貼在上方狀態欄下面：章節、提示、任務完成小卡
+       #msgDock 在操作鍵上方的空地（橫拿在兩邊操作鍵中間）：對話、互動提示
+     同時出現時自動排開，不互相蓋住。--hud-b 是狀態欄最下緣，由 syncHud() 量。
+     以後新的文字框也放進這兩個盒子，不要再自己定位。
+     ================================================================ */
+  #topDock,#msgDock{position:fixed;left:0;right:0;display:flex;flex-direction:column;align-items:center;
+    gap:5px;pointer-events:none}
+  #topDock{top:calc(var(--hud-b,176px) + 6px);z-index:32}
+  #msgDock{bottom:calc(198px + var(--safe-b));z-index:29}
+  #topDock>:not(.show){position:absolute;top:0}
+  #msgDock>:not(.show){position:absolute;bottom:0}
+  #toastBox,body.boss-on #toastBox,#dialogBox,body.boss-on #dialogBox,#interactHint,#chapterBanner,#taskCard{
+    position:static;inset:auto;transform:none;margin:0}
+  #topDock>:not(.show),#msgDock>:not(.show){transform:translateY(-5px);transition:none}   /* 收掉時馬上讓位，不留殘影跟下一則疊在一起 */
+  #toastBox.show,#dialogBox.show,#interactHint.show,#chapterBanner.show{transform:none}
+  #toastBox{padding:4px 14px;border-radius:99px;font-size:13px;line-height:1.4;max-width:min(92vw,460px)}
+  #dialogBox{width:max-content;max-width:min(92vw,500px);padding:6px 14px 7px;border-radius:15px;background:rgba(13,20,38,.8);
+    line-height:1.4;text-wrap:balance}
+  #dialogSpeaker,#dialogText{display:inline;margin:0;line-height:1.4}
+  #dialogSpeaker{font-size:13.5px;margin-right:9px}
+  #dialogText{font-size:14.5px;letter-spacing:.01em}
+  #interactHint{padding:5px 14px;font-size:12.5px;max-width:min(94vw,500px)}
+  #chapterBanner{width:100%;padding:7px 14px 8px}
+  #chapterBanner .chKicker{font-size:11.5px;letter-spacing:.3em}
+  #chapterBanner .chName{font-size:clamp(22px,6.4vw,34px)}
+  #chapterBanner .chSub{font-size:13px}
+  #taskCard{width:max-content;min-width:220px;max-width:min(318px,88vw);padding:7px 62px 8px 10px;border-radius:13px;position:relative;
+    box-shadow:0 8px 20px rgba(2,6,23,.32)}
+  #topDock>#taskCard:not(.show){position:absolute}
+  #taskCard.show{transform:rotate(-.6deg)}
+  #taskCard.tc-slide{aspect-ratio:auto}
+  #taskCard.tc-receipt{border-radius:8px 8px 3px 3px}
+  #taskCard.tc-receipt::after,#taskCard.tc-slide::after{display:none}
+  #taskCard .tcHead{gap:8px}
+  #taskCard .tcIcon{width:28px;height:28px;border-radius:9px;font-size:14px}
+  #taskCard .tcTitle{font-size:15px}
+  #taskCard .tcSub{margin-top:3px;font-size:12px;line-height:1.4}
+  #taskCard .tcStamp{right:9px;top:9px;padding:1px 6px;border-width:2px;font-size:11px}
+  #mgFeedback{text-wrap:balance}
+  a.ghostBtn{text-decoration:none;text-align:center}
+  .isleLink{display:inline-block;margin-top:9px;padding:7px 20px;border-radius:99px;color:#f8fafc;font-size:13.5px;font-weight:800;text-decoration:none;
+    background:rgba(13,20,38,.58);border:1px solid rgba(255,255,255,.3)}
+  /* 瀏海、動態島那一側：按鍵和狀態欄讓開 */
+  #hudTop{left:max(10px,env(safe-area-inset-left,0px));right:max(10px,env(safe-area-inset-right,0px))}
+  #joystickZone{left:max(18px,calc(env(safe-area-inset-left,0px) + 4px))}
+  #skillCluster{right:max(16px,calc(env(safe-area-inset-right,0px) + 2px))}
+  @media (pointer:coarse){#keyHint{display:none}}   /* 手機、平板沒有鍵盤，不放按鍵說明 */
+  @media (max-height:480px){
+    /* 橫拿：章節條收成兩列，文字放在搖桿和技能鍵中間的空地 */
+    #keyHint{display:none}
+    #stagePlate{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:10px;row-gap:5px;padding:6px 13px 8px;min-width:270px}
+    #objectiveText{display:none}#stageText{font-size:11.5px}#timerText{font-size:15px}
+    #progressTrack{grid-column:1/-1;width:100%;margin-top:0}
+    #msgDock{bottom:calc(10px + var(--safe-b))}
+    #dialogBox,#interactHint{max-width:min(420px,calc(100vw - 400px))}
+    #dialogText{font-size:14px}
+    #chapterBanner{padding:4px 14px 5px;width:min(460px,calc(100vw - 400px))}
+    #chapterBanner .chKicker{display:none}
+    #chapterBanner .chName{font-size:24px}
+    #chapterBanner .chSub{font-size:12.5px}
+    #bossHud,body.boss-on #bossHud{top:calc(64px + env(safe-area-inset-top,0px));width:min(46vw,400px);padding:5px 12px 7px}
+  }
 </style>
 </head>
 <body class="menu-open">
@@ -1215,18 +1280,23 @@
   <div id="bossBarTrack"><div id="bossHpBar"></div></div>
 </div>
 
-<div id="toastBox" role="status">提示</div>
 <div id="comboBox"><div id="comboNum">0</div><div class="comboWord">HITS</div></div>
+<div id="topDock">
 <div id="chapterBanner">
   <div class="chKicker" id="chKicker">第 一 章</div>
   <div class="chName" id="chName">生活大小事</div>
   <div class="chSub" id="chSub">清晨的街道，誰不是邊趕路邊長大</div>
 </div>
+<div id="toastBox" role="status">提示</div>
+<div id="taskCard" role="status"></div>
+</div>
+<div id="msgDock">
 <div id="dialogBox">
   <div id="dialogSpeaker">阿日</div>
   <div id="dialogText">鬧鐘響第三次了……</div>
 </div>
 <div id="interactHint" role="status"></div>
+</div>
 
 <div id="mgPanel" hidden role="dialog" aria-label="幫忙小遊戲">
   <div id="mgHead">
@@ -1281,6 +1351,7 @@
       <b>搖桿 / WASD</b> 移動　<b>J</b> 普攻　<b>K</b> 珍珠連射　<b>L</b> 藍白拖奧義<br>
       <b>E</b> 互動幫人：送餐、修印表機、搖珍奶、扶阿嬤過斑馬線
     </div>
+    <a class="isleLink" href="../#rixing">回群島</a>
     <div class="futureNote">素食友善 · 動物是朋友，壓力用化解的<br>單人版 · 未來 2P～4P 連線預留</div>
   </div>
 </div>
@@ -1291,6 +1362,7 @@
     <p class="gameSub">休息一下，阿日等你回來。</p>
     <button id="resumeBtn" class="bigBtn" type="button">繼續這一天</button>
     <button id="pauseRestartBtn" class="ghostBtn" type="button">重新開始這一天</button>
+    <a class="ghostBtn isleBack" href="../#rixing">回群島</a>
   </div>
 </div>
 
@@ -1306,11 +1378,11 @@
       <div><div class="lab">天幣·功德</div><div id="endSky" class="val" style="color:#7dd3fc">0</div></div>
     </div>
     <button id="restartBtn" class="bigBtn" type="button">再過一天</button>
+    <a class="ghostBtn isleBack" href="../#rixing">回群島</a>
   </div>
 </div>
 
-<div id="taskCard" role="status"></div>
-<div id="versionTag">v.261218.11</div>
+<div id="versionTag">v.270102.1</div>
 <div id="errBox"></div>
 <script>
 /* 載入流程：先畫輕量載入畫面，Three.js 以 defer 載入，
@@ -6997,6 +7069,14 @@ function updateDamageNumbers(dt) {
     d.el.style.opacity = String(Math.min(1, d.life / 0.4));
   }
 }
+/* 狀態欄（打魔王時加上魔王血條）的最下緣在哪裡：上方的文字貼著它排，不用每種螢幕各寫一個數字 */
+const hudPlate = $('stagePlate'), hudBoss = $('bossHud');
+function syncHud() {
+  const b = Math.max(hudPlate.getBoundingClientRect().bottom, hudBoss.hidden ? 0 : hudBoss.getBoundingClientRect().bottom);
+  if (b > 0) document.documentElement.style.setProperty('--hud-b', Math.round(b) + 'px');
+}
+if (window.ResizeObserver) { const ro = new ResizeObserver(syncHud); ro.observe(hudPlate); ro.observe(hudBoss); ro.observe(document.body); }
+addEventListener('resize', syncHud);
 let toastTimer = null;
 function showToast(msg) {
   dom.toast.textContent = msg;

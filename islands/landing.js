@@ -5,7 +5,7 @@ export const DECK_LEN = 3.2, DECK_HW = 1.15, DECK_TOP = 0.13;      // 棧橋：�
 export const STEPS = 14, STAIR_LEN = 5.4, FLOAT_TOP = -2.92;       // 階梯：14 階走到水邊的浮台
 export const FLOAT_LEN = 2.6, FLOAT_HW = 1.7;
 export const RAFT_HALF = 2.12;                                     // 竹筏半長
-const SEEDS = { dock: 20261229, gate: 7071227, fuchen: 5309, bottle: 11027, jishi: 32089, touhu: 40507, stage: 61603, omg: 70901, xinmo: 83117, xuanguan: 90523, truth: 15401, zhongyi: 27737, tongxin: 44893, zhili: 58211 };   // 固定種子：每次打開都長一樣，每座長得不一樣
+const SEEDS = { dock: 20261229, gate: 7071227, fuchen: 5309, bottle: 11027, jishi: 32089, touhu: 40507, stage: 61603, omg: 70901, xinmo: 83117, xuanguan: 90523, truth: 15401, zhongyi: 27737, tongxin: 44893, zhili: 58211, rixing: 66103 };   // 固定種子：每次打開都長一樣，每座長得不一樣
 
 /* 一座島的上岸點：各段離島中心多遠、換算座標、竹筏停在哪裡 */
 export function landingPlan(THREE, key, isl, toward, hexEdge) {

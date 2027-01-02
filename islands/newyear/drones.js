@@ -4,7 +4,7 @@
    2027/1/1 他說「水舞沒有倒映？」「選擇性啊你」，會發光的都補倒影：空拍機的倒影只畫成一片模糊的光，被波紋拉長切碎，看不出一顆一顆，才不會又像掉進水裡。
    隊形永遠慢慢轉過來面向你，所以把地圖轉到哪個角度都看得懂；大小照畫面空出來的地方算，手機直拿也認得出來。
    一次繪製：每架無人機的「從哪裡、到哪裡、什麼顏色」放在頂點資料裡，換隊形時才寫一次，飛的過程在顯示卡上算。 */
-import { RIPPLE, mirrorGLSL } from './reflect.js?v=v270101.8';
+import { RIPPLE, mirrorGLSL } from './reflect.js?v=v270102.1';
 export function createDrones(K) {
   const { soft, THREE, root, base, NOW, DAY, RES, PXR, SEA } = K, V3 = THREE.Vector3, N = 300, rnd = (a, b) => a + Math.random() * (b - a);
   const hex = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
