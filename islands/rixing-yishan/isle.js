@@ -7,7 +7,8 @@
 const FONT = '"Noto Sans TC","PingFang TC","Heiti TC","Microsoft JhengHei",sans-serif';
 export const WALK = { x: 0, z0: 3.15, z1: -3.75 };   // 斑馬線：從前面人行道走到後面人行道
 
-export async function rixingIsle(THREE, world, rest = async () => {}) {
+export async function rixingIsle(THREE, site, rest = async () => {}) {
+  const world = new THREE.Group();   // 先在場景外面蓋，全部併好才放上島：蓋到一半的零件還沒上色，掛在場景裡會閃一下白色，慢的手機還會被群島的靜態合併收走、整棟留白
   const V3 = THREE.Vector3, C = (c) => new THREE.Color(c), P2 = Math.PI / 2;
   let seed = 20270102; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
@@ -314,6 +315,7 @@ export async function rixingIsle(THREE, world, rest = async () => {}) {
   const ground = (z) => 0.045 + Math.max(0, Math.min(1, z > 0 ? (z - 2.3) / 1.9 : (-2.9 - z) / 2)) * 0.125;
   const swing = (d, ph, a) => { d.userData.legs[0].rotation.x = Math.sin(ph) * a; d.userData.legs[1].rotation.x = -Math.sin(ph) * a; };
   let turn = Math.PI;
+  site.add(world);
   return { hero, granny, K, tick(t, night) {
     const u = t % CY, back = u >= CY / 2, k = Math.min(1, (u % (CY / 2)) / GO), e = k * k * (3 - 2 * k) * 0.25 + k * 0.75, z = back ? z1 + (z0 - z1) * e : z0 + (z1 - z0) * e, moving = k < 1, want = back ? 0 : Math.PI;
     const rest2 = (u % (CY / 2)) - GO; turn = moving ? want : want + Math.min(1, Math.max(0, rest2 / 2.4)) * Math.PI * (back ? 1 : -1);   // 到了以後兩個人一起轉身

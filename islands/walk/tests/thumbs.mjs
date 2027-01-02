@@ -3,7 +3,7 @@
 import fs from 'fs'; import path from 'path'; import { pathToFileURL, fileURLToPath } from 'url';
 const { serve, launch, newPage, sleep } = await import(pathToFileURL(process.env.NODE_LIB).href), port = 20000 + process.pid % 9000, s = await serve(port), b = await launch(), p = await newPage(b, 400, 400), Q = 160;
 const { THUMBS } = await import('../isles.js');
-await p.goto(`http://localhost:${port}/yiguandao-2027-course/islands/walk/anime/?t=10:00&q=1`, { waitUntil: 'domcontentloaded' }); await p.waitForFunction('window.__walk && window.__load && __load.over', { timeout: 60000 });
+await p.goto(`http://localhost:${port}/yiguandao-2027-course/islands/walk/anime/?t=10:00&q=1&exam=0`, { waitUntil: 'domcontentloaded' }); await p.waitForFunction('window.__walk && window.__load && __load.over', { timeout: 60000 });
 await p.evaluate(() => { __walk.start(false); __anime.flush(); __walk.hold = true; __walk.sim(1); }); await sleep(9000);
 const url = await p.evaluate(async (T, Q) => {
   const W = __walk, { scene, renderer: R, camera: cam, ST } = W, V = cam.position.constructor, out = document.createElement('canvas'); out.width = T.cols * Q; out.height = T.rows * Q; const o = out.getContext('2d'), tmp = document.createElement('canvas'), N = 480; tmp.width = tmp.height = N; const c = tmp.getContext('2d', { willReadFrequently: true });

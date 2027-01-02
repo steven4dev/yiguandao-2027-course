@@ -17,7 +17,7 @@ const ACT = { stage: ['▶️', '看 MV', 'mv'], truth: ['🎤', '聽心聲', 't
 export const ACTS = (key, kind) => { const [a, b, f = 'card'] = ACT[key] || (kind === 'course' ? ['📖', '看課程'] : kind === 'pm' ? ['🌤️', '看活動'] : kind === 'cadre' ? ['🙋', '看幹部'] : ['📍', '看介紹']); return [a, b, f]; };
 
 /* 選島地圖的圖示：每座島從斜上方拍的樣子拼成一張圖（walk/tests/thumbs.mjs 產生），順序照 keys */
-export const THUMBS = { src: 'walk/isles.webp?v=3', cols: 7, rows: 6, keys: MENU.flatMap(([, L]) => L.map(([k]) => k)) };
+export const THUMBS = { src: 'walk/isles.webp?v=4', cols: 7, rows: 6, keys: MENU.flatMap(([, L]) => L.map(([k]) => k)) };
 /* 把島排開：手機畫面上照真的位置畫，島會擠在一起點不到。這裡切成蜂巢一樣錯開的格子，每座島放進離自己方位最近的格子，
    左右前後的關係大致不變，每一座都有夠大的地方可以點。回傳每座島的中心和一格的大小。 */
 export function layout(pts, W, H) {

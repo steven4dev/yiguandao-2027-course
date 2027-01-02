@@ -7728,7 +7728,7 @@ for (const [isl, turn, k, file, fn] of [[txIsl, 0, 1.7, './coop-game/isle.js', '
    位置：2027/1/2 新增。整張鳥瞰圖上，後方青春舞台島右邊是最大的一塊空海面；放在 (6, -134)，離青春舞台島、高鐵橋都隔 25（一座島寬約 24），其他島都不用搬。
    島上是遊戲第一章的街角：rixing-yishan/isle.js（遊戲是單一檔案，零件照尺寸、顏色重做；改了要把 RX_V 往上加）。模型等畫面出來才下載。
    互動：資訊卡 →「進入日行疑善」→ islands/rixing-yishan/。 */
-const RX_V = '270102.1', rxIsl = makeIsland('rixing', 13, 6, -134, 'rixing');
+const RX_V = '270102.1', rxIsl = makeIsland('rixing', 13, 6, -134, 'rixing'); rxIsl.lookY = 2.6; rxIsl.lookFar = 1.25;
 {
   const g = rxIsl.group, mark = new THREE.Group(); g.add(mark); rxIsl.mark = mark;
   const plain = (geo, c, x, y, z) => mesh(geo, lam(c), x, y, z, mark, false);
@@ -8913,7 +8913,7 @@ addTag(xmIsl, '心魔島 🎮', 'main', 10);
 addTag(xgIsl, '玄關錄 🎮', 'main', 10);
 addTag(txIsl, '同心島 🎮', 'main', 11);
 addTag(zlIsl, '禮節島：執禮之路 🎮', 'main', 11); Object.assign(tags[tags.length - 1].el.style, { fontSize: '0.75em', paddingInline: '9px' });   // 名字長，字小一點，手機直拿才不會跟投壺島的名字撞在一起；寫全名才不會跟「公關禮節島」搞混
-addTag(rxIsl, '日行疑善島 🎮', 'main', 15);
+addTag(rxIsl, '日行疑善島 🎮', 'main', 18); Object.assign(tags[tags.length - 1].el.style, { fontSize: '0.8em', paddingInline: '9px' });   // 島在遠處，名牌小一點、高一點，手機直拿才不會被右邊的按鈕壓到
 addTag(omIsl, omOpen ? '荒誕派對 🎮' : '🚧 荒誕派對・施工中', 'main', 9);
 // 登島是重要入口：渡口島的標籤排在全真島和課程島之後、其他小標籤之前
 tags.splice(1 + COURSES.length, 0, tags.pop());
@@ -9584,14 +9584,14 @@ function select(key, sel = key) {
   const isl = islands[key];
   // 再點一次同一個人：重新來一次（何珈貞會再飛一次）
   if (sel === selected && panelMode !== 'closed') for (const f of figuresFor(sel)) if (f.userData.onFocus) f.userData.focusT = null;
-  const stay = controls.target.distanceTo(new THREE.Vector3(isl.x, 1.5, isl.z)) < 1;
+  const stay = controls.target.distanceTo(new THREE.Vector3(isl.x, isl.lookY || 1.5, isl.z)) < 1;
   selected = sel;
   if (typeof badgeOnSelect === 'function') badgeOnSelect(key, sel);
   if (!gcSeenIsle.has(key)) { gcSeenIsle.add(key); gc(`島/${isleName2(key)}`); }   // 每座島每次造訪只記一次
   setUI({ panel: 'open' });
   if (!stay) {
-    const t = new THREE.Vector3(isl.x, 1.5, isl.z);
-    const dist = isl.R * 3.4 + 12;
+    const t = new THREE.Vector3(isl.x, isl.lookY || 1.5, isl.z);   // lookY、lookFar：島上房子比較高，鏡頭抬高、退遠一點，屋頂才不會被切掉
+    const dist = (isl.R * 3.4 + 12) * (isl.lookFar || 1);
     const dirV = camera.position.clone().sub(controls.target).setY(0).normalize();
     if (dirV.lengthSq() < 0.01) dirV.set(0.6, 0, 0.8);
     // 俯角約 26 度：比較像站在旁邊看，不會有從高處往下壓的感覺
@@ -9845,8 +9845,9 @@ function treasureMapSvg(phi, here) {
   }
   // 「你在這裡」的圖釘也算障礙物，島名不要壓到它
   const pinKey = islands[here] ? here : 'temple', [pinX, pinY] = C(pinKey), pinR = (islands[pinKey] || islands.temple).R * S;
-  const boxes = [{ x0: pinX - 34, x1: pinX + 34, y0: pinY - pinR - 14 - 50, y1: pinY - pinR - 14 }];
-  const hitBox = (b) => boxes.some((o) => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0);
+  const pinDn = pinY - pinR - 64 < 100, pinT = pinDn ? pinY + pinR * 1.2 + 10 : pinY - pinR - 14;   // 島太靠上緣時，圖釘改從下面往上指，才不會鑽到標題的紅布條底下
+  const boxes = [{ x0: pinX - 34, x1: pinX + 34, y0: pinDn ? pinT : pinT - 50, y1: pinDn ? pinT + 50 : pinT }];
+  const hitBox = (b) => b.x0 < 58 || b.x1 > 842 || boxes.some((o) => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0);
   const hitDisc = (b, key) => discs.some((c) => c.key !== key && Math.max(b.x0, Math.min(c.x, b.x1)) - c.x !== undefined && Math.hypot(Math.max(b.x0, Math.min(c.x, b.x1)) - c.x, Math.max(b.y0, Math.min(c.y, b.y1)) - c.y) < c.r * 0.92);
   for (const L of labels.sort((a, b) => a.rank - b.rank)) {
     const w = [...L.text].length * L.fs + 4, h = L.fs + 4, gap = 3, below = L.cy + L.r + L.d;
@@ -9859,7 +9860,7 @@ function treasureMapSvg(phi, here) {
     g += `<text x="${pick[0].toFixed(1)}" y="${pick[1].toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="${L.fs}" font-weight="900" font-family="'Noto Serif TC','Songti TC','STSong','Noto Serif CJK TC',serif" fill="${L.wip ? '#6b5a44' : '#3f2c22'}" stroke="#f3e4c0" stroke-width="4" paint-order="stroke" stroke-linejoin="round">${L.text}</text>`;
   }
   // 寶藏：全真道院本身的 ⛩️ 就是記號（圖例也用 ⛩️），島上不再另外畫紅色叉叉
-  { const h = islands[here] ? here : 'temple', [x, y] = C(h), R = (islands[h] || islands.temple).R * S; g += `<g transform="translate(${x} ${y - R - 14})"><path d="M0 0 C-10 -14 -12 -22 0 -30 C12 -22 10 -14 0 0Z" fill="#c23b2e" stroke="#3f2c22" stroke-width="1.6"/><circle cx="0" cy="-20" r="4" fill="#f6ead0"/><text y="-36" text-anchor="middle" font-size="13" font-weight="900" fill="#b3261e" stroke="#f3e4c0" stroke-width="3" paint-order="stroke" font-family="serif">你在這裡</text></g>`; }
+  { g += `<g transform="translate(${pinX} ${pinT})"><g transform="scale(1 ${pinDn ? -1 : 1})"><path d="M0 0 C-10 -14 -12 -22 0 -30 C12 -22 10 -14 0 0Z" fill="#c23b2e" stroke="#3f2c22" stroke-width="1.6"/><circle cx="0" cy="-20" r="4" fill="#f6ead0"/></g><text y="${pinDn ? 46 : -36}" text-anchor="middle" font-size="13" font-weight="900" fill="#b3261e" stroke="#f3e4c0" stroke-width="3" paint-order="stroke" font-family="serif">你在這裡</text></g>`; }
   const ship = (x, y, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})" fill="#f6ead0" stroke="#3f2c22" stroke-width="1.6" stroke-linejoin="round"><path d="M-22 6 L22 6 L14 18 L-14 18 Z" fill="#a07a4c"/><path d="M0 4 L0 -34"/><path d="M2 -32 L24 2 L2 2 Z"/><path d="M-2 -26 L-18 2 L-2 2 Z"/></g>`;
   g += ship(118, 700, 1.15) + ship(790, 250, 0.85);
   g += `<g transform="translate(770 740)" fill="none" stroke="#2f6f78" stroke-width="2.4" stroke-linecap="round"><path d="M-40 0 q10 -26 22 0 q10 -26 22 0 q10 -26 22 0 q10 -26 22 0"/><circle cx="46" cy="-8" r="4" fill="#2f6f78"/><path d="M50 -10 l12 -6"/></g>`;
