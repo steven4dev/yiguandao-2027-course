@@ -1,6 +1,6 @@
 /* 跨年特輯：節目和時間對過 newyear/show.js、fireworks.js（2026/12/31 的版本）
    演出只到台灣時間 2027/1/3 24:00。過了以後，這兩頁自己換成回顧的說法 */
-import { el, nb, pic, page } from './kit.js?v=v270102.1';
+import { el, nb, pic, page } from './kit.js?v=v270102.2';
 export const OVER = () => Date.now() >= Date.UTC(2027, 0, 3, 16) || new URLSearchParams(location.search).get('ny') === 'over';
 const SHOW = [['ny-count', '開場', '倒數十秒', '天色暗下來，|霓虹數字從 10 數到 1。'], ['ny-fire', '0:00', '主島煙火', '菊花、牡丹、蓮花、垂柳，|其他島輪流接上。'], ['ny-water', '0:23', '希望島水舞', '29 支水柱跟著配樂跳，|高低都照音樂走。'], ['ny-stage', '0:57', '青春舞台燈光秀', '探照燈從舞台|一路打上夜空。'], ['ny-drone', '1:20', '無人機表演', '300 架小光點排出|2027、道院、夥伴和小船。'], ['ny-final', '2:03', '第二輪煙火', '無人機再排一次 2027，|所有的島一起收尾。']];
 export const newyearPages = [

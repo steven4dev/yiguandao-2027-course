@@ -1,6 +1,6 @@
-import { el, nb, pic, isle, page, pageNo, go, tips } from './kit.js?v=v270102.1';
+import { el, nb, pic, isle, page, pageNo, go, tips } from './kit.js?v=v270102.2';
 import { AREAS, WIDE, TALL } from '../map-data.js?v=3';
-import { cover } from './cover.js?v=v270102.1';
+import { cover } from './cover.js?v=v270102.2';
 /* 島名不壓在書縫上：這幾座剛好在正中間，名牌往旁邊挪一點 */
 const NUDGE = { temple: 3.4, dock: 2.6, truth: -2.2, c5: .7, c9: .8, gate: -.6, p8: -1.1, chef: 1.2 };
 const TNUDGE = { p4: -1.4, g6: -2.2 };   // 手機的編號圓點擠在一起的，往旁邊挪一點
@@ -11,7 +11,7 @@ const CN = '〇一二三四五六七八九十'.split('').concat('十一', '十�
 
 /* 翻開第一個跨頁：先回答「全真群島是什麼？」 */
 const what1 = () => el(`<article class="page what w1" aria-label="全真群島是什麼">${pic('what', [1240, 2200], 620, '105vw', '全真島：中間是全真道院，廣場上站滿已經登島的夥伴', 'bleed')}
-  <div class="say"><p>${nb('如果因為覺得|來佛堂上課很無聊，')}</p><p class="big">${nb('就和我們一起')}</p><p class="big hot">${nb('讓這件事變得有趣，|變得有意義吧')}</p></div></article>`);
+  <div class="say"><p>${nb('覺得佛堂很無聊嗎？')}</p><p class="big">${nb('我們已經')}</p><p class="big hot">${nb('把它變有趣了，|來逛逛就知道！')}</p></div></article>`);
 const what2 = (o) => page(o, 'what w2', '全真群島是什麼', `<h2>全真群島是什麼？</h2>
   <p class="ans">${nb('它是 2027 全真社青班|<b>走得進去的招生簡章</b>。')}</p>
   <ol class="three">
