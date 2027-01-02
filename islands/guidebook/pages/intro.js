@@ -1,11 +1,13 @@
-import { el, nb, pic, isle, page, pageNo, go, tips } from './kit.js?v=v261231.10';
-import { AREAS, WIDE, TALL } from '../map-data.js?v=2';
-import { cover } from './cover.js?v=v261231.10';
+import { el, nb, pic, isle, page, pageNo, go, tips } from './kit.js?v=v270102.1';
+import { AREAS, WIDE, TALL } from '../map-data.js?v=3';
+import { cover } from './cover.js?v=v270102.1';
 /* 島名不壓在書縫上：這幾座剛好在正中間，名牌往旁邊挪一點 */
 const NUDGE = { temple: 3.4, dock: 2.6, truth: -2.2, c5: .7, c9: .8, gate: -.6, p8: -1.1, chef: 1.2 };
+const TNUDGE = { p4: -.3, g6: -1.1 };   // 手機的編號圓點擠在一起的，往旁邊挪一點
 /* 每座島翻到哪一頁 */
 export const WHERE = { temple: 'what', gate: 'team', dock: 'join', hope: 'hope', yoga: 'after', bottle: 'words', truth: 'words', stage: 'hope', zhongyi: 'far', newisle: 'far', c1: 'six-1', c2: 'six-1', c4: 'six-1', c3: 'six-2', c5: 'fahui', c6: 'six-2', c7: 'six-2', c8: 'six-2', c9: 'xianyi', p2: 'after', p4: 'after', p6: 'after', p8: 'after', g1: 'team', g2: 'team', g4: 'team', g5: 'team-2', g6: 'team-2', g7: 'team-2', g8: 'team-2' };
-const star = ['xinmo', 'fuchen', 'touhu', 'chef', 'xuanguan', 'omg', 'jishi', 'puti'];
+const star = ['xinmo', 'fuchen', 'touhu', 'chef', 'xuanguan', 'omg', 'jishi', 'puti', 'tongxin', 'zhili', 'rixing'];
+const CN = '〇一二三四五六七八九十'.split('').concat('十一', '十二');
 
 /* 翻開第一個跨頁：先回答「全真群島是什麼？」 */
 const what1 = () => el(`<article class="page what w1" aria-label="全真群島是什麼">${pic('what', [1240, 2200], 620, '105vw', '全真島：中間是全真道院，廣場上站滿已經登島的夥伴', 'bleed')}
@@ -21,13 +23,13 @@ const what2 = (o) => page(o, 'what w2', '全真群島是什麼', `<h2>全真群�
 
 function map(o) {
   const tall = o.tall, P = tall ? TALL : WIDE;
-  const p = el(`<article class="page map" aria-label="全島大地圖"><div class="sea"><img class="aerial" alt="" draggable="false" data-w="1240"><div class="pins"></div></div><header class="mhead"><h2>全島大地圖</h2><p>點島名，直接翻到那一頁。</p></header><div class="legend"></div><p class="note">金色的八座是遊戲島。廣場上的小人偶是示意。</p></article>`), pins = p.querySelector('.pins'), legend = p.querySelector('.legend'), im = p.querySelector('.aerial');
+  const p = el(`<article class="page map" aria-label="全島大地圖"><div class="sea"><img class="aerial" alt="" draggable="false" data-w="1240"><div class="pins"></div></div><header class="mhead"><h2>全島大地圖</h2><p>點島名，直接翻到那一頁。</p></header><div class="legend"></div><p class="note">金色的${CN[star.length]}座是遊戲島。廣場上的小人偶是示意。</p></article>`), pins = p.querySelector('.pins'), legend = p.querySelector('.legend'), im = p.querySelector('.aerial');
   if (tall) { im.sizes = 'min(112vw, 83vh)'; im.srcset = 'img/map-tall-1320.webp 1320w, img/map-tall-1906.webp 1906w'; } else { im.sizes = '1240px'; im.srcset = 'img/map-wide-1240.webp 1240w, img/map-wide-2480.webp 2480w, img/map-wide-4400.webp 4400w'; }
   let n = 0;
   for (const [title, color, list] of AREAS) {
     const h = document.createElement('h3'), idx = document.createElement('div'); h.textContent = `${title} ${list.length} 座`; h.style.setProperty('--c', color); idx.className = title === '外海' ? 'idx wide' : 'idx'; idx.style.setProperty('--c', color); legend.append(h, idx);
     for (const [k, name] of list) {
-      n++; const hit = star.includes(k), to = hit ? k : WHERE[k], b = document.createElement('button'), x = P[k][0] + ((tall ? { chef: 1.4, p4: -1.3, p6: 1.2, bottle: 1.4 } : NUDGE)[k] || 0); b.className = hit ? 'pin go' : 'pin'; b.style.cssText = `left:${x}%;top:${P[k][1]}%;--c:${color}`; b.dataset.page = to; b.dataset.isle = k;
+      n++; const hit = star.includes(k), to = hit ? k : WHERE[k], b = document.createElement('button'), x = P[k][0] + ((tall ? TNUDGE : NUDGE)[k] || 0); b.className = hit ? 'pin go' : 'pin'; b.style.cssText = `left:${x}%;top:${P[k][1]}%;--c:${color}`; b.dataset.page = to; b.dataset.isle = k;
       b.textContent = tall ? n : name; b.setAttribute('aria-label', `${name}，翻到第 ${pageNo(o, to)} 頁`); pins.append(b);
       if (tall) { const t = document.createElement('button'); t.innerHTML = `<i>${n}</i>${name.replace('真心話冒險島', '真心話島')}`; t.dataset.page = to; if (hit) t.className = 'go'; idx.append(t); }
     }
@@ -35,7 +37,7 @@ function map(o) {
   return p;
 }
 
-const TOC = [[['先認識群島', ['what', 'map', 'start']], ['2027 課程', ['year', 'day', 'six-1', 'join']], ['其他的島', ['words', 'hope', 'after', 'far', 'team', 'badges']]], [['跨年特輯', ['newyear']], ['遊戲島攻略', ['xinmo', 'fuchen', 'touhu', 'chef', 'xuanguan', 'omg', 'jishi', 'puti']], ['課程裡的小遊戲', ['fahui', 'xianyi']]]];
+const TOC = [[['先認識群島', ['what', 'map', 'start']], ['2027 課程', ['year', 'day', 'six-1', 'join']], ['其他的島', ['words', 'hope', 'after', 'far', 'team', 'badges']]], [['跨年特輯', ['newyear']], ['遊戲島攻略', ['xinmo', 'fuchen', 'touhu', 'chef', 'xuanguan', 'omg', 'jishi', 'puti', 'tongxin', 'zhili', 'rixing']], ['課程裡的小遊戲', ['fahui', 'xianyi']]]];
 const toc = (o) => page(o, 'toc', '目錄', `<header class="hd"><h2>目錄</h2></header><div class="cols">${TOC.map((col) => `<div>${col.map(([t, ids]) => `<section><h3>${t}</h3><ol>${ids.map((id) => `<li><button data-page="${id}"><span>${o.pages.find((p) => p.id === id).name}</span><b>${pageNo(o, id)}</b></button></li>`).join('')}</ol></section>`).join('')}</div>`).join('')}</div>`);
 
 const start = (o) => page(o, 'start', '新手登島', `<header class="hd"><p class="where">第一次來，先看這頁</p><h2>新手登島</h2></header>

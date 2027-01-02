@@ -1,6 +1,6 @@
 /* 翻書的骨架：頁面內容在 pages.js 和 pages/*.js，這裡只管怎麼翻、哪幾頁要先準備好
    書（電腦、平板橫拿）：左右兩頁、一張一張翻；一次一頁（手機、平板直拿）：左右滑，頁內可以上下捲 */
-import { PAGES, VER } from './pages.js?v=v261231.10';
+import { PAGES, VER } from './pages.js?v=v270102.1';
 const $ = (id) => document.getElementById(id), strip = $('strip'), book = $('book'), spread = $('spread'), calm = matchMedia('(prefers-reduced-motion: reduce)');
 const N = PAGES.length, END = N / 2, NEAR = { book: 1, strip: 2 };   // 只準備前後各一次翻頁的內容，圖也就只載入附近的
 document.documentElement.dataset.ver = VER;

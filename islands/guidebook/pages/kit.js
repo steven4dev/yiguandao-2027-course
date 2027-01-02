@@ -12,10 +12,11 @@ export const pageNo = (o, id) => String(o.pages.findIndex((p) => p.id === id) + 
 export const tips = (list, title = '小編密技') => `<section class="tips"><h3>${title}</h3><ul>${list.map(([b, s]) => `<li><b>${b}</b>${nb(s)}</li>`).join('')}</ul></section>`;
 export const stars = (n) => `<span class="stars"><em>${'★'.repeat(n)}</em>${'★'.repeat(5 - n)}</span>`;
 
-/* 遊戲島左頁：大圖、手機畫面和編號、操作、難度、馬上玩、下面一條 */
+const dots = (g, k) => g.dots.map(([x, y, on = 0], i) => k === undefined || on === k ? `<i style="left:${x}%;top:${y}%">${i + 1}</i>` : '').join('');
+/* 遊戲島左頁：大圖、手機畫面和編號、操作、難度、馬上玩、下面一條。pads＝手機橫著拿的遊戲，放兩支橫的手機 */
 export const gameL = (o, g) => page(o, `gl ${g.key}`, g.name, `
   <div class="hero">${pic('h-' + (g.hero || g.key), [660, 1320], 620, '100vw', g.heroAlt)}<header><p class="where">${g.where}</p><h2 style="--n:${g.name.length}">${g.name}</h2><p class="motto"><span>${g.motto}</span></p></header></div>
-  <figure class="shot"><div class="ph">${pic('p-' + g.key, [424, 640], 200, '150px', g.shotAlt)}${g.dots.map(([x, y], i) => `<i style="left:${x}%;top:${y}%">${i + 1}</i>`).join('')}</div></figure>
+  ${g.pads ? `<figure class="shot wide">${g.pads.map((alt, k) => `<div class="ph">${pic(`p-${g.key}-${k}`, [480, 800], 236, '190px', alt)}${dots(g, k)}</div>`).join('')}</figure>` : `<figure class="shot"><div class="ph">${pic('p-' + g.key, [424, 640], 200, '150px', g.shotAlt)}${dots(g)}</div></figure>`}
   <div class="intro"><p class="lead">${nb(g.lead)}</p><ol class="keys">${g.keys.map(([b, s]) => `<li><b>${b}</b><span>${nb(s)}</span></li>`).join('')}</ol>
     ${g.stars ? `<div class="rate" role="img" aria-label="難度 五顆星裡的 ${g.stars} 顆"><b>難度</b>${stars(g.stars)}</div><p class="why">${nb(g.why)}</p>` : `<p class="why">${nb(g.why)}</p>`}
     <a class="play" href="${g.href}">${g.btn || '馬上玩'}</a></div>
