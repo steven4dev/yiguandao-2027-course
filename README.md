@@ -92,6 +92,7 @@ https://steven4dev.github.io/yiguandao-2027-course/recruit/
 - 操作：→／空白鍵／翻頁筆下一步，← 上一步，右上角按鈕或 F 切換全螢幕（中文輸入法開著也可以）；手機左右滑。網址加 `#7` 直接開到第 7 頁
 - QR Code：`img/qr-chuyi.svg`（初級部一年級第 49 期報名表）、`img/qr-card.svg`（課程分享卡 `card/`，給邀約的學長用；頁內三則罐頭訊息與簡報第 13 頁一致：群島攻略、社青班網站、主題曲）、`img/qr-sheqing.svg`（社青班網站）
 - 原版 14 頁簡報保留在 `recruit/v1/`（對應原版講稿）
+- 第 1 頁左下角「下載離線版」下載 `recruit/offline.html`（全部內嵌的單一檔，給音控組）。改了 `index.html` 就要重做這個檔
 - 改文字後要重新切字型，見 `recruit/fonts/README.md`
 
 ## 更新方式

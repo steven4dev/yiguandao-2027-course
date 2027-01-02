@@ -65,8 +65,9 @@ em{font-style:normal;color:var(--red)}
 .open{margin-top:26px;font-size:40px;color:#fff;text-decoration:none;border:3px solid #fff;border-radius:40px;padding:8px 34px}
 #no{position:absolute;right:34px;bottom:22px;font-size:28px;z-index:9;color:#fff;background:rgba(30,18,14,.55);border-radius:20px;padding:4px 18px}
 #fs{position:fixed;right:16px;top:16px;z-index:20;display:flex;align-items:center;gap:10px;padding:12px 20px;border:2px solid #fff;border-radius:14px;background:rgba(30,18,14,.82);color:#fff;font:800 22px/1 Sans,"Microsoft JhengHei",sans-serif;cursor:pointer}
-#fs:hover{background:var(--red)}#fs:focus-visible{outline:4px solid var(--sun)}#fs[hidden]{display:none}
-#fs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:3}
+#dl{position:fixed;left:16px;bottom:16px;z-index:20;display:flex;align-items:center;gap:10px;padding:12px 20px;border:2px solid #fff;border-radius:14px;background:rgba(30,18,14,.82);color:#fff;font:800 22px/1 Sans,"Microsoft JhengHei",sans-serif;text-decoration:none}
+#fs:hover,#dl:hover{background:var(--red)}#fs:focus-visible,#dl:focus-visible{outline:4px solid var(--sun)}#fs[hidden],#dl[hidden]{display:none}@media (display-mode:fullscreen){#dl{display:none}}
+#fs svg,#dl svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:3}
 @media (prefers-reduced-motion:reduce){section,[data-s]{transition:none!important}}
 </style>
 </head>
@@ -144,6 +145,7 @@ em{font-style:normal;color:var(--red)}
 
 <div id="no"></div>
 </main>
+<a id="dl" href="offline.html" download="2027招生宣傳簡報-離線版.html" title="下載單一檔，沒有網路也能播"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v13M6 10l6 6 6-6M2 21h20"/></svg>下載離線版</a>
 <button id="fs" type="button" title="切換全螢幕（快速鍵 F）"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8V2h6M16 2h6v6M22 16v6h-6M8 22H2v-6"/></svg>全螢幕 F</button>
 <script>
 if(/[?&]font=ming\b/.test(location.search))document.documentElement.classList.add('ming');
@@ -152,7 +154,7 @@ const stage=document.getElementById('stage'),S=[...document.querySelectorAll('se
 const max=S.map(s=>Math.max(0,...[...s.querySelectorAll('[data-s]')].map(e=>+e.dataset.s)));
 let i=0,k=0;
 function fit(){const r=Math.min(innerWidth/1920,innerHeight/1080);stage.style.transform=`scale(${r}) translate(-50%,-50%)`}
-function show(){S.forEach((s,n)=>s.classList.toggle('on',n===i));S[i].querySelectorAll('[data-s]').forEach(e=>e.classList.toggle('in',+e.dataset.s<=k));no.textContent=(i+1)+' / '+S.length;no.hidden='qr' in S[i].dataset;history.replaceState(null,'','#'+(i+1)+(k?'.'+k:''))}
+function show(){S.forEach((s,n)=>s.classList.toggle('on',n===i));S[i].querySelectorAll('[data-s]').forEach(e=>e.classList.toggle('in',+e.dataset.s<=k));no.textContent=(i+1)+' / '+S.length;no.hidden='qr' in S[i].dataset;dlState();history.replaceState(null,'','#'+(i+1)+(k?'.'+k:''))}
 function next(){if(k<max[i])k++;else if(i<S.length-1){i++;k=0}show()}
 function prev(){if(k>0)k--;else if(i>0){i--;k=max[i]}show()}
 function go(n){i=Math.max(0,Math.min(S.length-1,n));k=0;show()}
@@ -160,7 +162,10 @@ function read(){const m=/^#(\d+)(?:\.(\d+))?$/.exec(location.hash);if(m){go(m[1]
 function full(){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()}
 // 進入全螢幕後按鈕自動隱藏；不支援全螢幕的手機（iPhone）不顯示
 const fs=document.getElementById('fs');
-function fsState(){fs.hidden=!document.fullscreenEnabled||!!document.fullscreenElement}
+// 下載離線版：只在第 1 頁、沒有全螢幕時出現；離線檔裡沒有這個按鈕
+function dlState(){const d=document.getElementById('dl');if(d)d.hidden=i>0||!!document.fullscreenElement}
+document.getElementById('dl')?.addEventListener('click',e=>{e.stopPropagation();e.currentTarget.blur()});
+function fsState(){dlState();fs.hidden=!document.fullscreenEnabled||!!document.fullscreenElement}
 fs.addEventListener('click',e=>{e.stopPropagation();fs.blur();full()});
 document.addEventListener('fullscreenchange',fsState);fsState();
 addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.repeat&&e.code==='KeyF')return;const f={ArrowRight:next,ArrowDown:next,PageDown:next,' ':next,Enter:next,ArrowLeft:prev,ArrowUp:prev,PageUp:prev,Backspace:prev,Home:()=>go(0),End:()=>go(S.length-1)}[e.key]||{KeyF:full,Space:next}[e.code];if(f){e.preventDefault();f()}});
